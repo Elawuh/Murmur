@@ -3,7 +3,7 @@
     "Author": "elawuh",
     "Name": "Murmur",
     "InternalName": "Murmur",
-    "AssemblyVersion": "0.1.3.0",
+    "AssemblyVersion": "0.1.4.0",
     "Description": "Chat window with tabs, popouts, name colours, emoji and chat logs.",
     "Punchline": "A small chat window with tabs and popouts.",
     "ApplicableVersion": "any",
