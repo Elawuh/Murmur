@@ -42,6 +42,7 @@ public sealed unsafe partial class WindowTests
             ["/zzstray"] = new CommandInfo(Nothing) { HelpMessage = "From nowhere known." },
         };
         var before = Svc.Commands;
+        var hideIcons = ShowGameIcons();
         var property = typeof(Svc).GetProperties(Any).Single(p => p.PropertyType == typeof(ICommandManager));
         property.SetValue(
             null,
@@ -62,11 +63,22 @@ public sealed unsafe partial class WindowTests
         Ok("plugin icons: a command of no plugin has none", Icon("/zzstray") is null);
         Shot("70-plugin-icons");
         Clear();
+
+        Type("/hu");
+        Frames(4);
+        items = Items();
+        var emotes = items.Where(s => s.Kind == SuggestKind.Emote).ToList();
+        Ok("emote icons: every emote has one", emotes.Count > 2 && emotes.All(s => s.Icon != 0), emotes.Count);
+        Ok("emote icons: the right one", emotes.First(s => s.Label == "/hug").Icon == plugin.Actions.EmoteOf("/hug")!.Icon);
+        Ok("emote icons: not for other commands", items.All(s => s.Kind == SuggestKind.Emote || s.Icon == 0));
+        Shot("71-emote-icons");
+        Clear();
         Type("/zzt");
         Press(Dalamud.Bindings.ImGui.ImGuiKey.Tab);
         Ok("plugin icons: only the command is filled in", Text().Trim() == "/zztea", Text());
         Clear();
         property.SetValue(null, before);
+        hideIcons();
     }
 
     private static void Nothing(string command, string arguments) { }

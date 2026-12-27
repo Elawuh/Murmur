@@ -116,7 +116,7 @@ public sealed partial class ChatInput
             {
                 var dl = ImGui.GetWindowDrawList();
                 var w = ImGui.GetContentRegionAvail().X;
-                var icons = list.Items.Any(s => s.From is not null);
+                var icons = list.Items.Any(s => s.From is not null || s.Icon != 0);
                 for (var i = 0; i < list.Items.Count; i++)
                 {
                     var s = list.Items[i];
@@ -165,8 +165,11 @@ public sealed partial class ChatInput
                     if (icons)
                     {
                         var e = MathF.Round(ImGui.GetTextLineHeight() * 1.1f);
+                        var corner = new Vector2(x, MathF.Round(at.Y + ((rh - e) / 2)));
                         if (s.From is { } from)
-                            DrawIcon(from, new Vector2(x, MathF.Round(at.Y + ((rh - e) / 2))), e);
+                            DrawIcon(from, corner, e);
+                        else if (s.Icon != 0)
+                            UI.Draw.GameIcon(s.Icon, corner, new Vector2(e));
                         x += e + UI.Draw.Px(6);
                     }
 

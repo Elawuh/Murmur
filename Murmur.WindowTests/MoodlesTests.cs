@@ -26,17 +26,10 @@ using Info = (
 
 public sealed unsafe partial class WindowTests
 {
-    private void TestMoodles()
+    // The game's own icons, until the returned action is called.
+    private static Action ShowGameIcons()
     {
-        const string Miri = "Miri Ashdown",
-            Hale = "Hale Winter",
-            Juno = "Juno Farrow",
-            Corin = "Corin Bly",
-            Sela = "Sela Marsh";
-        var (m, here, config) = (plugin.Moodles, plugin.HomeWorld, plugin.Config);
-        var set = typeof(Svc)
-            .GetProperties(Any | System.Reflection.BindingFlags.Static)
-            .First(p => p.PropertyType == typeof(ITextureProvider));
+        var set = typeof(Svc).GetProperties(Any).First(p => p.PropertyType == typeof(ITextureProvider));
         var before = set.GetValue(null);
         var made = new Dictionary<uint, Texture>();
         ISharedImmediateTexture? Icon(uint id)
@@ -61,6 +54,23 @@ public sealed unsafe partial class WindowTests
                 ("TryGetFromGameIcon", a => (a[1] = Icon(((GameIconLookup)a[0]!).IconId)) is not null)
             )
         );
+        return () =>
+        {
+            set.SetValue(null, before);
+            foreach (var t in made.Values)
+                t.Dispose();
+        };
+    }
+
+    private void TestMoodles()
+    {
+        const string Miri = "Miri Ashdown",
+            Hale = "Hale Winter",
+            Juno = "Juno Farrow",
+            Corin = "Corin Bly",
+            Sela = "Sela Marsh";
+        var (m, here, config) = (plugin.Moodles, plugin.HomeWorld, plugin.Config);
+        var hideIcons = ShowGameIcons();
 
         Info One(int icon, string title, string text, int stacks = 1) =>
             (1, Guid.NewGuid(), icon, title, text, "", -1, 0, stacks, 1, 0, Guid.Empty, 0, "", "", true);
@@ -194,8 +204,6 @@ public sealed unsafe partial class WindowTests
         plugin.Neighbours.Read = () => [];
         m.ReadNearby = () => [];
         Frames(2);
-        set.SetValue(null, before);
-        foreach (var t in made.Values)
-            t.Dispose();
+        hideIcons();
     }
 }

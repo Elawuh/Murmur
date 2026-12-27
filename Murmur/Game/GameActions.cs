@@ -161,17 +161,17 @@ public sealed unsafe class GameActions(Plugin plugin)
     private List<CommandEntry> TextCommands()
     {
         // Several emotes can share a command: each Grand Company has its own /gcsalute.
-        var emoteNames = Emotes()
+        var byCommand = Emotes()
             .DistinctBy(e => e.Command, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(e => e.Command, e => e.Name, StringComparer.OrdinalIgnoreCase);
+            .ToDictionary(e => e.Command, StringComparer.OrdinalIgnoreCase);
         var list = new List<CommandEntry>();
         foreach (var c in Svc.Data.GetExcelSheet<TextCommand>())
         {
             var main = c.Command.ExtractText();
-            var emote = emoteNames.GetValueOrDefault(main);
+            var emote = byCommand.GetValueOrDefault(main);
             foreach (var name in new[] { main, c.ShortCommand.ExtractText(), c.Alias.ExtractText(), c.ShortAlias.ExtractText() })
                 if (name.StartsWith('/'))
-                    list.Add(new CommandEntry(name, emote ?? (name == main ? "" : main), emote is not null));
+                    list.Add(new CommandEntry(name, emote?.Name ?? (name == main ? "" : main), emote is not null, Icon: emote?.Icon ?? 0));
         }
 
         return list.DistinctBy(c => c.Name).ToList();
