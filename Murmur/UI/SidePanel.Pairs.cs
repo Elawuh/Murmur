@@ -1,0 +1,315 @@
+using System.Numerics;
+using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
+using Murmur.Core;
+using Murmur.Game;
+
+namespace Murmur.UI;
+
+public sealed partial class SidePanel
+{
+    private void PairTotal(Vector2 origin, float head)
+    {
+        var (t, c, side) = (plugin.Theme, plugin.Config, UI.Draw.Px(20));
+        var x = panel - side - UI.Draw.Px(7);
+        ImGui.SetCursorPos(origin + new Vector2(x, (head - side) / 2));
+        var (icon, tip) = c.PairSort switch
+        {
+            PairSort.Memory => (FontAwesomeIcon.Memory, "By memory. Click for triangles"),
+            PairSort.Triangles => (FontAwesomeIcon.DrawPolygon, "By triangles. Click for sounds"),
+            _ => (FontAwesomeIcon.VolumeUp, "By last modded sound. Click for memory"),
+        };
+        if (UI.Draw.IconButton("by", icon, tip, side, UI.Draw.Px(11), t.Dim, t.Raise, plugin.Window.Fade))
+        {
+            c.PairSort = (PairSort)(((int)c.PairSort + 1) % 3);
+            plugin.Save();
+        }
+
+        var total = plugin.PairStats.Total;
+        var text = total == default || c.PairSort == PairSort.Sound ? "" : Amount(total);
+        var size = UI.Draw.Size(text, true);
+        SyncButtons(origin, head, x - (text.Length > 0 ? size.X + UI.Draw.Px(10) : 0));
+        if (text.Length == 0)
+            return;
+        ImGui.SetCursorPos(origin + new Vector2(x - size.X - UI.Draw.Px(6), (head - size.Y) / 2));
+        UI.Draw.Text(ImGui.GetCursorScreenPos(), C(t.Accent), text, true);
+        ImGui.Dummy(size);
+        if (ImGui.IsItemHovered())
+            UI.Draw.Tip($"All pairs nearby\n{ModCost.Size(total.Memory)} of GPU memory, {ModCost.Count(total.Triangles)} triangles");
+    }
+
+    private void SyncButtons(Vector2 origin, float head, float end)
+    {
+        var (t, side, gap) = (plugin.Theme, UI.Draw.Px(20), UI.Draw.Px(4));
+        var x = UI.Draw.Px(12) + UI.Draw.Size("Pairs").X + UI.Draw.Px(5);
+        var all = plugin.People.Syncs.Select(n => (Name: n, Count: plugin.PairStats.CountIn(n))).ToList();
+        float Wide(int count) => UI.Draw.Size(count.ToString(), true).X + gap;
+        var numbers = x + all.Sum(s => side + Wide(s.Count)) <= end;
+        foreach (var (name, count) in all)
+        {
+            var size = new Vector2(side + (numbers ? Wide(count) : 0), side);
+            ImGui.SetCursorPos(origin + new Vector2(x, (head - side) / 2));
+            var at = ImGui.GetCursorScreenPos();
+            if (ImGui.InvisibleButton("open" + name, size))
+                plugin.PairStats.OpenWindow(name);
+            if (ImGui.IsItemHovered())
+            {
+                ImGui.GetWindowDrawList().AddRectFilled(at, at + size, C(t.Raise), side * 0.28f);
+                UI.Draw.Tip($"Open {name}\n{count} {(count == 1 ? "pair" : "pairs")} nearby");
+            }
+            var colour = C(name == SyncInside.Lightless ? t.Lightless : t.Link);
+            UI.Draw.Icon(FontAwesomeIcon.Link, at + new Vector2(side / 2), colour, UI.Draw.Px(11));
+            if (numbers)
+            {
+                var tall = UI.Draw.Size("0", true).Y;
+                UI.Draw.Text(at + new Vector2(side - UI.Draw.Px(1), (side - tall) / 2), colour, count.ToString(), true);
+            }
+            x += size.X;
+        }
+    }
+
+    private string Amount(ModCost c) => plugin.Config.PairSort == PairSort.Triangles ? ModCost.Count(c.Triangles) : ModCost.Size(c.Memory);
+
+    private string Shown(PairStats.Pair p) =>
+        p.Paused ? "paused"
+        : plugin.Config.PairSort == PairSort.Sound ? p.Sound?.Ago(DateTime.UtcNow) ?? ""
+        : p.Cost is { } cost ? Amount(cost)
+        : "...";
+
+    private long Weight(PairStats.Pair p) =>
+        plugin.Config.PairSort switch
+        {
+            PairSort.Sound => p.Sound?.Last.Ticks ?? -1,
+            PairSort.Triangles => p.Cost?.Triangles ?? -1,
+            _ => p.Cost?.Memory ?? -1,
+        };
+
+    private void PairList()
+    {
+        var pairs = plugin.PairStats.All.OrderBy(p => p.Paused).ThenByDescending(Weight).ThenBy(p => p.Name).ToList();
+        var width = ImGui.GetContentRegionAvail().X;
+        foreach (var note in plugin.PairStats.Notes)
+            Say(UI.Draw.Fit(note, width - UI.Draw.Px(10)));
+        if (pairs.Count == 0)
+            Say("No pairs nearby");
+        var most = plugin.Config.PairSort == PairSort.Sound || pairs.Count == 0 ? 0 : Weight(pairs[0]);
+        for (var i = 0; i < pairs.Count; i++)
+            PairRow(i, pairs[i], width, most > 0 ? Math.Max(0, Weight(pairs[i])) / (float)most : 0);
+
+        var finders = Finders();
+        if (finders.Count > 0)
+            Divide("Lightfinder", width);
+        for (var i = 0; i < finders.Count; i++)
+            FinderRow(1000 + i, finders[i], width);
+        var shells = plugin.PairStats.Nearby.Shells;
+        if (shells.Count > 0)
+            Divide("Open syncshells", width);
+        for (var i = 0; i < shells.Count; i++)
+            ShellRow(2000 + i, shells[i], width);
+    }
+
+    private List<Finder> Finders() => plugin.PairStats.Nearby.Finders.Where(f => plugin.PairStats.Of(f.Name, f.World) is null).ToList();
+
+    private float PairListHeight()
+    {
+        var (finders, shells) = (Finders().Count, plugin.PairStats.Nearby.Shells.Count);
+        return ((Math.Max(1, plugin.PairStats.All.Count) + finders + shells + plugin.PairStats.Notes.Count) * LineHeight)
+            + (finders > 0 ? Divider : 0)
+            + (shells > 0 ? Divider : 0);
+    }
+
+    private void FinderRow(int i, Finder f, float width)
+    {
+        var (t, h, side) = (plugin.Theme, LineHeight, UI.Draw.Px(20));
+        var top = ImGui.GetCursorPos();
+        var hover = false;
+        var over = Pointed(width);
+        if (over)
+        {
+            ImGui.SetCursorPos(top + new Vector2(width - side, 0));
+            if (ImGui.InvisibleButton($"finder{i}", new Vector2(side, h)))
+                plugin.PairStats.OpenProfile(f);
+            hover = ImGui.IsItemHovered();
+            if (hover)
+                UI.Draw.Tip("Open profile");
+            ImGui.SetCursorPos(top);
+        }
+
+        if (!Row(i, f.Name, f.World, width, h, "", out var from, hover))
+            return;
+        if (over)
+            UI.Draw.Icon(FontAwesomeIcon.IdCard, from + new Vector2(width - (side / 2), h / 2), C(hover ? t.Ink : t.Dim), UI.Draw.Px(11));
+        UI.Draw.Icon(SyncLook.Finder, from + new Vector2(UI.Draw.Px(11), h / 2), C(t.Lightless), UI.Draw.Px(10));
+        NameArt.Text(
+            from + new Vector2(UI.Draw.Px(21), UI.Draw.Px(2)),
+            t.NamePaint(f.Name, t.Ink),
+            UI.Draw.Fit(Names.Mask.Name(f.Name), width - UI.Draw.Px(21) - side),
+            plugin.Window.Fade
+        );
+    }
+
+    private void ShellRow(int i, OpenShell s, float width)
+    {
+        var (t, h) = (plugin.Theme, LineHeight);
+        var from = ImGui.GetCursorScreenPos();
+        if (ImGui.InvisibleButton($"shell{i}", new Vector2(width, h)))
+            plugin.PairStats.OpenShells(s.Plugin);
+        if (ImGui.IsItemHovered())
+        {
+            ImGui.GetWindowDrawList().AddRectFilled(from, from + new Vector2(width, h), C(t.Raise), UI.Draw.Px(5));
+            ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
+            var by =
+                s.By.Length > 0 ? $"\nShared by {Names.Mask.Name(s.By)}"
+                : s.Members > 0 ? $"\n{s.Members} members"
+                : "";
+            UI.Draw.Tip($"{s.Name}{by}\n{(s.Joined ? "You're in this one" : $"Click to open {s.Plugin} and join")}");
+        }
+
+        UI.Draw.Icon(FontAwesomeIcon.Users, from + new Vector2(UI.Draw.Px(11), h / 2), C(t.Dim), UI.Draw.Px(9));
+        var x = width - UI.Draw.Px(18);
+        SyncLook.Draw(s.Plugin, from + new Vector2(x + UI.Draw.Px(8), h / 2), UI.Draw.Px(10), C(t.Lightless), C(t.Link));
+        if (s.Joined)
+        {
+            var size = UI.Draw.Size("joined", true);
+            x -= size.X + UI.Draw.Px(4);
+            UI.Draw.Text(from + new Vector2(x, (h - size.Y) / 2), C(t.Dim), "joined", true);
+        }
+        UI.Draw.Text(
+            from + new Vector2(UI.Draw.Px(21), UI.Draw.Px(2)),
+            C(s.Joined ? t.Dim : t.Ink),
+            UI.Draw.Fit(s.Name, x - UI.Draw.Px(25))
+        );
+    }
+
+    private void PairRow(int i, PairStats.Pair p, float width, float share)
+    {
+        var (t, h, faded) = (plugin.Theme, LineHeight, p.Paused ? 0.5f : 1);
+        var top = ImGui.GetCursorPos();
+        // The buttons come first, or the row would take their clicks.
+        var buttons = Pointed(width) ? PairButtons(i, p, top, width) : [];
+        ImGui.SetCursorPos(top);
+        if (!Row(i, p.Name, p.World, width, h, "", out var from, buttons.Exists(b => b.Hover)))
+            return;
+        if (share > 0.01f)
+            ImGui
+                .GetWindowDrawList()
+                .AddRectFilled(
+                    from + new Vector2(0, UI.Draw.Px(1)),
+                    from + new Vector2(width * share, h - UI.Draw.Px(1)),
+                    C(t.Accent, 0.2f),
+                    UI.Draw.Px(4)
+                );
+
+        var x = width;
+        foreach (var b in buttons)
+        {
+            var (centre, colour) = (from + new Vector2(b.X, h / 2), C(b.Hover ? t.Ink : t.Dim));
+            if (b.Part == PairParts.None)
+                UI.Draw.Icon(b.Icon, centre, colour, UI.Draw.Px(11));
+            else
+                SyncLook.Part(b.Part, p.Off.HasFlag(b.Part), centre, UI.Draw.Px(10), colour);
+            x = b.X - (RowButton.Side / 2);
+        }
+
+        if (buttons.Count == 0)
+        {
+            var text = Shown(p);
+            var size = UI.Draw.Size(text, true);
+            UI.Draw.Text(from + new Vector2(width - size.X - UI.Draw.Px(6), (h - size.Y) / 2), C(t.Dim), text, true);
+            x -= Math.Max(size.X, UI.Draw.Size("000 MB", true).X) + UI.Draw.Px(8);
+        }
+
+        if (!buttons.Exists(b => b.Part != PairParts.None))
+        {
+            var by = p.Syncs.Count > 0 ? string.Concat(p.Syncs.Select(s => s.Plugin)) : plugin.People.SyncedBy(p.Name, p.World);
+            x -= UI.Draw.Px(18);
+            SyncLook.Draw(by, from + new Vector2(x + UI.Draw.Px(8), h / 2), UI.Draw.Px(10), C(t.Lightless, faded), C(t.Link, faded));
+            if (!p.Paused)
+                x = PartMarks(p, from, x);
+        }
+
+        var start = UI.Draw.Px(6);
+        if (p.Kind is { } kind)
+        {
+            UI.Draw.Icon(SyncLook.Icon(kind), from + new Vector2(UI.Draw.Px(11), h / 2), C(t.Dim), UI.Draw.Px(9));
+            start = UI.Draw.Px(21);
+        }
+
+        NameArt.Text(
+            from + new Vector2(start, UI.Draw.Px(2)),
+            t.NamePaint(p.Name, t.Ink),
+            UI.Draw.Fit(Names.Mask.Name(p.Name), x - start - UI.Draw.Px(4)),
+            faded * plugin.Window.Fade
+        );
+    }
+
+    private static bool Pointed(float width)
+    {
+        var at = ImGui.GetCursorScreenPos();
+        return ImGui.IsWindowHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem)
+            && ImGui.IsMouseHoveringRect(at, at + new Vector2(width, LineHeight));
+    }
+
+    // From right to left. They are drawn later, on top of the row.
+    private List<RowButton> PairButtons(int i, PairStats.Pair p, Vector2 top, float width)
+    {
+        var all = new List<RowButton>();
+        foreach (var s in p.Syncs)
+        {
+            var where = p.Syncs.Count > 1 ? " in " + s.Plugin : "";
+            if (Button(s.Plugin, s.Paused ? FontAwesomeIcon.Play : FontAwesomeIcon.Pause, (s.Paused ? "Resume" : "Pause") + where))
+                plugin.PairStats.Pause(s, !s.Paused);
+            if (s.HasProfile && Button(s.Plugin + "card", FontAwesomeIcon.IdCard, "Open profile" + where))
+                plugin.PairStats.OpenProfile(s);
+        }
+
+        if (!p.Paused && p.Syncs.Count > 0)
+            foreach (var part in SyncPair.Parts.Reverse())
+            {
+                var tip = $"Turn {(p.Off.HasFlag(part) ? "on" : "off")} their {SyncPair.NameOf(part)}";
+                if (Button(part.ToString(), SyncLook.Icon(part), tip, part))
+                    plugin.PairStats.Switch(p, part);
+            }
+
+        return all;
+
+        bool Button(string id, FontAwesomeIcon icon, string tip, PairParts part = PairParts.None)
+        {
+            var (side, x) = (RowButton.Side, width - (RowButton.Side * (all.Count + 1)));
+            ImGui.SetCursorPos(top + new Vector2(x, 0));
+            var hit = ImGui.InvisibleButton($"{id}{i}", new Vector2(side, LineHeight));
+            var hover = ImGui.IsItemHovered();
+            if (hover)
+                UI.Draw.Tip(tip);
+            all.Add(new RowButton(icon, x + (side / 2), hover, part));
+            return hit;
+        }
+    }
+
+    private float PartMarks(PairStats.Pair p, Vector2 from, float x)
+    {
+        foreach (var part in SyncPair.Parts.Reverse())
+        {
+            var off = p.Off.HasFlag(part);
+            var (heard, minutes) = part switch
+            {
+                PairParts.Animations => (p.Animation, 1),
+                PairParts.Vfx => (p.Vfx, 1),
+                _ => (p.Sound, 5),
+            };
+            var strength = heard?.Strength(DateTime.UtcNow, minutes) ?? 0;
+            if (!off && strength <= 0)
+                continue;
+            x -= UI.Draw.Px(15);
+            var colour = off ? C(plugin.Theme.Dim, 0.7f) : C(plugin.Theme.Good, Math.Max(0.3f, strength));
+            SyncLook.Part(part, off, from + new Vector2(x + UI.Draw.Px(7), LineHeight / 2), UI.Draw.Px(10), colour);
+        }
+
+        return x;
+    }
+
+    private readonly record struct RowButton(FontAwesomeIcon Icon, float X, bool Hover, PairParts Part)
+    {
+        public static float Side => UI.Draw.Px(17);
+    }
+}

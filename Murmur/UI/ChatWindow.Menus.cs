@@ -49,6 +49,7 @@ public sealed partial class ChatWindow
 
     private void PlayerMenu()
     {
+        var pair = plugin.Side.HasPairs ? plugin.PairStats.Want(who.Name, who.World) : null;
         var at = ImGui.GetCursorScreenPos();
         ImGui.Dummy(UI.Draw.Size(Names.Mask.Name(who.Name)));
         NameArt.Text(at, plugin.Theme.NamePaint(who.Name, plugin.Theme.Accent), Names.Mask.Name(who.Name));
@@ -60,6 +61,7 @@ public sealed partial class ChatWindow
         if (
             plugin.People.IsFriend(who.Name, who.World)
             || plugin.People.SyncedBy(who.Name, who.World).Length > 0
+            || pair is not null
             || plugin.Alts.Of(who.Name, who.World) is not null
         )
             foreach (var part in plugin.About(who.Name, who.World).Split('\n'))
@@ -81,6 +83,16 @@ public sealed partial class ChatWindow
                 GameActions.Target(near);
         }
 
+        foreach (var s in pair?.Syncs ?? [])
+        {
+            if (s.HasProfile && ImGui.Selectable($"{s.Plugin} profile"))
+                plugin.PairStats.OpenProfile(s);
+            if (ImGui.Selectable($"{(s.Paused ? "Resume" : "Pause")} in {s.Plugin}"))
+                plugin.PairStats.Pause(s, !s.Paused);
+        }
+
+        if (pair is { Syncs.Count: > 0, Paused: false })
+            PartsMenu(pair);
         if (plugin.Config.NameColours)
             ColourMenu();
         AltMenu();
@@ -212,6 +224,16 @@ public sealed partial class ChatWindow
             plugin.Restyle();
             plugin.Save();
         }
+    }
+
+    private void PartsMenu(PairStats.Pair pair)
+    {
+        using var menu = ImRaii.Menu("Synced from them");
+        if (!menu)
+            return;
+        foreach (var part in SyncPair.Parts)
+            if (ImGui.MenuItem(part == PairParts.Vfx ? "VFX" : part.ToString(), "", !pair.Off.HasFlag(part)))
+                plugin.PairStats.Switch(pair, part);
     }
 
     private void ColourMenu()

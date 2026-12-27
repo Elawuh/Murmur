@@ -8,10 +8,11 @@ using Murmur.Game;
 
 namespace Murmur.UI;
 
-public sealed class SidePanel : Window
+public sealed partial class SidePanel : Window
 {
     public const string Looking = "looking",
-        Zone = "zone";
+        Zone = "zone",
+        Pairs = "pairs";
     private const float MinWidth = 150,
         MaxWidth = 420;
 
@@ -35,8 +36,11 @@ public sealed class SidePanel : Window
         {
             Looking when plugin.Config.Watchers => Looking,
             Zone when plugin.Config.ZoneTab => Zone,
+            Pairs when HasPairs => Pairs,
             _ => "",
         };
+
+    public bool HasPairs => plugin.Config.PairTab && plugin.People.HasSync && !Svc.ClientState.IsPvP;
 
     public bool Full { get; private set; }
 
@@ -79,7 +83,7 @@ public sealed class SidePanel : Window
         && !plugin.Config.InDutyLayout
         && ChatWindow.GameReady
         && plugin.Window.Width > 0
-        && (plugin.Config.Watchers || plugin.Config.ZoneTab);
+        && (plugin.Config.Watchers || plugin.Config.ZoneTab || HasPairs);
 
     public override void PreDraw()
     {
@@ -123,6 +127,8 @@ public sealed class SidePanel : Window
     {
         if (Tab == Zone)
             return (Math.Max(1, close.Count + others.Count) * LineHeight) + (close.Count > 0 && others.Count > 0 ? Divider : 0);
+        if (Tab == Pairs)
+            return PairListHeight();
         var (all, now) = (plugin.Watchers.All.Count, plugin.Watchers.Count);
         return ((all + (now == 0 ? 1 : 0)) * LineHeight) + (all > now ? Divider : 0);
     }
@@ -133,7 +139,8 @@ public sealed class SidePanel : Window
         Top
         + UI.Draw.Px(3)
         + (plugin.Config.Watchers ? TabHeight(plugin.Watchers.Count) : 0)
-        + (plugin.Config.ZoneTab ? TabHeight(plugin.Neighbours.Count) : 0);
+        + (plugin.Config.ZoneTab ? TabHeight(plugin.Neighbours.Count) : 0)
+        + (HasPairs ? TabHeight(plugin.PairStats.Count) : 0);
 
     private uint C(uint colour, float alpha = 1) => Theme.Alpha(colour, alpha * plugin.Window.Fade);
 
@@ -177,6 +184,12 @@ public sealed class SidePanel : Window
             SideTab(Zone, FontAwesomeIcon.Users, n, n == 1 ? "1 player around you" : $"{n} players around you", tabX, ref y, false);
         }
 
+        if (HasPairs)
+        {
+            var n = plugin.PairStats.Count;
+            SideTab(Pairs, FontAwesomeIcon.Link, n, n == 1 ? "1 sync pair nearby" : $"{n} sync pairs nearby", tabX, ref y, false);
+        }
+
         if (panel <= 0 || opened != Tab || plugin.Window.Fade <= 0.01f)
             return;
         var origin = new Vector2(OnLeft ? 0 : tabs, 0);
@@ -186,9 +199,20 @@ public sealed class SidePanel : Window
         var head = Head;
         var line = at + origin + new Vector2(UI.Draw.Px(12), (head - ImGui.GetTextLineHeight()) / 2);
         if (opened != Zone || !finding)
-            UI.Draw.Text(line, C(t.Ink), opened == Looking ? "Looking at you" : "Around you");
+            UI.Draw.Text(
+                line,
+                C(t.Ink),
+                opened switch
+                {
+                    Looking => "Looking at you",
+                    Pairs => "Pairs",
+                    _ => "Around you",
+                }
+            );
         if (opened == Zone)
             Finder(origin, head);
+        if (opened == Pairs)
+            PairTotal(origin, head);
         if (opened == Looking && plugin.Watchers.All.Count > plugin.Watchers.Count)
         {
             var side = UI.Draw.Px(20);
@@ -213,7 +237,9 @@ public sealed class SidePanel : Window
         if (!list)
             return;
         if (opened == Looking)
-            People();
+            Watching();
+        else if (opened == Pairs)
+            PairList();
         else
             Around();
     }
@@ -328,7 +354,7 @@ public sealed class SidePanel : Window
         pulling = held;
     }
 
-    private void People()
+    private void Watching()
     {
         var t = plugin.Theme;
         var all = plugin.Watchers.All.ToArray();
@@ -438,8 +464,13 @@ public sealed class SidePanel : Window
         }
         if (c.Watchers && plugin.Watchers.IsLooking(p.Name, p.World))
             Mark(FontAwesomeIcon.Eye, t.Accent);
-        if (c.SyncIcon && plugin.People.SyncedBy(p.Name, p.World).Length > 0)
-            Mark(FontAwesomeIcon.SyncAlt, t.Link);
+        if (c.SyncIcon && plugin.People.SyncedBy(p.Name, p.World) is { Length: > 0 } by)
+        {
+            x -= UI.Draw.Px(18);
+            SyncLook.Draw(by, from + new Vector2(x + UI.Draw.Px(6), h / 2), UI.Draw.Px(10), C(t.Lightless), C(t.Link));
+        }
+        if (plugin.PairStats.IsFinder(p.Name, p.World))
+            Mark(SyncLook.Finder, t.Lightless);
         if (c.FriendIcon && plugin.People.IsFriend(p.Name, p.World))
             Mark(FontAwesomeIcon.UserFriends, t.Colour(Convs.Party));
         Moods(p.Name, p.World, from, h, ref x);
@@ -483,7 +514,7 @@ public sealed class SidePanel : Window
         ImGui.Dummy(new Vector2(1, LineHeight));
     }
 
-    private bool Row(int i, string name, string world, float width, float h, string note, out Vector2 from)
+    private bool Row(int i, string name, string world, float width, float h, string note, out Vector2 from, bool quiet = false)
     {
         ImGui.PushID(i);
         from = ImGui.GetCursorScreenPos();
@@ -498,12 +529,13 @@ public sealed class SidePanel : Window
             ImGui.GetWindowDrawList().AddRectFilled(from, from + new Vector2(width, h), C(plugin.Theme.Raise), UI.Draw.Px(5));
             ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
             plugin.HoverFocus.Over(name, world);
-            plugin.PersonTip.Show(
-                name,
-                world,
-                note,
-                (OnLeft ? plugin.Window.At.X - tabs - panel : plugin.Window.At.X + plugin.Window.Width + tabs + panel, OnLeft, from.Y)
-            );
+            if (!quiet)
+                plugin.PersonTip.Show(
+                    name,
+                    world,
+                    note,
+                    (OnLeft ? plugin.Window.At.X - tabs - panel : plugin.Window.At.X + plugin.Window.Width + tabs + panel, OnLeft, from.Y)
+                );
         }
 
         if (click && ImGui.GetIO().MouseReleased[1])

@@ -70,6 +70,8 @@ public sealed class Plugin : IDalamudPlugin
 
     public Neighbours Neighbours { get; } = new();
 
+    public PairStats PairStats { get; }
+
     public EmojiRenderer EmojiArt { get; }
 
     public ChatWindow Window { get; }
@@ -160,6 +162,7 @@ public sealed class Plugin : IDalamudPlugin
             Mutes = new Mutes(Config.Muted, $"{game.Id}-{game.StartTime.Ticks}");
         Store.Skips = IsMuted;
         Online = new Online(this);
+        PairStats = new PairStats(this);
         EmojiArt = new EmojiRenderer(Path.Combine(pi.AssemblyLocation.DirectoryName!, "Emoji"));
         Fonts = new Fonts(Config);
         HoverFocus = new HoverFocus(() => Config.HoverFocus);
@@ -254,6 +257,7 @@ public sealed class Plugin : IDalamudPlugin
         Calls.Dispose();
         Picture.Dispose();
         Online.Dispose();
+        PairStats.Dispose();
         Spelling.Dispose();
         native.Dispose();
         windows.RemoveAllWindows();
@@ -351,13 +355,18 @@ public sealed class Plugin : IDalamudPlugin
             parts.Add(Config.HideNames ? "From another world" : "From " + world);
         if (People.IsFriend(name, world))
             parts.Add("Friend");
-        if (People.SyncedBy(name, world) is { Length: > 0 } by)
+        var syncs = PairStats.Of(name, world)?.Syncs ?? [];
+        if (syncs.Count == 0 && People.SyncedBy(name, world) is { Length: > 0 } by)
             parts.Add("Paired in " + by);
-        var about = string.Join(" · ", parts);
+        if (PairStats.IsFinder(name, world))
+            parts.Add("On Lightfinder");
         var also = string.Join(", ", Alts.Others(name, world).Select(o => UI.Names.Mask.Name(o.Name)));
-        return also.Length == 0 ? about
-            : about.Length == 0 ? "Also " + also
-            : about + "\nAlso " + also;
+        return string.Join(
+            "\n",
+            new[] { string.Join(" · ", parts), also.Length > 0 ? "Also " + also : "" }
+                .Concat(syncs.Select(s => s.About(Config.HideNames)))
+                .Where(l => l.Length > 0)
+        );
     }
 
     public void HideNames(bool on)
@@ -572,6 +581,7 @@ public sealed class Plugin : IDalamudPlugin
             HoverFocus.Update();
             Watchers.Update();
             Moodles.Update(Config.Moodles && Side.Tab.Length > 0 && Side.DrawConditions());
+            PairStats.Update(Character.Length > 0 && Side.HasPairs, Side.Tab == SidePanel.Pairs && Side.DrawConditions());
             Standing.Update();
             Calls.Update();
             GameActions.PlaceGameMenu();
@@ -606,6 +616,7 @@ public sealed class Plugin : IDalamudPlugin
         RefreshHighlights();
         People.Clear();
         Moodles.Clear();
+        PairStats.Clear();
         Online.Clear();
         Jobs.Names.Clear();
         Names.Mask.Clear();
@@ -641,6 +652,7 @@ public sealed class Plugin : IDalamudPlugin
         UI.Draw.IconFont = Fonts.Icons;
         EmojiArt.FriendColour = Theme.Colour(Convs.Party);
         EmojiArt.SyncColour = Theme.Link;
+        EmojiArt.LightlessColour = Theme.Lightless;
         EmojiArt.OnColour = Theme.On;
         Panels.Update();
     }

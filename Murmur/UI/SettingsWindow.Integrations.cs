@@ -8,7 +8,7 @@ public sealed partial class SettingsWindow
 {
     private static readonly (string Name, string Id, string Adds)[] Supported =
     [
-        .. People.SyncPlugins.Select(s => (s.Name, s.Plugin, "Sync icon on your pairs")),
+        .. People.SyncPlugins.Select(s => (s.Name, s.Plugin, "Sync icons and the pairs list")),
         ("Moodles", "Moodles", "Shows players' Moodles"),
         ("Lifestream", "Lifestream", "Travel to addresses in chat"),
         ("Chat Alerts", "ChatAlerts", "Keeps its highlighted words"),

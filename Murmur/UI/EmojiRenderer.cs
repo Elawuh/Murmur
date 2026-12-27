@@ -5,6 +5,7 @@ using Dalamud.Interface.ImGuiSeStringRenderer;
 using Dalamud.Interface.Textures;
 using Dalamud.Interface.Textures.TextureWraps;
 using Murmur.Core;
+using Murmur.Game;
 
 namespace Murmur.UI;
 
@@ -13,11 +14,14 @@ public sealed class EmojiRenderer : IDisposable
     private const int PerFrame = 16;
     public const string FriendMark = "\uF8F0",
         SyncMark = "\uF8F1",
-        WorldMark = "\uF8F2";
+        WorldMark = "\uF8F2",
+        LightlessMark = "\uF8F3",
+        BothSyncsMark = "\uF8F4";
     public const float BigLine = 2.4f;
 
     public uint FriendColour,
-        SyncColour;
+        SyncColour,
+        LightlessColour;
     public Func<int, byte[], IDalamudTextureWrap> MakeTexture = (px, bytes) =>
         Svc.Textures.CreateFromRaw(RawImageSpecification.Bgra32(px, px), bytes, "Murmur emoji");
     private readonly Dictionary<(string File, int Size), IDalamudTextureWrap?> cache = [];
@@ -86,11 +90,17 @@ public sealed class EmojiRenderer : IDisposable
         {
             var rest = state.Span[at..];
             if (rest.StartsWith("\uF8F0"u8))
-                return Mark(state, FontAwesomeIcon.UserFriends, FriendColour);
+                return Mark(state, (centre, px, alpha) =>
+                    UI.Draw.Icon(FontAwesomeIcon.UserFriends, centre, Theme.Alpha(FriendColour, alpha), px)
+                );
             if (rest.StartsWith("\uF8F1"u8))
-                return Mark(state, FontAwesomeIcon.SyncAlt, SyncColour);
+                return Sync(state, SyncInside.PlayerSync);
             if (rest.StartsWith("\uF8F2"u8))
                 return World(state);
+            if (rest.StartsWith("\uF8F3"u8))
+                return Sync(state, SyncInside.Lightless);
+            if (rest.StartsWith("\uF8F4"u8))
+                return Sync(state, SyncInside.Lightless + SyncInside.PlayerSync);
             if (
                 rest.Length > 2
                 && (char)(((rest[0] & 0xF) << 12) | ((rest[1] & 0x3F) << 6) | (rest[2] & 0x3F)) is var bar
@@ -120,10 +130,17 @@ public sealed class EmojiRenderer : IDisposable
         );
     }
 
-    private static SeStringReplacementEntity Mark(scoped in SeStringDrawState state, FontAwesomeIcon icon, uint colour)
+    private SeStringReplacementEntity Sync(scoped in SeStringDrawState state, string by) =>
+        Mark(
+            state,
+            (centre, px, alpha) => SyncLook.Draw(by, centre, px, Theme.Alpha(LightlessColour, alpha), Theme.Alpha(SyncColour, alpha)),
+            1.5f
+        );
+
+    private static SeStringReplacementEntity Mark(scoped in SeStringDrawState state, Action<Vector2, float, float> draw, float wide = 1.25f)
     {
         var px = MathF.Round(state.FontSize * 0.68f);
-        var width = MathF.Ceiling(px * 1.25f) + 3;
+        var width = MathF.Ceiling(px * wide) + 3;
         return new SeStringReplacementEntity(
             3,
             new Vector2(width, state.LineHeight),
@@ -131,12 +148,7 @@ public sealed class EmojiRenderer : IDisposable
             {
                 if (s.DrawList.IsNull)
                     return;
-                UI.Draw.Icon(
-                    icon,
-                    s.ScreenOffset + offset + new Vector2(width / 2, LetterMiddle(s)),
-                    Theme.Alpha(colour, Math.Clamp(s.Opacity, 0, 1)),
-                    px
-                );
+                draw(s.ScreenOffset + offset + new Vector2(width / 2, LetterMiddle(s)), px, Math.Clamp(s.Opacity, 0, 1));
             }
         );
     }

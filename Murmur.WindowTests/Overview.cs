@@ -1,12 +1,16 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.Text;
+using Murmur;
 using Murmur.Core;
 using Murmur.Game;
+using Murmur.Store;
 using Murmur.UI;
 
 public sealed unsafe partial class WindowTests
 {
+    private const float PairsWidth = 440;
+
     private void TakeOverview()
     {
         const string Hale = "Hale Winter",
@@ -54,18 +58,24 @@ public sealed unsafe partial class WindowTests
         plugin.SyncPopouts();
         Frames(3);
         var both = config.Docks.Single(d => !d.Tells).Id;
-        ImGui.SetWindowPos("Murmur###MurmurMain", new Vector2(24, 232));
-        ImGui.SetWindowSize("Murmur###MurmurMain", new Vector2(560, 450));
-        ImGui.SetWindowPos($"x###MurmurPop{both}", new Vector2(690, 290));
-        ImGui.SetWindowSize($"x###MurmurPop{both}", new Vector2(400, 392));
-        ImGui.SetWindowPos("x###MurmurPoptells", new Vector2(690, 24));
-        ImGui.SetWindowSize("x###MurmurPoptells", new Vector2(400, 240));
+        ImGui.SetWindowPos("Murmur###MurmurMain", new Vector2(24, 230));
+        ImGui.SetWindowSize("Murmur###MurmurMain", new Vector2(560, 452));
+        ImGui.SetWindowPos($"x###MurmurPop{both}", new Vector2(708, 290));
+        ImGui.SetWindowSize($"x###MurmurPop{both}", new Vector2(382, 392));
+        ImGui.SetWindowPos("x###MurmurPoptells", new Vector2(708, 24));
+        ImGui.SetWindowSize("x###MurmurPoptells", new Vector2(382, 240));
         w.Open(Convs.Tell(Sela, here));
         Frames(4);
         w.Open(Convs.Home);
         ImGui.GetIO().AddMousePosEvent(620, 100);
         Frames(60);
+        ShowPairs();
         Shot("overview");
+        plugin.Side.Show("");
+        plugin.People.AskSync = (p, _) => p == "LightlessSync" ? [200, 300] : null;
+        plugin.People.Refresh();
+        ImGui.SetWindowSize("Murmur###MurmurMain", new Vector2(560, 452));
+        Frames(6);
         config.Layout = Murmur.Layout.Rows;
         plugin.Save();
         Frames(6);
@@ -114,6 +124,46 @@ public sealed unsafe partial class WindowTests
         plugin.Save();
         SettingsWindowShows("Colourtextbychannel");
         TestOtherPlugins();
+        TestPairs();
+    }
+
+    private void ShowPairs()
+    {
+        var stats = plugin.PairStats;
+        var now = DateTime.UtcNow;
+        SyncPair Pair(string plugin, nint who, PairKind kind, long mb, bool sound = false) =>
+            new(plugin, "U" + who, kind, [])
+            {
+                Address = who,
+                HasProfile = true,
+                Cost = ModCost.FromSync(mb * PairTestData.Mb, mb * 1500, mb * PairTestData.Mb),
+                Sound = sound ? new Heard(now, true) : null,
+                Animations = who == 200 ? ["chara/emote/dance01.pap"] : [],
+            };
+        plugin.People.AskSync = (p, _) => p == "LightlessSync" ? [200, 300, 500] : [300, 400];
+        plugin.People.Refresh();
+        stats.ReadSyncs = _ =>
+            [
+                Pair(SyncInside.Lightless, 200, PairKind.Direct, 393, true),
+                Pair(SyncInside.Lightless, 300, PairKind.Direct, 263),
+                Pair(SyncInside.PlayerSync, 300, PairKind.Direct, 250),
+                Pair(SyncInside.PlayerSync, 400, PairKind.Zone, 120),
+                Pair(SyncInside.Lightless, 500, PairKind.Shell, 88),
+            ];
+        stats.ReadBroadcasts = () =>
+            new(
+                [new Finder("Hale Winter", plugin.HomeWorld)],
+                [new OpenShell(SyncInside.Lightless, "Lantern Night", "Hale Winter", 0, false)]
+            );
+        stats.ReadState = _ => "Connected";
+        stats.Mods.Listen = (_, _) => { };
+        stats.Mods.ReadMoves = who => who == 200 ? [1] : [];
+        stats.Mods.NameOf = _ => "emote/dance01";
+        stats.Mods.ReadEffects = _ => [300];
+        ImGui.SetWindowSize("Murmur###MurmurMain", new Vector2(PairsWidth, 452));
+        plugin.Side.Show(SidePanel.Pairs);
+        Thread.Sleep(550);
+        Frames(60);
     }
 
     private void TestOtherPlugins()

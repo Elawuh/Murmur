@@ -143,13 +143,39 @@ public static class Draw
 
     public static void Icon(FontAwesomeIcon icon, Vector2 centre, uint colour, float px, ImDrawListPtr? on = null)
     {
-        px = MathF.Round(px);
-        using var f = IconFont?.Invoke((int)px) is { Available: true } own
-            ? own.Push()
-            : Svc.Interface.UiBuilder.IconFontFixedWidthHandle.Push();
+        using var f = IconFontOf(ref px);
         var s = icon.ToIconString();
-        var (min, max) = Shape(ImGui.GetFont(), s[0]);
-        (on ?? List).AddText(ImGui.GetFont(), px, Round(centre - ((min + max) / 2 * (px / ImGui.GetFontSize()))), colour, s);
+        (on ?? List).AddText(ImGui.GetFont(), px, IconAt(s[0], centre, px, out _), colour, s);
+    }
+
+    // For an icon in several colours: the parts are cut from it, given its exact middle and size.
+    public static void Icon(
+        FontAwesomeIcon icon,
+        Vector2 centre,
+        float px,
+        Func<Vector2, float, IEnumerable<(Vector4 Part, uint Colour)>> parts
+    )
+    {
+        using var f = IconFontOf(ref px);
+        var s = icon.ToIconString();
+        var at = IconAt(s[0], centre, px, out var middle);
+        foreach (var (part, colour) in parts(middle, px))
+            List.AddText(ImGui.GetFont(), px, at, colour, s, 0, in part);
+    }
+
+    private static IDisposable IconFontOf(ref float px)
+    {
+        px = MathF.Round(px);
+        return IconFont?.Invoke((int)px) is { Available: true } own ? own.Push() : Svc.Interface.UiBuilder.IconFontFixedWidthHandle.Push();
+    }
+
+    private static Vector2 IconAt(char icon, Vector2 centre, float px, out Vector2 middle)
+    {
+        var (min, max) = Shape(ImGui.GetFont(), icon);
+        var offset = (min + max) / 2 * (px / ImGui.GetFontSize());
+        var at = Round(centre - offset);
+        middle = at + offset;
+        return at;
     }
 
     public static bool IconButton(

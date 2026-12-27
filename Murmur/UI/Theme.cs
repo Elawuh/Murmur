@@ -90,6 +90,8 @@ public sealed class Theme
 
     public uint Link => Plain(Convs.Company);
 
+    public uint Lightless => Light ? Hex("6b3fb0") : Hex("c8b0ff");
+
     public static void Use(Configuration c)
     {
         config = c;

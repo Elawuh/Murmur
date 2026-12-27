@@ -22,6 +22,10 @@ public sealed unsafe class People
     public Func<IEnumerable<(nint Address, string Name, string World)>> ReadNearby = GameNearby;
     public Func<string, string, List<nint>?> AskSync = Ask;
 
+    public IReadOnlyList<string> Syncs { get; private set; } = [];
+
+    public bool HasSync => Syncs.Count > 0;
+
     public IEnumerable<string> Friends => friends.Select(f => f.Name);
 
     public bool IsFriend(string name, string world) => friends.Contains((name, world));
@@ -46,6 +50,7 @@ public sealed unsafe class People
             }
 
             var lists = SyncPlugins.Select(p => (p.Name, List: AskSync(p.Plugin, p.Call))).Where(p => p.List is not null).ToList();
+            Syncs = lists.ConvertAll(l => l.Name);
             if (lists.Count == 0)
             {
                 changed |= pairs.Count > 0;

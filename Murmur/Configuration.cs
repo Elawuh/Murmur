@@ -26,6 +26,13 @@ public enum RoomLeft
     Bar,
 }
 
+public enum PairSort
+{
+    Memory,
+    Triangles,
+    Sound,
+}
+
 public sealed class Configuration : IPluginConfiguration
 {
     public bool Shown = true;
@@ -52,6 +59,9 @@ public sealed class Configuration : IPluginConfiguration
     public bool EyeIcon = true;
     public bool WatchPopup = true;
     public bool ZoneTab = true;
+    public bool PairTab = true;
+    public PairSort PairSort;
+    public bool Broadcasts = true;
     public bool Moodles = true;
     public bool FriendsFirst = true;
     public string SideTab = "";

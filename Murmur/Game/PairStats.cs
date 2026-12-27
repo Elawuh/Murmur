@@ -1,0 +1,310 @@
+using System.Collections.Concurrent;
+using Murmur.Core;
+
+namespace Murmur.Game;
+
+public sealed class PairStats(Plugin plugin) : IDisposable
+{
+    private const int AtOnce = 4,
+        MostModels = 5000;
+    private static readonly TimeSpan Between = TimeSpan.FromSeconds(0.5),
+        Quiet = TimeSpan.FromSeconds(3),
+        Old = TimeSpan.FromSeconds(3),
+        Linger = TimeSpan.FromSeconds(1);
+
+    public readonly ModWatch Mods = new();
+    private readonly SyncInside inside = new();
+    private readonly Dictionary<(string Plugin, string Uid), (string Name, string World)> met = [];
+    private readonly Dictionary<(string Name, string World), (DateTime At, List<LoadedFile>? Files)> known = [];
+    private readonly Dictionary<(string Name, string World), DateTime> wants = [];
+    private readonly ConcurrentDictionary<string, (long Bytes, long Triangles)> models = [];
+    private readonly HashSet<string> asked = [];
+    private readonly CancellationTokenSource stop = new();
+    private readonly Dictionary<string, string> states = [];
+    private Task reading = Task.CompletedTask;
+    private DateTime next;
+    private DateTime? refresh;
+    private bool warned,
+        busy;
+
+    public Func<nint, List<LoadedFile>?> Read = LoadedFiles.Read;
+    public Func<string, (long Bytes, long Triangles)> ReadModel = FromDisk;
+    public Func<Func<string, string, bool>, List<SyncPair>>? ReadSyncs;
+    public Func<Broadcasts>? ReadBroadcasts;
+    public Func<string, string>? ReadState;
+    public Func<Finder, bool>? SendFinderProfile;
+    public Func<string, bool>? SendOpenShells;
+    public Func<string, bool>? SendOpenWindow;
+    public Func<SyncPair, bool, bool>? SendPause;
+    public Func<SyncPair, bool>? SendProfile;
+    public Func<SyncPair, PairParts, bool, bool>? SendSwitch;
+
+    public IReadOnlyList<Pair> All { get; private set; } = [];
+
+    public ModCost Total { get; private set; }
+
+    public int Count { get; private set; }
+
+    public Broadcasts Nearby { get; private set; } = Broadcasts.None;
+
+    public void OnNotice(string text)
+    {
+        if (SyncState.Refresh(text) is { } left)
+            refresh = DateTime.UtcNow + left;
+    }
+
+    public List<string> Notes =>
+        plugin
+            .People.Syncs.Select(p =>
+                SyncState.Note(p, states.GetValueOrDefault(p, ""), p == SyncInside.PlayerSync ? refresh : null, DateTime.UtcNow)
+            )
+            .Where(n => n.Length > 0)
+            .ToList();
+
+    public int CountIn(string sync) =>
+        All.Count(p => p.Syncs.Count > 0 ? p.Syncs.Any(s => s.Plugin == sync) : plugin.People.SyncedBy(p.Name, p.World).Contains(sync));
+
+    public bool IsFinder(string name, string world) => Nearby.Finders.Any(f => f.Name == name && (f.World == world || f.World == ""));
+
+    public Pair? Of(string name, string world) => All.FirstOrDefault(p => p.Name == name && p.World == world);
+
+    public Pair? Want(string name, string world)
+    {
+        wants[(name, world)] = DateTime.Now + Linger;
+        return Of(name, world);
+    }
+
+    public bool Pause(SyncPair who, bool pause)
+    {
+        next = default;
+        return (SendPause ?? inside.Pause)(who, pause);
+    }
+
+    // For someone in both plugins, both are switched: either one could still bring the mod back.
+    public void Switch(Pair who, PairParts part)
+    {
+        next = default;
+        var off = !who.Off.HasFlag(part);
+        foreach (var s in who.Syncs.Where(s => s.Off.HasFlag(part) != off))
+            (SendSwitch ?? inside.Switch)(s, part, off);
+    }
+
+    public bool OpenProfile(Finder who) => (SendFinderProfile ?? inside.OpenProfile)(who);
+
+    public bool OpenShells(string plugin) => (SendOpenShells ?? inside.OpenShells)(plugin);
+
+    public bool OpenWindow(string plugin) => (SendOpenWindow ?? inside.OpenWindow)(plugin);
+
+    public bool OpenProfile(SyncPair who) => (SendProfile ?? inside.OpenProfile)(who);
+
+    public void Update(bool on, bool all)
+    {
+        Mods.Update(on);
+        if (!on)
+        {
+            Clear();
+            return;
+        }
+        var now = DateTime.Now;
+        foreach (var (who, until) in wants.ToList())
+            if (until < now)
+                wants.Remove(who);
+        var open = all || wants.Count > 0;
+        if (!open && All.Count > 0)
+            Forget();
+        if (now < next && (busy || !open))
+            return;
+        (next, busy) = (now + (open ? Between : Quiet), open);
+        try
+        {
+            Look(open, now);
+        }
+        catch (Exception e)
+        {
+            Forget();
+            if (!warned)
+                Svc.Log.Warning(e, "Could not measure your pairs. Further failures are not logged.");
+            warned = true;
+        }
+    }
+
+    // The addresses are only good for this frame, so they are read and used right here.
+    private void Look(bool open, DateTime now)
+    {
+        // Someone who is paused counts as gone, so only who they were before tells that they are still here.
+        var syncs = (ReadSyncs ?? inside.Read)((plugin, uid) => met.ContainsKey((plugin, uid)));
+        var near = plugin.People.ReadNearby().DistinctBy(p => (p.Name, p.World)).ToList();
+        var pairs = new List<(nint Address, string Name, string World, List<SyncPair> Syncs)>();
+        foreach (var (address, name, world) in near)
+        {
+            foreach (var s in syncs.Where(s => s.Address == address && !s.Paused))
+                met[(s.Plugin, s.Uid)] = (name, world);
+            var theirs = syncs.Where(s => met.GetValueOrDefault((s.Plugin, s.Uid)) == (name, world)).ToList();
+            if (theirs.Count > 0 || plugin.People.SyncedBy(name, world).Length > 0)
+                pairs.Add((address, name, world, theirs));
+        }
+
+        Count = pairs.Count;
+        ReadBroadcastsNearby();
+        ReadStates();
+        var utc = DateTime.UtcNow;
+        var glowing = open ? Mods.Glowing(pairs.ConvertAll(p => p.Address)) : [];
+        var moved = pairs.ConvertAll(p =>
+            Mods.Of(p.Address, p.Name + "@" + p.World, p.Syncs.SelectMany(s => s.Animations).ToList(), glowing.Contains(p.Address), utc)
+        );
+        Mods.Prune(utc);
+        if (!open)
+            return;
+        Measure(
+            pairs.Where(p => p.Syncs.TrueForAll(s => s.Cost is null && !s.Paused)).Select(p => (p.Address, (p.Name, p.World))).ToList(),
+            now
+        );
+        ReadModels();
+        All = pairs
+            .Zip(moved)
+            .Select(x => (P: x.First, M: x.Second))
+            .Select(x => new Pair(x.P.Name, x.P.World, CostOf(x.P.Syncs) ?? Measured((x.P.Name, x.P.World)), x.P.Syncs)
+            {
+                Animation = x.M.Animation,
+                Vfx = x.M.Vfx,
+            })
+            .ToList();
+        // Several people can wear the same file, which is loaded once.
+        Total = pairs.Aggregate(Sum(Files.DistinctBy(f => f.Name)), (sum, p) => sum + (CostOf(p.Syncs) ?? default));
+    }
+
+    private void ReadBroadcastsNearby()
+    {
+        var found = plugin.Config.Broadcasts ? (ReadBroadcasts ?? inside.ReadBroadcasts)() : Broadcasts.None;
+        Nearby = found with { Finders = found.Finders.Where(f => f.Name != plugin.PlayerName).ToList() };
+    }
+
+    private void ReadStates()
+    {
+        foreach (var name in plugin.People.Syncs)
+            states[name] = (ReadState ?? inside.State)(name);
+        if (states.GetValueOrDefault(SyncInside.PlayerSync, "") is not ("" or "Connected"))
+            refresh = null;
+    }
+
+    private static ModCost? CostOf(List<SyncPair> syncs) =>
+        syncs.Where(s => s.Cost is not null).OrderByDescending(s => s.Cost!.Value.Memory).FirstOrDefault()?.Cost;
+
+    private ModCost? Measured((string, string) who) =>
+        known.GetValueOrDefault(who).Files is { } files && files.TrueForAll(IsRead) ? Sum(files) : null;
+
+    private void Measure(List<(nint Address, (string, string) Key)> who, DateTime now)
+    {
+        foreach (var gone in known.Keys.Except(who.Select(p => p.Key)).ToList())
+            known.Remove(gone);
+        foreach (
+            var p in who.Where(p => now - known.GetValueOrDefault(p.Key).At >= Old)
+                .OrderBy(p => known.GetValueOrDefault(p.Key).At)
+                .Take(AtOnce)
+                .ToList()
+        )
+            known[p.Key] = (now, Read(p.Address) ?? known.GetValueOrDefault(p.Key).Files);
+    }
+
+    private IEnumerable<LoadedFile> Files => known.Values.SelectMany(k => k.Files ?? []);
+
+    private bool IsRead(LoadedFile f) => !f.Model || models.ContainsKey(f.Name);
+
+    private ModCost Sum(IEnumerable<LoadedFile> files) => files.Aggregate(default(ModCost), (sum, f) => sum + Cost(f));
+
+    private ModCost Cost(LoadedFile f)
+    {
+        if (!f.Model)
+            return new ModCost(f.Bytes, 0, 0, 1);
+        var m = models.GetValueOrDefault(f.Name);
+        return new ModCost(0, m.Bytes, m.Triangles, 1);
+    }
+
+    private void ReadModels()
+    {
+        if (!reading.IsCompleted)
+            return;
+        if (models.Count > MostModels)
+        {
+            models.Clear();
+            asked.Clear();
+        }
+        var todo = Files.Where(f => f.Model && asked.Add(f.Name)).Select(f => f.Name).ToList();
+        if (todo.Count == 0)
+            return;
+        var token = stop.Token;
+        reading = Task.Run(() =>
+        {
+            foreach (var name in todo)
+            {
+                if (token.IsCancellationRequested)
+                    return;
+                try
+                {
+                    models[name] = ReadModel(ModCost.FileOnDisk(name)!);
+                }
+                catch (Exception)
+                {
+                    // Gone or locked: a sync plugin may have just replaced it.
+                    models[name] = default;
+                }
+            }
+        });
+    }
+
+    private static (long, long) FromDisk(string path)
+    {
+        using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1);
+        Span<byte> head = stackalloc byte[ModCost.ModelHeader];
+        file.ReadExactly(head);
+        return ModCost.ReadModel(head);
+    }
+
+    private void Forget()
+    {
+        known.Clear();
+        All = [];
+        Total = default;
+    }
+
+    public void Clear()
+    {
+        Forget();
+        Count = 0;
+        Nearby = Broadcasts.None;
+        met.Clear();
+        inside.Clear();
+    }
+
+    public void Dispose()
+    {
+        Mods.Dispose();
+        stop.Cancel();
+        try
+        {
+            reading.Wait(500);
+        }
+        catch (AggregateException) { }
+        stop.Dispose();
+    }
+
+    // Cost is missing until everything has been read.
+    public sealed record Pair(string Name, string World, ModCost? Cost, IReadOnlyList<SyncPair> Syncs)
+    {
+        public Heard? Animation { get; init; }
+        public Heard? Vfx { get; init; }
+
+        public PairParts Off =>
+            Syncs.Aggregate(
+                PairParts.Animations | PairParts.Vfx | PairParts.Sounds,
+                (all, s) => all & s.Off,
+                all => Syncs.Count == 0 ? PairParts.None : all
+            );
+
+        public bool Paused => Syncs.Count > 0 && Syncs.All(s => s.Paused);
+
+        public Heard? Sound => Syncs.Where(s => s.Sound is not null).OrderByDescending(s => s.Sound!.Value.Last).FirstOrDefault()?.Sound;
+
+        public PairKind? Kind => Syncs.Count == 0 ? null : Syncs.Min(s => s.Kind);
+    }
+}

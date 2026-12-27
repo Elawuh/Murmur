@@ -144,7 +144,9 @@ public static unsafe class Paint
 
     private static void Tri(Vector3[] px, int w, int h, ImDrawVert a, ImDrawVert b, ImDrawVert c, Vector4 clip, Texture tex)
     {
-        float Edge(Vector2 p, Vector2 q, Vector2 r) => ((q.X - p.X) * (r.Y - p.Y)) - ((q.Y - p.Y) * (r.X - p.X));
+        // In doubles, or a pixel on the line between two triangles can end up in neither.
+        double Edge(Vector2 p, Vector2 q, Vector2 r) =>
+            (((double)q.X - p.X) * ((double)r.Y - p.Y)) - (((double)q.Y - p.Y) * ((double)r.X - p.X));
         var area = Edge(a.Pos, b.Pos, c.Pos);
         if (area == 0)
             return;
@@ -165,16 +167,14 @@ public static unsafe class Paint
         for (var x = x0; x < x1; x++)
         {
             var p = new Vector2(x + 0.5f, y + 0.5f);
-            float wa = Edge(b.Pos, c.Pos, p),
-                wb = Edge(c.Pos, a.Pos, p),
-                wc = Edge(a.Pos, b.Pos, p);
-            if (wa < 0 || wb < 0 || wc < 0)
+            double ea = Edge(b.Pos, c.Pos, p),
+                eb = Edge(c.Pos, a.Pos, p),
+                ec = Edge(a.Pos, b.Pos, p);
+            if (ea < 0 || eb < 0 || ec < 0)
                 continue;
-            if ((wa == 0 && !Own(b.Pos, c.Pos)) || (wb == 0 && !Own(c.Pos, a.Pos)) || (wc == 0 && !Own(a.Pos, b.Pos)))
+            if ((ea == 0 && !Own(b.Pos, c.Pos)) || (eb == 0 && !Own(c.Pos, a.Pos)) || (ec == 0 && !Own(a.Pos, b.Pos)))
                 continue;
-            wa /= area;
-            wb /= area;
-            wc /= area;
+            var (wa, wb, wc) = ((float)(ea / area), (float)(eb / area), (float)(ec / area));
             var uv = (a.Uv * wa) + (b.Uv * wb) + (c.Uv * wc);
             var s = tex.Sample(uv.X, uv.Y) * ((ca * wa) + (cb * wb) + (cc * wc));
             ref var d = ref px[(y * w) + x];

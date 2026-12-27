@@ -29,6 +29,13 @@ public sealed partial class SettingsWindow
             Check("Eye icon on their messages", ref c.EyeIcon);
         }
 
+        Check("Sync pairs", ref c.PairTab, "Memory, triangles, sounds, profiles and pausing.");
+        if (c.PairTab)
+        {
+            using var indent = ImRaii.PushIndent();
+            Check("Lightfinder and nearby syncshells", ref c.Broadcasts, "PlayerSync only finds syncshells while it listens for them.");
+        }
+
         if (plugin.Alts.All.Count == 0)
             return;
         Section("Linked characters");

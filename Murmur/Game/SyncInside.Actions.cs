@@ -1,0 +1,77 @@
+using Murmur.Core;
+
+namespace Murmur.Game;
+
+// The same as the buttons in the sync plugins do, and only when the player clicks.
+public sealed unsafe partial class SyncInside
+{
+    public bool OpenProfile(Finder who) => Try(Lightless, "open a Lightfinder profile", () =>
+        {
+            var f = Needed(Lightless);
+            var player = FinderPlayers(f).First(p => Get(p, "Name") as string == who.Name && Get(p, "World") as string == who.World);
+            Call(f.Service(LightFinder + "LightFinderPlayerService"), "OpenProfileAsync", player);
+        });
+
+    // Joining is left to the sync plugin's own window.
+    public bool OpenShells(string plugin) => Try(plugin, "open its window", () =>
+        {
+            if (plugin == Lightless)
+                Needed(Lightless).Publish("LightlessSync.Services.Mediator.OpenCompactLightfinderPanelMessage");
+            else
+                Command(plugin);
+        });
+
+    public bool OpenWindow(string plugin) => Try(plugin, "open its window", () => Command(plugin));
+
+    public bool Pause(SyncPair who, bool pause) => Try(who.Plugin, pause ? "pause someone" : "resume someone", () =>
+        {
+            var f = Needed(who.Plugin);
+            var user = Get(PairOf(f, who), "UserData")!;
+            if (who.Plugin == Lightless)
+                f.Publish($"LightlessSync.Services.Mediator.{(pause ? "Pause" : "Unpause")}Message", user);
+            else if (pause)
+                f.Publish("MareSynchronos.Services.Mediator.PauseMessage", user, "Manual", "Indefinitely");
+            else
+                f.Publish("MareSynchronos.Services.Mediator.UnPauseMessage", user, false);
+        });
+
+    public bool Switch(SyncPair who, PairParts part, bool off) => Try(who.Plugin, "switch part of a sync", () =>
+        {
+            var f = Needed(who.Plugin);
+            var pair = PairOf(f, who);
+            var (user, own) = (Get(pair, "UserData")!, Get(pair, "UserPair.OwnPermissions")!);
+            var (now, flag) = (Convert.ToInt32(own), Flag(own, part));
+            var made = Enum.ToObject(own.GetType(), off ? now | flag : now & ~flag);
+            var root = Root(who.Plugin);
+            var type = own.GetType().Assembly.GetType(root + ".API.Dto.User.UserPermissionsDto", true)!;
+            var sent = Call(
+                f.Service(root + ".WebAPI.ApiController"),
+                "UserSetPairPermissions",
+                Activator.CreateInstance(type, user, made)!
+            );
+            _ = (sent as Task)?.ContinueWith(
+                t => Svc.Log.Warning(t.Exception, "{Plugin} could not switch part of a sync.", who.Plugin),
+                TaskContinuationOptions.OnlyOnFaulted
+            );
+        });
+
+    public bool OpenProfile(SyncPair who) => Try(who.Plugin, "open a profile", () =>
+        {
+            var f = Needed(who.Plugin);
+            var pair = PairOf(f, who);
+            if (who.Plugin == Lightless)
+                f.Publish("LightlessSync.Services.Mediator.ProfileOpenRequestedMessage", pair, "Preferred");
+            else
+                f.Publish("MareSynchronos.Services.Mediator.ProfileOpenStandaloneMessage", pair);
+        });
+
+    private static void Command(string plugin)
+    {
+        if (!Svc.Commands.ProcessCommand(plugin == Lightless ? "/light" : "/psync"))
+            throw new InvalidOperationException("It has no such command.");
+    }
+
+    private static object PairOf(Found f, SyncPair who) =>
+        Call(f.Service(Root(who.Plugin) + ".PlayerData.Pairs.PairManager"), "GetPairByUID", who.Uid)
+        ?? throw new InvalidOperationException("They are no longer paired.");
+}

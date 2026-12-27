@@ -5,6 +5,7 @@ using Dalamud.Interface.ImGuiSeStringRenderer;
 using Dalamud.Interface.Utility;
 using Lumina.Text;
 using Murmur.Core;
+using Murmur.Game;
 using Murmur.Store;
 using Murmur.Text;
 
@@ -368,7 +369,7 @@ public sealed partial class StreamView
                     sb.Append(c.WorldIcon ? m.World : $" ({m.World})");
                 var marks =
                     (c.FriendIcon && plugin.People.IsFriend(m.Name, m.World) ? EmojiRenderer.FriendMark : "")
-                    + (c.SyncIcon && plugin.People.SyncedBy(m.Name, m.World).Length > 0 ? EmojiRenderer.SyncMark : "");
+                    + (c.SyncIcon ? SyncMarks(plugin.People.SyncedBy(m.Name, m.World)) : "");
                 if (marks.Length > 0)
                     sb.Append(away && (c.WorldIcon || c.ShowWorlds) ? marks : " " + marks);
                 sb.PopColor().PopLink().Append("  ");
@@ -489,4 +490,13 @@ public sealed partial class StreamView
 
         (measuredWidth, measuredFont, dirty) = (width, font, false);
     }
+
+    private static string SyncMarks(string by) =>
+        (by.Contains(SyncInside.Lightless), by.Contains(SyncInside.PlayerSync)) switch
+        {
+            (true, true) => EmojiRenderer.BothSyncsMark,
+            (true, false) => EmojiRenderer.LightlessMark,
+            (false, true) => EmojiRenderer.SyncMark,
+            _ => "",
+        };
 }

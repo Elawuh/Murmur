@@ -183,6 +183,18 @@ var sq = Path.Combine(path, "game", "sqpack");
 if (Directory.Exists(sq))
 {
     var game = new GameData(sq, new LuminaOptions { PanicOnSheetChecksumMismatch = false });
+    foreach (
+        var file in new[] { "chara/human/c0101/obj/body/b0001/model/c0101b0001_top.mdl", "chara/equipment/e0100/model/c0101e0100_top.mdl" }
+    )
+    {
+        var model = game.GetFile(file)!.Data;
+        var (size, triangles) = ModCost.ReadModel(model);
+        uint At(int at) => BitConverter.ToUInt32(model, at);
+        var end = Enumerable.Range(0, 3).Max(i => At(28 + (i * 4)) + At(52 + (i * 4)));
+        Ok("model: the buffers end where the file does " + file, end == model.Length, $"{end} of {model.Length}");
+        Ok("model: vertices are followed by indices " + file, At(16) + At(40) == At(28), $"{At(16)}+{At(40)}, {At(28)}");
+        Ok("model: sizes make sense " + file, size > 0 && size < model.Length && triangles is > 100 and < 20000, (size, triangles));
+    }
     var at = new AutoTranslate(game.Excel, s => s.ExtractText());
     Console.WriteLine($"{at.All.Count} auto-translate phrases in {at.All.Select(p => p.GroupId).Distinct().Count()} groups");
     Ok("dictionary is full", at.All.Count > 3000, at.All.Count);
@@ -1212,6 +1224,97 @@ Ok(
     Ok("tells join one window once", d is [{ Tells: true }] && All(d) == "tell:a+tell:b" && d[0].Root.Open == "tell:a", All(d));
 }
 
+var log = new SoundLog();
+var noon = new DateTime(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc);
+Ok("sound: none is none", log.Note("a", null, false, noon) is null);
+Ok("sound: playing is now", log.Note("a", noon, true, noon.AddSeconds(5)) is { Playing: true } a && a.Ago(noon.AddSeconds(5)) == "now");
+Ok(
+    "sound: remembered after the plugin forgot it",
+    log.Note("a", null, false, noon.AddSeconds(36)) is { Playing: false } b && b.Ago(noon.AddSeconds(36)) == "31 s"
+);
+Ok("sound: minutes", new Heard(noon, false).Ago(noon.AddMinutes(4.5)) == "4 min");
+Ok("sound: fades", new Heard(noon, false).Strength(noon.AddMinutes(6)) == 0 && new Heard(noon, true).Strength(noon) == 1);
+Ok("sound: gone after an hour", log.Note("a", null, false, noon.AddHours(2)) is null);
+Ok("sound: counts while it loads", log.StillPlaying("b", noon, false, noon.AddSeconds(1)));
+Ok("sound: and while heard", log.StillPlaying("b", noon, true, noon.AddSeconds(9)));
+Ok("sound: over once silent", !log.StillPlaying("b", noon, false, noon.AddSeconds(10)));
+Ok("sound: someone else's copy doesn't bring it back", !log.StillPlaying("b", noon, true, noon.AddSeconds(11)));
+Ok("sound: until loaded again", log.StillPlaying("b", noon.AddSeconds(20), true, noon.AddSeconds(21)));
+Ok("refresh: told", SyncState.Refresh("[PlayerSync] Your PlayerSync token will refresh in about 5 minutes.") == TimeSpan.FromMinutes(5));
+Ok("refresh: other talk isn't", SyncState.Refresh("my token will refresh soon") is null);
+Ok(
+    "refresh: counts down and ends",
+    SyncState.Note("P", "Connected", noon.AddMinutes(5), noon) == "P refreshes in 5 min"
+        && SyncState.Note("P", "Connected", noon, noon) == "P refreshes any moment"
+        && SyncState.Note("P", "Connected", noon, noon.AddMinutes(3)) == ""
+);
+Ok(
+    "refresh: states",
+    SyncState.Note("P", "OAuthLoginTokenStale", null, noon).EndsWith("new login")
+        && SyncState.Note("P", "Offline", null, noon).EndsWith("not connected")
+        && SyncState.Note("P", "", null, noon) == ""
+);
+var mods = new ModLog();
+List<string> dance = ["emote/dance01"];
+const string Pap = "chara/human/c0801/animation/a0001/bt_common/emote/dance01.pap";
+mods.Loaded(1, Pap, @"C:\mods\a.pap", noon);
+mods.Loaded(2, Pap, Pap, noon);
+Ok("mods: an animation plays", mods.Of(1, "a", () => dance, noon.AddSeconds(9)).Animation is { Playing: true });
+Ok(
+    "mods: and stops",
+    mods.Of(1, "a", () => [], noon.AddSeconds(20)).Animation is { Playing: false } moved && moved.Last == noon.AddSeconds(9)
+);
+Ok("mods: the game's own doesn't count", mods.Of(2, "b", () => dance, noon.AddSeconds(9)) is (null, null));
+Ok("mods: names match whole", mods.Of(1, "a", () => ["dance01x", "01"], noon.AddSeconds(21)).Animation is { Playing: false });
+mods.Loaded(1, "vfx/x.avfx", @"|c|C:\mods\x.avfx", noon.AddSeconds(30));
+Ok(
+    "mods: the next one at an address starts fresh",
+    mods.Of(1, "c", () => dance, noon.AddSeconds(31)) is (null, { } effect) && effect.Last == noon.AddSeconds(30)
+);
+mods.Loaded(1, Pap, Pap, noon.AddSeconds(32));
+Ok("mods: other files don't matter", mods.Of(1, "c", () => dance, noon.AddSeconds(33)).Animation is null);
+mods.Clear();
+Ok("mods: a listed animation counts too", mods.Of(1, "d", () => dance, noon, [Pap.ToUpperInvariant()]).Animation is { Playing: true });
+Ok("mods: only while they do it", mods.Of(3, "e", () => ["emote/bow"], noon, [Pap]).Animation is null);
+Ok("mods: running VFX", mods.Of(3, "e", () => [], noon, null, true).Vfx is { Playing: true });
+Ok("mods: and gone again", mods.Of(3, "e", () => [], noon.AddSeconds(9)).Vfx is { Playing: false } gone && gone.Last == noon);
+mods.Prune(noon.AddHours(1));
+Ok("mods: old ones go", mods.Of(1, "c", () => dance, noon.AddHours(1)) is (null, null));
+Ok(
+    "parts: off is told",
+    (new SyncPair("Lightless", "u", PairKind.Direct, []) { Off = PairParts.Vfx | PairParts.Sounds }).About(false)
+        == "Lightless: direct pair (VFX, sounds off)"
+);
+Ok(
+    "pair kinds",
+    SyncPair.KindOf(true, [true]) == PairKind.Direct
+        && SyncPair.KindOf(false, [true]) == PairKind.Zone
+        && SyncPair.KindOf(false, [true, false]) == PairKind.Shell
+        && SyncPair.KindOf(false, []) == PairKind.Shell
+);
+Ok("shells can be hidden", !new SyncPair("Lightless", "u", PairKind.Shell, ["Tea Party"]).About(true).Contains("Tea"));
+const long Mb = 1048576;
+Ok("texture: BC7 1024 with one mip", ModCost.TextureSize(25650, 1024, 1024, 1, 1) == Mb);
+Ok("texture: BC1 is half that", ModCost.TextureSize(13344, 1024, 1024, 1, 1) == Mb / 2);
+Ok("texture: uncompressed is four times", ModCost.TextureSize(5200, 1024, 1024, 1, 1) == 4 * Mb);
+Ok("texture: all mips add a third", ModCost.TextureSize(25650, 1024, 1024, 11, 1) is > 1398000 and < 1398200);
+Ok(
+    "texture: nonsense sizes count as nothing",
+    ModCost.TextureSize(25650, 0, 1024, 1, 1) == 0 && ModCost.TextureSize(25650, 4000000, 4, 1, 1) == 0
+);
+Ok(
+    "a mod's file is found on disk",
+    ModCost.FileOnDisk("|a_1_ff|C:/mods/x.tex") == "C:/mods/x.tex" && ModCost.FileOnDisk("D:\\m\\x.mdl") == "D:\\m\\x.mdl"
+);
+Ok(
+    "the game's own files are not mods",
+    ModCost.FileOnDisk("chara/human/x.tex") is null && ModCost.FileOnDisk("|a|chara/x.tex") is null && ModCost.FileOnDisk("") is null
+);
+Ok(
+    "sizes read well",
+    (ModCost.Size(0), ModCost.Size(5000), ModCost.Size(186 * Mb), ModCost.Size(2150 * Mb)) == ("0 MB", "<1 MB", "186 MB", "2.1 GB")
+);
+Ok("counts read well", (ModCost.Count(950), ModCost.Count(240_400), ModCost.Count(1_240_000)) == ("950", "240k", "1.2M"));
 Console.WriteLine(fails == 0 ? $"All {passes} checks passed" : $"{fails} failed, {passes} passed");
 return fails;
 
