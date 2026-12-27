@@ -2,6 +2,7 @@ using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.Text;
 using Murmur.Core;
+using Murmur.Store;
 using Murmur.UI;
 
 public sealed unsafe partial class WindowTests
@@ -154,6 +155,19 @@ public sealed unsafe partial class WindowTests
         );
         party.Input.SetText("", 0);
         Frames(2);
+        var tree = Tree(config.Docks[0].Root);
+        var whole = ImGuiP.FindWindowByName(Name(Convs.Company)).Size;
+        ClickOn(625, 33);
+        Frames(5);
+        Shot("a6-split-folded");
+        var row = ImGuiP.FindWindowByName(Name(Convs.Company)).Size;
+        Ok("folding: a split window folds into one row", row.Y is > 20 and < 34 && Tree(config.Docks[0].Root) == tree, row);
+        plugin.SyncPopouts();
+        Frames(3);
+        ClickOn(625, 33);
+        Frames(5);
+        row = ImGuiP.FindWindowByName(Name(Convs.Company)).Size;
+        Ok("folding: and back into its parts", Vector2.Distance(row, whole) < 2 && Tree(config.Docks[0].Root) == tree, $"{row} {whole}");
         Drag(new(480, 218), new(760, 420), "a7-taking-out");
         Ok("docking: dragging a part by its name takes it out", config.Docks.Count == 2 && Of(Convs.Party).Tabs().Count() == 1, Look());
         win = ImGuiP.FindWindowByName(Name(Convs.Company));
@@ -422,6 +436,73 @@ public sealed unsafe partial class WindowTests
         Say(XivChatType.TellIncoming, Juno, "hello??");
         Frames(4);
         Ok("tells: until they write again", config.Docks[0].Find(Convs.Tell(Juno, here)) is not null, Look());
+        var juno = Convs.Tell(Juno, here);
+        var had = plugin.Store.Get(juno).Count;
+        w.ClosePop(juno);
+        Frames(4);
+        Ok(
+            "tells: closing the popout closes the tell",
+            !Rail().Contains(juno) && config.Docks[0].Find(juno) is null && plugin.Store.Get(juno).Count == had,
+            Look()
+        );
+        plugin.Store.Add(
+            new ChatMessage
+            {
+                Time = DateTime.Now.AddDays(-1),
+                Type = XivChatType.TellIncoming,
+                Conv = juno,
+                Name = Juno,
+                World = here,
+                Body = [],
+                Text = "old",
+                Old = true,
+            }
+        );
+        Ok("tells: saved messages don't bring it back", !plugin.Store.Tells.Contains(juno));
+        Say(XivChatType.TellIncoming, Juno, "still there?");
+        Frames(4);
+        Ok("tells: a new one does", config.Docks[0].Find(juno) is not null && config.ClosedTells.Count == 0, Look());
+
+        var pane = (PanelWindow)
+            ((System.Collections.IDictionary)typeof(Panels).GetField("windows", Any)!.GetValue(plugin.Panels)!)[config.Docks[0].Id]!;
+        var (full, spot) = (pane.DrawnSize, pane.At);
+        ClickOn(spot.X + full.X - 35, spot.Y + 13);
+        Frames(5);
+        Shot("b4-folded");
+        Ok(
+            "folding: only the tabs are left",
+            config.Docks[0].Folded && pane.DrawnSize.Y is > 20 and < 34 && pane.DrawnSize.X == full.X,
+            pane.DrawnSize
+        );
+        Thread.Sleep(520);
+        var waiting = plugin.Store.Unread(juno);
+        Say(XivChatType.TellIncoming, Juno, "psst");
+        Frames(4);
+        Shot("b4-folded-new");
+        Ok(
+            "folding: new messages count and don't open it",
+            config.Docks[0].Folded && plugin.Store.Unread(juno) == waiting + 1,
+            plugin.Store.Unread(juno)
+        );
+        ClickOn(spot.X + 30, spot.Y + 13);
+        Frames(6);
+        Ok(
+            "folding: clicking a tab opens it again",
+            !config.Docks[0].Folded && Vector2.Distance(pane.DrawnSize, full) < 2 && pane.At == spot,
+            pane.DrawnSize
+        );
+        ClickOn(spot.X + full.X - 35, spot.Y + 13);
+        Frames(5);
+        w.Open(juno);
+        Frames(6);
+        Ok("folding: so does opening someone in it", !config.Docks[0].Folded && config.Docks[0].Root.Open == juno, Look());
+        ClickOn(spot.X + full.X - 35, spot.Y + 13);
+        Frames(5);
+        ClickOn(spot.X + full.X - 35, spot.Y + 13);
+        Frames(5);
+        Ok("folding: and the button", Vector2.Distance(pane.DrawnSize, full) < 2, pane.DrawnSize);
+        w.Open(Convs.Tell(Sela, here));
+        Frames(4);
         w.Input.SetTarget(Target.Say);
         w.Focus(null, "");
         Frames(3);

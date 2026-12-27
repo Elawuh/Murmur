@@ -208,6 +208,7 @@ public sealed class Plugin : IDalamudPlugin
         links = new LinkCatcher(this);
         Tells = new TellCatcher(this);
         Listener = new ChatListener(this);
+        Store.Closed = Config.ClosedTells;
         Listener.Received += m =>
         {
             if (!m.Quiet)

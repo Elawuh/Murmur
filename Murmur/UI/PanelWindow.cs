@@ -12,6 +12,7 @@ public sealed class PanelWindow : Window
 {
     private readonly Plugin plugin;
     private readonly Panels panels;
+    private readonly DockPart strip = new();
     private IDisposable? style;
     private (Vector2 At, Vector2 Size)? place;
     private bool placed,
@@ -24,6 +25,9 @@ public sealed class PanelWindow : Window
     public Vector2 DrawnSize { get; private set; }
     public uint Key { get; private set; }
     public bool Joined { get; private set; }
+
+    // An ordinary window it is docked with decides the size, so there is nothing to fold then.
+    private bool Folded => Dock.Folded && !Joined;
 
     public PanelWindow(Plugin plugin, Panels panels, Dock dock, int others)
         : base($"Murmur###MurmurPop{dock.Id}")
@@ -51,6 +55,20 @@ public sealed class PanelWindow : Window
         place = (inside && keep ? Vector2.Clamp(at, view.Pos, view.Pos + view.Size - size) : at, size);
     }
 
+    public void Fold(bool on)
+    {
+        if (Dock.Folded == on)
+            return;
+        Dock.Folded = on;
+        if (DrawnSize.X >= 1 && !Joined)
+        {
+            if (on)
+                Dock.Tall = DrawnSize.Y;
+            Place(At, new Vector2(DrawnSize.X, on ? Panels.Head : Math.Max(Dock.Tall, UI.Draw.Px(120))));
+        }
+        plugin.Save();
+    }
+
     public override bool DrawConditions() => plugin.Config.Shown && ChatWindow.GameReady && Docks.Shows(Dock.Root, panels.Visible);
 
     public override void PreDraw()
@@ -67,6 +85,8 @@ public sealed class PanelWindow : Window
             | ImGuiWindowFlags.NoFocusOnAppearing;
         if (c.Locked)
             Flags |= ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoResize;
+        if (Folded)
+            Flags |= ImGuiWindowFlags.NoResize;
         WindowName = $"{Names.Of(Dock.Root.Leaves().First().Open)}###MurmurPop{Dock.Id}";
         // Every one has its own class, so ImGui docks it with ordinary windows but leaves joining each other to us.
         var mine = own;
@@ -80,6 +100,12 @@ public sealed class PanelWindow : Window
             MinimumSize = Docks.Least(Dock.Root, new Vector2(170, 120), 5),
             MaximumSize = new Vector2(3000, 2400),
         };
+        if (Folded)
+            SizeConstraints = new WindowSizeConstraints
+            {
+                MinimumSize = new Vector2(120, Panels.Head / scale),
+                MaximumSize = new Vector2(3000, Panels.Head / scale),
+            };
 
         // Through the window's own settings: Dalamud sets those last.
         if (place is { } p)
@@ -95,7 +121,10 @@ public sealed class PanelWindow : Window
 
         style = new ChatWindow.Stack2(
             plugin.Theme.Push(UI.Draw.Scale),
-            ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, Vector2.Zero).Push(ImGuiStyleVar.Alpha, ghost ? 0.6f : 1)
+            ImRaii
+                .PushStyle(ImGuiStyleVar.WindowPadding, Vector2.Zero)
+                .Push(ImGuiStyleVar.Alpha, ghost ? 0.6f : 1)
+                .Push(ImGuiStyleVar.WindowMinSize, Vector2.One)
         );
     }
 
@@ -114,15 +143,19 @@ public sealed class PanelWindow : Window
         if (Joined && !me.DockNode.IsNull)
             apart = OnlyPanels(me.DockNode);
         (At, DrawnSize) = (ImGui.GetWindowPos(), ImGui.GetWindowSize());
-        Docks.Layout(Dock.Root, At, DrawnSize, Panels.Gap, panels.Visible);
-        var n = 0;
-        foreach (var s in Dock.Root.Splits().ToList())
-            if (Docks.Shows(s.A!, panels.Visible) && Docks.Shows(s.B!, panels.Visible))
-                Divider(s, n++);
-        n = 0;
-        foreach (var leaf in Dock.Root.Leaves().ToList())
-            if (leaf.Tabs.Exists(panels.Visible))
-                DrawLeaf(leaf, n++);
+        // Folded, the parts keep the places they would have, for when one is dragged out.
+        var folded = Folded;
+        Docks.Layout(
+            Dock.Root,
+            At,
+            folded ? new Vector2(DrawnSize.X, Math.Max(Dock.Tall, UI.Draw.Px(120))) : DrawnSize,
+            Panels.Gap,
+            panels.Visible
+        );
+        if (folded)
+            Strip();
+        else
+            Parts();
 
         if (panels.Pick is { } pick && pick.Dock == Dock.Id)
         {
@@ -134,6 +167,65 @@ public sealed class PanelWindow : Window
 
         if (panels.Over is { } o && o.Dock == Dock.Id)
             Mark(o.Leaf, o.Side);
+    }
+
+    private void Parts()
+    {
+        var n = 0;
+        foreach (var s in Dock.Root.Splits().ToList())
+            if (Docks.Shows(s.A!, panels.Visible) && Docks.Shows(s.B!, panels.Visible))
+                Divider(s, n++);
+        n = 0;
+        var shown = Dock.Root.Leaves().Where(l => l.Tabs.Exists(panels.Visible)).ToList();
+        var corner = shown.OrderBy(l => l.At.Y).ThenByDescending(l => l.At.X).FirstOrDefault();
+        foreach (var leaf in shown)
+            DrawLeaf(leaf, n++, leaf == corner && !Joined);
+    }
+
+    private void Strip()
+    {
+        var shown = Dock.Root.Leaves().Where(l => l.Tabs.Exists(panels.Visible)).ToList();
+        if (shown.Count == 0)
+            return;
+        var row = shown[0];
+        if (shown.Count > 1)
+        {
+            row = strip;
+            row.Tabs = shown.SelectMany(l => l.Tabs).ToList();
+            if (!row.Tabs.Contains(row.Open))
+                row.Open = shown[0].Open;
+        }
+
+        var tabs = row.Tabs.Where(panels.Visible).ToList();
+        ImGui.SetCursorScreenPos(At);
+        using var child = ImRaii.Child(
+            "strip",
+            new Vector2(DrawnSize.X, Panels.Head),
+            false,
+            ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse
+        );
+        if (child)
+            Top(row, tabs, tabs.Contains(row.Open) ? row.Open : tabs[0], DrawnSize.X, true);
+    }
+
+    private void Top(DockPart leaf, List<string> tabs, string open, float width, bool fold)
+    {
+        var t = plugin.Theme;
+        var side = UI.Draw.Px(20);
+        var x = width - side - UI.Draw.Px(5);
+        ImGui.SetCursorPos(new Vector2(x, UI.Draw.Px(3)));
+        if (UI.Draw.IconButton("close", FontAwesomeIcon.Times, "Close", side, UI.Draw.Px(12), t.Dim, t.Raise))
+            plugin.Window.ClosePop(open);
+        if (fold)
+        {
+            x -= side;
+            ImGui.SetCursorPos(new Vector2(x, UI.Draw.Px(3)));
+            var (icon, tip) = Folded ? (FontAwesomeIcon.ChevronDown, "Expand") : (FontAwesomeIcon.ChevronUp, "Collapse");
+            // Not now: the size would change halfway through drawing.
+            if (UI.Draw.IconButton("fold", icon, tip, side, UI.Draw.Px(10), t.Dim, t.Raise))
+                Svc.Framework.RunOnTick(() => Fold(!Dock.Folded));
+        }
+        Tabs(leaf, tabs, open, x - UI.Draw.Px(8), side);
     }
 
     private static unsafe bool OnlyPanels(ImGuiDockNodePtr node)
@@ -188,7 +280,7 @@ public sealed class PanelWindow : Window
             .AddRectFilled(mid - half, mid + half, lit ? plugin.Theme.Accent : Theme.Alpha(plugin.Theme.Ink, 0.14f), thin / 2);
     }
 
-    private void DrawLeaf(DockPart leaf, int n)
+    private void DrawLeaf(DockPart leaf, int n, bool fold)
     {
         var tabs = leaf.Tabs.Where(panels.Visible).ToList();
         var open = tabs.Contains(leaf.Open) ? leaf.Open : tabs[0];
@@ -201,13 +293,7 @@ public sealed class PanelWindow : Window
         );
         if (!child)
             return;
-        var t = plugin.Theme;
-        var side = UI.Draw.Px(20);
-        var x = leaf.Size.X - side - UI.Draw.Px(5);
-        ImGui.SetCursorPos(new Vector2(x, UI.Draw.Px(3)));
-        if (UI.Draw.IconButton("close", FontAwesomeIcon.Times, "Close", side, UI.Draw.Px(12), t.Dim, t.Raise))
-            plugin.Window.TogglePop(open);
-        Tabs(leaf, tabs, open, x - UI.Draw.Px(8), side);
+        Top(leaf, tabs, open, leaf.Size.X, fold);
         using var id = ImRaii.PushId(open);
         panels.All[open].Draw(leaf.Size, Panels.Head);
     }
@@ -215,10 +301,11 @@ public sealed class PanelWindow : Window
     private void Tabs(DockPart leaf, List<string> tabs, string open, float room, float tall)
     {
         var t = plugin.Theme;
+        var folded = Folded;
         var gap = UI.Draw.Px(3);
         var pad = UI.Draw.Px(tabs.Count > 1 ? 7 : 6);
         var x = UI.Draw.Px(4);
-        float Badge(string c) => c != open && plugin.Store.Unread(c) > 0 ? UI.Draw.Size(Count(c), true).X + UI.Draw.Px(10) : 0;
+        float Badge(string c) => (folded || c != open) && plugin.Store.Unread(c) > 0 ? UI.Draw.Size(Count(c), true).X + UI.Draw.Px(10) : 0;
         room -= gap * (tabs.Count - 1);
         var brief = tabs.Count > 1 && tabs.Sum(c => UI.Draw.Size(Names.Of(c)).X + (pad * 2) + Badge(c)) > room;
         string Label(string c) => brief && Convs.IsTell(c) && !Names.Mask.On ? Names.Of(c).Split(' ')[0] : Names.Of(c);
@@ -258,7 +345,7 @@ public sealed class PanelWindow : Window
         {
             var conv = tabs[i];
             var w = widths[i];
-            if (plugin.Store.Unread(conv) > 0 && conv != open)
+            if (Badge(conv) > 0)
             {
                 before |= ImGui.GetWindowPos().X + x + (w / 2) < start.X;
                 after |= ImGui.GetWindowPos().X + x + (w / 2) > start.X + view;
@@ -272,19 +359,26 @@ public sealed class PanelWindow : Window
             if (ImGui.IsItemActivated())
             {
                 leaf.Open = conv;
+                if (Dock.Find(conv) is { } real)
+                    real.Open = conv;
                 panels.Down(Dock, conv);
             }
 
             if (hover && ImGui.IsMouseReleased(ImGuiMouseButton.Middle))
-                plugin.Window.TogglePop(conv);
-            if (ImGui.IsItemDeactivated() && hover && panels.Moving.Length == 0 && conv == open)
-                Type(conv);
+                plugin.Window.ClosePop(conv);
+            if (ImGui.IsItemDeactivated() && hover && panels.Moving.Length == 0)
+            {
+                if (folded)
+                    Svc.Framework.RunOnTick(() => Fold(false));
+                else if (conv == open)
+                    Type(conv);
+            }
             Menu(conv);
             var dl = ImGui.GetWindowDrawList();
             var here = conv == open;
             if (tabs.Count > 1 && (here || hover))
                 dl.AddRectFilled(at, at + new Vector2(w, tall), Theme.Alpha(t.Raise, here ? 1 : 0.6f), UI.Draw.Px(7));
-            if (plugin.Flashes(conv) && !here)
+            if (plugin.Flashes(conv) && (folded || !here))
                 dl.AddRectFilled(
                     at,
                     at + new Vector2(w, tall),
@@ -355,6 +449,8 @@ public sealed class PanelWindow : Window
             plugin.Settings.EditTab(conv);
         if (ImGui.Selectable("Back to the main window"))
             plugin.Window.TogglePop(conv);
+        if (Convs.IsTell(conv) && ImGui.Selectable("Close this tell"))
+            plugin.Window.ClosePop(conv);
     }
 
     private void Mark(DockPart leaf, DockSide side)

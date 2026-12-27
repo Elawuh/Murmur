@@ -6,6 +6,8 @@ public sealed class Dock
     public string Id = "";
     public DockPart Root = new();
     public bool Tells;
+    public bool Folded;
+    public float Tall;
 
     public IEnumerable<string> Tabs() => Root.Leaves().SelectMany(l => l.Tabs);
 

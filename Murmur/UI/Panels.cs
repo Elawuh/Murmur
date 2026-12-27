@@ -39,7 +39,10 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
             return false;
         dock.Find(conv)!.Open = conv;
         if (windows.TryGetValue(dock.Id, out var w))
+        {
+            w.Fold(false);
             w.BringToFront();
+        }
         return true;
     }
 
@@ -88,6 +91,8 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
         var size = Docks.Measure(d.Root, Gap);
         if (size.X < 1 || size.Y < 1)
             return;
+        if (d.Folded)
+            size.Y = Head;
         var leaves = d.Root.Leaves().ToList();
         w.Place(new Vector2(leaves.Min(l => l.At.X), leaves.Min(l => l.At.Y)), size);
     }
@@ -145,6 +150,7 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
         var c = plugin.Config;
         if (!c.TellWindow || !Convs.IsTell(conv) || c.Popouts.Contains(conv))
             return;
+        plugin.Store.ShowTell(conv);
         c.Popouts.Add(conv);
         Docks.Join(c.Docks, conv);
         if (c.Docks.Find(d => d.Tells) is { } shared)
@@ -261,6 +267,7 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
         Docks.Drop(plugin.Config.Docks, moved, o.Leaf, o.Side);
         if (o.Side != DockSide.Middle && !w.Joined)
         {
+            w.Fold(false);
             var size = Docks.Measure(onto.Root, Gap);
             var more = size - w.DrawnSize;
             w.Place(w.At - new Vector2(o.Side == DockSide.Left ? more.X : 0, o.Side == DockSide.Above ? more.Y : 0), size);

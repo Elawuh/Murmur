@@ -127,6 +127,7 @@ public sealed class Configuration : IPluginConfiguration
     public List<string> HiddenTabs = [];
     public List<string> QuietShells = [];
     public List<string> Popouts = [];
+    public Dictionary<string, DateTime> ClosedTells = [];
     public List<Core.Dock> Docks = [];
     public bool KeepPopped;
     public bool TellWindow;

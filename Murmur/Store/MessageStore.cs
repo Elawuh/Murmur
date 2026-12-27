@@ -5,7 +5,8 @@ namespace Murmur.Store;
 // All loaded messages plus unread counts. Main thread only.
 public sealed class MessageStore
 {
-    private const int MaxPerConv = 2000;
+    private const int MaxPerConv = 2000,
+        MostClosed = 200;
 
     private readonly Dictionary<string, List<ChatMessage>> convs = [];
     private readonly Dictionary<(string Conv, string Source), int> unread = [];
@@ -17,6 +18,7 @@ public sealed class MessageStore
     private readonly List<(string Name, string World)> people = [];
     public Func<ChatMessage, bool> Skips = _ => false;
     public Action<string> Talks = _ => { };
+    public Dictionary<string, DateTime> Closed = [];
 
     public int Epoch { get; private set; }
 
@@ -27,7 +29,10 @@ public sealed class MessageStore
     public (string Name, string World)? LastTeller { get; private set; }
 
     public IEnumerable<string> Tells =>
-        convs.Where(c => Convs.IsTell(c.Key) && c.Value.Count > 0).OrderByDescending(c => c.Value[^1].Time).Select(c => c.Key);
+        convs
+            .Where(c => Convs.IsTell(c.Key) && c.Value.Count > 0 && !Closed.ContainsKey(c.Key))
+            .OrderByDescending(c => c.Value[^1].Time)
+            .Select(c => c.Key);
 
     public IEnumerable<string> Linkshells =>
         convs.Where(c => Convs.IsLinkshell(c.Key) && c.Value.Count > 0).Select(c => c.Key).Order(StringComparer.Ordinal);
@@ -89,6 +94,8 @@ public sealed class MessageStore
     {
         if (m.Conv != Convs.Battle)
             Total++;
+        if (Closed.TryGetValue(m.Conv, out var until) && (!m.Old || m.Time > until))
+            Closed.Remove(m.Conv);
         if (!convs.TryGetValue(m.Conv, out var list))
             convs[m.Conv] = list = [];
         Push(list, m);
@@ -129,6 +136,17 @@ public sealed class MessageStore
         if (l.Count > MaxPerConv + 200)
             l.RemoveRange(0, 200);
     }
+
+    // Out of the list, with its messages kept, until someone writes in it or it is opened again.
+    public void HideTell(string conv, DateTime now)
+    {
+        MarkRead(conv);
+        Closed[conv] = now;
+        if (Closed.Count > MostClosed)
+            Closed.Remove(Closed.MinBy(c => c.Value).Key);
+    }
+
+    public void ShowTell(string conv) => Closed.Remove(conv);
 
     public void Close(string conv)
     {

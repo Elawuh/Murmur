@@ -247,6 +247,18 @@ public sealed partial class ChatWindow
 
     public static bool Hideable(string conv) => !Convs.IsTab(conv) && !Convs.IsTell(conv) && conv is not (Convs.Home or Convs.Battle);
 
+    public void ClosePop(string conv)
+    {
+        if (Convs.IsTell(conv))
+        {
+            plugin.Store.HideTell(conv, DateTime.Now);
+            if (View == conv)
+                View = Convs.Home;
+        }
+
+        TogglePop(conv);
+    }
+
     public void TogglePop(string conv)
     {
         if (!plugin.Config.Popouts.Remove(conv))
