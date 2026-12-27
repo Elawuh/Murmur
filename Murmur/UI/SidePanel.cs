@@ -351,7 +351,7 @@ public sealed class SidePanel : Window
                 Divide("Earlier", width);
             }
 
-            if (!Row(i, w.Name, w.World, width, h, w.Now ? "" : $"WatchPopup for {Long(w.Last - w.Since)}", out var from))
+            if (!Row(i, w.Name, w.World, width, h, w.Now ? "" : $"Looked for {Long(w.Last - w.Since)}", out var from))
                 continue;
             var end = UI.Draw.Px(18);
             if (w.Now)
