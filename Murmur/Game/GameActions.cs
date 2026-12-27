@@ -147,7 +147,12 @@ public sealed unsafe class GameActions(Plugin plugin)
         return gameCommands
             .Concat(
                 Svc.Commands.Commands.Where(c => c.Value.ShowInHelp)
-                    .Select(c => new CommandEntry(c.Key, c.Value.HelpMessage.Split('\n')[0], false))
+                    .Select(c => new CommandEntry(
+                        c.Key,
+                        c.Value.HelpMessage.Split('\n')[0],
+                        false,
+                        Safe(() => PluginIcons.Of(c.Value), null)
+                    ))
             )
             .DistinctBy(c => c.Name)
             .ToList();

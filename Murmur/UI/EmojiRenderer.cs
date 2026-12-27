@@ -48,6 +48,7 @@ public sealed class EmojiRenderer : IDisposable
         getEntityOn = (scoped in SeStringDrawState s, int at) => GetEntity(s, at, true);
     }
 
+    // An emoji by its file name, or any other picture by its whole path without ".png".
     public IDalamudTextureWrap? Get(string file, float size)
     {
         var px = Math.Clamp((int)size, 8, 72);
@@ -76,7 +77,7 @@ public sealed class EmojiRenderer : IDisposable
         }
         catch (Exception e)
         {
-            Svc.Log.Warning(e, "Could not load emoji {File}", file);
+            Svc.Log.Warning(e, "Could not load picture {File}", file);
         }
         return cache[(file, px)] = t;
     }

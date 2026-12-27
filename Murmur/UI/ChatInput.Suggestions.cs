@@ -116,6 +116,7 @@ public sealed partial class ChatInput
             {
                 var dl = ImGui.GetWindowDrawList();
                 var w = ImGui.GetContentRegionAvail().X;
+                var icons = list.Items.Any(s => s.From is not null);
                 for (var i = 0; i < list.Items.Count; i++)
                 {
                     var s = list.Items[i];
@@ -161,12 +162,27 @@ public sealed partial class ChatInput
                         label = s.Detail;
                     }
 
+                    if (icons)
+                    {
+                        var e = MathF.Round(ImGui.GetTextLineHeight() * 1.1f);
+                        if (s.From is { } from)
+                            DrawIcon(from, new Vector2(x, MathF.Round(at.Y + ((rh - e) / 2))), e);
+                        x += e + UI.Draw.Px(6);
+                    }
+
                     var kind = Kind(s.Kind);
                     var kw = UI.Draw.Size(kind, true).X;
                     var room = at.X + w - kw - UI.Draw.Px(16) - x;
                     label = UI.Draw.Fit(label, room);
                     UI.Draw.Text(new Vector2(x, y), t.Ink, label);
                     var used = UI.Draw.Size(label).X + UI.Draw.Px(8);
+                    if (s.From is { } owner && room - used > UI.Draw.Px(24))
+                    {
+                        var name = UI.Draw.Fit(owner.Name, room - used, true);
+                        UI.Draw.Text(new Vector2(x + used, y + UI.Draw.Px(1)), plugin.Theme.NameColour(owner.Name), name, true);
+                        used += UI.Draw.Size(name, true).X + UI.Draw.Px(8);
+                    }
+
                     if (s.Kind != SuggestKind.Emoji && !secret && s.Detail.Length > 0 && room - used > UI.Draw.Px(40))
                         UI.Draw.Text(new Vector2(x + used, y + UI.Draw.Px(1)), t.Dim, UI.Draw.Fit(s.Detail, room - used, true), true);
                     UI.Draw.Text(new Vector2(at.X + w - kw - UI.Draw.Px(6), y + UI.Draw.Px(1)), KindColour(s.Kind), kind, true);
@@ -175,6 +191,22 @@ public sealed partial class ChatInput
         }
 
         ImGui.SetCursorPosY(ImGui.GetCursorPosY() + UI.Draw.Px(2));
+    }
+
+    private void DrawIcon(PluginIcon from, Vector2 at, float size)
+    {
+        var dl = ImGui.GetWindowDrawList();
+        var round = UI.Draw.Px(4);
+        if (from.Picture is { } file && plugin.EmojiArt.Get(Path.ChangeExtension(file, null), size) is { } tex)
+        {
+            dl.AddImageRounded(tex.Handle, at, at + new Vector2(size), Vector2.Zero, Vector2.One, 0xFFFFFFFF, round);
+            return;
+        }
+
+        var colour = plugin.Theme.NameColour(from.Name);
+        dl.AddRectFilled(at, at + new Vector2(size), Theme.Alpha(colour, 0.22f), round);
+        var letter = from.Name[..Math.Min(1, from.Name.Length)].ToUpperInvariant();
+        UI.Draw.Text(at + ((new Vector2(size) - UI.Draw.Size(letter, true)) / 2), colour, letter, true);
     }
 
     private static string Kind(SuggestKind k) =>

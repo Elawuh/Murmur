@@ -12,9 +12,11 @@ public enum SuggestKind
     Placeholder,
 }
 
-public sealed record Suggestion(SuggestKind Kind, string Label, string Detail, string Insert);
+public sealed record Suggestion(SuggestKind Kind, string Label, string Detail, string Insert, PluginIcon? From = null);
 
-public sealed record CommandEntry(string Name, string Detail, bool IsEmote);
+public sealed record PluginIcon(string Name, string? Picture);
+
+public sealed record CommandEntry(string Name, string Detail, bool IsEmote, PluginIcon? From = null);
 
 public sealed class Completer(
     AutoTranslate phrases,
@@ -138,7 +140,7 @@ public sealed class Completer(
                         : []
                 )
                 .Take(Max)
-                .Select(c => new Suggestion(c.IsEmote ? SuggestKind.Emote : SuggestKind.Command, c.Name, c.Detail, c.Name + " "))
+                .Select(c => new Suggestion(c.IsEmote ? SuggestKind.Emote : SuggestKind.Command, c.Name, c.Detail, c.Name + " ", c.From))
                 .ToList()
         );
     }
