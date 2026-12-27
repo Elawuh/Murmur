@@ -1,0 +1,207 @@
+using System.Numerics;
+using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.Utility.Raii;
+using Murmur.Core;
+
+namespace Murmur.UI;
+
+public sealed partial class SettingsWindow
+{
+    public void EditTab(string id)
+    {
+        (editing, confirmTab, showTabs, IsOpen) = (id, false, true, true);
+        BringToFront();
+    }
+
+    public void NewTab()
+    {
+        var tab = CustomTab.New(plugin.Config.Tabs);
+        plugin.Config.Tabs.Add(tab);
+        plugin.TabsChanged();
+        plugin.Window.Open(tab.Id);
+        EditTab(tab.Id);
+    }
+
+    private void Tabs(Configuration c)
+    {
+        var line = UI.Draw.Px(400);
+        Section("Custom tabs");
+        var used = 0f;
+        foreach (var t in c.Tabs)
+        {
+            using var id = ImRaii.PushId(t.Id);
+            var name = Names.Of(t.Id);
+            Flow(ref used, name, line);
+            if (Choice(name, t.Id == editing))
+                (editing, confirmTab) = (t.Id, false);
+        }
+
+        Flow(ref used, "+ New tab", line);
+        if (ImGui.Button("+ New tab"))
+            NewTab();
+        if (c.Tabs.Find(t => t.Id == editing) is { } tab)
+        {
+            ImGui.Spacing();
+            EditOne(c, tab);
+        }
+
+        Section("Popouts");
+        Check("All tells in one window", ref c.TellWindow, "New tells open there as tabs.", () =>
+        {
+            if (c.TellWindow)
+                plugin.Panels.Gather();
+        });
+        Check("Keep popped out tabs in the main window", ref c.KeepPopped);
+        ImGui.TextDisabled("Drag a popout onto another to dock it. Hold Shift to stop it docking.");
+
+        Section("Built-in tabs");
+        Label("Battle");
+        foreach (
+            var (scope, name) in new[]
+            {
+                (BattleScope.Off, "Off"),
+                (BattleScope.Mine, "Me"),
+                (BattleScope.Party, "My party"),
+                (BattleScope.Everyone, "Everyone"),
+            }
+        )
+        {
+            if (Choice(name, c.Battle == scope))
+            {
+                c.Battle = scope;
+                if (scope == BattleScope.Off && plugin.Window.View == Convs.Battle)
+                    plugin.Window.Open(Convs.Home);
+                plugin.Save();
+            }
+
+            ImGui.SameLine();
+        }
+
+        ImGui.NewLine();
+        if (!ImGui.BeginTable("built", 3))
+            return;
+        foreach (
+            var conv in new[] { Convs.Near, Convs.Company, Convs.Party, Convs.Novice, Convs.Pvp, Convs.Alerts, Convs.Log }.Concat(
+                plugin.Linkshells
+            )
+        )
+        {
+            ImGui.TableNextColumn();
+            var on = !c.HiddenTabs.Contains(conv);
+            if (!ImGui.Checkbox(UI.Draw.Fit(Names.Of(conv), UI.Draw.Px(105)) + "##" + conv, ref on))
+                continue;
+            if (on)
+                c.HiddenTabs.Remove(conv);
+            else
+                c.HiddenTabs.Add(conv);
+            plugin.Save();
+        }
+
+        ImGui.EndTable();
+    }
+
+    private void EditOne(Configuration c, CustomTab tab)
+    {
+        using var id = ImRaii.PushId("edit" + tab.Id);
+        Label("Name");
+        ImGui.SetNextItemWidth(UI.Draw.Px(220));
+        ImGui.InputText("##name", ref tab.Name, 30);
+        if (ImGui.IsItemDeactivatedAfterEdit())
+            plugin.Save();
+
+        var side = UI.Draw.Px(24);
+        for (var i = 0; i < Icons.Length; i++)
+        {
+            if (i % 12 == 0)
+                Label(i == 0 ? "Icon" : "");
+            var on = tab.Icon == (int)Icons[i];
+            var at = ImGui.GetCursorScreenPos();
+            if (on)
+                ImGui.GetWindowDrawList().AddRectFilled(at, at + new Vector2(side), plugin.Theme.Accent, UI.Draw.Px(6));
+            if (ImGui.InvisibleButton("icon" + i, new Vector2(side)))
+            {
+                tab.Icon = (int)Icons[i];
+                plugin.Save();
+            }
+            if (ImGui.IsItemHovered() && !on)
+                ImGui.GetWindowDrawList().AddRectFilled(at, at + new Vector2(side), plugin.Theme.Raise, UI.Draw.Px(6));
+            UI.Draw.Icon(Icons[i], at + new Vector2(side / 2), on ? plugin.Theme.On : plugin.Theme.Ink, UI.Draw.Px(12));
+            if (i % 12 < 11 && i < Icons.Length - 1)
+                ImGui.SameLine(0, 0);
+        }
+
+        ImGui.TextDisabled("Shows");
+        if (ImGui.BeginTable("from", 3))
+        {
+            var shells = plugin.Linkshells.ToHashSet();
+            foreach (var source in Sources.All.Where(x => !Convs.IsLinkshell(x) || shells.Contains(x) || tab.Has(x)))
+            {
+                ImGui.TableNextColumn();
+                var on = tab.Has(source);
+                using var ink = ImRaii.PushColor(ImGuiCol.Text, plugin.Theme.Colour(Sources.Conv(source)));
+                if (!ImGui.Checkbox(UI.Draw.Fit(Names.Source(source), UI.Draw.Px(105)) + "##" + source, ref on))
+                    continue;
+                if (on)
+                    tab.From.Add(source);
+                else
+                    tab.From.Remove(source);
+                plugin.TabsChanged();
+                if (plugin.Window.View == tab.Id)
+                    plugin.Window.Open(tab.Id);
+            }
+
+            ImGui.EndTable();
+        }
+
+        Label("Send to");
+        ImGui.SetNextItemWidth(UI.Draw.Px(220));
+        using (var combo = ImRaii.Combo("##reply", tab.Target is { } now ? Names.Of(now) : "Last used"))
+        {
+            if (combo)
+                foreach (var source in Sources.All.Where(x => tab.Has(x) && Sources.Target(x) is not null))
+                    if (ImGui.Selectable(Names.Source(source), Sources.Target(source) == tab.Target))
+                    {
+                        tab.Reply = source;
+                        plugin.Save();
+                        if (plugin.Window.View == tab.Id)
+                            plugin.Window.Open(tab.Id);
+                    }
+        }
+
+        var place = c.Tabs.IndexOf(tab);
+        using (ImRaii.Disabled(place == 0))
+            if (ImGui.Button("Move up"))
+                Move(-1);
+        ImGui.SameLine();
+        using (ImRaii.Disabled(place == c.Tabs.Count - 1))
+            if (ImGui.Button("Move down"))
+                Move(1);
+        ImGui.SameLine();
+        if (!confirmTab)
+        {
+            if (ImGui.Button("Delete"))
+                confirmTab = true;
+        }
+        else
+        {
+            if (ImGui.Button("Delete tab"))
+            {
+                c.Tabs.Remove(tab);
+                editing = "";
+                confirmTab = false;
+                plugin.TabsChanged();
+            }
+            if (ImGui.IsItemHovered())
+                UI.Draw.Tip("Your messages are kept.");
+            ImGui.SameLine();
+            if (ImGui.Button("Cancel"))
+                confirmTab = false;
+        }
+
+        void Move(int by)
+        {
+            (c.Tabs[place], c.Tabs[place + by]) = (c.Tabs[place + by], c.Tabs[place]);
+            plugin.Save();
+        }
+    }
+}

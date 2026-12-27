@@ -1,0 +1,90 @@
+using Dalamud.Interface;
+using Murmur.Core;
+using Murmur.Game;
+
+namespace Murmur.UI;
+
+public static class Names
+{
+    public static Func<string, CustomTab?> Tab = _ => null;
+
+    public static Func<string, string> LinkshellName = GameActions.LinkshellName;
+
+    public static readonly Mask Mask = new();
+
+    public static string Of(string conv) =>
+        conv switch
+        {
+            _ when Convs.IsTab(conv) => Tab(conv)?.Name is { Length: > 0 } n ? n : "Unnamed tab",
+            Convs.Home => "Home",
+            Convs.Near => "Nearby",
+            Convs.Party => "Party",
+            Convs.Company => "Free Company",
+            Convs.Novice => "Novice Network",
+            Convs.Pvp => "PvP Team",
+            Convs.Alerts => "Alerts",
+            Convs.Log => "Game log",
+            Convs.Battle => "Battle",
+            _ when Convs.IsTell(conv) => Mask.Name(Convs.ReplyTarget(conv)!.Name),
+            _ when Convs.IsLinkshell(conv) => Shell(conv),
+            _ => conv,
+        };
+
+    private static string Shell(string conv)
+    {
+        var name = Mask.On ? "" : LinkshellName(conv);
+        return name.Length > 0 ? name : (conv[0] == 'l' ? "Linkshell " : "Cross-world LS ") + conv[2];
+    }
+
+    public static string Tag(string conv, string otherwise)
+    {
+        var name = Convs.IsLinkshell(conv) && !Mask.On ? LinkshellName(conv) : "";
+        return name.Length == 0 ? otherwise
+            : name.Length > 16 ? name[..15].TrimEnd() + "…"
+            : name;
+    }
+
+    public static string Source(string source) =>
+        source switch
+        {
+            Sources.Say => "Say",
+            Sources.Yell => "Yell",
+            Sources.Shout => "Shout",
+            Sources.Emote => "Emotes",
+            Sources.Alliance => "Alliance",
+            Sources.Tells => "Tells",
+            _ => Of(source),
+        };
+
+    public static FontAwesomeIcon Icon(string conv) =>
+        conv switch
+        {
+            _ when Convs.IsTab(conv) => (FontAwesomeIcon)(Tab(conv)?.Icon ?? 0xf005),
+            Convs.Home => FontAwesomeIcon.Home,
+            Convs.Near => FontAwesomeIcon.CommentAlt,
+            Convs.Party => FontAwesomeIcon.UserFriends,
+            Convs.Company => FontAwesomeIcon.Flag,
+            Convs.Novice => FontAwesomeIcon.Seedling,
+            Convs.Pvp => FontAwesomeIcon.FistRaised,
+            Convs.Alerts => FontAwesomeIcon.Bell,
+            Convs.Log => FontAwesomeIcon.List,
+            Convs.Battle => FontAwesomeIcon.Skull,
+            _ => conv[0] == 'c' ? FontAwesomeIcon.Globe : FontAwesomeIcon.Link,
+        };
+
+    public static Target? ReplyTarget(string conv) => Convs.IsTab(conv) ? Tab(conv)?.Target : Convs.ReplyTarget(conv);
+
+    public static string ColourOf(string conv) => Convs.IsTab(conv) ? Tab(conv)?.Target?.Conv ?? "" : conv;
+
+    public static string Of(Target t) => t.Chan is Chan.Say or Chan.Yell or Chan.Shout or Chan.Alliance ? t.Chan.ToString() : Of(t.Conv);
+
+    public static string Hint(Target t) =>
+        t.Chan switch
+        {
+            Chan.Say => "Say something nearby",
+            Chan.Yell => "Yell to the area",
+            Chan.Shout => "Shout to the zone",
+            Chan.Tell => "Message " + Mask.FirstName(t.Name),
+            _ => "Message " + Of(t),
+        };
+}

@@ -1,0 +1,200 @@
+using System.Numerics;
+using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.Utility.Raii;
+using Murmur.Core;
+using Murmur.Text;
+
+namespace Murmur.UI;
+
+public sealed partial class ChatInput
+{
+    private void CloseList()
+    {
+        list = Completer.Result.None;
+        selected = -1;
+        asked = false;
+        closed = true;
+        listFor = text[..Math.Clamp(caret, 0, text.Length)];
+    }
+
+    private void Suggest()
+    {
+        var head = text[..Math.Clamp(caret, 0, text.Length)];
+        if (head != listFor)
+        {
+            if (head.Length == 0 && text.Length == 0 && listFor.Length > 0 && listFor != "\0")
+                asked = false;
+            listFor = head;
+            closed = false;
+            var keep = selected >= 0 && selected < list.Items.Count ? list.Items[selected] : null;
+            list = completer.Find(head, asked);
+            if (list.Items.Count == 0)
+                asked = false;
+            if (!asked && list.Items is [var only] && only.Insert.Trim() == head[list.Start..])
+                list = Completer.Result.None;
+            selected = keep is null ? -1 : list.Items.ToList().IndexOf(keep);
+        }
+
+        if (tab != 0)
+        {
+            if (list.Items.Count > 0)
+                Accept(Math.Max(0, selected));
+            else
+            {
+                asked = true;
+                closed = false;
+                list = completer.Find(head, true);
+                selected = -1;
+                if (list.Items.Count == 1)
+                    Accept(0);
+                else if (list.Items.Count == 0)
+                    asked = false;
+            }
+
+            return;
+        }
+
+        if (move != 0)
+        {
+            if (list.Items.Count > 0)
+                selected = selected < 0 ? (move > 0 ? 0 : list.Items.Count - 1) : (selected + move + list.Items.Count) % list.Items.Count;
+            else
+                Recall(move);
+            return;
+        }
+
+        if (closed || list.Items.Count == 0 || !ImGui.GetIO().KeyCtrl)
+            return;
+        for (var i = 0; i < 10 && i < list.Items.Count; i++)
+            if (ImGui.IsKeyPressed(ImGuiKey.Key0 + ((i + 1) % 10), false))
+            {
+                Accept(i);
+                return;
+            }
+    }
+
+    private void Accept(int i)
+    {
+        if (i < 0 || i >= list.Items.Count)
+            return;
+        var s = list.Items[i];
+        var at = Math.Clamp(caret, 0, text.Length);
+        var start = Math.Clamp(list.Start, 0, at);
+        var tail = text[at..];
+        var insert = s.Insert.EndsWith(' ') && tail.StartsWith(' ') ? s.Insert[..^1] : s.Insert;
+        SetText(text[..start] + insert + tail, start + insert.Length);
+        CloseList();
+        SwitchChannel();
+    }
+
+    private void Recall(int dir)
+    {
+        if (sentLines.Count == 0 || (historyAt < 0 && tall))
+            return;
+        if (historyAt < 0)
+            unsent = text;
+        var next = historyAt < 0 ? (dir < 0 ? sentLines.Count - 1 : -1) : historyAt + dir;
+        if (next < 0 && historyAt < 0)
+            return;
+        next = Math.Max(0, next);
+        var s = next >= sentLines.Count ? unsent : sentLines[next];
+        SetText(s, s.Length);
+        historyAt = next >= sentLines.Count ? -1 : next;
+        partsSent = 0;
+        CloseList();
+    }
+
+    private void DrawList(float width)
+    {
+        var t = plugin.Theme;
+        var rh = RowHeight;
+        var shown = Math.Min(Rows, list.Items.Count);
+        using (ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, Vector2.Zero))
+        using (var c = ImRaii.Child("suggest", new Vector2(width, (shown * rh) + UI.Draw.Px(4)), false, ImGuiWindowFlags.NoBackground))
+        {
+            if (c)
+            {
+                var dl = ImGui.GetWindowDrawList();
+                var w = ImGui.GetContentRegionAvail().X;
+                for (var i = 0; i < list.Items.Count; i++)
+                {
+                    var s = list.Items[i];
+                    var at = ImGui.GetCursorScreenPos();
+                    // Acts on press, not release: the text box loses focus on press and would close the list first.
+                    ImGui.Dummy(new Vector2(w, rh));
+                    if (!ImGui.IsItemVisible())
+                        continue;
+                    var hover = ImGui.IsMouseHoveringRect(at, at + new Vector2(w, rh)) && ImGui.IsWindowHovered();
+                    if (i == Math.Max(0, selected) || hover)
+                        dl.AddRectFilled(
+                            at,
+                            at + new Vector2(w, rh),
+                            Theme.Alpha(t.Raise, i == selected || hover ? 1 : 0.55f),
+                            UI.Draw.Px(6)
+                        );
+                    if (i == selected && move != 0)
+                        ImGui.SetScrollHereY(0.5f);
+                    if (hover && ImGui.IsMouseClicked(ImGuiMouseButton.Left))
+                    {
+                        Accept(i);
+                        Focus();
+                        break;
+                    }
+
+                    var y = at.Y + ((rh - ImGui.GetTextLineHeight()) / 2);
+                    if (i < 10)
+                        UI.Draw.Text(
+                            new Vector2(at.X + UI.Draw.Px(6), y + UI.Draw.Px(1)),
+                            Theme.Alpha(t.Dim, 0.8f),
+                            ((i + 1) % 10).ToString(),
+                            true
+                        );
+                    var x = at.X + UI.Draw.Px(22);
+                    var secret = s.Kind == SuggestKind.Player && Names.Mask.On;
+                    var label = secret ? Names.Mask.Name(s.Label) : s.Label;
+                    if (s.Kind == SuggestKind.Emoji)
+                    {
+                        var e = MathF.Round(ImGui.GetTextLineHeight() * 1.1f);
+                        if (plugin.EmojiArt.Get(s.Label, e) is { } tex)
+                            dl.AddImage(tex.Handle, new Vector2(x, at.Y + ((rh - e) / 2)), new Vector2(x + e, at.Y + ((rh + e) / 2)));
+                        x += e + UI.Draw.Px(6);
+                        label = s.Detail;
+                    }
+
+                    var kind = Kind(s.Kind);
+                    var kw = UI.Draw.Size(kind, true).X;
+                    var room = at.X + w - kw - UI.Draw.Px(16) - x;
+                    label = UI.Draw.Fit(label, room);
+                    UI.Draw.Text(new Vector2(x, y), t.Ink, label);
+                    var used = UI.Draw.Size(label).X + UI.Draw.Px(8);
+                    if (s.Kind != SuggestKind.Emoji && !secret && s.Detail.Length > 0 && room - used > UI.Draw.Px(40))
+                        UI.Draw.Text(new Vector2(x + used, y + UI.Draw.Px(1)), t.Dim, UI.Draw.Fit(s.Detail, room - used, true), true);
+                    UI.Draw.Text(new Vector2(at.X + w - kw - UI.Draw.Px(6), y + UI.Draw.Px(1)), KindColour(s.Kind), kind, true);
+                }
+            }
+        }
+
+        ImGui.SetCursorPosY(ImGui.GetCursorPosY() + UI.Draw.Px(2));
+    }
+
+    private static string Kind(SuggestKind k) =>
+        k switch
+        {
+            SuggestKind.Phrase => "phrase",
+            SuggestKind.Command => "command",
+            SuggestKind.Emote => "emote",
+            SuggestKind.Emoji => "emoji",
+            SuggestKind.Player => "player",
+            _ => "fills in",
+        };
+
+    private uint KindColour(SuggestKind k) =>
+        k switch
+        {
+            SuggestKind.Phrase => plugin.Theme.Colour(Convs.Alerts),
+            SuggestKind.Emote => plugin.Theme.Colour(Convs.Near, Dalamud.Game.Text.XivChatType.StandardEmote),
+            SuggestKind.Player => plugin.Theme.Colour("tell:"),
+            SuggestKind.Command => plugin.Theme.Link,
+            _ => plugin.Theme.Accent,
+        };
+}

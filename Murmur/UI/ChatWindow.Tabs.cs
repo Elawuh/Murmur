@@ -1,0 +1,265 @@
+using System.Numerics;
+using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
+using Dalamud.Interface.Utility.Raii;
+using Murmur.Core;
+using Murmur.Game;
+
+namespace Murmur.UI;
+
+public sealed partial class ChatWindow
+{
+    private void DrawRail(float width, float height)
+    {
+        using var child = ImRaii.Child(
+            "rail",
+            new Vector2(width, height),
+            false,
+            ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoScrollbar
+        );
+        if (!child)
+            return;
+        var t = plugin.Theme;
+        var side = UI.Draw.Px(28);
+        var x = (width - side) / 2;
+        var settingsY = ImGui.GetWindowHeight() - side;
+        using (
+            var list = ImRaii.Child(
+                "list",
+                new Vector2(width, settingsY - UI.Draw.Px(2)),
+                false,
+                ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoScrollbar
+            )
+        )
+        {
+            if (list)
+            {
+                foreach (var c in Rail())
+                {
+                    ImGui.SetCursorPosX(x);
+                    RailButton(c, side);
+                }
+
+                ImGui.SetCursorPosX(x);
+                if (UI.Draw.IconButton("new", FontAwesomeIcon.Plus, "Make your own tab", side, UI.Draw.Px(10), t.Dim, t.Raise, fade))
+                    plugin.Settings.NewTab();
+
+                var (from, tall) = (ImGui.GetWindowPos(), ImGui.GetWindowHeight());
+                if (ImGui.GetScrollY() > 1)
+                    More(from, FontAwesomeIcon.ChevronUp, ImDrawFlags.RoundCornersBottom);
+                if (ImGui.GetScrollY() < ImGui.GetScrollMaxY() - 1)
+                    More(from + new Vector2(0, tall - UI.Draw.Px(11)), FontAwesomeIcon.ChevronDown, ImDrawFlags.RoundCornersTop);
+            }
+        }
+
+        ImGui.SetCursorPos(new Vector2(x, settingsY));
+        if (UI.Draw.IconButton("settings", FontAwesomeIcon.SlidersH, "Settings", side, UI.Draw.Px(14), t.Dim, t.Raise, fade))
+            plugin.Settings.Toggle();
+    }
+
+    private void More(Vector2 at, FontAwesomeIcon arrow, ImDrawFlags corners)
+    {
+        var size = new Vector2(UI.Draw.Px(36), UI.Draw.Px(11));
+        ImGui
+            .GetWindowDrawList()
+            .AddRectFilled(
+                at + new Vector2(UI.Draw.Px(4), 0),
+                at + size - new Vector2(UI.Draw.Px(4), 0),
+                Theme.Alpha(plugin.Theme.Side, 0.92f * fade),
+                UI.Draw.Px(5),
+                corners
+            );
+        UI.Draw.Icon(arrow, at + (size / 2), Theme.Alpha(plugin.Theme.Ink, fade), UI.Draw.Px(8));
+    }
+
+    private IEnumerable<string> Rail() => Every().Where(c => c == View || plugin.Config.KeepPopped || plugin.Panels.For(c) is null);
+
+    private IEnumerable<string> Every()
+    {
+        yield return Convs.Home;
+        foreach (var tab in plugin.Config.Tabs)
+            yield return tab.Id;
+        foreach (var c in new[] { Convs.Near, Convs.Company, Convs.Party })
+            if (Wanted(c))
+                yield return c;
+        if (
+            (
+                View == Convs.Novice
+                || plugin.Standing.Now is { InNovice: true } or { Allowed: true }
+                || plugin.Store.Get(Convs.Novice).Count > 0
+            ) && Wanted(Convs.Novice)
+        )
+            yield return Convs.Novice;
+        if (!plugin.HidesTells)
+            foreach (var c in plugin.Store.Tells.Where(c => !plugin.IsMuted(c)).Take(8))
+                yield return c;
+        if (Convs.IsTell(View) && (plugin.HidesTells || plugin.IsMuted(View) || plugin.Store.Get(View).Count == 0))
+            yield return View;
+        foreach (var c in plugin.Linkshells)
+            if (Wanted(c))
+                yield return c;
+        if (plugin.Store.Get(Convs.Pvp).Count > 0 && Wanted(Convs.Pvp))
+            yield return Convs.Pvp;
+        if (Wanted(Convs.Alerts))
+            yield return Convs.Alerts;
+        if (plugin.Config.Battle != BattleScope.Off)
+            yield return Convs.Battle;
+        if (Wanted(Convs.Log))
+            yield return Convs.Log;
+    }
+
+    private bool Wanted(string conv) => View == conv || !plugin.Config.HiddenTabs.Contains(conv);
+
+    private void RailButton(string conv, float side)
+    {
+        var t = plugin.Theme;
+        var dl = ImGui.GetWindowDrawList();
+        var at = ImGui.GetCursorScreenPos();
+        var here = conv == View && !finding;
+        if (ImGui.InvisibleButton(conv, new Vector2(side)))
+            Open(conv);
+        var hover = ImGui.IsItemHovered();
+        if (hover)
+            UI.Draw.Tip(
+                Names.Of(conv)
+                    + (Dot(conv) is { Is: not Presence.Unknown } o ? "\n" + OnlineText(o) : "")
+                    + (!here && Input.HasDraft(conv) ? "\nSomething unsent is waiting here" : "")
+            );
+        RailMenu(conv);
+        if (here || hover)
+            dl.AddRectFilled(at, at + new Vector2(side), Theme.Alpha(t.Raise, (here ? 1 : 0.6f) * fade), UI.Draw.Px(8));
+
+        if (!here && plugin.Flashes(conv))
+            dl.AddRectFilled(at, at + new Vector2(side), Theme.Alpha(t.Accent, 0.1f + (0.55f * Theme.Pulse())), UI.Draw.Px(8));
+        var mid = at + new Vector2(side / 2);
+        if (Convs.IsTell(conv))
+        {
+            var s = UI.Draw.Px(19);
+            var name = Convs.ReplyTarget(conv)!.Name;
+            dl.AddRectFilled(
+                UI.Draw.Round(mid - new Vector2(s / 2)),
+                UI.Draw.Round(mid + new Vector2(s / 2)),
+                Theme.Alpha(plugin.Config.NameColours ? t.NameColour(name) : t.Colour(conv), fade),
+                UI.Draw.Px(6)
+            );
+            var letter = Names.Mask.On ? "" : name[..1];
+            UI.Draw.Text(mid - (ImGui.CalcTextSize(letter) / 2), Theme.Alpha(t.Bg, fade), letter);
+            if (Dot(conv) is { Is: not Presence.Unknown } dot)
+            {
+                var spot = at + new Vector2(side - UI.Draw.Px(6));
+                var a = fade * (dot.Fresh ? 1 : 0.5f);
+                dl.AddCircleFilled(spot, UI.Draw.Px(5.5f), Theme.Alpha(t.Side, fade));
+                if (dot.Is == Presence.Offline)
+                    dl.AddCircle(spot, UI.Draw.Px(3), Theme.Alpha(t.Dim, a), 0, Math.Max(1, UI.Draw.Px(1.5f)));
+                else
+                    dl.AddCircleFilled(spot, UI.Draw.Px(3.5f), Theme.Alpha(dot.Is == Presence.Away ? AwayDot : OnlineDot, a));
+            }
+        }
+        else
+            UI.Draw.Icon(Names.Icon(conv), mid, Theme.Alpha(t.Colour(Names.ColourOf(conv)), fade), UI.Draw.Px(14));
+        if (Convs.IsLinkshell(conv))
+        {
+            var number = conv[2..];
+            UI.Draw.Text(
+                at + new Vector2(side - UI.Draw.Size(number, true).X - UI.Draw.Px(3), side - UI.Draw.Size(number, true).Y - UI.Draw.Px(1)),
+                Theme.Alpha(t.Ink, fade),
+                number,
+                true
+            );
+        }
+
+        if (!here && Input.HasDraft(conv))
+        {
+            var spot = at + new Vector2(UI.Draw.Px(5), side - UI.Draw.Px(6));
+            ImGui.GetWindowDrawList().AddCircleFilled(spot, UI.Draw.Px(6.5f), Theme.Alpha(t.Side, fade));
+            UI.Draw.Icon(FontAwesomeIcon.Pen, spot, Theme.Alpha(t.Accent, fade), UI.Draw.Px(8));
+        }
+
+        if (plugin.Store.Unread(conv) is > 0 and var n)
+        {
+            var s = n > 99 ? "99" : n.ToString();
+            var size = UI.Draw.Size(s, true);
+            var h = size.Y + UI.Draw.Px(1);
+            var w = Math.Max(h, size.X + UI.Draw.Px(6));
+            var o = new Vector2(at.X + side - w + UI.Draw.Px(2), at.Y);
+            dl.AddRectFilled(o, o + new Vector2(w, h), t.Accent, h / 2);
+            UI.Draw.Text(o + ((new Vector2(w, h) - size) / 2), t.On, s, true);
+        }
+    }
+
+    private (Presence Is, DateTime At, bool Fresh) Dot(string conv) =>
+        plugin.Config.OnlineDots && Convs.IsTell(conv) && Convs.ReplyTarget(conv) is { } t ? plugin.Online.Of(t.Name, t.World) : default;
+
+    private string OnlineText((Presence Is, DateTime At, bool Fresh) o) =>
+        $"{o.Is}, "
+        + (
+            o.At == default
+                ? "but that may be old. Opening this checks again"
+                : $"as of {o.At.ToString(plugin.Config.Clock24 ? "HH:mm" : "h:mm")}"
+        );
+
+    private void RailMenu(string conv)
+    {
+        using var pad = ImRaii
+            .PushStyle(ImGuiStyleVar.WindowPadding, new Vector2(UI.Draw.Px(8)))
+            .Push(ImGuiStyleVar.ItemSpacing, new Vector2(UI.Draw.Px(6), UI.Draw.Px(4)));
+        using var menu = ImRaii.ContextPopupItem("menu" + conv);
+        if (!menu)
+            return;
+        UI.Draw.Words(Names.Of(conv), plugin.Theme.Dim);
+        if (conv is not (Convs.Home or Convs.Log or Convs.Battle) && ImGui.Selectable(plugin.IsPopped(conv) ? "Close popout" : "Pop out"))
+            TogglePop(conv);
+        if (Convs.IsTab(conv) && ImGui.Selectable("Edit this tab…"))
+            plugin.Settings.EditTab(conv);
+        if (Hideable(conv) && ImGui.Selectable("Hide this tab"))
+        {
+            plugin.Config.HiddenTabs.Add(conv);
+            if (View == conv)
+                Open(Convs.Home);
+            plugin.Save();
+        }
+
+        if (Convs.IsLinkshell(conv))
+        {
+            var quiet = plugin.Config.QuietShells.Contains(conv);
+            if (ImGui.Selectable(quiet ? "Always show this tab" : "Only show once someone talks"))
+            {
+                if (!plugin.Config.QuietShells.Remove(conv))
+                    plugin.Config.QuietShells.Add(conv);
+                plugin.Save();
+            }
+        }
+
+        if (Convs.IsTell(conv) && Convs.ReplyTarget(conv) is { } t && ImGui.Selectable("Player options…"))
+            OpenPlayer(t.Name, t.World);
+        if (Convs.IsTell(conv) && ImGui.Selectable("Remove from the list"))
+        {
+            plugin.Store.Close(conv);
+            if (View == conv)
+                Open(Convs.Home);
+        }
+
+        if (ImGui.Selectable("New tab…"))
+            plugin.Settings.NewTab();
+        if (plugin.Config.HiddenTabs.Count > 0 && ImGui.Selectable("Hidden tabs…"))
+            plugin.Settings.EditTab("");
+    }
+
+    public static bool Hideable(string conv) => !Convs.IsTab(conv) && !Convs.IsTell(conv) && conv is not (Convs.Home or Convs.Battle);
+
+    public void TogglePop(string conv)
+    {
+        if (!plugin.Config.Popouts.Remove(conv))
+        {
+            plugin.Config.Popouts.Add(conv);
+            plugin.Store.MarkRead(conv);
+            plugin.Previews.Seen(conv);
+            if (View == conv)
+                View = Convs.Home;
+        }
+
+        plugin.Save();
+        // Not now: the window list is being drawn.
+        Svc.Framework.RunOnTick(plugin.SyncPopouts);
+    }
+}

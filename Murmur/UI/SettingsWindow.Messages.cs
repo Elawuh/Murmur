@@ -1,0 +1,85 @@
+using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.Utility.Raii;
+
+namespace Murmur.UI;
+
+public sealed partial class SettingsWindow
+{
+    private void Messages(Configuration c)
+    {
+        Section("Names");
+        Check("Coloured names", ref c.NameColours);
+        if (Looks.Edit(c.EveryName, plugin.Theme, 0, out var look))
+            plugin.Restyle();
+        if (look)
+            plugin.Save();
+        if (ImGui.BeginTable("icons", 2))
+        {
+            Cell("Job icons", ref c.JobIcons, "In party, alliance and battle chat.");
+            Cell("Friend icons", ref c.FriendIcon);
+            Cell("Sync icons", ref c.SyncIcon, "Your Lightless and PlayerSync pairs.");
+            Cell("World icons", ref c.WorldIcon, "On players from other worlds.");
+            Cell("World names", ref c.ShowWorlds, "On players from other worlds.");
+            Cell("Main character's name on alts", ref c.AltNames, "For characters you've linked.");
+            ImGui.EndTable();
+        }
+
+        Check("Hide player names", ref c.HideNames, "For screenshots. You can also use /murmur names.");
+        if (c.HideNames || c.HideTells)
+        {
+            using var indent = ImRaii.PushIndent();
+            Check("Hide tells too", ref c.HideTells);
+        }
+
+        Section("Messages");
+        Check("24-hour clock", ref c.Clock24);
+        Check("Big emoji", ref c.BigEmoji, "When a message is only emoji.");
+        Check("Fade in new messages", ref c.Animate);
+        Check("Combine repeated messages", ref c.CollapseRepeats);
+        Check("Combine loot, gil and EXP", ref c.TidyLog, "In the game log. Click one to expand it.");
+        Check("Clickable addresses and coordinates", ref c.Places, "Lifestream is needed to travel to an address.");
+        Check("Return emote button", ref c.EmoteBack, "Targets the player and does the same emote.");
+
+        Section("Highlighted words");
+        if (ImGui.Checkbox("My first name", ref c.HighlightMyName))
+            Changed();
+        var remove = -1;
+        for (var i = 0; i < c.HighlightWords.Count; i++)
+        {
+            ImGui.PushID(i);
+            if (ImGui.SmallButton("Remove"))
+                remove = i;
+            ImGui.SameLine();
+            ImGui.TextUnformatted(c.HighlightWords[i]);
+            ImGui.PopID();
+        }
+
+        if (remove >= 0)
+        {
+            c.HighlightWords.RemoveAt(remove);
+            Changed();
+        }
+        ImGui.SetNextItemWidth(UI.Draw.Px(220));
+        var add = ImGui.InputTextWithHint("##word", "Add a word", ref newWord, 60, ImGuiInputTextFlags.EnterReturnsTrue);
+        ImGui.SameLine();
+        if ((ImGui.Button("Add") || add) && newWord.Trim().Length > 0)
+        {
+            if (!c.HighlightWords.Contains(newWord.Trim(), StringComparer.OrdinalIgnoreCase))
+                c.HighlightWords.Add(newWord.Trim());
+            newWord = "";
+            Changed();
+        }
+
+        void Changed()
+        {
+            plugin.RefreshHighlights();
+            plugin.Save();
+        }
+
+        void Cell(string label, ref bool value, string help = "")
+        {
+            ImGui.TableNextColumn();
+            Check(label, ref value, help);
+        }
+    }
+}

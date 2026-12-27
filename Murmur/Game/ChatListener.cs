@@ -1,0 +1,162 @@
+using System.Text.RegularExpressions;
+using Dalamud.Game.Chat;
+using Dalamud.Game.Text;
+using Dalamud.Game.Text.SeStringHandling.Payloads;
+using Murmur.Core;
+using Murmur.Store;
+using Murmur.Text;
+
+namespace Murmur.Game;
+
+public sealed partial class ChatListener : IDisposable
+{
+    private readonly Plugin plugin;
+    private readonly DeathRoll deathRoll = new();
+    private static string? diceWord;
+
+    public event Action<ChatMessage>? Received;
+
+    private static string DiceWord =>
+        diceWord ??= Svc.Data.GetExcelSheet<Lumina.Excel.Sheets.Addon>().GetRowOrDefault(3567)?.Text.ExtractText().Trim() ?? "";
+
+    public ChatListener(Plugin plugin)
+    {
+        this.plugin = plugin;
+        // This is the last step of Dalamud's chat handling: other plugins have already added their
+        // highlights and colours, and anything they chose to hide never gets here.
+        Svc.Chat.ChatMessageUnhandled += OnMessage;
+    }
+
+    public void Dispose() => Svc.Chat.ChatMessageUnhandled -= OnMessage;
+
+    private void OnMessage(IChatMessage e)
+    {
+        try
+        {
+            if (Read(e) is { } m)
+                Put(m);
+        }
+        catch (Exception ex)
+        {
+            Svc.Log.Error(ex, "Could not read a chat message of type {Type}", e.LogKind);
+        }
+    }
+
+    public void Put(ChatMessage m)
+    {
+        plugin.Store.Add(m);
+        if (plugin.Config.SaveHistory && m.Conv != Convs.Battle)
+            plugin.History.Add(plugin.Character, m);
+        if (!plugin.IsMuted(m))
+            Received?.Invoke(m);
+    }
+
+    private ChatMessage? Read(IChatMessage e)
+    {
+        var type = e.LogKind;
+        var isTell = Convs.IsTellType(type);
+        var conv = Convs.For(type);
+        if (!isTell && conv == Convs.Hidden)
+            return null;
+        // Before anything costly: a big fight sends many of these a second.
+        if (conv == Convs.Battle && !Wanted(plugin.Config.Battle, e.SourceKind, e.TargetKind))
+            return null;
+
+        var player = e.Sender.Payloads.OfType<PlayerPayload>().FirstOrDefault();
+        var name = player?.PlayerName ?? CleanName(e.Sender.TextValue);
+        var world =
+            player is not null ? player.World.ValueNullable?.Name.ExtractText() ?? ""
+            : name.Length > 0 ? plugin.HomeWorld
+            : "";
+        var outgoing = type == XivChatType.TellOutgoing;
+        // In a sent tell, the "sender" is the person it went to.
+        if (isTell)
+            conv = Convs.Tell(name, world);
+        // The game says who spoke. Comparing names alone would miss it when names are shown as initials.
+        var mine =
+            outgoing
+            || (
+                !isTell
+                && name.Length > 0
+                && (
+                    e.SourceKind == XivChatRelationKind.LocalPlayer
+                    || (name == plugin.PlayerName && (player is null || world == plugin.HomeWorld))
+                )
+            );
+        if (mine)
+            (name, world) = (plugin.PlayerName, plugin.HomeWorld);
+
+        var body = MessageText.Resolve(e.Message.Encode(), s => Svc.Evaluator.Evaluate(s));
+        var text = MessageText.Plain(body);
+        if (text.Length == 0)
+            return null;
+        var time = e.Timestamp > 0 ? DateTimeOffset.FromUnixTimeSeconds(e.Timestamp).LocalDateTime : DateTime.Now;
+
+        int[]? rolls = null;
+        if (type == XivChatType.RandomNumber && DeathRoll.Read(text, name) is { } r)
+            rolls = deathRoll.Add(r.Roll, r.Max, time);
+
+        var quiet = false;
+        if (type == XivChatType.RandomNumber && DeathRoll.Read(text, name) is { } random)
+        {
+            var me =
+                mine
+                || e.SourceKind == XivChatRelationKind.LocalPlayer
+                || You().IsMatch(text)
+                || (plugin.PlayerName.Length > 0 && Duel.Mentions(text, plugin.PlayerName));
+            quiet = plugin.Duel.OnRoll(new Roll(me, "", text, random.Roll, random.Max));
+        }
+        else if (!Convs.IsEvents(conv) && MessageText.Dice(body, DiceWord) is { } dice && Duel.ReadDice(dice) is { } thrown)
+        {
+            quiet = plugin.Duel.OnRoll(new Roll(mine, name, dice, thrown.Roll, thrown.Max));
+        }
+
+        var talk = !Convs.IsEvents(conv);
+        return new ChatMessage
+        {
+            Time = time,
+            Type = type,
+            Conv = conv,
+            Name = name,
+            World = world,
+            Mine = mine,
+            Body = body,
+            Text = text,
+            Rolls = rolls,
+            Quiet = quiet,
+            Job = type is XivChatType.Party or XivChatType.CrossParty or XivChatType.Alliance ? plugin.Jobs.Names.Of(name, world) : (byte)0,
+            Fighters = conv == Convs.Battle ? Fighters(text, e.SourceKind) : null,
+            Mention = !mine && talk && !Convs.IsEmote(type) && MessageText.Find(text, plugin.HighlightWords).At >= 0,
+        };
+    }
+
+    private List<(string Text, byte Job)>? Fighters(string text, XivChatRelationKind source)
+    {
+        var found = plugin.Jobs.Names.In(text);
+        if (
+            source == XivChatRelationKind.LocalPlayer
+            && text.StartsWith("You ", StringComparison.Ordinal)
+            && plugin.Jobs.Names.Of(plugin.PlayerName, plugin.HomeWorld) is > 0 and var mine
+        )
+            (found ??= []).Add(("You", mine));
+        return found;
+    }
+
+    [GeneratedRegex(@"^\S+\s+(You|Vous|Du)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex You();
+
+    public static bool Wanted(BattleScope scope, XivChatRelationKind source, XivChatRelationKind target) =>
+        scope switch
+        {
+            BattleScope.Mine => Mine(source) || Mine(target),
+            BattleScope.Party => Mine(source) || Mine(target) || Party(source) || Party(target),
+            BattleScope.Everyone => true,
+            _ => false,
+        };
+
+    private static bool Mine(XivChatRelationKind k) => k is XivChatRelationKind.LocalPlayer or XivChatRelationKind.PetOrCompanion;
+
+    private static bool Party(XivChatRelationKind k) => k is XivChatRelationKind.PartyMember or XivChatRelationKind.PetOrCompanionParty;
+
+    private static string CleanName(string s) => new string(s.Where(c => char.IsLetter(c) || c is ' ' or '\'' or '-').ToArray()).Trim();
+}

@@ -1,0 +1,492 @@
+using System.Numerics;
+using Dalamud.Bindings.ImGui;
+using Dalamud.Game.Text;
+using Dalamud.Interface.ImGuiSeStringRenderer;
+using Dalamud.Interface.Utility;
+using Lumina.Text;
+using Murmur.Core;
+using Murmur.Store;
+using Murmur.Text;
+
+namespace Murmur.UI;
+
+public sealed partial class StreamView
+{
+    private void Sync(IReadOnlyList<ChatMessage> messages, bool mixed)
+    {
+        var from = messages.Count - (PageSize * page);
+        if (last is not null)
+        {
+            var at = messages.Count - 1;
+            while (at >= 0 && !ReferenceEquals(messages[at], last))
+                at--;
+            if (at >= 0)
+                from = at + 1;
+            else
+            {
+                blocks.Clear();
+                skipped = 0;
+                fresh = false;
+            }
+            if (at >= 0 && !atEnd)
+                for (var i = from; i < messages.Count; i++)
+                    if (!messages[i].Mine && !Hidden(messages[i]))
+                        behind++;
+        }
+
+        for (var i = Math.Max(0, from); i < messages.Count; i++)
+            Add(messages[i], mixed);
+        last = messages.Count > 0 ? messages[^1] : null;
+
+        var held = blocks.Sum(b => b.Messages);
+        while (blocks.Count > 1 && (held > messages.Count || held > (PageSize * page) + 500))
+        {
+            held -= blocks[0].Messages;
+            blocks.RemoveAt(0);
+        }
+
+        dirty = true;
+    }
+
+    private bool Hidden(ChatMessage m) => (plugin.HidesTells && Convs.IsTell(m.Conv)) || (!lookup && plugin.IsMuted(m));
+
+    private void Add(ChatMessage m, bool mixed)
+    {
+        if (Hidden(m))
+        {
+            skipped++;
+            return;
+        }
+        var c = plugin.Config;
+        var first = ReferenceEquals(m, NewFrom);
+        var rows = c.Layout == Layout.Rows;
+        if (c.CollapseRepeats && m.Type == XivChatType.StandardEmote && !first && Fold(m))
+            return;
+        if (c.TidyLog && tidy && !first && Gather(m))
+            return;
+        var prev = blocks.Count > 0 ? blocks[^1] : null;
+        if (
+            prev is not null
+            && !first
+            && c.CollapseRepeats
+            && prev.Lines[^1] is { Haul: null }
+            && prev.Lines[^1] is { } l
+            && l.Message.Text == m.Text
+            && l.Message.Name == m.Name
+            && l.Message.Type == m.Type
+            && m.Rolls is null
+        )
+        {
+            l.Count++;
+            (l.More ??= []).Add(m);
+            prev.Messages++;
+            l.Bytes = Compose(m, prev, prev.Lines.Count == 1, l.Urls, l.Places, l.Count);
+            l.Size = default;
+            return;
+        }
+
+        var join =
+            prev is not null
+            && !first
+            && !rows
+            && m.HasSender
+            && prev.First.HasSender
+            && prev.First.Name == m.Name
+            && prev.First.World == m.World
+            && prev.First.Conv == m.Conv
+            && prev.First.Type == m.Type
+            && prev.First.Mine == m.Mine
+            && m.Time - prev.Lines[^1].Message.Time < TimeSpan.FromMinutes(5);
+        if (!join)
+        {
+            var time = m.Time.ToString(c.Clock24 ? "HH:mm" : "h:mm");
+            var shown = blocks.FindLast(b => b.Time.Length > 0)?.Time;
+            blocks.Add(
+                prev = new Block
+                {
+                    First = m,
+                    Flat = rows || !m.HasSender,
+                    Right = m.Mine && !rows && m.HasSender,
+                    Time = time == shown ? "" : time,
+                    Tag = TagOf(m, mixed),
+                    New = first,
+                }
+            );
+            prev.Back = prev.Right ? plugin.Theme.Mine(m.Conv, m.Type) : plugin.Theme.Bubble(m.Conv);
+            prev.Ink = prev.Right ? Theme.InkOn(prev.Back) : 0;
+        }
+
+        var urls = new List<string>();
+        var places = new List<Place>();
+        var line = new Line
+        {
+            Message = m,
+            Urls = urls,
+            Places = places,
+            Bytes = Compose(m, prev!, !join, urls, places, 1),
+            Born = fresh ? ImGui.GetTime() : 0,
+            Big = m.HasSender && Emoji.Only(m.Text) is > 0 and <= 8,
+        };
+        prev!.Lines.Add(line);
+        if (fresh)
+            arrived.Add((prev, line));
+        prev.Messages++;
+        prev.Size = default;
+    }
+
+    private bool Fold(ChatMessage m)
+    {
+        var text = "";
+        for (var i = blocks.Count - 1; i >= Math.Max(0, blocks.Count - 5); i--)
+        {
+            var b = blocks[i];
+            var l = b.Lines[^1];
+            var was = l.Message;
+            if (
+                was.Type != XivChatType.StandardEmote
+                || m.Time - was.Time > TimeSpan.FromMinutes(5)
+                || (i < blocks.Count - 1 && blocks[i + 1].New)
+            )
+                return false;
+            if (was.Name != m.Name || was.World != m.World)
+                continue;
+            if (text.Length == 0)
+                text = MessageText.PlainNames(m.Body);
+            if (l.Emotes is null)
+            {
+                var first = MessageText.PlainNames(was.Body);
+                if (first == text)
+                    continue;
+                if ((l.Emotes = EmoteGroup.Of(m.Name, first, text)) is null)
+                    continue;
+                for (var n = 1; n < l.Count; n++)
+                    l.Emotes.Add(first);
+            }
+            else if (!l.Emotes.Add(text))
+                continue;
+
+            b.Messages++;
+            (l.More ??= []).Add(m);
+            l.Bytes = ComposeEmotes(l);
+            l.Size = default;
+            return true;
+        }
+
+        return false;
+    }
+
+    private static Loot? Got(ChatMessage m) =>
+        m.Type is XivChatType.LootNotice or XivChatType.Progress or XivChatType.Gathering
+            ? Loot.Read(m.Type, m.Text, MessageText.Item(m.Body))
+            : null;
+
+    private bool Gather(ChatMessage m)
+    {
+        if (blocks.Count == 0 || Got(m) is not { } got)
+            return false;
+        var at = blocks.Count - 1;
+        if (!Together(blocks[at], m))
+            return false;
+        if (blocks[at].Lines[0] is { Haul: { } haul } into)
+        {
+            haul.Add(got);
+            blocks[at].Messages++;
+            into.More!.Add(m);
+            Recompose(into);
+            return true;
+        }
+
+        var before = blocks[at].Messages;
+        if (before < 2)
+        {
+            if (at == 0 || blocks[at].New || blocks[at - 1].Lines[0].Haul is not null || !Together(blocks[at - 1], blocks[at].First))
+                return false;
+            var gone = blocks[at--];
+            (blocks[at].Lines[0].More ??= []).AddRange(gone.Lines[0].All);
+            blocks[at].Messages += gone.Messages;
+            blocks.RemoveAt(at + 1);
+            arrived.RemoveAll(a => a.In == gone);
+        }
+
+        var line = blocks[at].Lines[0];
+        (line.More ??= []).Add(m);
+        blocks[at].Messages++;
+        line.Haul = new Haul();
+        foreach (var one in line.All)
+            line.Haul.Add(Got(one)!.Value);
+        Recompose(line);
+        return true;
+    }
+
+    private static bool Together(Block b, ChatMessage m) =>
+        b.Lines.Count == 1
+        && m.Time - b.Lines[0].All.Last().Time < TimeSpan.FromMinutes(2)
+        && (b.Lines[0].Haul is not null || Got(b.First) is not null);
+
+    private byte[] ComposeHaul(Line l)
+    {
+        var t = plugin.Theme;
+        var all = opened.Contains(l.Message);
+        var sb = new SeStringBuilder()
+            .PushLink(MessageText.HaulLink, 0, 0, 0)
+            .Append(l.Haul!.Text())
+            .PushColorRgba(t.Dim)
+            .Append(all ? "  show less" : $"  show all {l.All.Count()}")
+            .PopColor()
+            .PopLink();
+        if (!all)
+            return sb.ToArray();
+        l.Urls.Clear();
+        l.Places.Clear();
+        foreach (var m in l.All)
+        {
+            sb.AppendNewLine().Append("   ");
+            MessageText.AppendBody(
+                sb,
+                Names.Mask.On ? MessageText.Hide(m.Body, Names.Mask, KindOf(m)) : m.Body,
+                [],
+                new MessageText.Style(t.Accent, t.Link, null, null),
+                l.Urls,
+                l.Places
+            );
+        }
+
+        return sb.ToArray();
+    }
+
+    private void Recompose(Line l)
+    {
+        l.Bytes = l.Haul is not null ? ComposeHaul(l) : ComposeEmotes(l);
+        l.Size = default;
+        dirty = true;
+    }
+
+    private byte[] ComposeEmotes(Line l)
+    {
+        var (g, m, t) = (l.Emotes!, l.Message, plugin.Theme);
+        var sb = new SeStringBuilder();
+        var mask = Names.Mask;
+        var named = !m.Mine && g.Before.StartsWith(m.Name, StringComparison.Ordinal);
+        if (named)
+            sb.PushLink(MessageText.SenderLink, 0, 0, 0).Append(mask.Name(m.Name)).PopLink();
+        var start = named ? g.Before[m.Name.Length..] : g.Before;
+        MessageText.AppendNames(sb, (mask.On ? mask.Text(start, Mask.Kind.Emote) : start) + " ");
+        var shown = g.Shown(opened.Contains(m));
+        for (var i = 0; i < shown; i++)
+        {
+            if (i > 0)
+                sb.Append(i == g.Targets.Count - 1 ? " and " : ", ");
+            var link = EmoteGroup.IsPlayer(g.Targets[i]);
+            if (link)
+                sb.PushLink(MessageText.TargetLink, (uint)i, 0, 0);
+            MessageText.AppendNames(sb, Shown(g.Targets[i]));
+            if (link)
+                sb.PopLink();
+        }
+
+        if (shown < g.Targets.Count)
+            sb.Append(" and ")
+                .PushLink(MessageText.OthersLink, 0, 0, 0)
+                .PushColorRgba(t.Link)
+                .Append($"{g.Targets.Count - shown} others")
+                .PopColor()
+                .PopLink();
+        sb.Append(g.After);
+        if (g.Count > g.Targets.Count)
+            sb.PushColorRgba(t.Dim).Append($"  ×{g.Count}").PopColor();
+        return sb.ToArray();
+    }
+
+    private static List<Places.Found> FindPlaces(string piece, string whole) => Places.Find(piece, whole, Game.Travel.World);
+
+    private static string TagOf(ChatMessage m, bool mixed)
+    {
+        var known = m.Type is XivChatType.Yell or XivChatType.Shout or XivChatType.Alliance;
+        if (m.IsEmote || (!known && (!mixed || m.Conv == Convs.Near)))
+            return "";
+        var target = Convs.ReplyTarget(m.Conv, m.Type);
+        if (!Convs.IsTell(m.Conv))
+            return Names.Tag(m.Conv, target?.Label ?? Names.Of(m.Conv));
+        return m.Mine ? "To " + (target is null ? Names.Of(m.Conv) : Names.Mask.FirstName(target.Name)) : "Tell";
+    }
+
+    private byte[] Compose(ChatMessage m, Block b, bool first, List<string> urls, List<Place> places, int count)
+    {
+        var t = plugin.Theme;
+        var sb = new SeStringBuilder();
+        var on = b.Ink;
+        var mask = Names.Mask;
+        if (mask.On)
+        {
+            mask.Learn(m.Name, true);
+            foreach (var f in m.Fighters ?? [])
+                if (f.Text != "You")
+                    mask.Learn(f.Text, false);
+        }
+
+        if (first)
+        {
+            if (b.Tag.Length > 0)
+                sb.PushLink(MessageText.ChannelLink, 0, 0, 0)
+                    .PushColorRgba(on != 0 ? on : t.Colour(m.Conv, m.Type))
+                    .Append(b.Tag)
+                    .PopColor()
+                    .PopLink()
+                    .Append("   ");
+            if (m.HasSender && !b.Right)
+            {
+                var c = plugin.Config;
+                var away = m.World.Length > 0 && m.World != plugin.HomeWorld;
+                var paint = t.NamePaint(m.Name, t.Accent);
+                sb.PushLink(MessageText.SenderLink, 0, 0, 0).PushColorRgba(c.NameColours ? t.NameColour(m.Name) : t.Accent);
+                if (c.JobIcons && JobNames.Icon(m.Job) is > 0 and var job)
+                    sb.AppendIcon(job).Append(" ");
+                if (paint.Plain)
+                    sb.Append(mask.Name(m.Name));
+                else
+                {
+                    sb.PushColorRgba(paint.Ink);
+                    if (paint.Glow != 0)
+                        sb.PushEdgeColorRgba(paint.Edge);
+                    sb.Append(mask.Name(m.Name));
+                    if (paint.Glow != 0)
+                        sb.PopEdgeColor();
+                    sb.PopColor();
+                }
+
+                if (
+                    c.AltNames
+                    && !mask.On
+                    && plugin.Alts.Main(m.Name) is var main
+                    && main != m.Name
+                    && plugin.Alts.Of(m.Name, m.World) is not null
+                )
+                    sb.PushColorRgba(t.Dim).Append($" ({main.Split(' ')[0]})").PopColor();
+                if (away && c.WorldIcon)
+                    sb.Append(" " + EmojiRenderer.WorldMark);
+                if (away && c.ShowWorlds && !mask.On)
+                    sb.Append(c.WorldIcon ? m.World : $" ({m.World})");
+                var marks =
+                    (c.FriendIcon && plugin.People.IsFriend(m.Name, m.World) ? EmojiRenderer.FriendMark : "")
+                    + (c.SyncIcon && plugin.People.SyncedBy(m.Name, m.World).Length > 0 ? EmojiRenderer.SyncMark : "");
+                if (marks.Length > 0)
+                    sb.Append(away && (c.WorldIcon || c.ShowWorlds) ? marks : " " + marks);
+                sb.PopColor().PopLink().Append("  ");
+            }
+        }
+
+        urls.Clear();
+        var words = m.Mine || m.Conv is Convs.Log or Convs.Battle ? [] : plugin.HighlightWords;
+        var talk = m.Name.Length > 0 && !Convs.IsEvents(m.Conv);
+        var rp =
+            !talk || !plugin.Config.RpStyles ? null
+            : b.Right ? new MessageText.RpColours(0, Theme.Mix(on, b.Back, 0.25f), Theme.Mix(on, b.Back, 0.4f))
+            : new MessageText.RpColours(t.Speech, t.Action, t.Ooc);
+        places.Clear();
+        var body = plugin.Config.JobIcons && m.Fighters is { } people ? MessageText.AddJobs(m.Body, people) : m.Body;
+        if (mask.On)
+            body = MessageText.Hide(body, mask, KindOf(m));
+        var aside = m.Conv == Convs.Party && m.Name.Length == 0;
+        if (aside)
+            sb.PushColorRgba(t.Dim);
+        MessageText.AppendBody(
+            sb,
+            body,
+            words,
+            new MessageText.Style(b.Right ? on : t.Accent, on != 0 ? on : t.Link, rp, talk && plugin.Config.Places ? FindPlaces : null),
+            urls,
+            places
+        );
+        if (aside)
+            sb.PopColor();
+        if (count > 1)
+            sb.PushColorRgba(on != 0 ? on : t.Dim).Append($"  ×{count}").PopColor();
+        return sb.ToArray();
+    }
+
+    public static Mask.Kind KindOf(ChatMessage m) =>
+        m.Type is XivChatType.StandardEmote or XivChatType.FreeCompanyLoginLogout or XivChatType.PvpTeamLoginLogout ? Mask.Kind.Emote
+        : m.Name.Length > 0 && !Convs.IsEvents(m.Conv) ? Mask.Kind.Talk
+        : Mask.Kind.Event;
+
+    public static string TextOf(ChatMessage m)
+    {
+        if (!Names.Mask.On)
+            return m.Text;
+        Names.Mask.Learn(m.Name, true);
+        return MessageText.Plain(MessageText.Hide(m.Body, Names.Mask, KindOf(m)));
+    }
+
+    private float LineHeight(Line l) => l.Big && plugin.Config.BigEmoji ? EmojiRenderer.BigLine : 1.18f;
+
+    private SeStringDrawParams Params(Block b, Line l, float wrap, float alpha = 1) =>
+        new()
+        {
+            Opacity = alpha * ImGui.GetStyle().Alpha,
+            WrapWidth = wrap,
+            Color =
+                b.Right ? b.Ink
+                : PlainText(b.First) ? plugin.Theme.Ink
+                : plugin.Theme.Colour(b.First.Conv, b.First.Type),
+            LinkUnderlineThickness = 0,
+            LinkHoverBackColor = Theme.Alpha(b.Right ? b.Ink : plugin.Theme.Ink, 0.16f),
+            LinkActiveBackColor = Theme.Alpha(b.Right ? b.Ink : plugin.Theme.Ink, 0.28f),
+            // The game keeps a set of text colours for dark windows and one for light. Pick by our background, not the game's.
+            ThemeIndex = (b.Right ? Theme.Bright(b.Back) > 0.45f : plugin.Theme.Light) ? 1 : 0,
+            GetEntity = b.Right ? plugin.EmojiArt.EntitiesOn : plugin.EmojiArt.Entities,
+            LineHeight = LineHeight(l),
+        };
+
+    private bool PlainText(ChatMessage m) =>
+        m.HasSender
+        && m.Type is not (XivChatType.Yell or XivChatType.Shout)
+        && !(plugin.Config.Layout == Layout.Rows ? plugin.Config.RowColours : plugin.Config.BlockColours);
+
+    private void Measure(float width, Vector2 inner)
+    {
+        var font = ImGui.GetFontSize();
+        var same = width == measuredWidth && font == measuredFont;
+        if (same && !dirty)
+            return;
+        foreach (var b in blocks)
+        {
+            if (same && b.Size.Y > 0 && b.Lines.TrueForAll(l => l.Size.Y > 0))
+                continue;
+            var pad = b.Flat ? new Vector2(UI.Draw.Px(2), 0) : inner;
+            var p = Params(b, b.Lines[0], width - (pad.X * 2)) with
+            {
+                TargetDrawList = default(ImDrawListPtr),
+                Font = ImGui.GetFont(),
+                FontSize = font,
+                ScreenOffset = Vector2.Zero,
+            };
+            var total = Vector2.Zero;
+            foreach (var l in b.Lines)
+            {
+                if (!same || l.Size.Y == 0)
+                {
+                    p.LineHeight = LineHeight(l);
+                    try
+                    {
+                        l.Size = ImGuiHelpers.SeStringWrapped(l.Bytes, p).Size;
+                    }
+                    catch (Exception e)
+                    {
+                        // One broken message must not stop the rest from showing.
+                        Svc.Log.Warning(e, "A message can't be drawn with its formatting, so it is shown as plain text");
+                        l.Bytes = System.Text.Encoding.UTF8.GetBytes($"{Names.Mask.Name(l.Message.Name)}  {TextOf(l.Message)}".Trim());
+                        l.Size = ImGuiHelpers.SeStringWrapped(l.Bytes, p).Size;
+                    }
+                }
+
+                total = new Vector2(Math.Max(total.X, l.Size.X), total.Y + l.Size.Y);
+            }
+
+            if (b.First.Rolls is { } r)
+                total = new Vector2(Math.Max(total.X, r.Length * UI.Draw.Px(37)), total.Y + UI.Draw.Px(56));
+            b.Size = total + (pad * 2);
+        }
+
+        (measuredWidth, measuredFont, dirty) = (width, font, false);
+    }
+}

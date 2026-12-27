@@ -1,0 +1,645 @@
+using Dalamud.Bindings.ImGui;
+using Dalamud.Game.Command;
+using Dalamud.Interface.Windowing;
+using Dalamud.Plugin;
+using Murmur.Core;
+using Murmur.Game;
+using Murmur.Store;
+using Murmur.Text;
+using Murmur.UI;
+
+namespace Murmur;
+
+public sealed class Plugin : IDalamudPlugin
+{
+    private const string Command = "/murmur";
+    private const string InPanel = "panel:";
+
+    public Func<List<string>> ReadLinkshells = GameActions.Linkshells;
+    private List<string> joined = [];
+    public static Func<ISpeller> MakeSpeller = () => new WindowsSpeller();
+    private readonly WindowSystem windows = new("Murmur");
+    private readonly KeyTakeover keys;
+    private readonly NativeChat native = new();
+    private readonly LinkCatcher links;
+    private DateTime nextCheck;
+    private int updateErrors;
+    private bool summoned;
+    private int lastAsked = -10;
+    private DateTime away;
+    private bool used;
+    private int coloured;
+    private DateTime draftsSaved;
+    public ChatInput? Typed;
+    public Action FlashGame = () => Dalamud.Utility.Util.FlashWindow();
+
+    public Configuration Config { get; }
+
+    public MessageStore Store { get; } = new();
+
+    public History History { get; }
+
+    public AutoTranslate Phrases { get; }
+
+    public Outbox Outbox { get; }
+
+    public GameActions Actions { get; }
+
+    public ChatListener Listener { get; }
+
+    public People People { get; } = new();
+
+    public Moodles Moodles { get; } = new();
+
+    public PersonTip PersonTip { get; }
+
+    public Alts Alts { get; }
+
+    public Jobs Jobs { get; } = new();
+
+    public IEnumerable<string> Linkshells =>
+        joined.Except(Config.QuietShells).Union(Store.Linkshells).OrderBy(c => c[0] == 'c').ThenBy(c => c[2]);
+
+    public HoverFocus HoverFocus { get; }
+
+    public Watchers Watchers { get; }
+
+    public SidePanel Side { get; }
+
+    public WatchPopup WatchPopup { get; }
+
+    public Neighbours Neighbours { get; } = new();
+
+    public EmojiRenderer EmojiArt { get; }
+
+    public ChatWindow Window { get; }
+
+    public PreviewWindow Previews { get; }
+
+    public SettingsWindow Settings { get; }
+
+    public Standing Standing { get; } = new();
+
+    public DuelWindow Duel { get; }
+
+    public ComposeWindow Compose { get; }
+
+    public LogWindow Logs { get; }
+
+    public EmoteBack EmoteBack { get; }
+
+    public PartyWatch PartyWatch { get; }
+
+    public Calls Calls { get; }
+
+    public Picture Picture { get; }
+
+    public Spelling Spelling { get; }
+
+    public Mutes Mutes { get; }
+
+    public Online Online { get; }
+
+    public Fonts Fonts { get; private set; }
+
+    public string Character { get; private set; } = "";
+
+    public string PlayerName { get; private set; } = "";
+
+    public string HomeWorld { get; private set; } = "";
+
+    public IReadOnlyList<string> HighlightWords { get; private set; } = [];
+
+    public bool OtherChatActive { get; private set; }
+
+    public TellCatcher Tells { get; }
+
+    public Panels Panels { get; }
+
+    public bool TakesInput =>
+        Config.TakeKeys && Config.Shown && !OtherChatActive && Svc.ClientState.IsLoggedIn && (Window.CanFocus || WaitsInPose);
+
+    private bool Posing => !Config.ShowInGpose && Svc.ClientState.IsGPosing;
+
+    private bool WaitsInPose => Posing && !summoned && ImGui.GetFrameCount() - lastAsked <= 2;
+
+    public bool HidesTells => Config.HideNames && Config.HideTells;
+
+    public Theme Theme => Theme.Get(Config.Theme);
+
+    public int StyleStamp { get; private set; }
+
+    public ChatInput Box =>
+        Panels.All.Values.FirstOrDefault(p => p.Input == Typed && p.Showing && Panels.For(p.Conv) is not null && p.Typing)?.Input
+        ?? Window.Input;
+
+    public Plugin(IDalamudPluginInterface pi)
+    {
+        pi.Create<Svc>();
+        Config = pi.GetPluginConfig() as Configuration ?? new Configuration();
+        History = new History(Path.Combine(pi.GetPluginConfigDirectory(), "history"), (e, what) => Svc.Log.Error(e, "{What}", what));
+        Phrases = new AutoTranslate(Svc.Data.Excel, s => Svc.Evaluator.Evaluate(s).ExtractText());
+        Outbox = new Outbox(Phrases);
+        Spelling = new Spelling(MakeSpeller, GameWords, e => Svc.Log.Warning(e, "Spelling can't be checked")) { OwnWords = KnownWords };
+        if (Config.Spelling)
+            Spelling.Use(Config.SpellLanguage);
+        Actions = new GameActions(this);
+        Outbox.Sending += OnSending;
+        using (var game = System.Diagnostics.Process.GetCurrentProcess())
+            Mutes = new Mutes(Config.Muted, $"{game.Id}-{game.StartTime.Ticks}");
+        Store.Skips = IsMuted;
+        Online = new Online(this);
+        EmojiArt = new EmojiRenderer(Path.Combine(pi.AssemblyLocation.DirectoryName!, "Emoji"));
+        Fonts = new Fonts(Config);
+        HoverFocus = new HoverFocus(() => Config.HoverFocus);
+        Watchers = new Watchers(() => Config.Watchers && Character.Length > 0, () => Config.WatchParty);
+
+        PersonTip = new PersonTip(this);
+        Alts = new Alts(Config.Alts);
+        UI.Theme.Main = Alts.Main;
+        UI.Theme.Use(Config);
+        UI.Theme.Assigned = new NameColours(Config.NamePlaces);
+        Store.Talks = name => UI.Theme.Assigned.Meet(Alts.Main(name), UI.Theme.HasPicked(name));
+        Names.Mask.On = Config.HideNames;
+        UI.Draw.BarColour = c => Config.NameColours ? Theme.NameColour(Names.Mask.Who(c)) : Theme.Accent;
+        Names.Tab = id => Config.Tabs.Find(t => t.Id == id);
+        Store.SetTabs(Config.Tabs);
+
+        Window = new ChatWindow(this);
+        Previews = new PreviewWindow(this);
+        Settings = new SettingsWindow(this);
+        Duel = new DuelWindow(this);
+        Compose = new ComposeWindow(this);
+        Logs = new LogWindow(this);
+        Picture = new Picture(this);
+        Side = new SidePanel(this);
+        WatchPopup = new WatchPopup(this);
+        Watchers.Noticed += (name, world) =>
+        {
+            if (!Mutes.Has(name, world))
+                WatchPopup.Add(name, world);
+        };
+        windows.AddWindow(Window);
+        windows.AddWindow(Side);
+        windows.AddWindow(WatchPopup);
+        windows.AddWindow(Previews);
+        windows.AddWindow(Settings);
+        windows.AddWindow(Duel);
+        windows.AddWindow(Compose);
+        windows.AddWindow(Logs);
+        Panels = new Panels(this, windows);
+        SyncPopouts();
+
+        keys = new KeyTakeover(this);
+        links = new LinkCatcher(this);
+        Tells = new TellCatcher(this);
+        Listener = new ChatListener(this);
+        Listener.Received += m =>
+        {
+            if (!m.Quiet)
+                Panels.Join(m.Conv);
+        };
+        Listener.Received += OnTell;
+        Listener.Received += Window.OnReceived;
+        Listener.Received += Previews.OnReceived;
+        EmoteBack = new EmoteBack(this);
+        Listener.Received += EmoteBack.OnReceived;
+        Listener.Received += Online.OnReceived;
+        PartyWatch = new PartyWatch(this);
+        Calls = new Calls(this);
+
+        Svc.Commands.AddHandler(
+            Command,
+            new CommandInfo((_, args) => OnCommand(args))
+            {
+                HelpMessage =
+                    "Show or hide Murmur. \"/murmur config\" opens the settings, \"/murmur logs\" your saved chat, \"/murmur names\" hides or shows player names, \"/murmur roll\" a death roll with your target.",
+            }
+        );
+        Svc.Framework.Update += OnUpdate;
+        pi.UiBuilder.Draw += Draw;
+        pi.UiBuilder.OpenMainUi += ToggleShown;
+        pi.UiBuilder.OpenConfigUi += Settings.Toggle;
+        // Whether anything shows in group pose is decided in ShouldDraw, so that Enter can still bring it up.
+        pi.UiBuilder.DisableGposeUiHide = true;
+        History.Prune(Config.HistoryDays);
+    }
+
+    public void Dispose()
+    {
+        Svc.Framework.Update -= OnUpdate;
+        SaveDrafts(true);
+        if (used)
+            SaveQuietly();
+        Svc.Interface.UiBuilder.Draw -= Draw;
+        Svc.Interface.UiBuilder.OpenMainUi -= ToggleShown;
+        Svc.Interface.UiBuilder.OpenConfigUi -= Settings.Toggle;
+        Svc.Commands.RemoveHandler(Command);
+        links.Dispose();
+        Tells.Dispose();
+        HoverFocus.Dispose();
+        Listener.Dispose();
+        EmoteBack.Dispose();
+        Calls.Dispose();
+        Picture.Dispose();
+        Online.Dispose();
+        Spelling.Dispose();
+        native.Dispose();
+        windows.RemoveAllWindows();
+        Logs.Dispose();
+        History.Dispose();
+        EmojiArt.Dispose();
+        Fonts.Dispose();
+    }
+
+    public void Summon()
+    {
+        if (!Posing)
+            return;
+        summoned = true;
+        away = DateTime.Now;
+    }
+
+    public bool ShouldDraw()
+    {
+        lastAsked = ImGui.GetFrameCount();
+        if (!Posing)
+        {
+            summoned = false;
+            return true;
+        }
+        if (!summoned)
+            return false;
+        if (Window.InUse)
+            away = DateTime.Now;
+        else if (DateTime.Now - away > TimeSpan.FromSeconds(2))
+            summoned = false;
+        return summoned;
+    }
+
+    public bool IsMuted(ChatMessage m) =>
+        Mutes.All.Count > 0 && m.Conv != Convs.Battle && ((!m.Mine && m.Name.Length > 0 && Mutes.Has(m.Name, m.World)) || IsMuted(m.Conv));
+
+    public bool IsMuted(string conv) =>
+        Mutes.All.Count > 0 && Convs.IsTell(conv) && Convs.ReplyTarget(conv) is { } t && Mutes.Has(t.Name, t.World);
+
+    public void Mute(string name, string world, TimeSpan? time)
+    {
+        foreach (var (n, w) in Alts.Everyone(name, world))
+        {
+            Mutes.Add(n, w, time is { } t ? DateTime.Now + t : null);
+            var tell = Convs.Tell(n, w);
+            Store.MarkRead(tell);
+            if (Window.View == tell)
+                Window.Open(Convs.Home);
+            if (Config.TellWindow && Config.Popouts.Remove(tell))
+                Svc.Framework.RunOnTick(SyncPopouts);
+        }
+
+        Previews.Drop(IsMuted);
+        Save();
+    }
+
+    public void Unmute(string name, string world)
+    {
+        var any = false;
+        foreach (var (n, w) in Alts.Everyone(name, world))
+            any |= Mutes.Remove(n, w);
+        if (any)
+            Save();
+    }
+
+    private void OnSending(string line)
+    {
+        if (Outbox.IsCommand(line) && Actions.EmoteOf(line) is { } emote)
+        {
+            Habits.Use(Config.EmoteUse, emote.Command, DateTime.Now);
+            used = true;
+        }
+        else
+            foreach (var e in Emoji.Names(line))
+            {
+                Habits.Use(Config.EmojiUse, e, DateTime.Now);
+                used = true;
+            }
+    }
+
+    public void SaveQuietly()
+    {
+        used = false;
+        Svc.Interface.SavePluginConfig(Config);
+    }
+
+    public IReadOnlyList<Moodle> MoodlesOf(string name, string world) =>
+        Config.Moodles && !Mutes.Has(name, world) ? Moodles.Want(name, world) : [];
+
+    public string About(string name, string world)
+    {
+        var parts = new List<string>();
+        if (world.Length > 0 && world != HomeWorld)
+            parts.Add(Config.HideNames ? "From another world" : "From " + world);
+        if (People.IsFriend(name, world))
+            parts.Add("Friend");
+        if (People.SyncedBy(name, world) is { Length: > 0 } by)
+            parts.Add("Paired in " + by);
+        var about = string.Join(" · ", parts);
+        var also = string.Join(", ", Alts.Others(name, world).Select(o => UI.Names.Mask.Name(o.Name)));
+        return also.Length == 0 ? about
+            : about.Length == 0 ? "Also " + also
+            : about + "\nAlso " + also;
+    }
+
+    public void HideNames(bool on)
+    {
+        Config.HideNames = on;
+        Save();
+    }
+
+    private IEnumerable<string> GameWords() =>
+        Phrases
+            .All.Select(p => p.Text)
+            .Concat(Svc.Data.GetExcelSheet<Lumina.Excel.Sheets.World>().Where(w => w.IsPublic).Select(w => w.Name.ExtractText()))
+            .Concat(Svc.Data.GetExcelSheet<Lumina.Excel.Sheets.PlaceName>().Select(p => p.Name.ExtractText()))
+            .Concat(Svc.Data.GetExcelSheet<Lumina.Excel.Sheets.Item>().Select(i => i.Name.ExtractText()))
+            .Concat(Svc.Data.GetExcelSheet<Lumina.Excel.Sheets.Mount>().Select(m => m.Singular.ExtractText()))
+            .Concat(Svc.Data.GetExcelSheet<Lumina.Excel.Sheets.Companion>().Select(m => m.Singular.ExtractText()));
+
+    private IEnumerable<string> KnownWords() =>
+        Config.OwnWords.Append(PlayerName).Concat(Store.People.Select(p => p.Name)).Concat(People.Friends).Concat(Jobs.Names.All);
+
+    public bool LearnNames()
+    {
+        var mask = Names.Mask;
+        mask.Learn(PlayerName, true);
+        var news = false;
+        foreach (var p in Store.People)
+            news |= mask.Learn(p.Name, true);
+        foreach (var c in Store.Tells)
+            if (Convs.ReplyTarget(c) is { } t)
+                news |= mask.Learn(t.Name, true);
+        foreach (var n in People.Friends)
+            news |= mask.Learn(n, true);
+        foreach (var p in Svc.Party)
+            mask.Learn(p.Name.TextValue, true);
+        // Everyone around: only in full, or half the words in a busy city would be covered.
+        foreach (var n in Jobs.Names.All)
+            mask.Learn(n, false);
+        return news;
+    }
+
+    public void Save()
+    {
+        if (Config.HideNames != Names.Mask.On)
+        {
+            Names.Mask.On = Config.HideNames;
+            if (Config.HideNames && Character.Length > 0)
+            {
+                Jobs.Refresh();
+                LearnNames();
+            }
+        }
+
+        if (HidesTells)
+        {
+            if (Convs.IsTell(Window.View))
+                Window.Open(Convs.Home);
+            Previews.DropTells();
+        }
+
+        StyleStamp++;
+        Svc.Interface.SavePluginConfig(Config);
+    }
+
+    public void Restyle()
+    {
+        UI.Theme.Use(Config);
+        StyleStamp++;
+    }
+
+    private void SaveDrafts(bool now = false)
+    {
+        if (
+            Character.Length == 0
+            || (
+                !now
+                && (Window.Input.Active || Panels.All.Values.Any(p => p.Input.Active))
+                && DateTime.Now - draftsSaved < TimeSpan.FromSeconds(10)
+            )
+        )
+            return;
+        var all = Config.SaveHistory ? Window.Input.Export() : [];
+        if (Config.SaveHistory)
+            foreach (var (id, p) in Panels.All)
+            foreach (var (prefix, s) in p.Input.Export())
+                all[InPanel + id + prefix] = s;
+        var had = Config.Drafts.GetValueOrDefault(Character) ?? [];
+        if (all.Count == had.Count && all.All(d => had.TryGetValue(d.Key, out var v) && v == d.Value))
+            return;
+        draftsSaved = DateTime.Now;
+        if (all.Count > 0)
+            Config.Drafts[Character] = all;
+        else
+            Config.Drafts.Remove(Character);
+        Svc.Interface.SavePluginConfig(Config);
+    }
+
+    private void OnCommand(string args)
+    {
+        if (args.Trim() is "config" or "settings")
+            Settings.Toggle();
+        else if (args.Trim() is "names")
+            HideNames(!Config.HideNames);
+        else if (args.Trim() is "log" or "logs")
+            Logs.OpenLogs();
+        else if (args.Trim() is "roll" or "deathroll")
+            Duel.Open();
+        else
+            ToggleShown();
+    }
+
+    public void ToggleShown()
+    {
+        Config.Shown = !Config.Shown;
+        Save();
+    }
+
+    public void RebuildFont()
+    {
+        var old = Fonts;
+        Fonts = new Fonts(Config);
+        old.Dispose();
+    }
+
+    public void RefreshHighlights()
+    {
+        var words = Config.HighlightWords.Where(w => w.Trim().Length > 0).Select(w => w.Trim()).ToList();
+        if (Config.HighlightMyName && PlayerName.Length > 0)
+            words.Add(PlayerName.Split(' ')[0]);
+        HighlightWords = words;
+    }
+
+    public Panel? PanelFor(Target t) => Panels.For(t.Conv) is { Typing: true } p ? p : null;
+
+    public void SyncPopouts() => Panels.Sync();
+
+    public bool IsPopped(string conv) => Panels.All.ContainsKey(conv);
+
+    public bool Flashes(string conv) => Config.FlashTells && Convs.IsTell(conv) && Store.Unread(conv) > 0;
+
+    private void OnTell(ChatMessage m)
+    {
+        if (Config.FlashTaskbar && Convs.IsTell(m.Conv) && !m.Mine && !m.Quiet)
+            FlashGame();
+    }
+
+    public bool IsPopped(ChatMessage m)
+    {
+        foreach (var (id, p) in Panels.All)
+            if (p.Showing && Store.Covers(id, m.Conv, m.Source))
+                return true;
+        return false;
+    }
+
+    public void TabsChanged()
+    {
+        Store.SetTabs(Config.Tabs);
+        Config.Popouts.RemoveAll(id => Convs.IsTab(id) && Names.Tab(id) is null);
+        if (Convs.IsTab(Window.View) && Names.Tab(Window.View) is null)
+            Window.Open(Convs.Home);
+        Save();
+        // Not now: the window list may be being drawn.
+        Svc.Framework.RunOnTick(SyncPopouts);
+    }
+
+    private void OnUpdate(Dalamud.Plugin.Services.IFramework _)
+    {
+        try
+        {
+            if (DateTime.Now >= nextCheck)
+            {
+                nextCheck = DateTime.Now.AddSeconds(1);
+                OtherChatActive = Svc.Interface.InstalledPlugins.Any(p => p.InternalName == "ChatTwo" && p.IsLoaded);
+                CheckCharacter();
+                SaveDrafts();
+                if (used)
+                    SaveQuietly();
+                if (UI.Theme.Assigned.Changes != coloured)
+                {
+                    coloured = UI.Theme.Assigned.Changes;
+                    StyleStamp++;
+                    used = Config.SaveHistory;
+                }
+                if (Mutes.Expire(DateTime.Now))
+                    Save();
+                if (Character.Length > 0 && Config.OnlineDots)
+                    Online.Update();
+                if (Character.Length > 0 && People.Refresh())
+                    StyleStamp++;
+                if (Character.Length > 0 && (Config.JobIcons || Config.HideNames))
+                    Jobs.Refresh();
+                if (Character.Length > 0 && Config.HideNames && LearnNames())
+                    StyleStamp++;
+                if (Character.Length > 0)
+                    PartyWatch.Update();
+                if (Config.Spelling && (Window.Input.HasText || Panels.All.Values.Any(p => p.Input.HasText)))
+                    Spelling.Refresh();
+                var shells = Character.Length > 0 ? ReadLinkshells() : [];
+                if (!shells.SequenceEqual(joined))
+                {
+                    joined = shells;
+                    StyleStamp++;
+                    Svc.Log.Information(
+                        "Linkshells found: {Local}, cross-world: {Cross}",
+                        shells.Count(c => c[0] == 'l'),
+                        shells.Count(c => c[0] == 'c')
+                    );
+                }
+            }
+
+            Tells.Update();
+            keys.Update();
+            HoverFocus.Update();
+            Watchers.Update();
+            Moodles.Update(Config.Moodles && Side.Tab.Length > 0 && Side.DrawConditions());
+            Standing.Update();
+            Calls.Update();
+            GameActions.PlaceGameMenu();
+            native.Update(
+                Config.HideNative && (Window.CanFocus || WaitsInPose) && Config.Shown && !OtherChatActive && Svc.ClientState.IsLoggedIn
+            );
+        }
+        catch (Exception e)
+        {
+            // This runs every frame: say it a few times, not sixty times a second.
+            if (updateErrors++ < 3)
+                Svc.Log.Error(e, "Update failed");
+        }
+    }
+
+    private void CheckCharacter()
+    {
+        var name = Svc.ClientState.IsLoggedIn && Svc.Player.IsLoaded ? Svc.Player.CharacterName : "";
+        var world = name.Length > 0 ? Svc.Player.HomeWorld.ValueNullable?.Name.ExtractText() ?? "" : "";
+        var now = name.Length > 0 && world.Length > 0 ? $"{name}@{world}" : "";
+        if (now == Character)
+            return;
+        Character = now;
+        if (now.Length == 0)
+        {
+            if (Mutes.LoggedOut())
+                Save();
+            return;
+        }
+
+        (PlayerName, HomeWorld) = (name, world);
+        RefreshHighlights();
+        People.Clear();
+        Moodles.Clear();
+        Online.Clear();
+        Jobs.Names.Clear();
+        Names.Mask.Clear();
+        Watchers.Reset();
+        PartyWatch.Clear();
+        Store.Clear();
+        UI.Theme.Assigned.Forget();
+        Window.Reset();
+        foreach (var p in Panels.All.Values)
+            p.Input.Reset();
+        if (Config.SaveHistory && Config.Drafts.TryGetValue(now, out var unsent))
+        {
+            Window.Input.Import(unsent);
+            foreach (var (id, p) in Panels.All)
+            {
+                p.Input.Settled();
+                foreach (var (k, s) in unsent)
+                    if (k.StartsWith(InPanel + id + "/", StringComparison.Ordinal))
+                        p.Input.Give(k[(InPanel + id).Length..], s);
+            }
+        }
+
+        if (!Config.SaveHistory)
+            return;
+        foreach (var m in History.Load(now, Config.LoadLines))
+            Store.Add(m);
+        Panels.Forget();
+    }
+
+    public void PrepareDraw()
+    {
+        UI.Draw.SmallFont = Fonts.Small;
+        UI.Draw.IconFont = Fonts.Icons;
+        EmojiArt.FriendColour = Theme.Colour(Convs.Party);
+        EmojiArt.SyncColour = Theme.Link;
+        EmojiArt.OnColour = Theme.On;
+        Panels.Update();
+    }
+
+    private void Draw()
+    {
+        if (!ShouldDraw())
+            return;
+        PrepareDraw();
+        using var font = Fonts.Main.Available ? Fonts.Main.Push() : null;
+        windows.Draw();
+    }
+}

@@ -1,0 +1,29 @@
+using Dalamud.Game.Text;
+using Murmur.Core;
+
+namespace Murmur.Store;
+
+public sealed class ChatMessage
+{
+    public required DateTime Time { get; init; }
+    public required XivChatType Type { get; init; }
+    public required string Conv { get; init; }
+    public string Name { get; init; } = "";
+    public string World { get; init; } = "";
+    public bool Mine { get; init; }
+    public required byte[] Body { get; init; }
+    public required string Text { get; init; }
+    public int[]? Rolls { get; init; }
+    public bool Mention { get; init; }
+    public byte Job { get; init; }
+    public List<(string Text, byte Job)>? Fighters { get; init; }
+    public bool Old { get; init; }
+
+    public bool Quiet { get; init; }
+
+    public uint EmoteAtMe { get; set; }
+
+    public string Source => Sources.Of(Conv, Type);
+    public bool IsEmote => Convs.IsEmote(Type);
+    public bool HasSender => Name.Length > 0 && !IsEmote && !Convs.IsEvents(Conv);
+}

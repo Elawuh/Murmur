@@ -1,0 +1,203 @@
+using System.Numerics;
+using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
+using Dalamud.Interface.ManagedFontAtlas;
+using Dalamud.Interface.Utility;
+using Dalamud.Interface.Utility.Raii;
+
+namespace Murmur.UI;
+
+// Small drawing helpers. Sizes are given for 17 px text and grow with the font.
+public static class Draw
+{
+    // The things that reach outside the game. Tests replace them, so they never touch the real browser or clipboard.
+    public static Action<string> OpenLink = Dalamud.Utility.Util.OpenLink;
+    public static Action<string> OpenFile = path =>
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true })?.Dispose();
+    public static Action<string> Copy = s => ImGui.SetClipboardText(s);
+    public static ImDrawListPtr? Target;
+    public static IFontHandle? SmallFont;
+    public static Func<int, IFontHandle>? IconFont;
+    public static Func<char, uint> BarColour = _ => 0xFF808080;
+
+    public static ImDrawListPtr List => Target ?? ImGui.GetWindowDrawList();
+
+    public static float Scale => ImGui.GetFontSize() / 17f;
+
+    public static float Px(float v) => MathF.Round(v * Scale);
+
+    public static void Text(Vector2 at, uint colour, string text, bool small = false)
+    {
+        if (text.Length == 0)
+            return;
+        using var f = small ? Push() : null;
+        if (!HasBar(text))
+        {
+            List.AddText(Round(at), colour, text);
+            return;
+        }
+        var from = 0;
+        for (var i = 0; i <= text.Length; i++)
+        {
+            if (i < text.Length && !Names.Mask.IsBar(text[i]))
+                continue;
+            if (i > from)
+            {
+                List.AddText(Round(at), colour, text[from..i]);
+                at.X += ImGui.CalcTextSize(text[from..i]).X;
+            }
+
+            if (i == text.Length)
+                break;
+            var (min, max) = Shape(ImGui.GetFont(), 'H');
+            Bar(
+                List,
+                new Vector2(at.X, at.Y + ((min.Y + max.Y) / 2)),
+                ImGui.GetFontSize(),
+                Theme.Alpha(BarColour(text[i]), (colour >> 24) / 255f)
+            );
+            at.X += BarWidth(ImGui.GetFontSize());
+            from = i + 1;
+        }
+    }
+
+    private static bool HasBar(string text) => text.AsSpan().ContainsAnyInRange('\uF100', '\uF6FF');
+
+    public static float BarWidth(float font) => MathF.Round(font * 3.6f);
+
+    public static void Bar(ImDrawListPtr dl, Vector2 left, float font, uint colour)
+    {
+        var tall = MathF.Round(font * 0.76f);
+        var from = Round(left + new Vector2(1, -tall / 2));
+        dl.AddRectFilled(from, from + new Vector2(BarWidth(font) - 2, tall), colour, MathF.Round(font * 0.2f));
+    }
+
+    private static float Width(string text)
+    {
+        if (!HasBar(text))
+            return ImGui.CalcTextSize(text).X;
+        var n = text.Count(Names.Mask.IsBar);
+        return (n * BarWidth(ImGui.GetFontSize())) + ImGui.CalcTextSize(string.Concat(text.Where(c => !Names.Mask.IsBar(c)))).X;
+    }
+
+    public static void Words(string text, uint? colour = null)
+    {
+        var at = ImGui.GetCursorScreenPos();
+        ImGui.Dummy(Size(text));
+        Text(at, colour ?? ImGui.GetColorU32(ImGuiCol.Text), text);
+    }
+
+    public static bool Option(
+        string text,
+        string id,
+        bool on = false,
+        ImGuiSelectableFlags flags = ImGuiSelectableFlags.None,
+        Vector2 size = default
+    )
+    {
+        if (!HasBar(text))
+            return ImGui.Selectable($"{text}##{id}", on, flags, size);
+        var at = ImGui.GetCursorScreenPos();
+        var hit = ImGui.Selectable("##" + id, on, flags, new Vector2(Math.Max(size.X, Size(text).X), size.Y));
+        Text(at, ImGui.GetColorU32(ImGuiCol.Text), text);
+        return hit;
+    }
+
+    public static Vector2 Size(string text, bool small = false)
+    {
+        using var f = small ? Push() : null;
+        return HasBar(text) ? new Vector2(Width(text), ImGui.GetTextLineHeight()) : ImGui.CalcTextSize(text);
+    }
+
+    private static IDisposable? Push() => SmallFont is { Available: true } s ? s.Push() : null;
+
+    public static string Fit(string text, float width, bool small = false)
+    {
+        using var f = small ? Push() : null;
+        if (Width(text) <= width)
+            return text;
+        int lo = 0,
+            hi = text.Length;
+        while (lo < hi)
+        {
+            var mid = (lo + hi + 1) / 2;
+            if (Width(text[..mid] + "…") <= width)
+                lo = mid;
+            else
+                hi = mid - 1;
+        }
+
+        if (lo > 0 && char.IsHighSurrogate(text[lo - 1]))
+            lo--;
+        return lo > 0 ? text[..lo].TrimEnd() + "…" : "";
+    }
+
+    public static unsafe (Vector2 Min, Vector2 Max) Shape(ImFontPtr font, char c)
+    {
+        // Dalamud's fonts keep more in this record than the ImGui bindings know, so read it as Dalamud does.
+        var g = (ImGuiHelpers.ImFontGlyphReal*)font.FindGlyph(c);
+        return g == null ? default : (new Vector2(g->X0, g->Y0), new Vector2(g->X1, g->Y1));
+    }
+
+    public static void Icon(FontAwesomeIcon icon, Vector2 centre, uint colour, float px, ImDrawListPtr? on = null)
+    {
+        px = MathF.Round(px);
+        using var f = IconFont?.Invoke((int)px) is { Available: true } own
+            ? own.Push()
+            : Svc.Interface.UiBuilder.IconFontFixedWidthHandle.Push();
+        var s = icon.ToIconString();
+        var (min, max) = Shape(ImGui.GetFont(), s[0]);
+        (on ?? List).AddText(ImGui.GetFont(), px, Round(centre - ((min + max) / 2 * (px / ImGui.GetFontSize()))), colour, s);
+    }
+
+    public static bool IconButton(
+        string id,
+        FontAwesomeIcon icon,
+        string name,
+        float side,
+        float iconPx,
+        uint colour,
+        uint hover,
+        float alpha = 1
+    )
+    {
+        var at = ImGui.GetCursorScreenPos();
+        var hit = ImGui.InvisibleButton(id, new Vector2(side));
+        if (ImGui.IsItemHovered())
+        {
+            List.AddRectFilled(at, at + new Vector2(side), Theme.Alpha(hover, alpha), side * 0.28f);
+            Tip(name);
+        }
+
+        Icon(icon, at + new Vector2(side / 2), Theme.Alpha(colour, alpha), iconPx);
+        return hit;
+    }
+
+    public static void Tip(string text, Action? more = null)
+    {
+        using var pad = ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, new Vector2(Px(8), Px(6)));
+        ImGui.BeginTooltip();
+        if (HasBar(text))
+            foreach (var line in text.Split('\n'))
+                Words(line);
+        else if (text.Length > 0)
+            ImGui.TextUnformatted(text);
+        more?.Invoke();
+        ImGui.EndTooltip();
+    }
+
+    public static void GameIcon(uint icon, Vector2 at, Vector2 box, float alpha = 1)
+    {
+        if (
+            !Svc.Textures.TryGetFromGameIcon(new Dalamud.Interface.Textures.GameIconLookup(icon), out var found)
+            || found.GetWrapOrDefault() is not { } tex
+        )
+            return;
+        var size = new Vector2(tex.Width, tex.Height);
+        size *= Math.Min(box.X / size.X, box.Y / size.Y);
+        var from = Round(at + ((box - size) / 2));
+        List.AddImage(tex.Handle, from, from + size, Vector2.Zero, Vector2.One, Theme.Alpha(0xFFFFFFFF, alpha));
+    }
+
+    public static Vector2 Round(Vector2 v) => new(MathF.Round(v.X), MathF.Round(v.Y));
+}

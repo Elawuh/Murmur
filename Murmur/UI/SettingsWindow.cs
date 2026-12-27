@@ -1,0 +1,198 @@
+using System.Numerics;
+using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
+using Dalamud.Interface.Utility.Raii;
+using Dalamud.Interface.Windowing;
+
+namespace Murmur.UI;
+
+public sealed partial class SettingsWindow : Window
+{
+    private readonly Plugin plugin;
+    private IDisposable? style;
+    private string newWord = "";
+    private bool confirmDelete;
+    private string editing = "";
+    private bool showTabs,
+        confirmTab;
+
+    private static readonly FontAwesomeIcon[] Icons =
+    [
+        FontAwesomeIcon.Star,
+        FontAwesomeIcon.Heart,
+        FontAwesomeIcon.Comments,
+        FontAwesomeIcon.Users,
+        FontAwesomeIcon.Shield,
+        FontAwesomeIcon.Crown,
+        FontAwesomeIcon.Bolt,
+        FontAwesomeIcon.Fire,
+        FontAwesomeIcon.Moon,
+        FontAwesomeIcon.Sun,
+        FontAwesomeIcon.Leaf,
+        FontAwesomeIcon.Paw,
+        FontAwesomeIcon.Cat,
+        FontAwesomeIcon.Feather,
+        FontAwesomeIcon.Gem,
+        FontAwesomeIcon.Coins,
+        FontAwesomeIcon.Dice,
+        FontAwesomeIcon.Music,
+        FontAwesomeIcon.GlassCheers,
+        FontAwesomeIcon.Coffee,
+        FontAwesomeIcon.Map,
+        FontAwesomeIcon.Hammer,
+        FontAwesomeIcon.Book,
+        FontAwesomeIcon.Bookmark,
+    ];
+
+    public SettingsWindow(Plugin plugin)
+        : base("Murmur settings###MurmurSettings", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse) => this.plugin = plugin;
+
+    public override void PreDraw() => style = plugin.Theme.Push(UI.Draw.Scale);
+
+    public override void PostDraw()
+    {
+        style?.Dispose();
+        style = null;
+    }
+
+    public override void OnClose() => confirmDelete = confirmTab = false;
+
+    private void Check(string label, ref bool value, string help = "", Action? changed = null)
+    {
+        if (ImGui.Checkbox(label, ref value))
+        {
+            changed?.Invoke();
+            plugin.Save();
+        }
+        if (help.Length > 0 && ImGui.IsItemHovered())
+            UI.Draw.Tip(help);
+    }
+
+    private static void Label(string s)
+    {
+        ImGui.AlignTextToFramePadding();
+        ImGui.TextUnformatted(s);
+        ImGui.SameLine(UI.Draw.Px(130));
+    }
+
+    private static void Section(string name)
+    {
+        ImGui.Dummy(new Vector2(0, UI.Draw.Px(4)));
+        ImGui.TextDisabled(name);
+        ImGui.Separator();
+    }
+
+    private void Slider(string label, ref int value, int min, int max, string format)
+    {
+        Label(label);
+        ImGui.SetNextItemWidth(UI.Draw.Px(180));
+        if (ImGui.SliderInt("##" + label, ref value, min, max, format))
+            value = Math.Clamp(value, min, max);
+        if (ImGui.IsItemDeactivatedAfterEdit())
+            plugin.Save();
+    }
+
+    private void Number(string label, ref int value, int max, int step, string unit)
+    {
+        Label(label);
+        ImGui.SetNextItemWidth(UI.Draw.Px(110));
+        ImGui.InputInt("##" + label, ref value, step);
+        value = Math.Clamp(value, 0, max);
+        if (ImGui.IsItemDeactivatedAfterEdit())
+            plugin.Save();
+        ImGui.SameLine();
+        ImGui.TextDisabled(unit);
+    }
+
+    private void NeedsChat2Off()
+    {
+        if (plugin.OtherChatActive)
+            ImGui.TextDisabled("Doesn't work while Chat 2 is on.");
+    }
+
+    private bool Choice(string label, bool on)
+    {
+        using var c = ImRaii
+            .PushColor(ImGuiCol.Button, plugin.Theme.Accent, on)
+            .Push(ImGuiCol.ButtonHovered, plugin.Theme.Accent, on)
+            .Push(ImGuiCol.Text, plugin.Theme.On, on);
+        return ImGui.Button(label);
+    }
+
+    public override void Draw()
+    {
+        var c = plugin.Config;
+        ImGui.Dummy(new Vector2(UI.Draw.Px(470), 0));
+        using var tabs = ImRaii.TabBar("tabs");
+        if (!tabs)
+            return;
+        Page("Look", Look);
+        Page("Colours", ColourPage);
+        Page("Messages", Messages);
+        Page("Typing", Typing);
+        Page("Alerts", Alerts);
+        Page("Tabs", Tabs, showTabs);
+        Page("Players", Players);
+        Page("History", HistoryPage);
+        showTabs = false;
+
+        void Page(string name, Action<Configuration> draw, bool select = false)
+        {
+            using var t = ImRaii.TabItem(name, select ? ImGuiTabItemFlags.SetSelected : ImGuiTabItemFlags.None);
+            if (t)
+                draw(c);
+        }
+    }
+
+    private void StartOwn(Configuration c)
+    {
+        if (c.MyTheme.Bg == 0)
+            c.MyTheme = plugin.Theme.Copy();
+        c.Theme = Theme.OwnName;
+        plugin.Restyle();
+        plugin.Save();
+    }
+
+    private static void Flow(ref float used, string label, float line)
+    {
+        var w = ImGui.CalcTextSize(label).X + (ImGui.GetStyle().FramePadding.X * 2) + ImGui.GetStyle().ItemSpacing.X;
+        if (used > 0 && used + w < line)
+            ImGui.SameLine();
+        else
+            used = 0;
+        used += w;
+    }
+
+    private void HistoryPage(Configuration c)
+    {
+        Check("Save chat", ref c.SaveHistory, "Saved on this PC only, including unsent drafts.");
+        Number("Keep for", ref c.HistoryDays, 3650, 1, "days (0 = forever)");
+        Number("Load at login", ref c.LoadLines, 10000, 100, "messages");
+
+        ImGui.Spacing();
+        if (ImGui.Button("Open chat logs"))
+            plugin.Logs.OpenLogs();
+        ImGui.SameLine();
+        if (!confirmDelete)
+        {
+            if (ImGui.Button("Delete saved chat"))
+                confirmDelete = true;
+            return;
+        }
+
+        ImGui.NewLine();
+        ImGui.TextUnformatted("Delete saved chat for all characters? This can't be undone.");
+        if (Choice("Delete", true))
+        {
+            plugin.History.DeleteAll();
+            plugin.Store.Clear();
+            c.Drafts.Clear();
+            plugin.Save();
+            plugin.Logs.Reload();
+            confirmDelete = false;
+        }
+        ImGui.SameLine();
+        if (ImGui.Button("Cancel"))
+            confirmDelete = false;
+    }
+}

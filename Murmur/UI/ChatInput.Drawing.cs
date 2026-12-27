@@ -1,0 +1,549 @@
+using System.Numerics;
+using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
+using Dalamud.Interface.ImGuiSeStringRenderer;
+using Dalamud.Interface.Utility;
+using Dalamud.Interface.Utility.Raii;
+using Murmur.Core;
+using Murmur.Text;
+
+namespace Murmur.UI;
+
+public sealed partial class ChatInput
+{
+    public (int Left, int Of) Room(List<string> parts)
+    {
+        var command = Game.Outbox.IsCommand(text);
+        var of = command ? Splitter.Limit : plugin.Outbox.Budget(Target) - (partsSent + parts.Count > 1 ? Splitter.SuffixRoom : 0);
+        return (of - (parts.Count == 0 ? 0 : plugin.Phrases.Measure(command ? Emoji.ToShortcodes(parts[^1]) : parts[^1])), of);
+    }
+
+    public static string RoomTip(int left) =>
+        left < 0
+            ? $"{-left} too many"
+            : $"{left} characters left in this message\nAccents, symbols and Japanese letters take two or three each.";
+
+    public void RoomBar(Vector2 at, float width, (int Left, int Of) room, float alpha)
+    {
+        var t = plugin.Theme;
+        var dl = ImGui.GetWindowDrawList();
+        var tall = Math.Max(2, UI.Draw.Px(2));
+        dl.AddRectFilled(at, at + new Vector2(width, tall), Theme.Alpha(t.Ink, 0.1f * alpha), tall / 2);
+        var full = Math.Clamp(1 - ((float)room.Left / room.Of), 0, 1);
+        if (full > 0)
+            dl.AddRectFilled(
+                at,
+                at + new Vector2(Math.Max(tall, width * full), tall),
+                Theme.Alpha(room.Left <= 50 ? t.Accent : t.Dim, alpha),
+                tall / 2
+            );
+    }
+
+    private void Layout(float width)
+    {
+        if (Big)
+        {
+            (tall, lines) = (false, 1);
+            return;
+        }
+        var beside = shortWidth > 0 ? shortWidth : width * 0.5f;
+        tall = text.Contains(SoftWrap.Break) || ImGui.CalcTextSize(text).X > beside - UI.Draw.Px(2);
+        var room = width - UI.Draw.Px(28);
+        wrapWidth = tall ? room - UI.Draw.Px(2) : float.MaxValue;
+        if (wrappedAt != wrapWidth && wrappedAt != wrapWidth - ImGui.GetStyle().ScrollbarSize)
+            Rewrap();
+        var count = shown.Count(c => c == '\n') + 1;
+        var most = Math.Clamp((int)(ImGui.GetWindowHeight() * 0.4f / ImGui.GetTextLineHeight()), 2, 8);
+        if (count > most || (wrappedAt != wrapWidth && count == most))
+        {
+            wrapWidth -= ImGui.GetStyle().ScrollbarSize;
+            if (wrappedAt != wrapWidth)
+                Rewrap();
+            count = shown.Count(c => c == '\n') + 1;
+        }
+        else if (wrappedAt != wrapWidth)
+            Rewrap();
+
+        lines = Math.Min(count, most);
+        overflow = shown.Split('\n').Any(l => ImGui.CalcTextSize(l).X > (tall ? wrapWidth + UI.Draw.Px(2) : beside));
+    }
+
+    public float Height(float width)
+    {
+        Layout(width);
+        var h = BarHeight + UI.Draw.Px(6) + (tall ? TextHeight + UI.Draw.Px(8) : 0);
+        if (Big)
+            return h + (Notice.Length > 0 ? RowHeight : 0);
+        if (list.Items.Count > 0 && active)
+            h += (Math.Min(Rows, list.Items.Count) * RowHeight) + UI.Draw.Px(10);
+        else if (NeedsPreview())
+            h += PreviewHeight(width);
+        if (Notice.Length > 0)
+            h += RowHeight;
+        return h;
+    }
+
+    private bool NeedsPreview() => PreviewBytes() is { Length: > 0 } && fancy;
+
+    private byte[] PreviewBytes()
+    {
+        if (previewFor == text)
+            return preview;
+        previewFor = text;
+        fancy = false;
+        if (Outbox())
+            return preview = [];
+        fancy = plugin.Phrases.Parse(text).Any(p => p.Item2 is not null || Emoji.Any(p.Item1));
+        return preview = Drawn(text);
+    }
+
+    public byte[] Drawn(string s)
+    {
+        var sb = new Lumina.Text.SeStringBuilder();
+        var state = new RpText.State();
+        var t = plugin.Theme;
+        foreach (var (part, phrase) in plugin.Phrases.Parse(s))
+        {
+            if (phrase is not null)
+            {
+                MessageText.AppendPhrase(sb, phrase.Text);
+                continue;
+            }
+            if (!plugin.Config.RpStyles)
+            {
+                sb.Append(part);
+                continue;
+            }
+            foreach (var (piece, kind) in RpText.Split(part, state))
+            {
+                var c = kind switch
+                {
+                    RpText.Kind.Speech => t.Speech,
+                    RpText.Kind.Action => t.Action,
+                    RpText.Kind.Ooc => t.Ooc,
+                    _ => 0u,
+                };
+                if (c != 0)
+                    sb.PushColorRgba(c).Append(piece).PopColor();
+                else
+                    sb.Append(piece);
+            }
+        }
+
+        return sb.ToArray();
+    }
+
+    public SeStringDrawParams PreviewStyle(float width) =>
+        new()
+        {
+            WrapWidth = width - UI.Draw.Px(28),
+            Color = plugin.Theme.Ink,
+            LineHeight = 1.18f,
+            GetEntity = plugin.EmojiArt.Entities,
+            ThemeIndex = plugin.Theme.Light ? 1 : 0,
+        };
+
+    private float PreviewHeight(float width)
+    {
+        var p = PreviewStyle(width) with
+        {
+            TargetDrawList = default(ImDrawListPtr),
+            Font = ImGui.GetFont(),
+            FontSize = ImGui.GetFontSize(),
+            ScreenOffset = Vector2.Zero,
+        };
+        return Math.Min(
+                ImGuiHelpers.SeStringWrapped(PreviewBytes(), p).Size.Y,
+                ImGui.GetTextLineHeight()
+                    * (
+                        own is not null ? 2
+                        : tall ? 3
+                        : 7
+                    )
+            ) + UI.Draw.Px(12);
+    }
+
+    public void Draw(float width, float alpha)
+    {
+        var t = plugin.Theme;
+        var pad = UI.Draw.Px(6);
+        width -= pad * 2;
+        var left = ImGui.GetCursorPosX() + pad;
+        ImGui.SetCursorPosX(left);
+
+        if (Notice is { Length: > 0 } notice)
+        {
+            UI.Draw.Text(
+                ImGui.GetCursorScreenPos() + new Vector2(UI.Draw.Px(4), 0),
+                DateTime.Now < errorUntil ? t.Colour(Convs.Alerts, Dalamud.Game.Text.XivChatType.ErrorMessage) : t.Accent,
+                UI.Draw.Fit(notice, width)
+            );
+            ImGui.SetCursorPos(new Vector2(left, ImGui.GetCursorPosY() + RowHeight));
+        }
+
+        if (Big) { }
+        else if (list.Items.Count > 0 && active)
+            DrawList(width);
+        else if (NeedsPreview())
+        {
+            var h = PreviewHeight(width + (pad * 2)) - UI.Draw.Px(6);
+            using (var c = ImRaii.Child("full", new Vector2(width, h), false, ImGuiWindowFlags.NoBackground))
+            {
+                if (c)
+                {
+                    ImGui.SetCursorPos(new Vector2(UI.Draw.Px(6), UI.Draw.Px(2)));
+                    ImGuiHelpers.SeStringWrapped(PreviewBytes(), PreviewStyle(width + (pad * 2)));
+                    if (caret >= text.Length)
+                        ImGui.SetScrollHereY(1);
+                }
+            }
+        }
+
+        ImGui.SetCursorPosX(left);
+        DrawBar(width, alpha);
+    }
+
+    private void DrawBar(float width, float alpha)
+    {
+        var t = plugin.Theme;
+        var dl = ImGui.GetWindowDrawList();
+        var origin = ImGui.GetCursorPos();
+        var at = ImGui.GetCursorScreenPos();
+        var h = BarHeight;
+        var in3 = UI.Draw.Px(3);
+        var bh = h - (in3 * 2);
+        var (top, over) = (at, tall ? TextHeight + UI.Draw.Px(8) : 0);
+        dl.AddRectFilled(top, top + new Vector2(width, h + over), Theme.Alpha(t.Raise, alpha), UI.Draw.Px(9));
+        at.Y += over;
+        origin.Y += over;
+
+        var command = Outbox();
+        var label = UI.Draw.Fit(
+            command ? "Command"
+                : Names.Mask.On && Target.Chan == Chan.Tell ? "Tell"
+                : Target.Label,
+            UI.Draw.Px(90)
+        );
+        var named = own is null || command || Target.Prefix != home?.Prefix || Own().Skip(1).Any();
+        var lw = named ? ImGui.CalcTextSize(label).X + UI.Draw.Px(16) : 0;
+        if (named)
+        {
+            ImGui.SetCursorPos(origin + new Vector2(in3));
+            if (ImGui.InvisibleButton("channel", new Vector2(lw, bh)))
+                ImGui.OpenPopup("channels");
+            if (ImGui.IsItemHovered())
+                UI.Draw.Tip(command ? "This runs as a command" : "Sends to " + Names.Of(Target));
+            var colour =
+                command ? t.Dim
+                : Target.Chan is Chan.Yell ? t.Colour(Convs.Near, Dalamud.Game.Text.XivChatType.Yell)
+                : Target.Chan is Chan.Shout ? t.Colour(Convs.Near, Dalamud.Game.Text.XivChatType.Shout)
+                : t.Colour(Target.Conv);
+            dl.AddRectFilled(at + new Vector2(in3), at + new Vector2(in3 + lw, in3 + bh), Theme.Alpha(colour, alpha), UI.Draw.Px(7));
+            UI.Draw.Text(at + new Vector2(in3 + UI.Draw.Px(8), (h - ImGui.GetTextLineHeight()) / 2), Theme.Alpha(t.Bg, alpha), label);
+        }
+
+        DrawChannels();
+
+        var right = width - in3;
+        var parts = Parts();
+        var total = partsSent + parts.Count;
+        var narrow = own is not null && width < UI.Draw.Px(260);
+        if (parts.Count > 0)
+        {
+            var send = (narrow, total > 1) switch
+            {
+                (false, true) => $"Send {partsSent + 1}/{total}",
+                (false, false) => "Send",
+                (true, true) => $"{partsSent + 1}/{total}",
+                _ => "",
+            };
+            var sw = send.Length > 0 ? ImGui.CalcTextSize(send).X + UI.Draw.Px(narrow ? 10 : 16) : bh;
+            right -= sw;
+            ImGui.SetCursorPos(origin + new Vector2(right, in3));
+            if (ImGui.InvisibleButton("send", new Vector2(sw, bh)))
+                Send();
+            dl.AddRectFilled(
+                at + new Vector2(right, in3),
+                at + new Vector2(right + sw, in3 + bh),
+                Theme.Alpha(ImGui.IsItemHovered() ? Theme.Mix(t.Accent, t.Ink, 0.2f) : t.Accent, alpha),
+                UI.Draw.Px(7)
+            );
+            if (send.Length > 0)
+                UI.Draw.Text(
+                    at + new Vector2(right + UI.Draw.Px(narrow ? 5 : 8), (h - ImGui.GetTextLineHeight()) / 2),
+                    Theme.Alpha(t.On, alpha),
+                    send
+                );
+            else
+                UI.Draw.Icon(
+                    FontAwesomeIcon.PaperPlane,
+                    at + new Vector2(right + (sw / 2), h / 2),
+                    Theme.Alpha(t.On, alpha),
+                    UI.Draw.Px(11)
+                );
+            right -= UI.Draw.Px(4);
+        }
+
+        right -= bh;
+        ImGui.SetCursorPos(origin + new Vector2(right, in3));
+        if (
+            UI.Draw.IconButton(
+                "pick",
+                FontAwesomeIcon.Smile,
+                "Emoji, emotes, phrases and macros",
+                bh,
+                UI.Draw.Px(15),
+                t.Dim,
+                Theme.Mix(t.Raise, t.Ink, 0.12f),
+                alpha
+            )
+        )
+            picker.Open();
+        picker.Draw(top + new Vector2(width, -UI.Draw.Px(6)));
+        if (own is null && !Big && !plugin.Config.InDutyLayout)
+        {
+            right -= bh;
+            ImGui.SetCursorPos(origin + new Vector2(right, in3));
+            if (
+                UI.Draw.IconButton(
+                    "big",
+                    FontAwesomeIcon.ExpandAlt,
+                    "Write in a bigger box",
+                    bh,
+                    UI.Draw.Px(11),
+                    t.Dim,
+                    Theme.Mix(t.Raise, t.Ink, 0.12f),
+                    alpha
+                )
+            )
+            {
+                CloseList();
+                active = false;
+                plugin.Compose.Open();
+            }
+        }
+
+        var left = Room(parts);
+        var show = parts.Count > 0 && !Big ? plugin.Config.RoomLeft : RoomLeft.Off;
+        if (show == RoomLeft.Number && (!narrow || left.Left <= 50))
+        {
+            var n = $"{left.Left}";
+            var ns = UI.Draw.Size(n, true);
+            var nw = Math.Max(ns.X, UI.Draw.Size("000", true).X);
+            right -= nw + UI.Draw.Px(4);
+            UI.Draw.Text(
+                at + new Vector2(right + nw - ns.X, (h - ns.Y) / 2),
+                Theme.Alpha(left.Left <= 50 ? t.Accent : t.Dim, alpha),
+                n,
+                true
+            );
+            if (ImGui.IsWindowHovered() && ImGui.IsMouseHoveringRect(at + new Vector2(right, 0), at + new Vector2(right + nw, h)))
+                UI.Draw.Tip(RoomTip(left.Left));
+        }
+
+        var x = in3 + lw + UI.Draw.Px(6);
+        shortWidth = Math.Max(UI.Draw.Px(30), right - x - UI.Draw.Px(4));
+        ImGui.SetCursorPos(
+            origin
+                + (
+                    tall
+                        ? new Vector2(UI.Draw.Px(8), UI.Draw.Px(6) - over)
+                        : new Vector2(x, MathF.Round((h - ImGui.GetTextLineHeight()) / 2))
+                )
+        );
+        if (Big)
+        {
+            var room = shortWidth;
+            var spot = ImGui.GetCursorScreenPos();
+            if (ImGui.InvisibleButton("elsewhere", new Vector2(room, ImGui.GetTextLineHeight())))
+                plugin.Compose.Open();
+            UI.Draw.Text(spot, Theme.Alpha(t.Dim, alpha), UI.Draw.Fit("Writing in the bigger box", room));
+        }
+        else
+            TextBox(new Vector2(tall ? width - UI.Draw.Px(16) : shortWidth, TextHeight));
+
+        if (show == RoomLeft.Bar)
+            RoomBar(at + new Vector2(x, h - UI.Draw.Px(tall ? 17 : 5)), shortWidth, left, alpha);
+        ImGui.SetCursorPos(origin + new Vector2(0, h));
+        ImGui.Dummy(Vector2.Zero);
+    }
+
+    private void DrawChannels()
+    {
+        using var style = ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, new Vector2(UI.Draw.Px(6)));
+        using var popup = ImRaii.Popup("channels");
+        if (!popup)
+            return;
+        var t = plugin.Theme;
+        foreach (var c in own is null ? Available() : Own())
+        {
+            using (ImRaii.PushColor(ImGuiCol.Text, t.Colour(c.Conv)))
+                if (
+                    UI.Draw.Option(
+                        Names.Of(c),
+                        c.Prefix,
+                        c.Prefix == Target.Prefix,
+                        ImGuiSelectableFlags.None,
+                        new Vector2(UI.Draw.Px(220), 0)
+                    )
+                )
+                {
+                    SetTarget(c);
+                    Meant();
+                    Focus();
+                }
+            var cmd = c.Chan == Chan.Tell ? "/t" : Short(c);
+            ImGui.SameLine();
+            ImGui.SetCursorPosX(ImGui.GetWindowWidth() - ImGui.CalcTextSize(cmd).X - UI.Draw.Px(10));
+            ImGui.TextDisabled(cmd);
+        }
+    }
+
+    private IEnumerable<Target> Available()
+    {
+        yield return Target.Say;
+        yield return new Target(Chan.Yell);
+        yield return new Target(Chan.Shout);
+        yield return new Target(Chan.Party);
+        yield return new Target(Chan.FreeCompany);
+        for (var i = 1; i <= 8; i++)
+            if (Game.GameActions.LinkshellName("ls" + i).Length > 0)
+                yield return new Target(Chan.Linkshell, i);
+        for (var i = 1; i <= 8; i++)
+            if (Game.GameActions.LinkshellName("cw" + i).Length > 0)
+                yield return new Target(Chan.CrossLinkshell, i);
+        foreach (var tell in plugin.Store.Tells.Take(5))
+            if (Convs.ReplyTarget(tell) is { } t)
+                yield return t;
+    }
+
+    private static string Short(Target t) =>
+        t.Chan switch
+        {
+            Chan.Say => "/s",
+            Chan.Yell => "/y",
+            Chan.Shout => "/sh",
+            Chan.Party => "/p",
+            Chan.FreeCompany => "/fc",
+            Chan.Linkshell => "/l" + t.Index,
+            Chan.CrossLinkshell => "/cwl" + t.Index,
+            _ => t.Prefix.Trim(),
+        };
+
+    private void TextBox(Vector2 size)
+    {
+        if (focusNext)
+        {
+            ImGui.SetKeyboardFocusHere();
+            settleCaret = true;
+        }
+
+        var before = text;
+        tab = move = 0;
+        Arrows();
+        bool enter;
+        using (ImRaii.PushColor(ImGuiCol.FrameBg, 0u).Push(ImGuiCol.FrameBgHovered, 0u).Push(ImGuiCol.FrameBgActive, 0u))
+        using (ImRaii.PushStyle(ImGuiStyleVar.FramePadding, Vector2.Zero))
+            enter = ImGui.InputTextMultiline(
+                "##text",
+                buffer.AsSpan(),
+                size,
+                ImGuiInputTextFlags.EnterReturnsTrue
+                    | ImGuiInputTextFlags.CtrlEnterForNewLine
+                    | ImGuiInputTextFlags.NoUndoRedo
+                    | ImGuiInputTextFlags.CallbackCompletion
+                    | ImGuiInputTextFlags.CallbackAlways
+                    | (overflow ? ImGuiInputTextFlags.None : ImGuiInputTextFlags.NoHorizontalScroll),
+                callback
+            );
+        keepCaret = -1;
+        if (text.Length == 0)
+            UI.Draw.Text(
+                ImGui.GetItemRectMin(),
+                Theme.Alpha(plugin.Theme.Dim, ImGui.GetStyle().Alpha),
+                UI.Draw.Fit(Names.Hint(Target), size.X)
+            );
+
+        var was = active;
+        active = ImGui.IsItemActive();
+        if (active)
+            (focusNext, plugin.Typed) = (false, this);
+        else
+            (held, changed) = (shown, false);
+        if (marks.Draw("##text", shown, caret, active, Vector2.Zero) is { } fix && marks.Apply(text, fix) is { } better)
+        {
+            Note();
+            SetText(better, fix.Start + fix.With.Length);
+            Note();
+            CloseList();
+            Focus();
+            return;
+        }
+
+        var escape = was && !active && ImGui.IsKeyPressed(ImGuiKey.Escape);
+        if (escape)
+        {
+            // ImGui answers Escape by putting back the text from when the box was opened. Keep what was typed.
+            SetText(before, before.Length);
+            if (list.Items.Count > 0)
+            {
+                CloseList();
+                Focus();
+            }
+            return;
+        }
+
+        // The key press that opened the box can also arrive as a typed character.
+        if (text == "//" && (DateTime.Now - slashAt).TotalMilliseconds < 200)
+            SetText("/", 1);
+        if (text != before)
+        {
+            historyAt = -1;
+            if (text.Length == 0)
+                partsSent = 0;
+            if (SwitchChannel())
+                return;
+        }
+
+        if (!was && active && Target.Chan == Chan.Tell)
+            plugin.Online.Look(Target.Name, Target.World);
+        if (!enter && active && Correct(before, text, caret) is { } right)
+        {
+            Note();
+            SetText(right.Text, right.Caret);
+            Note();
+            CloseList();
+            return;
+        }
+
+        if (enter)
+        {
+            if (ImGui.GetIO().KeyShift)
+            {
+                SetText($"{text[..caret]}{SoftWrap.Break} {text[caret..]}", caret + 2);
+                Focus();
+            }
+            else if (list.Items.Count > 0 && selected >= 0)
+            {
+                Accept(selected);
+                Focus();
+            }
+            else if (text.Trim().Length == 0)
+                CloseList();
+            else
+                Send();
+            return;
+        }
+
+        if (!active)
+        {
+            if (was)
+                CloseList();
+            return;
+        }
+        if (Undo())
+            return;
+        Suggest();
+        Note();
+    }
+}

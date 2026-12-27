@@ -1,0 +1,17 @@
+# Murmur
+
+Chat plugin for FFXIV.
+
+![Murmur](docs/overview.png)
+
+Tabs for each channel, popouts you can dock, name colours, emoji, and more.
+
+## Install
+
+Add this in `/xlsettings` > Experimental > Custom Plugin Repositories, then install Murmur from `/xlplugins`:
+
+```
+https://raw.githubusercontent.com/elawuh/Murmur/main/repo.json
+```
+
+`/murmur config` opens settings.

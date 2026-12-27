@@ -1,0 +1,52 @@
+using System.Numerics;
+using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.Utility.Raii;
+using Murmur.Core;
+
+namespace Murmur.UI;
+
+public sealed class Panel
+{
+    private readonly Plugin plugin;
+    private readonly StreamView stream;
+    private long drawn = -10000;
+
+    public string Conv { get; }
+    public ChatInput Input { get; }
+
+    public bool Typing => plugin.Config.PanelInput && Input.Settled();
+
+    public bool Showing => Environment.TickCount64 - drawn < 500;
+
+    public Panel(Plugin plugin, string conv)
+    {
+        this.plugin = plugin;
+        Conv = conv;
+        stream = new StreamView(plugin, "stream");
+        Input = new ChatInput(plugin, conv, stream.ScrollToEnd);
+    }
+
+    public void Draw(Vector2 size, float head)
+    {
+        drawn = Environment.TickCount64;
+        plugin.Store.MarkRead(Conv);
+        if (size.X < UI.Draw.Px(70))
+            return;
+        var typing = Typing;
+        using var gap = ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, Vector2.Zero);
+        var below = typing ? Input.Height(size.X) : UI.Draw.Px(4);
+        ImGui.SetCursorPos(new Vector2(0, head));
+        stream.Draw(
+            new Vector2(size.X, Math.Max(UI.Draw.Px(20), size.Y - head - below)),
+            Conv,
+            plugin.Store.Get(Conv),
+            plugin.Store.Version(Conv),
+            Convs.IsTab(Conv),
+            "Nothing here yet"
+        );
+        if (!typing)
+            return;
+        ImGui.SetCursorPos(new Vector2(0, Math.Max(head + UI.Draw.Px(20), size.Y - below)));
+        Input.Draw(size.X, 1);
+    }
+}

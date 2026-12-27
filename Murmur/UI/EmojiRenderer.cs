@@ -1,0 +1,219 @@
+using System.Numerics;
+using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
+using Dalamud.Interface.ImGuiSeStringRenderer;
+using Dalamud.Interface.Textures;
+using Dalamud.Interface.Textures.TextureWraps;
+using Murmur.Core;
+
+namespace Murmur.UI;
+
+public sealed class EmojiRenderer : IDisposable
+{
+    private const int PerFrame = 16;
+    public const string FriendMark = "\uF8F0",
+        SyncMark = "\uF8F1",
+        WorldMark = "\uF8F2";
+    public const float BigLine = 2.4f;
+
+    public uint FriendColour,
+        SyncColour;
+    public Func<int, byte[], IDalamudTextureWrap> MakeTexture = (px, bytes) =>
+        Svc.Textures.CreateFromRaw(RawImageSpecification.Bgra32(px, px), bytes, "Murmur emoji");
+    private readonly Dictionary<(string File, int Size), IDalamudTextureWrap?> cache = [];
+    private readonly SeStringReplacementEntity.GetEntityDelegate getEntity,
+        getEntityOn;
+    private readonly string folder;
+    private EmojiRaster? raster;
+    private bool broken;
+    private int frame,
+        made;
+    public uint OnColour;
+    private readonly List<(Vector2 At, float Font, uint Colour)> bars = [];
+    public Func<IDalamudTextureWrap?> Sheet = () => Svc.Textures.GetFromGame("common/font/fonticon_ps5.tex").GetWrapOrDefault();
+    private Vector2? corner;
+
+    public SeStringReplacementEntity.GetEntityDelegate Entities => getEntity;
+
+    public SeStringReplacementEntity.GetEntityDelegate EntitiesOn => getEntityOn;
+
+    public EmojiRenderer(string folder)
+    {
+        this.folder = folder;
+        getEntity = (scoped in SeStringDrawState s, int at) => GetEntity(s, at, false);
+        getEntityOn = (scoped in SeStringDrawState s, int at) => GetEntity(s, at, true);
+    }
+
+    public IDalamudTextureWrap? Get(string file, float size)
+    {
+        var px = Math.Clamp((int)size, 8, 72);
+        if (cache.TryGetValue((file, px), out var t))
+            return t;
+        if (broken)
+            return null;
+        if (ImGui.GetFrameCount() is var f && f != frame)
+            (frame, made) = (f, 0);
+        if (++made > PerFrame)
+            return null;
+        try
+        {
+            raster ??= new EmojiRaster();
+        }
+        catch (Exception e)
+        {
+            broken = true;
+            Svc.Log.Error(e, "Emoji pictures can't be read on this PC, so emoji stay as text");
+            return null;
+        }
+
+        try
+        {
+            t = MakeTexture(px, raster.Load(Path.Combine(folder, file + ".png"), px));
+        }
+        catch (Exception e)
+        {
+            Svc.Log.Warning(e, "Could not load emoji {File}", file);
+        }
+        return cache[(file, px)] = t;
+    }
+
+    // None of these may call SetCurrentChannel. The state they get can't be changed, so the call works on a copy: the
+    // drawer would not know that its layer changed, and when an emoji comes first in a line it then drops everything
+    // that was drawn before it.
+    private SeStringReplacementEntity GetEntity(scoped in SeStringDrawState state, int at, bool on)
+    {
+        if (state.Span[at] == 0xEF)
+        {
+            var rest = state.Span[at..];
+            if (rest.StartsWith("\uF8F0"u8))
+                return Mark(state, FontAwesomeIcon.UserFriends, FriendColour);
+            if (rest.StartsWith("\uF8F1"u8))
+                return Mark(state, FontAwesomeIcon.SyncAlt, SyncColour);
+            if (rest.StartsWith("\uF8F2"u8))
+                return World(state);
+            if (
+                rest.Length > 2
+                && (char)(((rest[0] & 0xF) << 12) | ((rest[1] & 0x3F) << 6) | (rest[2] & 0x3F)) is var bar
+                && Names.Mask.IsBar(bar)
+            )
+                return Name(state, bar, on);
+        }
+
+        if (broken)
+            return default;
+        var n = Emoji.Match(state.Span[at..], out var file);
+        if (n == 0)
+            return default;
+        var big = state.LineHeight > state.FontSize * 2;
+        var size = MathF.Round(big ? state.LineHeight * 0.88f : state.FontSize * 1.12f);
+        return new SeStringReplacementEntity(
+            n,
+            new Vector2(size + 1, state.LineHeight),
+            (scoped in SeStringDrawState s, int _, Vector2 offset) =>
+            {
+                if (Get(file, size) is not { } tex)
+                    return;
+                var y = MathF.Round(big ? (s.LineHeight - size) / 2 : s.LineHeight - size);
+                var alpha = (uint)(Math.Clamp(s.Opacity, 0, 1) * 255) << 24;
+                s.Draw(tex.Handle, offset + new Vector2(0, y), new Vector2(size), Vector2.Zero, Vector2.One, alpha | 0xFFFFFF);
+            }
+        );
+    }
+
+    private static SeStringReplacementEntity Mark(scoped in SeStringDrawState state, FontAwesomeIcon icon, uint colour)
+    {
+        var px = MathF.Round(state.FontSize * 0.68f);
+        var width = MathF.Ceiling(px * 1.25f) + 3;
+        return new SeStringReplacementEntity(
+            3,
+            new Vector2(width, state.LineHeight),
+            (scoped in SeStringDrawState s, int _, Vector2 offset) =>
+            {
+                if (s.DrawList.IsNull)
+                    return;
+                UI.Draw.Icon(
+                    icon,
+                    s.ScreenOffset + offset + new Vector2(width / 2, LetterMiddle(s)),
+                    Theme.Alpha(colour, Math.Clamp(s.Opacity, 0, 1)),
+                    px
+                );
+            }
+        );
+    }
+
+    private SeStringReplacementEntity Name(scoped in SeStringDrawState state, char who, bool on) =>
+        new(3, new Vector2(UI.Draw.BarWidth(state.FontSize), state.LineHeight), (scoped in SeStringDrawState s, int _, Vector2 offset) =>
+        {
+            if (s.DrawList.IsNull)
+                return;
+            var c = UI.Draw.BarColour(who);
+            if (on)
+                c = Theme.Mix(c, OnColour, 0.45f);
+            bars.Add((s.ScreenOffset + offset + new Vector2(0, LetterMiddle(s)), s.FontSize, Theme.Alpha(c, Math.Clamp(s.Opacity, 0, 1))));
+        });
+
+    public void DrawBars()
+    {
+        if (bars.Count == 0)
+            return;
+        var dl = UI.Draw.List;
+        foreach (var (at, font, colour) in bars)
+            UI.Draw.Bar(dl, at, font, colour);
+        bars.Clear();
+    }
+
+    private SeStringReplacementEntity World(scoped in SeStringDrawState state)
+    {
+        var big = state.FontSize > 19;
+        var size = new Vector2(17, 15) * (big ? state.FontSize / 16 : 1);
+        return new SeStringReplacementEntity(
+            3,
+            new Vector2(MathF.Ceiling(size.X) + 2, state.LineHeight),
+            (scoped in SeStringDrawState s, int _, Vector2 offset) =>
+            {
+                if (s.DrawList.IsNull || Sheet() is not { } tex)
+                    return;
+                var c = corner ??= FlowerCorner();
+                var from = c + new Vector2(2, 1);
+                var to = from + new Vector2(17, 15);
+                var all = new Vector2(512, 1024);
+                if (big)
+                    (from, to) = ((from * 2) + new Vector2(0, 341), (to * 2) + new Vector2(0, 341));
+                s.Draw(
+                    tex.Handle,
+                    offset + new Vector2(1, MathF.Round(LetterMiddle(s) - (size.Y / 2))),
+                    size,
+                    from / all,
+                    to / all,
+                    ((uint)(Math.Clamp(s.Opacity, 0, 1) * 255) << 24) | 0xFFFFFF
+                );
+            }
+        );
+    }
+
+    private static Vector2 FlowerCorner()
+    {
+        const int Id = (int)Dalamud.Game.Text.SeStringHandling.BitmapFontIcon.CrossWorld;
+        var d = Svc.Data.GetFile("common/font/gfdata.gfd")?.Data ?? [];
+        for (var i = 16; i + 16 <= d.Length; i += 16)
+            if (BitConverter.ToUInt16(d, i) == Id)
+                return new Vector2(BitConverter.ToUInt16(d, i + 2), BitConverter.ToUInt16(d, i + 4));
+        return new Vector2(100, 100);
+    }
+
+    private static float LetterMiddle(scoped in SeStringDrawState s)
+    {
+        var (min, max) = UI.Draw.Shape(s.Font, 'H');
+        // The text drawer rounds each of these, so do the same to land on the same pixels.
+        return MathF.Round((s.LineHeight - s.FontSize) / 2)
+            + ((MathF.Round(min.Y * s.FontSizeScale) + MathF.Round(max.Y * s.FontSizeScale)) / 2);
+    }
+
+    public void Dispose()
+    {
+        foreach (var t in cache.Values)
+            t?.Dispose();
+        cache.Clear();
+        raster?.Dispose();
+    }
+}

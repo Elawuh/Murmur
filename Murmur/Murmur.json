@@ -1,0 +1,10 @@
+{
+  "Author": "elawuh",
+  "Name": "Murmur",
+  "Punchline": "A small chat window with tabs and popouts.",
+  "Description": "Chat window with tabs, popouts, name colours, emoji and chat logs.",
+  "RepoUrl": "https://github.com/elawuh/Murmur",
+  "IconUrl": "https://raw.githubusercontent.com/elawuh/Murmur/main/Murmur/images/icon.png",
+  "ApplicableVersion": "any",
+  "Tags": [ "chat", "social", "ui", "emoji", "tells" ]
+}

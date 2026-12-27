@@ -1,0 +1,74 @@
+using Dalamud;
+using Dalamud.Interface.FontIdentifier;
+using Dalamud.Interface.GameFonts;
+using Dalamud.Interface.ManagedFontAtlas;
+
+namespace Murmur.UI;
+
+public sealed class Fonts : IDisposable
+{
+    public static readonly float[] GameSizes = [9.6f, 12, 14, 18, 36];
+    private readonly Dictionary<int, IFontHandle> icons = [];
+
+    public IFontHandle Main { get; }
+
+    public IFontHandle Small { get; }
+
+    public Fonts(Configuration c)
+    {
+        var pt = Math.Clamp(c.FontSizePt, 8, 36);
+        float small;
+        if (Fixed(c))
+        {
+            pt = GameSizes.MinBy(s => Math.Abs(s - pt));
+            small = GameSizes[Math.Max(0, Array.IndexOf(GameSizes, pt) - 1)];
+        }
+        else
+            small = MathF.Round(pt * 4 / 3 * 0.85f) * 0.75f;
+
+        Main = Make(c, pt);
+        Small = Make(c, small);
+    }
+
+    public static bool Fixed(Configuration c) =>
+        !c.SmoothFont
+        && Svc.Interface.UiBuilder.DefaultFontSpec
+            is SingleFontSpec { FontId: GameFontAndFamilyId { GameFontFamily: GameFontFamily.Axis } };
+
+    private static IFontHandle Make(Configuration c, float pt)
+    {
+        // Whole pixels, except for the game's font, whose sizes are what they are.
+        var px = Fixed(c) ? pt * 4 / 3 : MathF.Round(pt * 4 / 3);
+        var smooth = c.SmoothFont;
+        return Svc.Interface.UiBuilder.FontAtlas.NewDelegateFontHandle(e =>
+            e.OnPreBuild(tk =>
+            {
+                if (smooth)
+                    new SingleFontSpec
+                    {
+                        FontId = new DalamudAssetFontAndFamilyId(DalamudAsset.NotoSansCjkMedium),
+                        SizePx = px,
+                    }.AddToBuildToolkit(tk);
+                else
+                    tk.AddDalamudDefaultFont(px);
+            })
+        );
+    }
+
+    public IFontHandle Icons(int px)
+    {
+        if (icons.TryGetValue(px, out var h))
+            return h;
+        return icons[px] = Svc.Interface.UiBuilder.FontAtlas.NewDelegateFontHandle(e =>
+            e.OnPreBuild(tk => tk.AddFontAwesomeIconFont(new SafeFontConfig { SizePx = px }))
+        );
+    }
+
+    public void Dispose()
+    {
+        foreach (var h in icons.Values)
+            h.Dispose();
+        Main.Dispose();
+        Small.Dispose();
+    }
+}

@@ -1,0 +1,29 @@
+using Dalamud.Interface.Utility.Raii;
+
+namespace Murmur.UI;
+
+public sealed partial class SettingsWindow
+{
+    private void Alerts(Configuration c)
+    {
+        Section("Tells");
+        Check("Flash tab on tell", ref c.FlashTells);
+        Check("Flash taskbar on tell", ref c.FlashTaskbar, "When you're in another program.");
+
+        Section("Previews");
+        Check("Show message previews", ref c.Previews, "Above the chat, for tabs you don't have open.");
+        if (c.Previews)
+        {
+            using var indent = ImRaii.PushIndent();
+            var seconds = (int)c.PreviewSeconds;
+            Slider("Show for", ref seconds, 3, 60, "%d seconds");
+            c.PreviewSeconds = seconds;
+            Slider("Max at once", ref c.PreviewMax, 1, 8, "%d");
+        }
+
+        Check("Duty pops and ready checks", ref c.CallPreviews);
+
+        Section("Party");
+        Check("Show when someone joins or leaves", ref c.PartyChanges, "In the Party tab.");
+    }
+}

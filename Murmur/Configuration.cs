@@ -1,0 +1,127 @@
+using Dalamud.Configuration;
+using Murmur.Core;
+
+namespace Murmur;
+
+public enum Layout
+{
+    Blocks,
+    Rows,
+}
+
+[Serializable]
+public enum BattleScope
+{
+    Off,
+    Mine,
+    Party,
+    Everyone,
+}
+
+[Serializable]
+public enum RoomLeft
+{
+    Off,
+    Number,
+    Bar,
+}
+
+public sealed class Configuration : IPluginConfiguration
+{
+    public bool Shown = true;
+    public Layout Layout = Layout.Blocks;
+    public bool RowColours = true;
+    public bool BlockColours;
+    public string Theme = "Plum";
+    public float FontSizePt = 12;
+    public bool SmoothFont;
+    public float Opacity = 0.82f;
+    public bool Locked;
+    public bool Clock24;
+    public bool NameColours = true;
+    public bool WorldIcon = true;
+    public bool FriendIcon = true;
+    public bool SyncIcon = true;
+    public bool JobIcons = true;
+    public bool Animate = true;
+    public bool HideNames;
+    public bool HideTells;
+    public bool HoverFocus = true;
+    public bool Watchers = true;
+    public bool WatchParty = true;
+    public bool EyeIcon = true;
+    public bool WatchPopup = true;
+    public bool ZoneTab = true;
+    public bool Moodles = true;
+    public bool FriendsFirst = true;
+    public string SideTab = "";
+    public float SideWidth = 200;
+    public bool ShowWorlds;
+    public bool CollapseRepeats = true;
+    public bool TidyLog = true;
+    public bool EmoteBack = true;
+    public bool PartyChanges = true;
+    public bool FadeWhenIdle;
+    public float IdleSeconds = 8;
+    public bool Previews = true;
+    public float PreviewSeconds = 12;
+    public int PreviewMax = 3;
+    public bool CallPreviews = true;
+    public bool KeepFocus = true;
+    public bool PanelInput = true;
+    public bool SwitchAsTyped = true;
+    public bool Spelling = true;
+    public bool AutoCorrect;
+    public string SpellLanguage = "";
+    public List<string> OwnWords = [];
+    public bool TakeKeys = true;
+    public bool HideNative;
+    public bool ShowInGpose;
+    public bool HighlightMyName = true;
+    public List<string> HighlightWords = [];
+    public BattleScope Battle = BattleScope.Mine;
+    public int DuelStart = 999;
+    public string DuelWith = "";
+    public bool SaveHistory = true;
+    public int HistoryDays = 60;
+    public int LoadLines = 1000;
+    public bool AskFirst = true;
+    public bool BigEmoji = true;
+    public bool OnlineDots = true;
+    public List<Mute> Muted = [];
+    public Dictionary<string, Habit> EmojiUse = [],
+        EmoteUse = [];
+    public List<string> EmojiKept = [],
+        EmoteKept = [];
+    public bool NumberParts = true;
+    public RoomLeft RoomLeft = RoomLeft.Number;
+    public Dictionary<string, Dictionary<string, string>> Drafts = [];
+    public bool Places = true;
+    public bool DutyMode = true;
+    public string DutyView = Convs.Party;
+    public bool InDutyLayout;
+    public System.Numerics.Vector2 DutyPos,
+        DutySize,
+        FullPos,
+        FullSize;
+    public bool RpStyles = true;
+    public Dictionary<string, uint> Colours = [];
+    public Dictionary<string, uint> PeopleColours = [];
+    public NameLook EveryName = new();
+    public List<AltGroup> Alts = [];
+    public bool AltNames = true;
+    public Dictionary<string, NameLook> PeopleLooks = [];
+    public Dictionary<string, int> NamePlaces = [];
+    public OwnTheme MyTheme = new();
+    public List<CustomTab> Tabs = [];
+    public List<string> HiddenTabs = [];
+    public List<string> QuietShells = [];
+    public List<string> Popouts = [];
+    public List<Core.Dock> Docks = [];
+    public bool KeepPopped;
+    public bool TellWindow;
+    public bool FlashTells = true;
+    public bool FlashTaskbar;
+
+    public int Version { get; set; } = 1;
+}

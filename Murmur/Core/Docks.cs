@@ -1,0 +1,191 @@
+using System.Numerics;
+
+namespace Murmur.Core;
+
+public enum DockSide
+{
+    Middle,
+    Left,
+    Right,
+    Above,
+    Below,
+}
+
+public static class Docks
+{
+    public static void Sync(List<Dock> docks, IReadOnlyCollection<string> panels)
+    {
+        var seen = new HashSet<string>();
+        docks.RemoveAll(d => d?.Root is null);
+        foreach (var d in docks)
+        foreach (var l in d.Root.Leaves())
+            l.Tabs.RemoveAll(c => !panels.Contains(c) || !seen.Add(c));
+        docks.RemoveAll(d => !Tidy(d));
+        foreach (var c in panels)
+            if (seen.Add(c))
+                docks.Add(Alone(docks, c));
+    }
+
+    public static void Join(List<Dock> docks, string conv)
+    {
+        if (docks.Exists(d => d.Tells && d.Find(conv) is not null))
+            return;
+        foreach (var d in docks)
+            if (d.Find(conv) is { } was)
+                was.Tabs.Remove(conv);
+        docks.RemoveAll(d => !Tidy(d));
+        if (docks.Find(d => d.Tells) is not { } shared)
+        {
+            shared = Alone(docks, conv, "tells");
+            shared.Tells = true;
+            docks.Add(shared);
+            return;
+        }
+
+        (shared.Root.Leaves().FirstOrDefault(l => l.Tabs.Exists(Convs.IsTell)) ?? shared.Root.Leaves().First()).Tabs.Add(conv);
+    }
+
+    private static Dock Alone(List<Dock> docks, string conv, string? name = null)
+    {
+        var id = name ??= conv;
+        for (var n = 2; docks.Exists(d => d.Id == id); n++)
+            id = $"{name}~{n}";
+        return new Dock
+        {
+            Id = id,
+            Root = new DockPart { Tabs = [conv], Open = conv },
+        };
+    }
+
+    private static bool Tidy(Dock d)
+    {
+        if (Tidy(d.Root) is not { } root)
+            return false;
+        d.Root = root;
+        return true;
+    }
+
+    private static DockPart? Tidy(DockPart p)
+    {
+        if (p.IsSplit())
+        {
+            (p.A, p.B) = (Tidy(p.A!), Tidy(p.B!));
+            return p.IsSplit() ? p : p.A ?? p.B;
+        }
+
+        if (p.Tabs.Count == 0)
+            return null;
+        if (!p.Tabs.Contains(p.Open))
+            p.Open = p.Tabs[0];
+        return p;
+    }
+
+    public static Dock Take(List<Dock> docks, Dock from, string conv)
+    {
+        var leaf = from.Find(conv)!;
+        var at = leaf.Tabs.IndexOf(conv);
+        leaf.Tabs.Remove(conv);
+        if (leaf.Open == conv && leaf.Tabs.Count > 0)
+            leaf.Open = leaf.Tabs[Math.Min(at, leaf.Tabs.Count - 1)];
+        if (!Tidy(from))
+            docks.Remove(from);
+        var own = Alone(docks, conv);
+        (own.Root.At, own.Root.Size) = (leaf.At, leaf.Size);
+        docks.Add(own);
+        return own;
+    }
+
+    public static void Drop(List<Dock> docks, Dock from, DockPart onto, DockSide side)
+    {
+        docks.Remove(from);
+        if (from.Tells)
+            foreach (var d in docks)
+                if (d.Root.Leaves().Contains(onto))
+                    d.Tells = true;
+        if (side == DockSide.Middle)
+        {
+            var front = from.Root.Leaves().First().Open;
+            onto.Tabs.AddRange(from.Tabs().ToList());
+            onto.Open = front;
+            return;
+        }
+
+        var old = new DockPart
+        {
+            Tabs = onto.Tabs,
+            Open = onto.Open,
+            At = onto.At,
+            Size = onto.Size,
+        };
+        (onto.Tabs, onto.Open, onto.Down) = ([], "", side is DockSide.Above or DockSide.Below);
+        (onto.A, onto.B) = side is DockSide.Left or DockSide.Above ? (from.Root, old) : (old, from.Root);
+    }
+
+    public static Vector2 Measure(DockPart p, float gap)
+    {
+        if (!p.IsSplit())
+            return p.Size;
+        var (a, b) = (Measure(p.A!, gap), Measure(p.B!, gap));
+        var (first, both) = p.Down ? (a.Y, a.Y + b.Y) : (a.X, a.X + b.X);
+        if (both > 0)
+            p.Share = first / both;
+        return p.Down ? new Vector2(Math.Max(a.X, b.X), both + gap) : new Vector2(both + gap, Math.Max(a.Y, b.Y));
+    }
+
+    public static bool Layout(DockPart p, Vector2 at, Vector2 size, float gap, Func<string, bool> shows)
+    {
+        if (!p.IsSplit())
+        {
+            if (!p.Tabs.Exists(c => shows(c)))
+                return false;
+            (p.At, p.Size) = (at, size);
+            return true;
+        }
+
+        var (a, b) = (Shows(p.A!, shows), Shows(p.B!, shows));
+        if (!a || !b)
+            return (a && Layout(p.A!, at, size, gap, shows)) || (b && Layout(p.B!, at, size, gap, shows));
+        (p.At, p.Size) = (at, size);
+        var room = Math.Max(2, (p.Down ? size.Y : size.X) - gap);
+        var first = MathF.Round(room * Math.Clamp(p.Share, 0.05f, 0.95f));
+        if (p.Down)
+        {
+            Layout(p.A!, at, size with { Y = first }, gap, shows);
+            Layout(p.B!, at + new Vector2(0, first + gap), size with { Y = room - first }, gap, shows);
+        }
+        else
+        {
+            Layout(p.A!, at, size with { X = first }, gap, shows);
+            Layout(p.B!, at + new Vector2(first + gap, 0), size with { X = room - first }, gap, shows);
+        }
+
+        return true;
+    }
+
+    public static bool Shows(DockPart p, Func<string, bool> shows) => p.Leaves().Any(l => l.Tabs.Exists(c => shows(c)));
+
+    public static Vector2 Least(DockPart p, Vector2 one, float gap)
+    {
+        if (!p.IsSplit())
+            return one;
+        var (a, b) = (Least(p.A!, one, gap), Least(p.B!, one, gap));
+        return p.Down ? new Vector2(Math.Max(a.X, b.X), a.Y + b.Y + gap) : new Vector2(a.X + b.X + gap, Math.Max(a.Y, b.Y));
+    }
+
+    public static DockSide SideAt(Vector2 at, Vector2 size, float head, Vector2 mouse)
+    {
+        var r = (mouse - at) / Vector2.Max(size, Vector2.One);
+        if (mouse.Y - at.Y < head)
+            return DockSide.Middle;
+        var (x, y) = (Math.Min(r.X, 1 - r.X), Math.Min(r.Y, 1 - r.Y));
+        if (x > 0.28f && y > 0.28f)
+            return DockSide.Middle;
+        return x < y
+            ? r.X < 0.5f
+                ? DockSide.Left
+                : DockSide.Right
+            : r.Y < 0.5f
+                ? DockSide.Above
+                : DockSide.Below;
+    }
+}

@@ -1,0 +1,1906 @@
+# Smileys & Emotion
+grinning,grinning_face|1f600|face grin|
+smiley,grinning_face_with_big_eyes|1f603|face mouth open smile|
+smile,grinning_face_with_closed_eyes|1f604|eye face mouth open smile|
+grin,beaming_face|1f601|eye face grin smile|
+laughing,satisfied,lol,squinting_face|1f606|face laugh mouth satisfied smile|
+sweat_smile,grinning_face_with_sweat|1f605|cold face open smile sweat|
+rofl|1f923|face floor laugh rofl rolling rotfl|
+joy,lmao,tears_of_joy|1f602|face joy laugh tear|
+slight_smile,slightly_smiling_face|1f642|face smile|
+upside_down,upside_down_face|1f643|face upside-down|
+melting_face,melting,melt|1fae0|disappear dissolve liquid melt|
+wink,winking_face|1f609|face wink|
+blush,smiling_face_with_closed_eyes|1f60a|blush eye face smile|
+innocent,halo|1f607|angel face fantasy halo innocent|
+smiling_face_with_3_hearts,smiling_face_with_hearts,smiling_hearts|1f970|adore crush hearts in love|
+heart_eyes,smiling_face_with_heart_eyes|1f60d|eye face love smile|
+star_struck|1f929|eyes face grinning star|
+kissing_heart,blowing_a_kiss|1f618|face kiss|
+kissing,kissing_face|1f617|face kiss|
+relaxed,smiling_face|263a|face outlined relaxed smile|
+kissing_closed_eyes,kissing_face_with_closed_eyes|1f61a|closed eye face kiss|
+kissing_smiling_eyes,kissing_face_with_smiling_eyes|1f619|eye face kiss smile|
+smiling_face_with_tear|1f972|grateful proud relieved smiling tear touched|
+yum,savoring_food|1f60b|delicious face savouring smile yum|
+stuck_out_tongue,face_with_tongue|1f61b|face tongue|
+stuck_out_tongue_winking_eye|1f61c|eye face joke tongue wink|
+zany_face,zany|1f92a|eye goofy large small|
+stuck_out_tongue_closed_eyes|1f61d|eye face horrible taste tongue|
+money_mouth,money_mouth_face|1f911|face money mouth|
+hugging,hug,hugging_face|1f917|face hug hugging open hands smiling face|
+face_with_hand_over_mouth,hand_over_mouth|1f92d|whoops|
+face_with_open_eyes_hand_over_mouth,gasp|1fae2|amazement awe disbelief embarrass scared surprise|
+peeking,face_with_peeking_eye,peek|1fae3|captivated peep stare|
+shushing_face,shush|1f92b|quiet shush|
+thinking,thinking_face,wtf|1f914|face thinking|
+saluting_face,salute|1fae1|ok salute sunny troops yes|
+zipper_mouth,zipper_mouth_face|1f910|face mouth zip zipper|
+face_with_raised_eyebrow,raised_eyebrow|1f928|distrust skeptic|
+neutral_face,neutral|1f610|deadpan face meh neutral|
+expressionless,expressionless_face|1f611|expressionless face inexpressive meh unexpressive|
+no_mouth|1f636|face mouth quiet silent|
+dotted_line_face|1fae5|depressed disappear hide introvert invisible|
+in_clouds|1f636-200d-1f32b-fe0f|absentminded face in the fog head in clouds|
+smirk,smirking,smirking_face|1f60f|face smirk|
+unamused,unamused_face|1f612|face unamused unhappy|
+rolling_eyes|1f644|eyeroll eyes face rolling|
+grimacing,grimacing_face|1f62c|face grimace|
+exhale,exhaling|1f62e-200d-1f4a8|exhale gasp groan relief whisper whistle|
+lying_face,lying|1f925|face lie pinocchio|
+shaking_face,shaking|1fae8|earthquake face shaking shock vibrate|
+head_shaking_horizontally|1f642-200d-2194-fe0f|no shake|
+head_shaking_vertically|1f642-200d-2195-fe0f|nod yes|
+relieved,relieved_face|1f60c|face relieved|
+pensive,pensive_face|1f614|dejected face pensive|
+sleepy,sleepy_face|1f62a|face good night sleep|
+drooling_face,drool,drooling|1f924|drooling face|
+sleeping,sleeping_face|1f634|face good night sleep zzz|
+mask,medical_mask|1f637|cold doctor face mask sick|
+thermometer_face,face_with_thermometer|1f912|face ill sick thermometer|
+face_with_head_bandage|1f915|bandage face hurt injury|
+nauseated_face,nauseated|1f922|face nauseated vomit|
+face_vomiting,vomiting|1f92e|puke sick vomit|
+sneezing_face,sneezing|1f927|face gesundheit sneeze|
+hot_face,hot|1f975|feverish heat stroke hot red-faced sweating|
+cold_face,cold|1f976|blue-faced cold freezing frostbite icicles|
+woozy_face,woozy|1f974|dizzy intoxicated tipsy uneven eyes wavy mouth|
+dizzy_face,knocked_out|1f635|crossed-out eyes dead face knocked out|
+dizzy_eyes|1f635-200d-1f4ab|dizzy hypnotized spiral trouble whoa|
+exploding_head,mind_blown|1f92f|mind blown shocked|
+cowboy,cowboy_face|1f920|cowboy cowgirl face hat|
+partying_face,party_face,hooray,partying|1f973|celebration hat horn party|
+disguised,disguised_face|1f978|disguise face glasses incognito nose|
+smiling_face_with_sunglasses,sunglasses_cool,too_cool|1f60e|bright cool face sun sunglasses|
+nerd,nerd_face|1f913|face geek nerd|
+face_with_monocle,monocle_face|1f9d0|face monocle stuffy|
+confused,confused_face|1f615|confused face meh|
+face_with_diagonal_mouth|1fae4|disappointed meh skeptical unsure|
+worried,worried_face|1f61f|face worried|
+slight_frown,slightly_frowning_face|1f641|face frown|
+white_frowning_face|2639|face frown|
+open_mouth,face_with_open_mouth|1f62e|face mouth open sympathy|
+hushed,hushed_face|1f62f|face hushed stunned surprised|
+astonished,astonished_face|1f632|astonished face shocked totally|
+flushed,flushed_face|1f633|dazed face flushed|
+pleading_face,pleading|1f97a|begging mercy puppy eyes|
+holding_back_tears,face_holding_back_tears,watery_eyes|1f979|angry cry proud resist sad|
+frowning,frowning_face|1f626|face frown mouth open|
+anguished,anguished_face|1f627|anguished face|
+fearful,fearful_face|1f628|face fear fearful scared|
+cold_sweat,anxious,anxious_face|1f630|blue cold face rushed sweat|
+disappointed_relieved,sad_relieved_face|1f625|disappointed face relieved whew|
+cry,crying_face|1f622|cry face sad tear|
+sob,loudly_crying_face|1f62d|cry face sad sob tear|
+scream,screaming_in_fear|1f631|face fear munch scared scream|
+confounded,confounded_face|1f616|confounded face|
+persevere,persevering_face|1f623|face persevere|
+disappointed,disappointed_face|1f61e|disappointed face|
+sweat,downcast_face|1f613|cold face sweat|
+weary,weary_face|1f629|face tired weary|
+tired_face,tired|1f62b|face tired|
+yawning_face,yawn,yawning|1f971|bored tired yawn|
+triumph,nose_steam|1f624|face triumph won|
+rage,pout,pouting_face|1f621|angry enraged face mad pouting rage red|
+angry,angry_face|1f620|anger angry face mad|
+censored,face_with_symbols_on_mouth|1f92c|swearing|
+smiling_imp|1f608|face fairy tale fantasy horns smile|
+imp,angry_imp|1f47f|demon devil face fantasy imp|
+skull|1f480|death face fairy tale monster|
+skull_and_crossbones|2620|crossbones death face monster skull|
+poop,shit|1f4a9|dung face monster poo poop|
+clown,clown_face|1f921|clown face|
+japanese_ogre,ogre|1f479|creature face fairy tale fantasy monster|
+japanese_goblin,goblin|1f47a|creature face fairy tale fantasy monster|
+ghost|1f47b|creature face fairy tale fantasy monster|
+alien|1f47d|creature extraterrestrial face fantasy ufo|
+space_invader,alien_monster|1f47e|alien creature extraterrestrial face monster ufo|
+robot,robot_face|1f916|face monster|
+smiley_cat,grinning_cat|1f63a|cat face grinning mouth open smile|
+smile_cat,grinning_cat_with_closed_eyes|1f638|cat eye face grin smile|
+joy_cat,tears_of_joy_cat|1f639|cat face joy tear|
+heart_eyes_cat,smiling_cat_with_heart_eyes|1f63b|cat eye face heart love smile|
+smirk_cat,wry_smile_cat|1f63c|cat face ironic smile wry|
+kissing_cat|1f63d|cat eye face kiss|
+scream_cat,weary_cat|1f640|cat face oh surprised weary|
+crying_cat|1f63f|cat cry face sad tear|
+pouting_cat|1f63e|cat face pouting|
+see_no_evil|1f648|evil face forbidden monkey see|
+hear_no_evil|1f649|evil face forbidden hear monkey|
+speak_no_evil|1f64a|evil face forbidden monkey speak|
+love_letter|1f48c|heart letter love mail|
+cupid,heart_with_arrow|1f498|arrow cupid|
+gift_heart,heart_with_ribbon|1f49d|ribbon valentine|
+sparkling_heart|1f496|excited sparkle|
+heartpulse,growing_heart|1f497|excited growing nervous pulse|
+heartbeat,beating_heart|1f493|beating heartbeat pulsating|
+revolving_hearts|1f49e|revolving|
+two_hearts|1f495|love|
+heart_decoration|1f49f|heart|
+heart_exclamation|2763|exclamation mark punctuation|
+broken_heart|1f494|break broken|
+heart_on_fire|2764-fe0f-200d-1f525|burn heart love lust sacred heart|
+mending_heart|2764-fe0f-200d-1fa79|healthier improving mending recovering recuperating well|
+heart,red_heart|2764|heart|
+pink_heart|1fa77|cute heart like love pink|
+orange_heart|1f9e1|orange|
+yellow_heart|1f49b|yellow|
+green_heart|1f49a|green|
+blue_heart|1f499|blue|
+light_blue_heart|1fa75|cyan heart light blue teal|
+purple_heart|1f49c|purple|
+brown_heart|1f90e|brown heart|
+black_heart|1f5a4|black evil wicked|
+gray_heart,grey_heart|1fa76|gray heart silver slate|
+white_heart|1f90d|heart white|
+kiss|1f48b|kiss lips|
+100|1f4af|100 full hundred score|
+anger|1f4a2|angry comic mad|
+boom,collision|1f4a5|boom comic|
+dizzy|1f4ab|comic star|
+sweat_drops|1f4a6|comic splashing sweat|
+dash,dashing_away|1f4a8|comic dash running|
+hole|1f573|hole|
+speech_balloon|1f4ac|balloon bubble comic dialog speech|
+left_speech_bubble|1f5e8|balloon bubble dialog speech|
+right_anger_bubble|1f5ef|angry balloon bubble mad|
+thought_balloon|1f4ad|balloon bubble comic thought|
+zzz|1f4a4|comic good night sleep zzz|
+# People & Body
+wave,waving_hand|1f44b|hand wave waving|1f44b-1f3fb 1f44b-1f3fc 1f44b-1f3fd 1f44b-1f3fe 1f44b-1f3ff
+raised_back_of_hand|1f91a|backhand raised|1f91a-1f3fb 1f91a-1f3fc 1f91a-1f3fd 1f91a-1f3fe 1f91a-1f3ff
+raised_hand_with_fingers_splayed|1f590|finger hand splayed|1f590-1f3fb 1f590-1f3fc 1f590-1f3fd 1f590-1f3fe 1f590-1f3ff
+raised_hand,high_five|270b|hand high 5 high five|270b-1f3fb 270b-1f3fc 270b-1f3fd 270b-1f3fe 270b-1f3ff
+vulcan|1f596|finger hand spock vulcan|1f596-1f3fb 1f596-1f3fc 1f596-1f3fd 1f596-1f3fe 1f596-1f3ff
+rightwards_hand|1faf1|hand right rightward|1faf1-1f3fb 1faf1-1f3fc 1faf1-1f3fd 1faf1-1f3fe 1faf1-1f3ff
+leftwards_hand|1faf2|hand left leftward|1faf2-1f3fb 1faf2-1f3fc 1faf2-1f3fd 1faf2-1f3fe 1faf2-1f3ff
+palm_down|1faf3|dismiss drop shoo|1faf3-1f3fb 1faf3-1f3fc 1faf3-1f3fd 1faf3-1f3fe 1faf3-1f3ff
+palm_up|1faf4|beckon catch come offer|1faf4-1f3fb 1faf4-1f3fc 1faf4-1f3fd 1faf4-1f3fe 1faf4-1f3ff
+leftwards_pushing_hand|1faf7|high five leftward push refuse stop wait|1faf7-1f3fb 1faf7-1f3fc 1faf7-1f3fd 1faf7-1f3fe 1faf7-1f3ff
+rightwards_pushing_hand|1faf8|high five push refuse rightward stop wait|1faf8-1f3fb 1faf8-1f3fc 1faf8-1f3fd 1faf8-1f3fe 1faf8-1f3ff
+ok_hand|1f44c|hand ok|1f44c-1f3fb 1f44c-1f3fc 1f44c-1f3fd 1f44c-1f3fe 1f44c-1f3ff
+pinched_fingers,pinch|1f90c|fingers hand gesture interrogation pinched sarcastic|1f90c-1f3fb 1f90c-1f3fc 1f90c-1f3fd 1f90c-1f3fe 1f90c-1f3ff
+pinching_hand|1f90f|small amount|1f90f-1f3fb 1f90f-1f3fc 1f90f-1f3fd 1f90f-1f3fe 1f90f-1f3ff
+v,victory|270c|hand v victory|270c-1f3fb 270c-1f3fc 270c-1f3fd 270c-1f3fe 270c-1f3ff
+fingers_crossed,crossed_fingers|1f91e|cross finger hand luck|1f91e-1f3fb 1f91e-1f3fc 1f91e-1f3fd 1f91e-1f3fe 1f91e-1f3ff
+hand_with_index_finger_and_thumb_crossed|1faf0|expensive heart love money snap|1faf0-1f3fb 1faf0-1f3fc 1faf0-1f3fd 1faf0-1f3fe 1faf0-1f3ff
+love_you_gesture|1f91f|hand ily|1f91f-1f3fb 1f91f-1f3fc 1f91f-1f3fd 1f91f-1f3fe 1f91f-1f3ff
+metal,sign_of_the_horns|1f918|finger hand horns rock-on|1f918-1f3fb 1f918-1f3fc 1f918-1f3fd 1f918-1f3fe 1f918-1f3ff
+call_me,call_me_hand|1f919|call hand hang loose shaka|1f919-1f3fb 1f919-1f3fc 1f919-1f3fd 1f919-1f3fe 1f919-1f3ff
+point_left|1f448|backhand finger hand index point|1f448-1f3fb 1f448-1f3fc 1f448-1f3fd 1f448-1f3fe 1f448-1f3ff
+point_right|1f449|backhand finger hand index point|1f449-1f3fb 1f449-1f3fc 1f449-1f3fd 1f449-1f3fe 1f449-1f3ff
+point_up|1f446|backhand finger hand point up|1f446-1f3fb 1f446-1f3fc 1f446-1f3fd 1f446-1f3fe 1f446-1f3ff
+middle_finger|1f595|finger hand|1f595-1f3fb 1f595-1f3fc 1f595-1f3fd 1f595-1f3fe 1f595-1f3ff
+point_down|1f447|backhand down finger hand point|1f447-1f3fb 1f447-1f3fc 1f447-1f3fd 1f447-1f3fe 1f447-1f3ff
+point_up_2|261d|finger hand index point up|261d-1f3fb 261d-1f3fc 261d-1f3fd 261d-1f3fe 261d-1f3ff
+point_forward|1faf5|point you|1faf5-1f3fb 1faf5-1f3fc 1faf5-1f3fd 1faf5-1f3fe 1faf5-1f3ff
+thumbsup,+1,yes|1f44d|+1 hand thumb up|1f44d-1f3fb 1f44d-1f3fc 1f44d-1f3fd 1f44d-1f3fe 1f44d-1f3ff
+thumbsdown,-1,no|1f44e|-1 down hand thumb|1f44e-1f3fb 1f44e-1f3fc 1f44e-1f3fd 1f44e-1f3fe 1f44e-1f3ff
+fist|270a|clenched fist hand punch|270a-1f3fb 270a-1f3fc 270a-1f3fd 270a-1f3fe 270a-1f3ff
+punch|1f44a|clenched fist hand punch|1f44a-1f3fb 1f44a-1f3fc 1f44a-1f3fd 1f44a-1f3fe 1f44a-1f3ff
+left_facing_fist|1f91b|fist leftwards|1f91b-1f3fb 1f91b-1f3fc 1f91b-1f3fd 1f91b-1f3fe 1f91b-1f3ff
+right_facing_fist|1f91c|fist rightwards|1f91c-1f3fb 1f91c-1f3fc 1f91c-1f3fd 1f91c-1f3fe 1f91c-1f3ff
+clap,clapping_hands|1f44f|clap hand|1f44f-1f3fb 1f44f-1f3fc 1f44f-1f3fd 1f44f-1f3fe 1f44f-1f3ff
+raised_hands|1f64c|celebration gesture hand hooray raised|1f64c-1f3fb 1f64c-1f3fc 1f64c-1f3fd 1f64c-1f3fe 1f64c-1f3ff
+heart_hands|1faf6|love|1faf6-1f3fb 1faf6-1f3fc 1faf6-1f3fd 1faf6-1f3fe 1faf6-1f3ff
+open_hands|1f450|hand open|1f450-1f3fb 1f450-1f3fc 1f450-1f3fd 1f450-1f3fe 1f450-1f3ff
+palms_up_together|1f932|prayer|1f932-1f3fb 1f932-1f3fc 1f932-1f3fd 1f932-1f3fe 1f932-1f3ff
+handshake|1f91d|agreement hand meeting shake|1f91d-1f3fb 1f91d-1f3fc 1f91d-1f3fd 1f91d-1f3fe 1f91d-1f3ff
+pray,folded_hands|1f64f|ask hand high 5 high five please pray thanks|1f64f-1f3fb 1f64f-1f3fc 1f64f-1f3fd 1f64f-1f3fe 1f64f-1f3ff
+writing_hand|270d|hand write|270d-1f3fb 270d-1f3fc 270d-1f3fd 270d-1f3fe 270d-1f3ff
+nail_care,nail_polish|1f485|care cosmetics manicure nail polish|1f485-1f3fb 1f485-1f3fc 1f485-1f3fd 1f485-1f3fe 1f485-1f3ff
+selfie|1f933|camera phone|1f933-1f3fb 1f933-1f3fc 1f933-1f3fd 1f933-1f3fe 1f933-1f3ff
+muscle,right_bicep|1f4aa|biceps comic flex muscle|1f4aa-1f3fb 1f4aa-1f3fc 1f4aa-1f3fd 1f4aa-1f3fe 1f4aa-1f3ff
+mechanical_arm|1f9be|accessibility prosthetic|
+mechanical_leg|1f9bf|accessibility prosthetic|
+leg|1f9b5|kick limb|1f9b5-1f3fb 1f9b5-1f3fc 1f9b5-1f3fd 1f9b5-1f3fe 1f9b5-1f3ff
+foot|1f9b6|kick stomp|1f9b6-1f3fb 1f9b6-1f3fc 1f9b6-1f3fd 1f9b6-1f3fe 1f9b6-1f3ff
+ear|1f442|body|1f442-1f3fb 1f442-1f3fc 1f442-1f3fd 1f442-1f3fe 1f442-1f3ff
+ear_with_hearing_aid,hearing_aid|1f9bb|accessibility hard of hearing|1f9bb-1f3fb 1f9bb-1f3fc 1f9bb-1f3fd 1f9bb-1f3fe 1f9bb-1f3ff
+nose|1f443|body|1f443-1f3fb 1f443-1f3fc 1f443-1f3fd 1f443-1f3fe 1f443-1f3ff
+brain|1f9e0|intelligent|
+anatomical_heart|1fac0|anatomical cardiology heart organ pulse|
+lungs|1fac1|breath exhalation inhalation organ respiration|
+tooth|1f9b7|dentist|
+bone|1f9b4|skeleton|
+eyes|1f440|eye face|
+eye|1f441|body|
+tongue|1f445|body|
+lips,mouth|1f444|lips|
+biting_lip|1fae6|anxious fear flirting nervous uncomfortable worried|
+baby|1f476|young|1f476-1f3fb 1f476-1f3fc 1f476-1f3fd 1f476-1f3fe 1f476-1f3ff
+child|1f9d2|gender-neutral unspecified gender young|1f9d2-1f3fb 1f9d2-1f3fc 1f9d2-1f3fd 1f9d2-1f3fe 1f9d2-1f3ff
+boy|1f466|young|1f466-1f3fb 1f466-1f3fc 1f466-1f3fd 1f466-1f3fe 1f466-1f3ff
+girl|1f467|virgo young zodiac|1f467-1f3fb 1f467-1f3fc 1f467-1f3fd 1f467-1f3fe 1f467-1f3ff
+adult|1f9d1|adult gender-neutral unspecified gender|1f9d1-1f3fb 1f9d1-1f3fc 1f9d1-1f3fd 1f9d1-1f3fe 1f9d1-1f3ff
+blond_haired|1f471|blond blond-haired person hair|1f471-1f3fb 1f471-1f3fc 1f471-1f3fd 1f471-1f3fe 1f471-1f3ff
+man|1f468|adult|1f468-1f3fb 1f468-1f3fc 1f468-1f3fd 1f468-1f3fe 1f468-1f3ff
+person_bearded|1f9d4|beard person|1f9d4-1f3fb 1f9d4-1f3fc 1f9d4-1f3fd 1f9d4-1f3fe 1f9d4-1f3ff
+man_bearded|1f9d4-200d-2642-fe0f|beard man|1f9d4-1f3fb-200d-2642-fe0f 1f9d4-1f3fc-200d-2642-fe0f 1f9d4-1f3fd-200d-2642-fe0f 1f9d4-1f3fe-200d-2642-fe0f 1f9d4-1f3ff-200d-2642-fe0f
+woman_bearded|1f9d4-200d-2640-fe0f|beard woman|1f9d4-1f3fb-200d-2640-fe0f 1f9d4-1f3fc-200d-2640-fe0f 1f9d4-1f3fd-200d-2640-fe0f 1f9d4-1f3fe-200d-2640-fe0f 1f9d4-1f3ff-200d-2640-fe0f
+man_red_haired|1f468-200d-1f9b0|adult man red hair|1f468-1f3fb-200d-1f9b0 1f468-1f3fc-200d-1f9b0 1f468-1f3fd-200d-1f9b0 1f468-1f3fe-200d-1f9b0 1f468-1f3ff-200d-1f9b0
+man_curly_haired|1f468-200d-1f9b1|adult curly hair man|1f468-1f3fb-200d-1f9b1 1f468-1f3fc-200d-1f9b1 1f468-1f3fd-200d-1f9b1 1f468-1f3fe-200d-1f9b1 1f468-1f3ff-200d-1f9b1
+man_white_haired|1f468-200d-1f9b3|adult man white hair|1f468-1f3fb-200d-1f9b3 1f468-1f3fc-200d-1f9b3 1f468-1f3fd-200d-1f9b3 1f468-1f3fe-200d-1f9b3 1f468-1f3ff-200d-1f9b3
+man_bald|1f468-200d-1f9b2|adult bald man|1f468-1f3fb-200d-1f9b2 1f468-1f3fc-200d-1f9b2 1f468-1f3fd-200d-1f9b2 1f468-1f3fe-200d-1f9b2 1f468-1f3ff-200d-1f9b2
+woman|1f469|adult|1f469-1f3fb 1f469-1f3fc 1f469-1f3fd 1f469-1f3fe 1f469-1f3ff
+woman_red_haired|1f469-200d-1f9b0|adult red hair woman|1f469-1f3fb-200d-1f9b0 1f469-1f3fc-200d-1f9b0 1f469-1f3fd-200d-1f9b0 1f469-1f3fe-200d-1f9b0 1f469-1f3ff-200d-1f9b0
+red_haired|1f9d1-200d-1f9b0|adult gender-neutral person red hair unspecified gender|1f9d1-1f3fb-200d-1f9b0 1f9d1-1f3fc-200d-1f9b0 1f9d1-1f3fd-200d-1f9b0 1f9d1-1f3fe-200d-1f9b0 1f9d1-1f3ff-200d-1f9b0
+woman_curly_haired|1f469-200d-1f9b1|adult curly hair woman|1f469-1f3fb-200d-1f9b1 1f469-1f3fc-200d-1f9b1 1f469-1f3fd-200d-1f9b1 1f469-1f3fe-200d-1f9b1 1f469-1f3ff-200d-1f9b1
+curly_haired|1f9d1-200d-1f9b1|adult curly hair gender-neutral person unspecified gender|1f9d1-1f3fb-200d-1f9b1 1f9d1-1f3fc-200d-1f9b1 1f9d1-1f3fd-200d-1f9b1 1f9d1-1f3fe-200d-1f9b1 1f9d1-1f3ff-200d-1f9b1
+woman_white_haired|1f469-200d-1f9b3|adult white hair woman|1f469-1f3fb-200d-1f9b3 1f469-1f3fc-200d-1f9b3 1f469-1f3fd-200d-1f9b3 1f469-1f3fe-200d-1f9b3 1f469-1f3ff-200d-1f9b3
+white_haired|1f9d1-200d-1f9b3|adult gender-neutral person unspecified gender white hair|1f9d1-1f3fb-200d-1f9b3 1f9d1-1f3fc-200d-1f9b3 1f9d1-1f3fd-200d-1f9b3 1f9d1-1f3fe-200d-1f9b3 1f9d1-1f3ff-200d-1f9b3
+woman_bald|1f469-200d-1f9b2|adult bald woman|1f469-1f3fb-200d-1f9b2 1f469-1f3fc-200d-1f9b2 1f469-1f3fd-200d-1f9b2 1f469-1f3fe-200d-1f9b2 1f469-1f3ff-200d-1f9b2
+bald|1f9d1-200d-1f9b2|adult bald gender-neutral person unspecified gender|1f9d1-1f3fb-200d-1f9b2 1f9d1-1f3fc-200d-1f9b2 1f9d1-1f3fd-200d-1f9b2 1f9d1-1f3fe-200d-1f9b2 1f9d1-1f3ff-200d-1f9b2
+woman_blond_haired|1f471-200d-2640-fe0f|blond-haired woman blonde hair woman|1f471-1f3fb-200d-2640-fe0f 1f471-1f3fc-200d-2640-fe0f 1f471-1f3fd-200d-2640-fe0f 1f471-1f3fe-200d-2640-fe0f 1f471-1f3ff-200d-2640-fe0f
+man_blond_haired|1f471-200d-2642-fe0f|blond blond-haired man hair man|1f471-1f3fb-200d-2642-fe0f 1f471-1f3fc-200d-2642-fe0f 1f471-1f3fd-200d-2642-fe0f 1f471-1f3fe-200d-2642-fe0f 1f471-1f3ff-200d-2642-fe0f
+older_adult|1f9d3|adult gender-neutral old unspecified gender|1f9d3-1f3fb 1f9d3-1f3fc 1f9d3-1f3fd 1f9d3-1f3fe 1f9d3-1f3ff
+older_man|1f474|adult man old|1f474-1f3fb 1f474-1f3fc 1f474-1f3fd 1f474-1f3fe 1f474-1f3ff
+older_woman|1f475|adult old woman|1f475-1f3fb 1f475-1f3fc 1f475-1f3fd 1f475-1f3fe 1f475-1f3ff
+person_frowning|1f64d|frown gesture|1f64d-1f3fb 1f64d-1f3fc 1f64d-1f3fd 1f64d-1f3fe 1f64d-1f3ff
+man_frowning|1f64d-200d-2642-fe0f|frowning gesture man|1f64d-1f3fb-200d-2642-fe0f 1f64d-1f3fc-200d-2642-fe0f 1f64d-1f3fd-200d-2642-fe0f 1f64d-1f3fe-200d-2642-fe0f 1f64d-1f3ff-200d-2642-fe0f
+woman_frowning|1f64d-200d-2640-fe0f|frowning gesture woman|1f64d-1f3fb-200d-2640-fe0f 1f64d-1f3fc-200d-2640-fe0f 1f64d-1f3fd-200d-2640-fe0f 1f64d-1f3fe-200d-2640-fe0f 1f64d-1f3ff-200d-2640-fe0f
+person_pouting,pouting|1f64e|gesture pouting|1f64e-1f3fb 1f64e-1f3fc 1f64e-1f3fd 1f64e-1f3fe 1f64e-1f3ff
+man_pouting|1f64e-200d-2642-fe0f|gesture man pouting|1f64e-1f3fb-200d-2642-fe0f 1f64e-1f3fc-200d-2642-fe0f 1f64e-1f3fd-200d-2642-fe0f 1f64e-1f3fe-200d-2642-fe0f 1f64e-1f3ff-200d-2642-fe0f
+woman_pouting|1f64e-200d-2640-fe0f|gesture pouting woman|1f64e-1f3fb-200d-2640-fe0f 1f64e-1f3fc-200d-2640-fe0f 1f64e-1f3fd-200d-2640-fe0f 1f64e-1f3fe-200d-2640-fe0f 1f64e-1f3ff-200d-2640-fe0f
+person_gesturing_no,no_good|1f645|forbidden gesture hand person gesturing no prohibited|1f645-1f3fb 1f645-1f3fc 1f645-1f3fd 1f645-1f3fe 1f645-1f3ff
+man_gesturing_no|1f645-200d-2642-fe0f|forbidden gesture hand man man gesturing no prohibited|1f645-1f3fb-200d-2642-fe0f 1f645-1f3fc-200d-2642-fe0f 1f645-1f3fd-200d-2642-fe0f 1f645-1f3fe-200d-2642-fe0f 1f645-1f3ff-200d-2642-fe0f
+woman_gesturing_no|1f645-200d-2640-fe0f|forbidden gesture hand prohibited woman woman gesturing no|1f645-1f3fb-200d-2640-fe0f 1f645-1f3fc-200d-2640-fe0f 1f645-1f3fd-200d-2640-fe0f 1f645-1f3fe-200d-2640-fe0f 1f645-1f3ff-200d-2640-fe0f
+person_gesturing_ok,ok_person,all_good|1f646|gesture hand ok person gesturing ok|1f646-1f3fb 1f646-1f3fc 1f646-1f3fd 1f646-1f3fe 1f646-1f3ff
+man_gesturing_ok|1f646-200d-2642-fe0f|gesture hand man man gesturing ok ok|1f646-1f3fb-200d-2642-fe0f 1f646-1f3fc-200d-2642-fe0f 1f646-1f3fd-200d-2642-fe0f 1f646-1f3fe-200d-2642-fe0f 1f646-1f3ff-200d-2642-fe0f
+woman_gesturing_ok|1f646-200d-2640-fe0f|gesture hand ok woman woman gesturing ok|1f646-1f3fb-200d-2640-fe0f 1f646-1f3fc-200d-2640-fe0f 1f646-1f3fd-200d-2640-fe0f 1f646-1f3fe-200d-2640-fe0f 1f646-1f3ff-200d-2640-fe0f
+person_tipping_hand|1f481|hand help information sassy tipping|1f481-1f3fb 1f481-1f3fc 1f481-1f3fd 1f481-1f3fe 1f481-1f3ff
+man_tipping_hand|1f481-200d-2642-fe0f|man sassy tipping hand|1f481-1f3fb-200d-2642-fe0f 1f481-1f3fc-200d-2642-fe0f 1f481-1f3fd-200d-2642-fe0f 1f481-1f3fe-200d-2642-fe0f 1f481-1f3ff-200d-2642-fe0f
+woman_tipping_hand|1f481-200d-2640-fe0f|sassy tipping hand woman|1f481-1f3fb-200d-2640-fe0f 1f481-1f3fc-200d-2640-fe0f 1f481-1f3fd-200d-2640-fe0f 1f481-1f3fe-200d-2640-fe0f 1f481-1f3ff-200d-2640-fe0f
+person_raising_hand,raising_hand|1f64b|gesture hand happy raised|1f64b-1f3fb 1f64b-1f3fc 1f64b-1f3fd 1f64b-1f3fe 1f64b-1f3ff
+man_raising_hand|1f64b-200d-2642-fe0f|gesture man raising hand|1f64b-1f3fb-200d-2642-fe0f 1f64b-1f3fc-200d-2642-fe0f 1f64b-1f3fd-200d-2642-fe0f 1f64b-1f3fe-200d-2642-fe0f 1f64b-1f3ff-200d-2642-fe0f
+woman_raising_hand|1f64b-200d-2640-fe0f|gesture raising hand woman|1f64b-1f3fb-200d-2640-fe0f 1f64b-1f3fc-200d-2640-fe0f 1f64b-1f3fd-200d-2640-fe0f 1f64b-1f3fe-200d-2640-fe0f 1f64b-1f3ff-200d-2640-fe0f
+deaf_person|1f9cf|accessibility deaf ear hear|1f9cf-1f3fb 1f9cf-1f3fc 1f9cf-1f3fd 1f9cf-1f3fe 1f9cf-1f3ff
+deaf_man|1f9cf-200d-2642-fe0f|deaf man|1f9cf-1f3fb-200d-2642-fe0f 1f9cf-1f3fc-200d-2642-fe0f 1f9cf-1f3fd-200d-2642-fe0f 1f9cf-1f3fe-200d-2642-fe0f 1f9cf-1f3ff-200d-2642-fe0f
+deaf_woman|1f9cf-200d-2640-fe0f|deaf woman|1f9cf-1f3fb-200d-2640-fe0f 1f9cf-1f3fc-200d-2640-fe0f 1f9cf-1f3fd-200d-2640-fe0f 1f9cf-1f3fe-200d-2640-fe0f 1f9cf-1f3ff-200d-2640-fe0f
+person_bowing,bow|1f647|apology bow gesture sorry|1f647-1f3fb 1f647-1f3fc 1f647-1f3fd 1f647-1f3fe 1f647-1f3ff
+man_bowing|1f647-200d-2642-fe0f|apology bowing favor gesture man sorry|1f647-1f3fb-200d-2642-fe0f 1f647-1f3fc-200d-2642-fe0f 1f647-1f3fd-200d-2642-fe0f 1f647-1f3fe-200d-2642-fe0f 1f647-1f3ff-200d-2642-fe0f
+woman_bowing|1f647-200d-2640-fe0f|apology bowing favor gesture sorry woman|1f647-1f3fb-200d-2640-fe0f 1f647-1f3fc-200d-2640-fe0f 1f647-1f3fd-200d-2640-fe0f 1f647-1f3fe-200d-2640-fe0f 1f647-1f3ff-200d-2640-fe0f
+person_facepalming,facepalm|1f926|disbelief exasperation face palm|1f926-1f3fb 1f926-1f3fc 1f926-1f3fd 1f926-1f3fe 1f926-1f3ff
+man_facepalming|1f926-200d-2642-fe0f|disbelief exasperation facepalm man|1f926-1f3fb-200d-2642-fe0f 1f926-1f3fc-200d-2642-fe0f 1f926-1f3fd-200d-2642-fe0f 1f926-1f3fe-200d-2642-fe0f 1f926-1f3ff-200d-2642-fe0f
+woman_facepalming|1f926-200d-2640-fe0f|disbelief exasperation facepalm woman|1f926-1f3fb-200d-2640-fe0f 1f926-1f3fc-200d-2640-fe0f 1f926-1f3fd-200d-2640-fe0f 1f926-1f3fe-200d-2640-fe0f 1f926-1f3ff-200d-2640-fe0f
+person_shrugging,shrug|1f937|doubt ignorance indifference shrug|1f937-1f3fb 1f937-1f3fc 1f937-1f3fd 1f937-1f3fe 1f937-1f3ff
+man_shrugging|1f937-200d-2642-fe0f|doubt ignorance indifference man shrug|1f937-1f3fb-200d-2642-fe0f 1f937-1f3fc-200d-2642-fe0f 1f937-1f3fd-200d-2642-fe0f 1f937-1f3fe-200d-2642-fe0f 1f937-1f3ff-200d-2642-fe0f
+woman_shrugging|1f937-200d-2640-fe0f|doubt ignorance indifference shrug woman|1f937-1f3fb-200d-2640-fe0f 1f937-1f3fc-200d-2640-fe0f 1f937-1f3fd-200d-2640-fe0f 1f937-1f3fe-200d-2640-fe0f 1f937-1f3ff-200d-2640-fe0f
+health_worker|1f9d1-200d-2695-fe0f|doctor healthcare nurse therapist|1f9d1-1f3fb-200d-2695-fe0f 1f9d1-1f3fc-200d-2695-fe0f 1f9d1-1f3fd-200d-2695-fe0f 1f9d1-1f3fe-200d-2695-fe0f 1f9d1-1f3ff-200d-2695-fe0f
+man_health_worker|1f468-200d-2695-fe0f|doctor healthcare man nurse therapist|1f468-1f3fb-200d-2695-fe0f 1f468-1f3fc-200d-2695-fe0f 1f468-1f3fd-200d-2695-fe0f 1f468-1f3fe-200d-2695-fe0f 1f468-1f3ff-200d-2695-fe0f
+woman_health_worker|1f469-200d-2695-fe0f|doctor healthcare nurse therapist woman|1f469-1f3fb-200d-2695-fe0f 1f469-1f3fc-200d-2695-fe0f 1f469-1f3fd-200d-2695-fe0f 1f469-1f3fe-200d-2695-fe0f 1f469-1f3ff-200d-2695-fe0f
+student|1f9d1-200d-1f393|graduate|1f9d1-1f3fb-200d-1f393 1f9d1-1f3fc-200d-1f393 1f9d1-1f3fd-200d-1f393 1f9d1-1f3fe-200d-1f393 1f9d1-1f3ff-200d-1f393
+man_student|1f468-200d-1f393|graduate man student|1f468-1f3fb-200d-1f393 1f468-1f3fc-200d-1f393 1f468-1f3fd-200d-1f393 1f468-1f3fe-200d-1f393 1f468-1f3ff-200d-1f393
+woman_student|1f469-200d-1f393|graduate student woman|1f469-1f3fb-200d-1f393 1f469-1f3fc-200d-1f393 1f469-1f3fd-200d-1f393 1f469-1f3fe-200d-1f393 1f469-1f3ff-200d-1f393
+teacher|1f9d1-200d-1f3eb|instructor lecturer professor|1f9d1-1f3fb-200d-1f3eb 1f9d1-1f3fc-200d-1f3eb 1f9d1-1f3fd-200d-1f3eb 1f9d1-1f3fe-200d-1f3eb 1f9d1-1f3ff-200d-1f3eb
+man_teacher|1f468-200d-1f3eb|instructor lecturer man professor teacher|1f468-1f3fb-200d-1f3eb 1f468-1f3fc-200d-1f3eb 1f468-1f3fd-200d-1f3eb 1f468-1f3fe-200d-1f3eb 1f468-1f3ff-200d-1f3eb
+woman_teacher|1f469-200d-1f3eb|instructor lecturer professor teacher woman|1f469-1f3fb-200d-1f3eb 1f469-1f3fc-200d-1f3eb 1f469-1f3fd-200d-1f3eb 1f469-1f3fe-200d-1f3eb 1f469-1f3ff-200d-1f3eb
+judge|1f9d1-200d-2696-fe0f|justice law scales|1f9d1-1f3fb-200d-2696-fe0f 1f9d1-1f3fc-200d-2696-fe0f 1f9d1-1f3fd-200d-2696-fe0f 1f9d1-1f3fe-200d-2696-fe0f 1f9d1-1f3ff-200d-2696-fe0f
+man_judge|1f468-200d-2696-fe0f|judge justice law man scales|1f468-1f3fb-200d-2696-fe0f 1f468-1f3fc-200d-2696-fe0f 1f468-1f3fd-200d-2696-fe0f 1f468-1f3fe-200d-2696-fe0f 1f468-1f3ff-200d-2696-fe0f
+woman_judge|1f469-200d-2696-fe0f|judge justice law scales woman|1f469-1f3fb-200d-2696-fe0f 1f469-1f3fc-200d-2696-fe0f 1f469-1f3fd-200d-2696-fe0f 1f469-1f3fe-200d-2696-fe0f 1f469-1f3ff-200d-2696-fe0f
+farmer|1f9d1-200d-1f33e|gardener rancher|1f9d1-1f3fb-200d-1f33e 1f9d1-1f3fc-200d-1f33e 1f9d1-1f3fd-200d-1f33e 1f9d1-1f3fe-200d-1f33e 1f9d1-1f3ff-200d-1f33e
+man_farmer|1f468-200d-1f33e|farmer gardener man rancher|1f468-1f3fb-200d-1f33e 1f468-1f3fc-200d-1f33e 1f468-1f3fd-200d-1f33e 1f468-1f3fe-200d-1f33e 1f468-1f3ff-200d-1f33e
+woman_farmer|1f469-200d-1f33e|farmer gardener rancher woman|1f469-1f3fb-200d-1f33e 1f469-1f3fc-200d-1f33e 1f469-1f3fd-200d-1f33e 1f469-1f3fe-200d-1f33e 1f469-1f3ff-200d-1f33e
+cook|1f9d1-200d-1f373|chef|1f9d1-1f3fb-200d-1f373 1f9d1-1f3fc-200d-1f373 1f9d1-1f3fd-200d-1f373 1f9d1-1f3fe-200d-1f373 1f9d1-1f3ff-200d-1f373
+man_cook|1f468-200d-1f373|chef cook man|1f468-1f3fb-200d-1f373 1f468-1f3fc-200d-1f373 1f468-1f3fd-200d-1f373 1f468-1f3fe-200d-1f373 1f468-1f3ff-200d-1f373
+woman_cook|1f469-200d-1f373|chef cook woman|1f469-1f3fb-200d-1f373 1f469-1f3fc-200d-1f373 1f469-1f3fd-200d-1f373 1f469-1f3fe-200d-1f373 1f469-1f3ff-200d-1f373
+mechanic|1f9d1-200d-1f527|electrician plumber tradesperson|1f9d1-1f3fb-200d-1f527 1f9d1-1f3fc-200d-1f527 1f9d1-1f3fd-200d-1f527 1f9d1-1f3fe-200d-1f527 1f9d1-1f3ff-200d-1f527
+man_mechanic|1f468-200d-1f527|electrician man mechanic plumber tradesperson|1f468-1f3fb-200d-1f527 1f468-1f3fc-200d-1f527 1f468-1f3fd-200d-1f527 1f468-1f3fe-200d-1f527 1f468-1f3ff-200d-1f527
+woman_mechanic|1f469-200d-1f527|electrician mechanic plumber tradesperson woman|1f469-1f3fb-200d-1f527 1f469-1f3fc-200d-1f527 1f469-1f3fd-200d-1f527 1f469-1f3fe-200d-1f527 1f469-1f3ff-200d-1f527
+factory_worker|1f9d1-200d-1f3ed|assembly factory industrial worker|1f9d1-1f3fb-200d-1f3ed 1f9d1-1f3fc-200d-1f3ed 1f9d1-1f3fd-200d-1f3ed 1f9d1-1f3fe-200d-1f3ed 1f9d1-1f3ff-200d-1f3ed
+man_factory_worker|1f468-200d-1f3ed|assembly factory industrial man worker|1f468-1f3fb-200d-1f3ed 1f468-1f3fc-200d-1f3ed 1f468-1f3fd-200d-1f3ed 1f468-1f3fe-200d-1f3ed 1f468-1f3ff-200d-1f3ed
+woman_factory_worker|1f469-200d-1f3ed|assembly factory industrial woman worker|1f469-1f3fb-200d-1f3ed 1f469-1f3fc-200d-1f3ed 1f469-1f3fd-200d-1f3ed 1f469-1f3fe-200d-1f3ed 1f469-1f3ff-200d-1f3ed
+office_worker|1f9d1-200d-1f4bc|architect business manager white-collar|1f9d1-1f3fb-200d-1f4bc 1f9d1-1f3fc-200d-1f4bc 1f9d1-1f3fd-200d-1f4bc 1f9d1-1f3fe-200d-1f4bc 1f9d1-1f3ff-200d-1f4bc
+man_office_worker|1f468-200d-1f4bc|architect business man manager white-collar|1f468-1f3fb-200d-1f4bc 1f468-1f3fc-200d-1f4bc 1f468-1f3fd-200d-1f4bc 1f468-1f3fe-200d-1f4bc 1f468-1f3ff-200d-1f4bc
+woman_office_worker|1f469-200d-1f4bc|architect business manager white-collar woman|1f469-1f3fb-200d-1f4bc 1f469-1f3fc-200d-1f4bc 1f469-1f3fd-200d-1f4bc 1f469-1f3fe-200d-1f4bc 1f469-1f3ff-200d-1f4bc
+scientist|1f9d1-200d-1f52c|biologist chemist engineer physicist|1f9d1-1f3fb-200d-1f52c 1f9d1-1f3fc-200d-1f52c 1f9d1-1f3fd-200d-1f52c 1f9d1-1f3fe-200d-1f52c 1f9d1-1f3ff-200d-1f52c
+man_scientist|1f468-200d-1f52c|biologist chemist engineer man physicist scientist|1f468-1f3fb-200d-1f52c 1f468-1f3fc-200d-1f52c 1f468-1f3fd-200d-1f52c 1f468-1f3fe-200d-1f52c 1f468-1f3ff-200d-1f52c
+woman_scientist|1f469-200d-1f52c|biologist chemist engineer physicist scientist woman|1f469-1f3fb-200d-1f52c 1f469-1f3fc-200d-1f52c 1f469-1f3fd-200d-1f52c 1f469-1f3fe-200d-1f52c 1f469-1f3ff-200d-1f52c
+technologist|1f9d1-200d-1f4bb|coder developer inventor software|1f9d1-1f3fb-200d-1f4bb 1f9d1-1f3fc-200d-1f4bb 1f9d1-1f3fd-200d-1f4bb 1f9d1-1f3fe-200d-1f4bb 1f9d1-1f3ff-200d-1f4bb
+man_technologist|1f468-200d-1f4bb|coder developer inventor man software technologist|1f468-1f3fb-200d-1f4bb 1f468-1f3fc-200d-1f4bb 1f468-1f3fd-200d-1f4bb 1f468-1f3fe-200d-1f4bb 1f468-1f3ff-200d-1f4bb
+woman_technologist|1f469-200d-1f4bb|coder developer inventor software technologist woman|1f469-1f3fb-200d-1f4bb 1f469-1f3fc-200d-1f4bb 1f469-1f3fd-200d-1f4bb 1f469-1f3fe-200d-1f4bb 1f469-1f3ff-200d-1f4bb
+singer|1f9d1-200d-1f3a4|actor entertainer rock star|1f9d1-1f3fb-200d-1f3a4 1f9d1-1f3fc-200d-1f3a4 1f9d1-1f3fd-200d-1f3a4 1f9d1-1f3fe-200d-1f3a4 1f9d1-1f3ff-200d-1f3a4
+man_singer|1f468-200d-1f3a4|actor entertainer man rock singer star|1f468-1f3fb-200d-1f3a4 1f468-1f3fc-200d-1f3a4 1f468-1f3fd-200d-1f3a4 1f468-1f3fe-200d-1f3a4 1f468-1f3ff-200d-1f3a4
+woman_singer|1f469-200d-1f3a4|actor entertainer rock singer star woman|1f469-1f3fb-200d-1f3a4 1f469-1f3fc-200d-1f3a4 1f469-1f3fd-200d-1f3a4 1f469-1f3fe-200d-1f3a4 1f469-1f3ff-200d-1f3a4
+artist|1f9d1-200d-1f3a8|palette|1f9d1-1f3fb-200d-1f3a8 1f9d1-1f3fc-200d-1f3a8 1f9d1-1f3fd-200d-1f3a8 1f9d1-1f3fe-200d-1f3a8 1f9d1-1f3ff-200d-1f3a8
+man_artist|1f468-200d-1f3a8|artist man palette|1f468-1f3fb-200d-1f3a8 1f468-1f3fc-200d-1f3a8 1f468-1f3fd-200d-1f3a8 1f468-1f3fe-200d-1f3a8 1f468-1f3ff-200d-1f3a8
+woman_artist|1f469-200d-1f3a8|artist palette woman|1f469-1f3fb-200d-1f3a8 1f469-1f3fc-200d-1f3a8 1f469-1f3fd-200d-1f3a8 1f469-1f3fe-200d-1f3a8 1f469-1f3ff-200d-1f3a8
+pilot|1f9d1-200d-2708-fe0f|plane|1f9d1-1f3fb-200d-2708-fe0f 1f9d1-1f3fc-200d-2708-fe0f 1f9d1-1f3fd-200d-2708-fe0f 1f9d1-1f3fe-200d-2708-fe0f 1f9d1-1f3ff-200d-2708-fe0f
+man_pilot|1f468-200d-2708-fe0f|man pilot plane|1f468-1f3fb-200d-2708-fe0f 1f468-1f3fc-200d-2708-fe0f 1f468-1f3fd-200d-2708-fe0f 1f468-1f3fe-200d-2708-fe0f 1f468-1f3ff-200d-2708-fe0f
+woman_pilot|1f469-200d-2708-fe0f|pilot plane woman|1f469-1f3fb-200d-2708-fe0f 1f469-1f3fc-200d-2708-fe0f 1f469-1f3fd-200d-2708-fe0f 1f469-1f3fe-200d-2708-fe0f 1f469-1f3ff-200d-2708-fe0f
+astronaut|1f9d1-200d-1f680|rocket|1f9d1-1f3fb-200d-1f680 1f9d1-1f3fc-200d-1f680 1f9d1-1f3fd-200d-1f680 1f9d1-1f3fe-200d-1f680 1f9d1-1f3ff-200d-1f680
+man_astronaut|1f468-200d-1f680|astronaut man rocket|1f468-1f3fb-200d-1f680 1f468-1f3fc-200d-1f680 1f468-1f3fd-200d-1f680 1f468-1f3fe-200d-1f680 1f468-1f3ff-200d-1f680
+woman_astronaut|1f469-200d-1f680|astronaut rocket woman|1f469-1f3fb-200d-1f680 1f469-1f3fc-200d-1f680 1f469-1f3fd-200d-1f680 1f469-1f3fe-200d-1f680 1f469-1f3ff-200d-1f680
+firefighter|1f9d1-200d-1f692|fire firetruck|1f9d1-1f3fb-200d-1f692 1f9d1-1f3fc-200d-1f692 1f9d1-1f3fd-200d-1f692 1f9d1-1f3fe-200d-1f692 1f9d1-1f3ff-200d-1f692
+man_firefighter|1f468-200d-1f692|firefighter firetruck man|1f468-1f3fb-200d-1f692 1f468-1f3fc-200d-1f692 1f468-1f3fd-200d-1f692 1f468-1f3fe-200d-1f692 1f468-1f3ff-200d-1f692
+woman_firefighter|1f469-200d-1f692|firefighter firetruck woman|1f469-1f3fb-200d-1f692 1f469-1f3fc-200d-1f692 1f469-1f3fd-200d-1f692 1f469-1f3fe-200d-1f692 1f469-1f3ff-200d-1f692
+police_officer,cop|1f46e|cop officer police|1f46e-1f3fb 1f46e-1f3fc 1f46e-1f3fd 1f46e-1f3fe 1f46e-1f3ff
+man_police_officer|1f46e-200d-2642-fe0f|cop man officer police|1f46e-1f3fb-200d-2642-fe0f 1f46e-1f3fc-200d-2642-fe0f 1f46e-1f3fd-200d-2642-fe0f 1f46e-1f3fe-200d-2642-fe0f 1f46e-1f3ff-200d-2642-fe0f
+woman_police_officer|1f46e-200d-2640-fe0f|cop officer police woman|1f46e-1f3fb-200d-2640-fe0f 1f46e-1f3fc-200d-2640-fe0f 1f46e-1f3fd-200d-2640-fe0f 1f46e-1f3fe-200d-2640-fe0f 1f46e-1f3ff-200d-2640-fe0f
+detective|1f575|sleuth spy|1f575-1f3fb 1f575-1f3fc 1f575-1f3fd 1f575-1f3fe 1f575-1f3ff
+man_detective|1f575-fe0f-200d-2642-fe0f|detective man sleuth spy|1f575-1f3fb-200d-2642-fe0f 1f575-1f3fc-200d-2642-fe0f 1f575-1f3fd-200d-2642-fe0f 1f575-1f3fe-200d-2642-fe0f 1f575-1f3ff-200d-2642-fe0f
+woman_detective|1f575-fe0f-200d-2640-fe0f|detective sleuth spy woman|1f575-1f3fb-200d-2640-fe0f 1f575-1f3fc-200d-2640-fe0f 1f575-1f3fd-200d-2640-fe0f 1f575-1f3fe-200d-2640-fe0f 1f575-1f3ff-200d-2640-fe0f
+guard|1f482|guard|1f482-1f3fb 1f482-1f3fc 1f482-1f3fd 1f482-1f3fe 1f482-1f3ff
+man_guard|1f482-200d-2642-fe0f|guard man|1f482-1f3fb-200d-2642-fe0f 1f482-1f3fc-200d-2642-fe0f 1f482-1f3fd-200d-2642-fe0f 1f482-1f3fe-200d-2642-fe0f 1f482-1f3ff-200d-2642-fe0f
+woman_guard|1f482-200d-2640-fe0f|guard woman|1f482-1f3fb-200d-2640-fe0f 1f482-1f3fc-200d-2640-fe0f 1f482-1f3fd-200d-2640-fe0f 1f482-1f3fe-200d-2640-fe0f 1f482-1f3ff-200d-2640-fe0f
+ninja|1f977|fighter hidden stealth|1f977-1f3fb 1f977-1f3fc 1f977-1f3fd 1f977-1f3fe 1f977-1f3ff
+construction_worker|1f477|construction hat worker|1f477-1f3fb 1f477-1f3fc 1f477-1f3fd 1f477-1f3fe 1f477-1f3ff
+man_construction_worker|1f477-200d-2642-fe0f|construction man worker|1f477-1f3fb-200d-2642-fe0f 1f477-1f3fc-200d-2642-fe0f 1f477-1f3fd-200d-2642-fe0f 1f477-1f3fe-200d-2642-fe0f 1f477-1f3ff-200d-2642-fe0f
+woman_construction_worker|1f477-200d-2640-fe0f|construction woman worker|1f477-1f3fb-200d-2640-fe0f 1f477-1f3fc-200d-2640-fe0f 1f477-1f3fd-200d-2640-fe0f 1f477-1f3fe-200d-2640-fe0f 1f477-1f3ff-200d-2640-fe0f
+person_with_crown,royalty|1fac5|monarch noble regal royalty|1fac5-1f3fb 1fac5-1f3fc 1fac5-1f3fd 1fac5-1f3fe 1fac5-1f3ff
+prince|1f934|prince|1f934-1f3fb 1f934-1f3fc 1f934-1f3fd 1f934-1f3fe 1f934-1f3ff
+princess|1f478|fairy tale fantasy|1f478-1f3fb 1f478-1f3fc 1f478-1f3fd 1f478-1f3fe 1f478-1f3ff
+person_wearing_turban|1f473|turban|1f473-1f3fb 1f473-1f3fc 1f473-1f3fd 1f473-1f3fe 1f473-1f3ff
+man_wearing_turban|1f473-200d-2642-fe0f|man turban|1f473-1f3fb-200d-2642-fe0f 1f473-1f3fc-200d-2642-fe0f 1f473-1f3fd-200d-2642-fe0f 1f473-1f3fe-200d-2642-fe0f 1f473-1f3ff-200d-2642-fe0f
+woman_wearing_turban|1f473-200d-2640-fe0f|turban woman|1f473-1f3fb-200d-2640-fe0f 1f473-1f3fc-200d-2640-fe0f 1f473-1f3fd-200d-2640-fe0f 1f473-1f3fe-200d-2640-fe0f 1f473-1f3ff-200d-2640-fe0f
+person_with_skullcap|1f472|cap gua pi mao hat person skullcap|1f472-1f3fb 1f472-1f3fc 1f472-1f3fd 1f472-1f3fe 1f472-1f3ff
+woman_with_headscarf|1f9d5|headscarf hijab mantilla tichel|1f9d5-1f3fb 1f9d5-1f3fc 1f9d5-1f3fd 1f9d5-1f3fe 1f9d5-1f3ff
+person_in_tuxedo|1f935|groom person tuxedo|1f935-1f3fb 1f935-1f3fc 1f935-1f3fd 1f935-1f3fe 1f935-1f3ff
+man_in_tuxedo|1f935-200d-2642-fe0f|man tuxedo|1f935-1f3fb-200d-2642-fe0f 1f935-1f3fc-200d-2642-fe0f 1f935-1f3fd-200d-2642-fe0f 1f935-1f3fe-200d-2642-fe0f 1f935-1f3ff-200d-2642-fe0f
+woman_in_tuxedo|1f935-200d-2640-fe0f|tuxedo woman|1f935-1f3fb-200d-2640-fe0f 1f935-1f3fc-200d-2640-fe0f 1f935-1f3fd-200d-2640-fe0f 1f935-1f3fe-200d-2640-fe0f 1f935-1f3ff-200d-2640-fe0f
+person_with_veil|1f470|bride person veil wedding|1f470-1f3fb 1f470-1f3fc 1f470-1f3fd 1f470-1f3fe 1f470-1f3ff
+man_with_veil|1f470-200d-2642-fe0f|man veil|1f470-1f3fb-200d-2642-fe0f 1f470-1f3fc-200d-2642-fe0f 1f470-1f3fd-200d-2642-fe0f 1f470-1f3fe-200d-2642-fe0f 1f470-1f3ff-200d-2642-fe0f
+woman_with_veil|1f470-200d-2640-fe0f|veil woman|1f470-1f3fb-200d-2640-fe0f 1f470-1f3fc-200d-2640-fe0f 1f470-1f3fd-200d-2640-fe0f 1f470-1f3fe-200d-2640-fe0f 1f470-1f3ff-200d-2640-fe0f
+pregnant_woman|1f930|pregnant woman|1f930-1f3fb 1f930-1f3fc 1f930-1f3fd 1f930-1f3fe 1f930-1f3ff
+pregnant_man|1fac3|belly bloated full pregnant|1fac3-1f3fb 1fac3-1f3fc 1fac3-1f3fd 1fac3-1f3fe 1fac3-1f3ff
+pregnant_person|1fac4|belly bloated full pregnant|1fac4-1f3fb 1fac4-1f3fc 1fac4-1f3fd 1fac4-1f3fe 1fac4-1f3ff
+breast_feeding|1f931|baby breast nursing|1f931-1f3fb 1f931-1f3fc 1f931-1f3fd 1f931-1f3fe 1f931-1f3ff
+woman_feeding_baby|1f469-200d-1f37c|baby feeding nursing woman|1f469-1f3fb-200d-1f37c 1f469-1f3fc-200d-1f37c 1f469-1f3fd-200d-1f37c 1f469-1f3fe-200d-1f37c 1f469-1f3ff-200d-1f37c
+man_feeding_baby|1f468-200d-1f37c|baby feeding man nursing|1f468-1f3fb-200d-1f37c 1f468-1f3fc-200d-1f37c 1f468-1f3fd-200d-1f37c 1f468-1f3fe-200d-1f37c 1f468-1f3ff-200d-1f37c
+person_feeding_baby|1f9d1-200d-1f37c|baby feeding nursing person|1f9d1-1f3fb-200d-1f37c 1f9d1-1f3fc-200d-1f37c 1f9d1-1f3fd-200d-1f37c 1f9d1-1f3fe-200d-1f37c 1f9d1-1f3ff-200d-1f37c
+angel|1f47c|angel baby face fairy tale fantasy|1f47c-1f3fb 1f47c-1f3fc 1f47c-1f3fd 1f47c-1f3fe 1f47c-1f3ff
+santa|1f385|celebration christmas claus father santa|1f385-1f3fb 1f385-1f3fc 1f385-1f3fd 1f385-1f3fe 1f385-1f3ff
+mrs_claus|1f936|celebration christmas claus mother mrs.|1f936-1f3fb 1f936-1f3fc 1f936-1f3fd 1f936-1f3fe 1f936-1f3ff
+mx_claus|1f9d1-200d-1f384|christmas claus|1f9d1-1f3fb-200d-1f384 1f9d1-1f3fc-200d-1f384 1f9d1-1f3fd-200d-1f384 1f9d1-1f3fe-200d-1f384 1f9d1-1f3ff-200d-1f384
+superhero|1f9b8|good hero heroine superpower|1f9b8-1f3fb 1f9b8-1f3fc 1f9b8-1f3fd 1f9b8-1f3fe 1f9b8-1f3ff
+man_superhero|1f9b8-200d-2642-fe0f|good hero man superpower|1f9b8-1f3fb-200d-2642-fe0f 1f9b8-1f3fc-200d-2642-fe0f 1f9b8-1f3fd-200d-2642-fe0f 1f9b8-1f3fe-200d-2642-fe0f 1f9b8-1f3ff-200d-2642-fe0f
+woman_superhero|1f9b8-200d-2640-fe0f|good hero heroine superpower woman|1f9b8-1f3fb-200d-2640-fe0f 1f9b8-1f3fc-200d-2640-fe0f 1f9b8-1f3fd-200d-2640-fe0f 1f9b8-1f3fe-200d-2640-fe0f 1f9b8-1f3ff-200d-2640-fe0f
+supervillain|1f9b9|criminal evil superpower villain|1f9b9-1f3fb 1f9b9-1f3fc 1f9b9-1f3fd 1f9b9-1f3fe 1f9b9-1f3ff
+man_supervillain|1f9b9-200d-2642-fe0f|criminal evil man superpower villain|1f9b9-1f3fb-200d-2642-fe0f 1f9b9-1f3fc-200d-2642-fe0f 1f9b9-1f3fd-200d-2642-fe0f 1f9b9-1f3fe-200d-2642-fe0f 1f9b9-1f3ff-200d-2642-fe0f
+woman_supervillain|1f9b9-200d-2640-fe0f|criminal evil superpower villain woman|1f9b9-1f3fb-200d-2640-fe0f 1f9b9-1f3fc-200d-2640-fe0f 1f9b9-1f3fd-200d-2640-fe0f 1f9b9-1f3fe-200d-2640-fe0f 1f9b9-1f3ff-200d-2640-fe0f
+mage|1f9d9|sorcerer sorceress witch wizard|1f9d9-1f3fb 1f9d9-1f3fc 1f9d9-1f3fd 1f9d9-1f3fe 1f9d9-1f3ff
+man_mage|1f9d9-200d-2642-fe0f|sorcerer wizard|1f9d9-1f3fb-200d-2642-fe0f 1f9d9-1f3fc-200d-2642-fe0f 1f9d9-1f3fd-200d-2642-fe0f 1f9d9-1f3fe-200d-2642-fe0f 1f9d9-1f3ff-200d-2642-fe0f
+woman_mage|1f9d9-200d-2640-fe0f|sorceress witch|1f9d9-1f3fb-200d-2640-fe0f 1f9d9-1f3fc-200d-2640-fe0f 1f9d9-1f3fd-200d-2640-fe0f 1f9d9-1f3fe-200d-2640-fe0f 1f9d9-1f3ff-200d-2640-fe0f
+fairy|1f9da|oberon puck titania|1f9da-1f3fb 1f9da-1f3fc 1f9da-1f3fd 1f9da-1f3fe 1f9da-1f3ff
+man_fairy|1f9da-200d-2642-fe0f|oberon puck|1f9da-1f3fb-200d-2642-fe0f 1f9da-1f3fc-200d-2642-fe0f 1f9da-1f3fd-200d-2642-fe0f 1f9da-1f3fe-200d-2642-fe0f 1f9da-1f3ff-200d-2642-fe0f
+woman_fairy|1f9da-200d-2640-fe0f|titania|1f9da-1f3fb-200d-2640-fe0f 1f9da-1f3fc-200d-2640-fe0f 1f9da-1f3fd-200d-2640-fe0f 1f9da-1f3fe-200d-2640-fe0f 1f9da-1f3ff-200d-2640-fe0f
+vampire|1f9db|dracula undead|1f9db-1f3fb 1f9db-1f3fc 1f9db-1f3fd 1f9db-1f3fe 1f9db-1f3ff
+man_vampire|1f9db-200d-2642-fe0f|dracula undead|1f9db-1f3fb-200d-2642-fe0f 1f9db-1f3fc-200d-2642-fe0f 1f9db-1f3fd-200d-2642-fe0f 1f9db-1f3fe-200d-2642-fe0f 1f9db-1f3ff-200d-2642-fe0f
+woman_vampire|1f9db-200d-2640-fe0f|undead|1f9db-1f3fb-200d-2640-fe0f 1f9db-1f3fc-200d-2640-fe0f 1f9db-1f3fd-200d-2640-fe0f 1f9db-1f3fe-200d-2640-fe0f 1f9db-1f3ff-200d-2640-fe0f
+merperson|1f9dc|mermaid merman merwoman|1f9dc-1f3fb 1f9dc-1f3fc 1f9dc-1f3fd 1f9dc-1f3fe 1f9dc-1f3ff
+merman|1f9dc-200d-2642-fe0f|triton|1f9dc-1f3fb-200d-2642-fe0f 1f9dc-1f3fc-200d-2642-fe0f 1f9dc-1f3fd-200d-2642-fe0f 1f9dc-1f3fe-200d-2642-fe0f 1f9dc-1f3ff-200d-2642-fe0f
+mermaid|1f9dc-200d-2640-fe0f|merwoman|1f9dc-1f3fb-200d-2640-fe0f 1f9dc-1f3fc-200d-2640-fe0f 1f9dc-1f3fd-200d-2640-fe0f 1f9dc-1f3fe-200d-2640-fe0f 1f9dc-1f3ff-200d-2640-fe0f
+elf|1f9dd|magical|1f9dd-1f3fb 1f9dd-1f3fc 1f9dd-1f3fd 1f9dd-1f3fe 1f9dd-1f3ff
+man_elf|1f9dd-200d-2642-fe0f|magical|1f9dd-1f3fb-200d-2642-fe0f 1f9dd-1f3fc-200d-2642-fe0f 1f9dd-1f3fd-200d-2642-fe0f 1f9dd-1f3fe-200d-2642-fe0f 1f9dd-1f3ff-200d-2642-fe0f
+woman_elf|1f9dd-200d-2640-fe0f|magical|1f9dd-1f3fb-200d-2640-fe0f 1f9dd-1f3fc-200d-2640-fe0f 1f9dd-1f3fd-200d-2640-fe0f 1f9dd-1f3fe-200d-2640-fe0f 1f9dd-1f3ff-200d-2640-fe0f
+genie|1f9de|djinn|
+man_genie|1f9de-200d-2642-fe0f|djinn|
+woman_genie|1f9de-200d-2640-fe0f|djinn|
+zombie|1f9df|undead walking dead|
+man_zombie|1f9df-200d-2642-fe0f|undead walking dead|
+woman_zombie|1f9df-200d-2640-fe0f|undead walking dead|
+troll|1f9cc|fairy tale fantasy monster|
+person_getting_massage,massage|1f486|face massage salon|1f486-1f3fb 1f486-1f3fc 1f486-1f3fd 1f486-1f3fe 1f486-1f3ff
+man_getting_massage|1f486-200d-2642-fe0f|face man massage|1f486-1f3fb-200d-2642-fe0f 1f486-1f3fc-200d-2642-fe0f 1f486-1f3fd-200d-2642-fe0f 1f486-1f3fe-200d-2642-fe0f 1f486-1f3ff-200d-2642-fe0f
+woman_getting_massage|1f486-200d-2640-fe0f|face massage woman|1f486-1f3fb-200d-2640-fe0f 1f486-1f3fc-200d-2640-fe0f 1f486-1f3fd-200d-2640-fe0f 1f486-1f3fe-200d-2640-fe0f 1f486-1f3ff-200d-2640-fe0f
+person_getting_haircut,haircut|1f487|barber beauty haircut parlor|1f487-1f3fb 1f487-1f3fc 1f487-1f3fd 1f487-1f3fe 1f487-1f3ff
+man_getting_haircut|1f487-200d-2642-fe0f|haircut man|1f487-1f3fb-200d-2642-fe0f 1f487-1f3fc-200d-2642-fe0f 1f487-1f3fd-200d-2642-fe0f 1f487-1f3fe-200d-2642-fe0f 1f487-1f3ff-200d-2642-fe0f
+woman_getting_haircut|1f487-200d-2640-fe0f|haircut woman|1f487-1f3fb-200d-2640-fe0f 1f487-1f3fc-200d-2640-fe0f 1f487-1f3fd-200d-2640-fe0f 1f487-1f3fe-200d-2640-fe0f 1f487-1f3ff-200d-2640-fe0f
+person_walking,walking|1f6b6|hike walk walking|1f6b6-1f3fb 1f6b6-1f3fc 1f6b6-1f3fd 1f6b6-1f3fe 1f6b6-1f3ff
+man_walking|1f6b6-200d-2642-fe0f|hike man walk|1f6b6-1f3fb-200d-2642-fe0f 1f6b6-1f3fc-200d-2642-fe0f 1f6b6-1f3fd-200d-2642-fe0f 1f6b6-1f3fe-200d-2642-fe0f 1f6b6-1f3ff-200d-2642-fe0f
+woman_walking|1f6b6-200d-2640-fe0f|hike walk woman|1f6b6-1f3fb-200d-2640-fe0f 1f6b6-1f3fc-200d-2640-fe0f 1f6b6-1f3fd-200d-2640-fe0f 1f6b6-1f3fe-200d-2640-fe0f 1f6b6-1f3ff-200d-2640-fe0f
+person_walking_right|1f6b6-200d-27a1-fe0f|hike person walking walk walking|1f6b6-1f3fb-200d-27a1-fe0f 1f6b6-1f3fc-200d-27a1-fe0f 1f6b6-1f3fd-200d-27a1-fe0f 1f6b6-1f3fe-200d-27a1-fe0f 1f6b6-1f3ff-200d-27a1-fe0f
+woman_walking_right|1f6b6-200d-2640-fe0f-200d-27a1-fe0f|hike walk woman woman walking|1f6b6-1f3fb-200d-2640-fe0f-200d-27a1-fe0f 1f6b6-1f3fc-200d-2640-fe0f-200d-27a1-fe0f 1f6b6-1f3fd-200d-2640-fe0f-200d-27a1-fe0f 1f6b6-1f3fe-200d-2640-fe0f-200d-27a1-fe0f 1f6b6-1f3ff-200d-2640-fe0f-200d-27a1-fe0f
+man_walking_right|1f6b6-200d-2642-fe0f-200d-27a1-fe0f|hike man man walking walk|1f6b6-1f3fb-200d-2642-fe0f-200d-27a1-fe0f 1f6b6-1f3fc-200d-2642-fe0f-200d-27a1-fe0f 1f6b6-1f3fd-200d-2642-fe0f-200d-27a1-fe0f 1f6b6-1f3fe-200d-2642-fe0f-200d-27a1-fe0f 1f6b6-1f3ff-200d-2642-fe0f-200d-27a1-fe0f
+person_standing,standing|1f9cd|stand standing|1f9cd-1f3fb 1f9cd-1f3fc 1f9cd-1f3fd 1f9cd-1f3fe 1f9cd-1f3ff
+man_standing|1f9cd-200d-2642-fe0f|man standing|1f9cd-1f3fb-200d-2642-fe0f 1f9cd-1f3fc-200d-2642-fe0f 1f9cd-1f3fd-200d-2642-fe0f 1f9cd-1f3fe-200d-2642-fe0f 1f9cd-1f3ff-200d-2642-fe0f
+woman_standing|1f9cd-200d-2640-fe0f|standing woman|1f9cd-1f3fb-200d-2640-fe0f 1f9cd-1f3fc-200d-2640-fe0f 1f9cd-1f3fd-200d-2640-fe0f 1f9cd-1f3fe-200d-2640-fe0f 1f9cd-1f3ff-200d-2640-fe0f
+person_kneeling,kneeling|1f9ce|kneel kneeling|1f9ce-1f3fb 1f9ce-1f3fc 1f9ce-1f3fd 1f9ce-1f3fe 1f9ce-1f3ff
+man_kneeling|1f9ce-200d-2642-fe0f|kneeling man|1f9ce-1f3fb-200d-2642-fe0f 1f9ce-1f3fc-200d-2642-fe0f 1f9ce-1f3fd-200d-2642-fe0f 1f9ce-1f3fe-200d-2642-fe0f 1f9ce-1f3ff-200d-2642-fe0f
+woman_kneeling|1f9ce-200d-2640-fe0f|kneeling woman|1f9ce-1f3fb-200d-2640-fe0f 1f9ce-1f3fc-200d-2640-fe0f 1f9ce-1f3fd-200d-2640-fe0f 1f9ce-1f3fe-200d-2640-fe0f 1f9ce-1f3ff-200d-2640-fe0f
+person_kneeling_right|1f9ce-200d-27a1-fe0f|kneel kneeling person kneeling|1f9ce-1f3fb-200d-27a1-fe0f 1f9ce-1f3fc-200d-27a1-fe0f 1f9ce-1f3fd-200d-27a1-fe0f 1f9ce-1f3fe-200d-27a1-fe0f 1f9ce-1f3ff-200d-27a1-fe0f
+woman_kneeling_right|1f9ce-200d-2640-fe0f-200d-27a1-fe0f|kneeling woman|1f9ce-1f3fb-200d-2640-fe0f-200d-27a1-fe0f 1f9ce-1f3fc-200d-2640-fe0f-200d-27a1-fe0f 1f9ce-1f3fd-200d-2640-fe0f-200d-27a1-fe0f 1f9ce-1f3fe-200d-2640-fe0f-200d-27a1-fe0f 1f9ce-1f3ff-200d-2640-fe0f-200d-27a1-fe0f
+man_kneeling_right|1f9ce-200d-2642-fe0f-200d-27a1-fe0f|kneeling man|1f9ce-1f3fb-200d-2642-fe0f-200d-27a1-fe0f 1f9ce-1f3fc-200d-2642-fe0f-200d-27a1-fe0f 1f9ce-1f3fd-200d-2642-fe0f-200d-27a1-fe0f 1f9ce-1f3fe-200d-2642-fe0f-200d-27a1-fe0f 1f9ce-1f3ff-200d-2642-fe0f-200d-27a1-fe0f
+person_with_probing_cane,person_with_white_cane|1f9d1-200d-1f9af|accessibility blind|1f9d1-1f3fb-200d-1f9af 1f9d1-1f3fc-200d-1f9af 1f9d1-1f3fd-200d-1f9af 1f9d1-1f3fe-200d-1f9af 1f9d1-1f3ff-200d-1f9af
+person_with_white_cane_right|1f9d1-200d-1f9af-200d-27a1-fe0f|accessibility blind person with white cane|1f9d1-1f3fb-200d-1f9af-200d-27a1-fe0f 1f9d1-1f3fc-200d-1f9af-200d-27a1-fe0f 1f9d1-1f3fd-200d-1f9af-200d-27a1-fe0f 1f9d1-1f3fe-200d-1f9af-200d-27a1-fe0f 1f9d1-1f3ff-200d-1f9af-200d-27a1-fe0f
+man_with_probing_cane,man_with_white_cane|1f468-200d-1f9af|accessibility blind man|1f468-1f3fb-200d-1f9af 1f468-1f3fc-200d-1f9af 1f468-1f3fd-200d-1f9af 1f468-1f3fe-200d-1f9af 1f468-1f3ff-200d-1f9af
+man_with_white_cane_right|1f468-200d-1f9af-200d-27a1-fe0f|accessibility blind man man with white cane|1f468-1f3fb-200d-1f9af-200d-27a1-fe0f 1f468-1f3fc-200d-1f9af-200d-27a1-fe0f 1f468-1f3fd-200d-1f9af-200d-27a1-fe0f 1f468-1f3fe-200d-1f9af-200d-27a1-fe0f 1f468-1f3ff-200d-1f9af-200d-27a1-fe0f
+woman_with_probing_cane,woman_with_white_cane|1f469-200d-1f9af|accessibility blind woman|1f469-1f3fb-200d-1f9af 1f469-1f3fc-200d-1f9af 1f469-1f3fd-200d-1f9af 1f469-1f3fe-200d-1f9af 1f469-1f3ff-200d-1f9af
+woman_with_white_cane_right|1f469-200d-1f9af-200d-27a1-fe0f|accessibility blind woman woman with white cane|1f469-1f3fb-200d-1f9af-200d-27a1-fe0f 1f469-1f3fc-200d-1f9af-200d-27a1-fe0f 1f469-1f3fd-200d-1f9af-200d-27a1-fe0f 1f469-1f3fe-200d-1f9af-200d-27a1-fe0f 1f469-1f3ff-200d-1f9af-200d-27a1-fe0f
+person_in_motorized_wheelchair|1f9d1-200d-1f9bc|accessibility wheelchair|1f9d1-1f3fb-200d-1f9bc 1f9d1-1f3fc-200d-1f9bc 1f9d1-1f3fd-200d-1f9bc 1f9d1-1f3fe-200d-1f9bc 1f9d1-1f3ff-200d-1f9bc
+person_in_motorized_wheelchair_right|1f9d1-200d-1f9bc-200d-27a1-fe0f|accessibility person in motorized wheelchair wheelchair|1f9d1-1f3fb-200d-1f9bc-200d-27a1-fe0f 1f9d1-1f3fc-200d-1f9bc-200d-27a1-fe0f 1f9d1-1f3fd-200d-1f9bc-200d-27a1-fe0f 1f9d1-1f3fe-200d-1f9bc-200d-27a1-fe0f 1f9d1-1f3ff-200d-1f9bc-200d-27a1-fe0f
+man_in_motorized_wheelchair|1f468-200d-1f9bc|accessibility man wheelchair|1f468-1f3fb-200d-1f9bc 1f468-1f3fc-200d-1f9bc 1f468-1f3fd-200d-1f9bc 1f468-1f3fe-200d-1f9bc 1f468-1f3ff-200d-1f9bc
+man_in_motorized_wheelchair_right|1f468-200d-1f9bc-200d-27a1-fe0f|accessibility man man in motorized wheelchair wheelchair|1f468-1f3fb-200d-1f9bc-200d-27a1-fe0f 1f468-1f3fc-200d-1f9bc-200d-27a1-fe0f 1f468-1f3fd-200d-1f9bc-200d-27a1-fe0f 1f468-1f3fe-200d-1f9bc-200d-27a1-fe0f 1f468-1f3ff-200d-1f9bc-200d-27a1-fe0f
+woman_in_motorized_wheelchair|1f469-200d-1f9bc|accessibility wheelchair woman|1f469-1f3fb-200d-1f9bc 1f469-1f3fc-200d-1f9bc 1f469-1f3fd-200d-1f9bc 1f469-1f3fe-200d-1f9bc 1f469-1f3ff-200d-1f9bc
+woman_in_motorized_wheelchair_right|1f469-200d-1f9bc-200d-27a1-fe0f|accessibility wheelchair woman woman in motorized wheelchair|1f469-1f3fb-200d-1f9bc-200d-27a1-fe0f 1f469-1f3fc-200d-1f9bc-200d-27a1-fe0f 1f469-1f3fd-200d-1f9bc-200d-27a1-fe0f 1f469-1f3fe-200d-1f9bc-200d-27a1-fe0f 1f469-1f3ff-200d-1f9bc-200d-27a1-fe0f
+person_in_manual_wheelchair|1f9d1-200d-1f9bd|accessibility wheelchair|1f9d1-1f3fb-200d-1f9bd 1f9d1-1f3fc-200d-1f9bd 1f9d1-1f3fd-200d-1f9bd 1f9d1-1f3fe-200d-1f9bd 1f9d1-1f3ff-200d-1f9bd
+person_in_manual_wheelchair_right|1f9d1-200d-1f9bd-200d-27a1-fe0f|accessibility person in manual wheelchair wheelchair|1f9d1-1f3fb-200d-1f9bd-200d-27a1-fe0f 1f9d1-1f3fc-200d-1f9bd-200d-27a1-fe0f 1f9d1-1f3fd-200d-1f9bd-200d-27a1-fe0f 1f9d1-1f3fe-200d-1f9bd-200d-27a1-fe0f 1f9d1-1f3ff-200d-1f9bd-200d-27a1-fe0f
+man_in_manual_wheelchair|1f468-200d-1f9bd|accessibility man wheelchair|1f468-1f3fb-200d-1f9bd 1f468-1f3fc-200d-1f9bd 1f468-1f3fd-200d-1f9bd 1f468-1f3fe-200d-1f9bd 1f468-1f3ff-200d-1f9bd
+man_in_manual_wheelchair_right|1f468-200d-1f9bd-200d-27a1-fe0f|accessibility man man in manual wheelchair wheelchair|1f468-1f3fb-200d-1f9bd-200d-27a1-fe0f 1f468-1f3fc-200d-1f9bd-200d-27a1-fe0f 1f468-1f3fd-200d-1f9bd-200d-27a1-fe0f 1f468-1f3fe-200d-1f9bd-200d-27a1-fe0f 1f468-1f3ff-200d-1f9bd-200d-27a1-fe0f
+woman_in_manual_wheelchair|1f469-200d-1f9bd|accessibility wheelchair woman|1f469-1f3fb-200d-1f9bd 1f469-1f3fc-200d-1f9bd 1f469-1f3fd-200d-1f9bd 1f469-1f3fe-200d-1f9bd 1f469-1f3ff-200d-1f9bd
+woman_in_manual_wheelchair_right|1f469-200d-1f9bd-200d-27a1-fe0f|accessibility wheelchair woman woman in manual wheelchair|1f469-1f3fb-200d-1f9bd-200d-27a1-fe0f 1f469-1f3fc-200d-1f9bd-200d-27a1-fe0f 1f469-1f3fd-200d-1f9bd-200d-27a1-fe0f 1f469-1f3fe-200d-1f9bd-200d-27a1-fe0f 1f469-1f3ff-200d-1f9bd-200d-27a1-fe0f
+person_running,running|1f3c3|marathon running|1f3c3-1f3fb 1f3c3-1f3fc 1f3c3-1f3fd 1f3c3-1f3fe 1f3c3-1f3ff
+man_running|1f3c3-200d-2642-fe0f|man marathon racing running|1f3c3-1f3fb-200d-2642-fe0f 1f3c3-1f3fc-200d-2642-fe0f 1f3c3-1f3fd-200d-2642-fe0f 1f3c3-1f3fe-200d-2642-fe0f 1f3c3-1f3ff-200d-2642-fe0f
+woman_running|1f3c3-200d-2640-fe0f|marathon racing running woman|1f3c3-1f3fb-200d-2640-fe0f 1f3c3-1f3fc-200d-2640-fe0f 1f3c3-1f3fd-200d-2640-fe0f 1f3c3-1f3fe-200d-2640-fe0f 1f3c3-1f3ff-200d-2640-fe0f
+person_running_right|1f3c3-200d-27a1-fe0f|marathon person running running|1f3c3-1f3fb-200d-27a1-fe0f 1f3c3-1f3fc-200d-27a1-fe0f 1f3c3-1f3fd-200d-27a1-fe0f 1f3c3-1f3fe-200d-27a1-fe0f 1f3c3-1f3ff-200d-27a1-fe0f
+woman_running_right|1f3c3-200d-2640-fe0f-200d-27a1-fe0f|marathon racing running woman|1f3c3-1f3fb-200d-2640-fe0f-200d-27a1-fe0f 1f3c3-1f3fc-200d-2640-fe0f-200d-27a1-fe0f 1f3c3-1f3fd-200d-2640-fe0f-200d-27a1-fe0f 1f3c3-1f3fe-200d-2640-fe0f-200d-27a1-fe0f 1f3c3-1f3ff-200d-2640-fe0f-200d-27a1-fe0f
+man_running_right|1f3c3-200d-2642-fe0f-200d-27a1-fe0f|man marathon racing running|1f3c3-1f3fb-200d-2642-fe0f-200d-27a1-fe0f 1f3c3-1f3fc-200d-2642-fe0f-200d-27a1-fe0f 1f3c3-1f3fd-200d-2642-fe0f-200d-27a1-fe0f 1f3c3-1f3fe-200d-2642-fe0f-200d-27a1-fe0f 1f3c3-1f3ff-200d-2642-fe0f-200d-27a1-fe0f
+dancer,woman_dancing|1f483|dance dancing woman|1f483-1f3fb 1f483-1f3fc 1f483-1f3fd 1f483-1f3fe 1f483-1f3ff
+man_dancing|1f57a|dance dancing man|1f57a-1f3fb 1f57a-1f3fc 1f57a-1f3fd 1f57a-1f3fe 1f57a-1f3ff
+levitate,levitating,person_in_suit_levitating|1f574|business person suit|1f574-1f3fb 1f574-1f3fc 1f574-1f3fd 1f574-1f3fe 1f574-1f3ff
+people_with_bunny_ears_partying,dancers|1f46f|bunny ear dancer partying|
+men_with_bunny_ears_partying|1f46f-200d-2642-fe0f|bunny ear dancer men partying|
+women_with_bunny_ears_partying|1f46f-200d-2640-fe0f|bunny ear dancer partying women|
+person_in_steamy_room|1f9d6|sauna steam room|1f9d6-1f3fb 1f9d6-1f3fc 1f9d6-1f3fd 1f9d6-1f3fe 1f9d6-1f3ff
+man_in_steamy_room|1f9d6-200d-2642-fe0f|sauna steam room|1f9d6-1f3fb-200d-2642-fe0f 1f9d6-1f3fc-200d-2642-fe0f 1f9d6-1f3fd-200d-2642-fe0f 1f9d6-1f3fe-200d-2642-fe0f 1f9d6-1f3ff-200d-2642-fe0f
+woman_in_steamy_room|1f9d6-200d-2640-fe0f|sauna steam room|1f9d6-1f3fb-200d-2640-fe0f 1f9d6-1f3fc-200d-2640-fe0f 1f9d6-1f3fd-200d-2640-fe0f 1f9d6-1f3fe-200d-2640-fe0f 1f9d6-1f3ff-200d-2640-fe0f
+person_climbing,climbing|1f9d7|climber|1f9d7-1f3fb 1f9d7-1f3fc 1f9d7-1f3fd 1f9d7-1f3fe 1f9d7-1f3ff
+man_climbing|1f9d7-200d-2642-fe0f|climber|1f9d7-1f3fb-200d-2642-fe0f 1f9d7-1f3fc-200d-2642-fe0f 1f9d7-1f3fd-200d-2642-fe0f 1f9d7-1f3fe-200d-2642-fe0f 1f9d7-1f3ff-200d-2642-fe0f
+woman_climbing|1f9d7-200d-2640-fe0f|climber|1f9d7-1f3fb-200d-2640-fe0f 1f9d7-1f3fc-200d-2640-fe0f 1f9d7-1f3fd-200d-2640-fe0f 1f9d7-1f3fe-200d-2640-fe0f 1f9d7-1f3ff-200d-2640-fe0f
+person_fencing,fencer,fencing|1f93a|fencer fencing sword|
+horse_racing|1f3c7|horse jockey racehorse racing|1f3c7-1f3fb 1f3c7-1f3fc 1f3c7-1f3fd 1f3c7-1f3fe 1f3c7-1f3ff
+skier,person_skiing,skiing|26f7|ski snow|
+snowboarder,person_snowboarding,snowboarding|1f3c2|ski snow snowboard|1f3c2-1f3fb 1f3c2-1f3fc 1f3c2-1f3fd 1f3c2-1f3fe 1f3c2-1f3ff
+person_golfing,golfer,golfing|1f3cc|ball golf|1f3cc-1f3fb 1f3cc-1f3fc 1f3cc-1f3fd 1f3cc-1f3fe 1f3cc-1f3ff
+man_golfing|1f3cc-fe0f-200d-2642-fe0f|golf man|1f3cc-1f3fb-200d-2642-fe0f 1f3cc-1f3fc-200d-2642-fe0f 1f3cc-1f3fd-200d-2642-fe0f 1f3cc-1f3fe-200d-2642-fe0f 1f3cc-1f3ff-200d-2642-fe0f
+woman_golfing|1f3cc-fe0f-200d-2640-fe0f|golf woman|1f3cc-1f3fb-200d-2640-fe0f 1f3cc-1f3fc-200d-2640-fe0f 1f3cc-1f3fd-200d-2640-fe0f 1f3cc-1f3fe-200d-2640-fe0f 1f3cc-1f3ff-200d-2640-fe0f
+person_surfing,surfer,surfing|1f3c4|surfing|1f3c4-1f3fb 1f3c4-1f3fc 1f3c4-1f3fd 1f3c4-1f3fe 1f3c4-1f3ff
+man_surfing|1f3c4-200d-2642-fe0f|man surfing|1f3c4-1f3fb-200d-2642-fe0f 1f3c4-1f3fc-200d-2642-fe0f 1f3c4-1f3fd-200d-2642-fe0f 1f3c4-1f3fe-200d-2642-fe0f 1f3c4-1f3ff-200d-2642-fe0f
+woman_surfing|1f3c4-200d-2640-fe0f|surfing woman|1f3c4-1f3fb-200d-2640-fe0f 1f3c4-1f3fc-200d-2640-fe0f 1f3c4-1f3fd-200d-2640-fe0f 1f3c4-1f3fe-200d-2640-fe0f 1f3c4-1f3ff-200d-2640-fe0f
+person_rowing_boat,rowboat|1f6a3|boat rowboat|1f6a3-1f3fb 1f6a3-1f3fc 1f6a3-1f3fd 1f6a3-1f3fe 1f6a3-1f3ff
+man_rowing_boat|1f6a3-200d-2642-fe0f|boat man rowboat|1f6a3-1f3fb-200d-2642-fe0f 1f6a3-1f3fc-200d-2642-fe0f 1f6a3-1f3fd-200d-2642-fe0f 1f6a3-1f3fe-200d-2642-fe0f 1f6a3-1f3ff-200d-2642-fe0f
+woman_rowing_boat|1f6a3-200d-2640-fe0f|boat rowboat woman|1f6a3-1f3fb-200d-2640-fe0f 1f6a3-1f3fc-200d-2640-fe0f 1f6a3-1f3fd-200d-2640-fe0f 1f6a3-1f3fe-200d-2640-fe0f 1f6a3-1f3ff-200d-2640-fe0f
+person_swimming,swimmer,swimming|1f3ca|swim|1f3ca-1f3fb 1f3ca-1f3fc 1f3ca-1f3fd 1f3ca-1f3fe 1f3ca-1f3ff
+man_swimming|1f3ca-200d-2642-fe0f|man swim|1f3ca-1f3fb-200d-2642-fe0f 1f3ca-1f3fc-200d-2642-fe0f 1f3ca-1f3fd-200d-2642-fe0f 1f3ca-1f3fe-200d-2642-fe0f 1f3ca-1f3ff-200d-2642-fe0f
+woman_swimming|1f3ca-200d-2640-fe0f|swim woman|1f3ca-1f3fb-200d-2640-fe0f 1f3ca-1f3fc-200d-2640-fe0f 1f3ca-1f3fd-200d-2640-fe0f 1f3ca-1f3fe-200d-2640-fe0f 1f3ca-1f3ff-200d-2640-fe0f
+person_bouncing_ball|26f9|ball|26f9-1f3fb 26f9-1f3fc 26f9-1f3fd 26f9-1f3fe 26f9-1f3ff
+man_bouncing_ball|26f9-fe0f-200d-2642-fe0f|ball man|26f9-1f3fb-200d-2642-fe0f 26f9-1f3fc-200d-2642-fe0f 26f9-1f3fd-200d-2642-fe0f 26f9-1f3fe-200d-2642-fe0f 26f9-1f3ff-200d-2642-fe0f
+woman_bouncing_ball|26f9-fe0f-200d-2640-fe0f|ball woman|26f9-1f3fb-200d-2640-fe0f 26f9-1f3fc-200d-2640-fe0f 26f9-1f3fd-200d-2640-fe0f 26f9-1f3fe-200d-2640-fe0f 26f9-1f3ff-200d-2640-fe0f
+person_lifting_weights,weight_lifter,weight_lifting|1f3cb|lifter weight|1f3cb-1f3fb 1f3cb-1f3fc 1f3cb-1f3fd 1f3cb-1f3fe 1f3cb-1f3ff
+man_lifting_weights|1f3cb-fe0f-200d-2642-fe0f|man weight lifter|1f3cb-1f3fb-200d-2642-fe0f 1f3cb-1f3fc-200d-2642-fe0f 1f3cb-1f3fd-200d-2642-fe0f 1f3cb-1f3fe-200d-2642-fe0f 1f3cb-1f3ff-200d-2642-fe0f
+woman_lifting_weights|1f3cb-fe0f-200d-2640-fe0f|weight lifter woman|1f3cb-1f3fb-200d-2640-fe0f 1f3cb-1f3fc-200d-2640-fe0f 1f3cb-1f3fd-200d-2640-fe0f 1f3cb-1f3fe-200d-2640-fe0f 1f3cb-1f3ff-200d-2640-fe0f
+person_biking,bicyclist,biking|1f6b4|bicycle biking cyclist|1f6b4-1f3fb 1f6b4-1f3fc 1f6b4-1f3fd 1f6b4-1f3fe 1f6b4-1f3ff
+man_biking|1f6b4-200d-2642-fe0f|bicycle biking cyclist man|1f6b4-1f3fb-200d-2642-fe0f 1f6b4-1f3fc-200d-2642-fe0f 1f6b4-1f3fd-200d-2642-fe0f 1f6b4-1f3fe-200d-2642-fe0f 1f6b4-1f3ff-200d-2642-fe0f
+woman_biking|1f6b4-200d-2640-fe0f|bicycle biking cyclist woman|1f6b4-1f3fb-200d-2640-fe0f 1f6b4-1f3fc-200d-2640-fe0f 1f6b4-1f3fd-200d-2640-fe0f 1f6b4-1f3fe-200d-2640-fe0f 1f6b4-1f3ff-200d-2640-fe0f
+person_mountain_biking,mountain_bicyclist,mountain_biking|1f6b5|bicycle bicyclist bike cyclist mountain|1f6b5-1f3fb 1f6b5-1f3fc 1f6b5-1f3fd 1f6b5-1f3fe 1f6b5-1f3ff
+man_mountain_biking|1f6b5-200d-2642-fe0f|bicycle bike cyclist man mountain|1f6b5-1f3fb-200d-2642-fe0f 1f6b5-1f3fc-200d-2642-fe0f 1f6b5-1f3fd-200d-2642-fe0f 1f6b5-1f3fe-200d-2642-fe0f 1f6b5-1f3ff-200d-2642-fe0f
+woman_mountain_biking|1f6b5-200d-2640-fe0f|bicycle bike biking cyclist mountain woman|1f6b5-1f3fb-200d-2640-fe0f 1f6b5-1f3fc-200d-2640-fe0f 1f6b5-1f3fd-200d-2640-fe0f 1f6b5-1f3fe-200d-2640-fe0f 1f6b5-1f3ff-200d-2640-fe0f
+cartwheeling,person_cartwheel|1f938|cartwheel gymnastics|1f938-1f3fb 1f938-1f3fc 1f938-1f3fd 1f938-1f3fe 1f938-1f3ff
+man_cartwheeling|1f938-200d-2642-fe0f|cartwheel gymnastics man|1f938-1f3fb-200d-2642-fe0f 1f938-1f3fc-200d-2642-fe0f 1f938-1f3fd-200d-2642-fe0f 1f938-1f3fe-200d-2642-fe0f 1f938-1f3ff-200d-2642-fe0f
+woman_cartwheeling|1f938-200d-2640-fe0f|cartwheel gymnastics woman|1f938-1f3fb-200d-2640-fe0f 1f938-1f3fc-200d-2640-fe0f 1f938-1f3fd-200d-2640-fe0f 1f938-1f3fe-200d-2640-fe0f 1f938-1f3ff-200d-2640-fe0f
+people_wrestling,wrestlers,wrestling|1f93c|wrestle wrestler|
+men_wrestling|1f93c-200d-2642-fe0f|men wrestle|
+women_wrestling|1f93c-200d-2640-fe0f|women wrestle|
+person_playing_water_polo,water_polo|1f93d|polo water|1f93d-1f3fb 1f93d-1f3fc 1f93d-1f3fd 1f93d-1f3fe 1f93d-1f3ff
+man_playing_water_polo|1f93d-200d-2642-fe0f|man water polo|1f93d-1f3fb-200d-2642-fe0f 1f93d-1f3fc-200d-2642-fe0f 1f93d-1f3fd-200d-2642-fe0f 1f93d-1f3fe-200d-2642-fe0f 1f93d-1f3ff-200d-2642-fe0f
+woman_playing_water_polo|1f93d-200d-2640-fe0f|water polo woman|1f93d-1f3fb-200d-2640-fe0f 1f93d-1f3fc-200d-2640-fe0f 1f93d-1f3fd-200d-2640-fe0f 1f93d-1f3fe-200d-2640-fe0f 1f93d-1f3ff-200d-2640-fe0f
+person_playing_handball,handball|1f93e|ball handball|1f93e-1f3fb 1f93e-1f3fc 1f93e-1f3fd 1f93e-1f3fe 1f93e-1f3ff
+man_playing_handball|1f93e-200d-2642-fe0f|handball man|1f93e-1f3fb-200d-2642-fe0f 1f93e-1f3fc-200d-2642-fe0f 1f93e-1f3fd-200d-2642-fe0f 1f93e-1f3fe-200d-2642-fe0f 1f93e-1f3ff-200d-2642-fe0f
+woman_playing_handball|1f93e-200d-2640-fe0f|handball woman|1f93e-1f3fb-200d-2640-fe0f 1f93e-1f3fc-200d-2640-fe0f 1f93e-1f3fd-200d-2640-fe0f 1f93e-1f3fe-200d-2640-fe0f 1f93e-1f3ff-200d-2640-fe0f
+person_juggling,juggler,juggling|1f939|balance juggle multitask skill|1f939-1f3fb 1f939-1f3fc 1f939-1f3fd 1f939-1f3fe 1f939-1f3ff
+man_juggling|1f939-200d-2642-fe0f|juggling man multitask|1f939-1f3fb-200d-2642-fe0f 1f939-1f3fc-200d-2642-fe0f 1f939-1f3fd-200d-2642-fe0f 1f939-1f3fe-200d-2642-fe0f 1f939-1f3ff-200d-2642-fe0f
+woman_juggling|1f939-200d-2640-fe0f|juggling multitask woman|1f939-1f3fb-200d-2640-fe0f 1f939-1f3fc-200d-2640-fe0f 1f939-1f3fd-200d-2640-fe0f 1f939-1f3fe-200d-2640-fe0f 1f939-1f3ff-200d-2640-fe0f
+person_in_lotus_position|1f9d8|meditation yoga|1f9d8-1f3fb 1f9d8-1f3fc 1f9d8-1f3fd 1f9d8-1f3fe 1f9d8-1f3ff
+man_in_lotus_position|1f9d8-200d-2642-fe0f|meditation yoga|1f9d8-1f3fb-200d-2642-fe0f 1f9d8-1f3fc-200d-2642-fe0f 1f9d8-1f3fd-200d-2642-fe0f 1f9d8-1f3fe-200d-2642-fe0f 1f9d8-1f3ff-200d-2642-fe0f
+woman_in_lotus_position|1f9d8-200d-2640-fe0f|meditation yoga|1f9d8-1f3fb-200d-2640-fe0f 1f9d8-1f3fc-200d-2640-fe0f 1f9d8-1f3fd-200d-2640-fe0f 1f9d8-1f3fe-200d-2640-fe0f 1f9d8-1f3ff-200d-2640-fe0f
+bath,person_taking_bath|1f6c0|bath bathtub|1f6c0-1f3fb 1f6c0-1f3fc 1f6c0-1f3fd 1f6c0-1f3fe 1f6c0-1f3ff
+sleeping_accommodation,person_in_bed|1f6cc|good night hotel sleep|1f6cc-1f3fb 1f6cc-1f3fc 1f6cc-1f3fd 1f6cc-1f3fe 1f6cc-1f3ff
+people_holding_hands|1f9d1-200d-1f91d-200d-1f9d1|couple hand hold holding hands person|1f9d1-1f3fb-200d-1f91d-200d-1f9d1-1f3fb 1f9d1-1f3fc-200d-1f91d-200d-1f9d1-1f3fc 1f9d1-1f3fd-200d-1f91d-200d-1f9d1-1f3fd 1f9d1-1f3fe-200d-1f91d-200d-1f9d1-1f3fe 1f9d1-1f3ff-200d-1f91d-200d-1f9d1-1f3ff
+two_women_holding_hands|1f46d|couple hand holding hands women|1f46d-1f3fb 1f46d-1f3fc 1f46d-1f3fd 1f46d-1f3fe 1f46d-1f3ff
+couple|1f46b|couple hand hold holding hands man woman|1f46b-1f3fb 1f46b-1f3fc 1f46b-1f3fd 1f46b-1f3fe 1f46b-1f3ff
+two_men_holding_hands|1f46c|couple gemini holding hands man men twins zodiac|1f46c-1f3fb 1f46c-1f3fc 1f46c-1f3fd 1f46c-1f3fe 1f46c-1f3ff
+couplekiss,couple_kiss|1f48f|couple|1f48f-1f3fb 1f48f-1f3fc 1f48f-1f3fd 1f48f-1f3fe 1f48f-1f3ff
+kiss_mw,kiss_wm|1f469-200d-2764-fe0f-200d-1f48b-200d-1f468|couple kiss man woman|1f469-1f3fb-200d-2764-fe0f-200d-1f48b-200d-1f468-1f3fb 1f469-1f3fc-200d-2764-fe0f-200d-1f48b-200d-1f468-1f3fc 1f469-1f3fd-200d-2764-fe0f-200d-1f48b-200d-1f468-1f3fd 1f469-1f3fe-200d-2764-fe0f-200d-1f48b-200d-1f468-1f3fe 1f469-1f3ff-200d-2764-fe0f-200d-1f48b-200d-1f468-1f3ff
+kiss_mm|1f468-200d-2764-fe0f-200d-1f48b-200d-1f468|couple kiss man|1f468-1f3fb-200d-2764-fe0f-200d-1f48b-200d-1f468-1f3fb 1f468-1f3fc-200d-2764-fe0f-200d-1f48b-200d-1f468-1f3fc 1f468-1f3fd-200d-2764-fe0f-200d-1f48b-200d-1f468-1f3fd 1f468-1f3fe-200d-2764-fe0f-200d-1f48b-200d-1f468-1f3fe 1f468-1f3ff-200d-2764-fe0f-200d-1f48b-200d-1f468-1f3ff
+kiss_ww|1f469-200d-2764-fe0f-200d-1f48b-200d-1f469|couple kiss woman|1f469-1f3fb-200d-2764-fe0f-200d-1f48b-200d-1f469-1f3fb 1f469-1f3fc-200d-2764-fe0f-200d-1f48b-200d-1f469-1f3fc 1f469-1f3fd-200d-2764-fe0f-200d-1f48b-200d-1f469-1f3fd 1f469-1f3fe-200d-2764-fe0f-200d-1f48b-200d-1f469-1f3fe 1f469-1f3ff-200d-2764-fe0f-200d-1f48b-200d-1f469-1f3ff
+couple_with_heart|1f491|couple love|1f491-1f3fb 1f491-1f3fc 1f491-1f3fd 1f491-1f3fe 1f491-1f3ff
+couple_with_heart_mw,couple_with_heart_wm|1f469-200d-2764-fe0f-200d-1f468|couple couple with heart love man woman|1f469-1f3fb-200d-2764-fe0f-200d-1f468-1f3fb 1f469-1f3fc-200d-2764-fe0f-200d-1f468-1f3fc 1f469-1f3fd-200d-2764-fe0f-200d-1f468-1f3fd 1f469-1f3fe-200d-2764-fe0f-200d-1f468-1f3fe 1f469-1f3ff-200d-2764-fe0f-200d-1f468-1f3ff
+couple_with_heart_mm|1f468-200d-2764-fe0f-200d-1f468|couple couple with heart love man|1f468-1f3fb-200d-2764-fe0f-200d-1f468-1f3fb 1f468-1f3fc-200d-2764-fe0f-200d-1f468-1f3fc 1f468-1f3fd-200d-2764-fe0f-200d-1f468-1f3fd 1f468-1f3fe-200d-2764-fe0f-200d-1f468-1f3fe 1f468-1f3ff-200d-2764-fe0f-200d-1f468-1f3ff
+couple_with_heart_ww|1f469-200d-2764-fe0f-200d-1f469|couple couple with heart love woman|1f469-1f3fb-200d-2764-fe0f-200d-1f469-1f3fb 1f469-1f3fc-200d-2764-fe0f-200d-1f469-1f3fc 1f469-1f3fd-200d-2764-fe0f-200d-1f469-1f3fd 1f469-1f3fe-200d-2764-fe0f-200d-1f469-1f3fe 1f469-1f3ff-200d-2764-fe0f-200d-1f469-1f3ff
+family_mwb|1f468-200d-1f469-200d-1f466|boy family man woman|
+family_mwg|1f468-200d-1f469-200d-1f467|family girl man woman|
+family_mwgb|1f468-200d-1f469-200d-1f467-200d-1f466|boy family girl man woman|
+family_mwbb|1f468-200d-1f469-200d-1f466-200d-1f466|boy family man woman|
+family_mwgg|1f468-200d-1f469-200d-1f467-200d-1f467|family girl man woman|
+family_mmb|1f468-200d-1f468-200d-1f466|boy family man|
+family_mmg|1f468-200d-1f468-200d-1f467|family girl man|
+family_mmgb|1f468-200d-1f468-200d-1f467-200d-1f466|boy family girl man|
+family_mmbb|1f468-200d-1f468-200d-1f466-200d-1f466|boy family man|
+family_mmgg|1f468-200d-1f468-200d-1f467-200d-1f467|family girl man|
+family_wwb|1f469-200d-1f469-200d-1f466|boy family woman|
+family_wwg|1f469-200d-1f469-200d-1f467|family girl woman|
+family_wwgb|1f469-200d-1f469-200d-1f467-200d-1f466|boy family girl woman|
+family_wwbb|1f469-200d-1f469-200d-1f466-200d-1f466|boy family woman|
+family_wwgg|1f469-200d-1f469-200d-1f467-200d-1f467|family girl woman|
+family_mb|1f468-200d-1f466|boy family man|
+family_mbb|1f468-200d-1f466-200d-1f466|boy family man|
+family_mg|1f468-200d-1f467|family girl man|
+family_mgb|1f468-200d-1f467-200d-1f466|boy family girl man|
+family_mgg|1f468-200d-1f467-200d-1f467|family girl man|
+family_wb|1f469-200d-1f466|boy family woman|
+family_wbb|1f469-200d-1f466-200d-1f466|boy family woman|
+family_wg|1f469-200d-1f467|family girl woman|
+family_wgb|1f469-200d-1f467-200d-1f466|boy family girl woman|
+family_wgg|1f469-200d-1f467-200d-1f467|family girl woman|
+speaking_head|1f5e3|face head silhouette speak speaking|
+bust_in_silhouette|1f464|bust silhouette|
+busts_in_silhouette|1f465|bust silhouette|
+people_hugging|1fac2|goodbye hello hug thanks|
+family|1f46a|family|
+family_aac|1f9d1-200d-1f9d1-200d-1f9d2|family: adult, adult, child|
+family_aacc|1f9d1-200d-1f9d1-200d-1f9d2-200d-1f9d2|family: adult, adult, child, child|
+family_ac|1f9d1-200d-1f9d2|family: adult, child|
+family_acc|1f9d1-200d-1f9d2-200d-1f9d2|family: adult, child, child|
+footprints|1f463|clothing footprint print|
+# Animals & Nature
+monkey_face|1f435|face monkey|
+monkey|1f412|monkey|
+gorilla|1f98d|gorilla|
+orangutan|1f9a7|ape|
+dog_face|1f436|dog face pet|
+dog2,dog|1f415|pet|
+guide_dog|1f9ae|accessibility blind guide|
+service_dog|1f415-200d-1f9ba|accessibility assistance dog service|
+poodle|1f429|dog|
+wolf,wolf_face|1f43a|face|
+fox,fox_face|1f98a|face|
+raccoon|1f99d|curious sly|
+cat_face|1f431|cat face pet|
+cat2,cat|1f408|pet|
+black_cat|1f408-200d-2b1b|black cat unlucky|
+lion_face,lion|1f981|face leo zodiac|
+tiger_face|1f42f|face tiger|
+tiger|1f405|tiger|
+leopard|1f406|leopard|
+horse_face|1f434|face horse|
+moose|1face|animal antlers elk mammal|
+donkey|1facf|animal ass burro mammal mule stubborn|
+horse,racehorse|1f40e|equestrian racehorse racing|
+unicorn,unicorn_face|1f984|face|
+zebra|1f993|stripe|
+deer|1f98c|deer|
+bison|1f9ac|buffalo herd wisent|
+cow_face|1f42e|cow face|
+ox|1f402|bull taurus zodiac|
+water_buffalo|1f403|buffalo water|
+cow|1f404|cow|
+pig_face|1f437|face pig|
+pig|1f416|sow|
+boar|1f417|pig|
+pig_nose|1f43d|face nose pig|
+ram|1f40f|aries male sheep zodiac|
+sheep,ewe|1f411|female sheep|
+goat|1f410|capricorn zodiac|
+dromedary_camel|1f42a|dromedary hump|
+camel|1f42b|bactrian camel hump|
+llama|1f999|alpaca guanaco vicuña wool|
+giraffe|1f992|spots|
+elephant|1f418|elephant|
+mammoth|1f9a3|extinction large tusk woolly|
+rhino,rhinoceros|1f98f|rhinoceros|
+hippo|1f99b|hippo|
+mouse_face|1f42d|face mouse|
+mouse|1f401|mouse|
+rat|1f400|rat|
+hamster,hamster_face|1f439|face pet|
+rabbit_face|1f430|bunny face pet rabbit|
+rabbit2,rabbit|1f407|bunny pet|
+chipmunk|1f43f|squirrel|
+beaver|1f9ab|dam|
+hedgehog|1f994|spiny|
+bat|1f987|vampire|
+bear,bear_face|1f43b|face|
+polar_bear,polar_bear_face|1f43b-200d-2744-fe0f|arctic bear white|
+koala,koala_face|1f428|face marsupial|
+panda_face,panda|1f43c|face|
+sloth|1f9a5|lazy slow|
+otter|1f9a6|fishing playful|
+skunk|1f9a8|stink|
+kangaroo|1f998|joey jump marsupial|
+badger|1f9a1|honey badger pester|
+feet,paw_prints|1f43e|feet paw print|
+turkey|1f983|bird|
+chicken,chicken_face|1f414|bird|
+rooster|1f413|bird|
+hatching_chick|1f423|baby bird chick hatching|
+baby_chick|1f424|baby bird chick|
+hatched_chick|1f425|baby bird chick|
+bird,bird_face|1f426|bird|
+penguin,penguin_face|1f427|bird|
+dove|1f54a|bird fly peace|
+eagle|1f985|bird|
+duck|1f986|bird|
+swan|1f9a2|bird cygnet ugly duckling|
+owl|1f989|bird wise|
+dodo|1f9a4|extinction large mauritius|
+feather|1fab6|bird flight light plumage|
+flamingo|1f9a9|flamboyant tropical|
+peacock|1f99a|bird ostentatious peahen proud|
+parrot|1f99c|bird pirate talk|
+wing|1fabd|angelic aviation bird flying mythology|
+black_bird|1f426-200d-2b1b|bird black crow raven rook|
+goose|1fabf|bird fowl honk silly|
+phoenix|1f426-200d-1f525|fantasy firebird rebirth reincarnation|
+frog,frog_face|1f438|face|
+crocodile|1f40a|crocodile|
+turtle|1f422|terrapin tortoise|
+lizard|1f98e|reptile|
+snake|1f40d|bearer ophiuchus serpent zodiac|
+dragon_face|1f432|dragon face fairy tale|
+dragon|1f409|fairy tale|
+sauropod|1f995|brachiosaurus brontosaurus diplodocus|
+t_rex,t-rex,trex|1f996|t-rex tyrannosaurus rex|
+spouting_whale|1f433|face spouting whale|
+whale|1f40b|whale|
+dolphin|1f42c|flipper|
+seal|1f9ad|sea lion|
+fish|1f41f|pisces zodiac|
+tropical_fish|1f420|fish tropical|
+blowfish|1f421|fish|
+shark|1f988|fish|
+octopus|1f419|octopus|
+shell|1f41a|shell spiral|
+coral|1fab8|ocean reef|
+jellyfish|1fabc|burn invertebrate jelly marine ouch stinger|
+snail|1f40c|snail|
+butterfly|1f98b|insect pretty|
+bug|1f41b|insect|
+ant|1f41c|insect|
+bee|1f41d|bee insect|
+beetle|1fab2|bug insect|
+ladybug,lady_beetle|1f41e|beetle insect ladybird ladybug|
+cricket|1f997|grasshopper|
+cockroach|1fab3|insect pest roach|
+spider|1f577|insect|
+spider_web|1f578|spider web|
+scorpion|1f982|scorpio zodiac|
+mosquito|1f99f|disease fever malaria pest virus|
+fly|1fab0|disease maggot pest rotting|
+worm|1fab1|annelid earthworm parasite|
+microbe|1f9a0|amoeba bacteria virus|
+bouquet|1f490|flower|
+cherry_blossom|1f338|blossom cherry flower|
+white_flower|1f4ae|flower|
+lotus|1fab7|buddhism flower hinduism purity|
+rosette|1f3f5|plant|
+rose|1f339|flower|
+wilted_rose,wilted_flower|1f940|flower wilted|
+hibiscus|1f33a|flower|
+sunflower|1f33b|flower sun|
+blossom|1f33c|flower|
+tulip|1f337|flower|
+hyacinth|1fabb|bluebonnet flower lavender lupine snapdragon|
+seedling|1f331|young|
+potted_plant|1fab4|boring grow house nurturing plant useless|
+evergreen_tree|1f332|tree|
+deciduous_tree|1f333|deciduous shedding tree|
+palm_tree|1f334|palm tree|
+cactus|1f335|plant|
+ear_of_rice,sheaf_of_rice|1f33e|ear grain rice|
+herb|1f33f|leaf|
+shamrock|2618|plant|
+four_leaf_clover|1f340|4 clover four four-leaf clover leaf|
+maple_leaf|1f341|falling leaf maple|
+fallen_leaf|1f342|falling leaf|
+leaves|1f343|blow flutter leaf wind|
+empty_nest,nest|1fab9|nesting|
+nest_with_eggs|1faba|nesting|
+mushroom|1f344|toadstool|
+# Food & Drink
+grapes|1f347|fruit grape|
+melon|1f348|fruit|
+watermelon|1f349|fruit|
+tangerine,orange|1f34a|fruit orange|
+lemon|1f34b|citrus fruit|
+lime|1f34b-200d-1f7e9|citrus fruit tropical|
+banana|1f34c|fruit|
+pineapple|1f34d|fruit|
+mango|1f96d|fruit tropical|
+apple,red_apple|1f34e|apple fruit red|
+green_apple|1f34f|apple fruit green|
+pear|1f350|fruit|
+peach|1f351|fruit|
+cherries|1f352|berries cherry fruit red|
+strawberry|1f353|berry fruit|
+blueberries|1fad0|berry bilberry blue blueberry|
+kiwi|1f95d|food fruit kiwi|
+tomato|1f345|fruit vegetable|
+olive|1fad2|food|
+coconut|1f965|palm piña colada|
+avocado|1f951|food fruit|
+eggplant|1f346|aubergine vegetable|
+potato|1f954|food vegetable|
+carrot|1f955|food vegetable|
+corn,ear_of_corn|1f33d|corn ear maize maze|
+hot_pepper|1f336|hot pepper|
+bell_pepper|1fad1|capsicum pepper vegetable|
+cucumber|1f952|food pickle vegetable|
+leafy_green|1f96c|bok choy cabbage kale lettuce|
+broccoli|1f966|wild cabbage|
+garlic|1f9c4|flavoring|
+onion|1f9c5|flavoring|
+peanuts|1f95c|food nut peanut vegetable|
+beans|1fad8|food kidney legume|
+chestnut|1f330|plant|
+ginger|1fada|beer root spice|
+pea|1fadb|beans edamame legume pea pod vegetable|
+brown_mushroom|1f344-200d-1f7eb|food fungus nature vegetable|
+bread|1f35e|loaf|
+croissant|1f950|bread breakfast food french roll|
+baguette_bread|1f956|baguette bread food french|
+flatbread|1fad3|arepa lavash naan pita|
+pretzel|1f968|twisted|
+bagel|1f96f|bakery breakfast schmear|
+pancakes|1f95e|breakfast crêpe food hotcake pancake|
+waffle|1f9c7|breakfast indecisive iron|
+cheese|1f9c0|cheese|
+meat_on_bone|1f356|bone meat|
+poultry_leg|1f357|bone chicken drumstick leg poultry|
+cut_of_meat|1f969|chop lambchop porkchop steak|
+bacon|1f953|breakfast food meat|
+hamburger|1f354|burger|
+fries,french_fries|1f35f|french fries|
+pizza|1f355|cheese slice|
+hotdog|1f32d|frankfurter hotdog sausage|
+sandwich|1f96a|bread|
+taco|1f32e|mexican|
+burrito|1f32f|mexican wrap|
+tamale|1fad4|mexican wrapped|
+stuffed_flatbread|1f959|falafel flatbread food gyro kebab stuffed|
+falafel|1f9c6|chickpea meatball|
+egg|1f95a|breakfast food|
+cooking,fried_egg|1f373|breakfast egg frying pan|
+shallow_pan_of_food|1f958|casserole food paella pan shallow|
+stew,pot_of_food|1f372|pot stew|
+fondue|1fad5|cheese chocolate melted pot swiss|
+bowl_with_spoon|1f963|breakfast cereal congee|
+salad,green_salad|1f957|food green salad|
+popcorn|1f37f|popcorn|
+butter|1f9c8|dairy|
+salt|1f9c2|condiment shaker|
+canned_food|1f96b|can|
+bento,bento_box|1f371|bento box|
+rice_cracker|1f358|cracker rice|
+rice_ball|1f359|ball japanese rice|
+rice,cooked_rice|1f35a|cooked rice|
+curry,curry_rice|1f35b|curry rice|
+ramen,steaming_bowl|1f35c|bowl noodle ramen steaming|
+spaghetti|1f35d|pasta|
+sweet_potato|1f360|potato roasted sweet|
+oden|1f362|kebab seafood skewer stick|
+sushi|1f363|sushi|
+fried_shrimp|1f364|fried prawn shrimp tempura|
+fish_cake|1f365|cake fish pastry swirl|
+moon_cake|1f96e|autumn festival yuèbǐng|
+dango|1f361|dessert japanese skewer stick sweet|
+dumpling|1f95f|empanada gyōza jiaozi pierogi potsticker|
+fortune_cookie|1f960|prophecy|
+takeout_box|1f961|oyster pail|
+crab|1f980|cancer zodiac|
+lobster|1f99e|bisque claws seafood|
+shrimp|1f990|food shellfish small|
+squid|1f991|food molusc|
+oyster|1f9aa|diving pearl|
+icecream,soft_serve|1f366|cream dessert ice icecream soft sweet|
+shaved_ice|1f367|dessert ice shaved sweet|
+ice_cream|1f368|cream dessert ice sweet|
+doughnut|1f369|breakfast dessert donut sweet|
+cookie|1f36a|dessert sweet|
+birthday,birthday_cake|1f382|birthday cake celebration dessert pastry sweet|
+cake,shortcake|1f370|cake dessert pastry slice sweet|
+cupcake|1f9c1|bakery sweet|
+pie|1f967|filling pastry|
+chocolate_bar|1f36b|bar chocolate dessert sweet|
+candy|1f36c|dessert sweet|
+lollipop|1f36d|candy dessert sweet|
+custard|1f36e|dessert pudding sweet|
+honey_pot|1f36f|honey honeypot pot sweet|
+baby_bottle|1f37c|baby bottle drink milk|
+milk,glass_of_milk|1f95b|drink glass milk|
+coffee|2615|beverage coffee drink hot steaming tea|
+teapot|1fad6|drink pot tea|
+tea|1f375|beverage cup drink tea teacup|
+sake|1f376|bar beverage bottle cup drink|
+champagne|1f37e|bar bottle cork drink popping|
+wine_glass,wine|1f377|bar beverage drink glass wine|
+cocktail|1f378|bar cocktail drink glass|
+tropical_drink|1f379|bar drink tropical|
+beer|1f37a|bar beer drink mug|
+beers|1f37b|bar beer clink drink mug|
+clinking_glasses|1f942|celebrate clink drink glass|
+tumbler_glass,whisky|1f943|glass liquor shot tumbler whisky|
+pour,pouring_liquid|1fad7|drink empty glass spill|
+cup_with_straw|1f964|juice soda|
+bubble_tea,boba_drink|1f9cb|bubble milk pearl tea|
+beverage_box,juice_box|1f9c3|beverage box juice straw sweet|
+mate|1f9c9|drink|
+ice_cube,ice|1f9ca|cold ice cube iceberg|
+chopsticks|1f962|hashi|
+fork_knife_plate|1f37d|cooking fork knife plate|
+fork_and_knife|1f374|cooking cutlery fork knife|
+spoon|1f944|tableware|
+knife|1f52a|cooking hocho knife tool weapon|
+jar|1fad9|condiment container empty sauce store|
+amphora|1f3fa|aquarius cooking drink jug zodiac|
+# Travel & Places
+earth_africa,earth,earth_europe|1f30d|africa earth europe globe globe showing europe-africa world|
+earth_americas|1f30e|americas earth globe globe showing americas world|
+earth_asia|1f30f|asia australia earth globe globe showing asia-australia world|
+globe_with_meridians|1f310|earth globe meridians world|
+map,world_map|1f5fa|map world|
+japan_map|1f5fe|japan map map of japan|
+compass|1f9ed|magnetic navigation orienteering|
+mountain_snow|1f3d4|cold mountain snow|
+mountain|26f0|mountain|
+volcano|1f30b|eruption mountain|
+mount_fuji|1f5fb|fuji mountain|
+camping|1f3d5|camping|
+beach,beach_with_umbrella|1f3d6|beach umbrella|
+desert|1f3dc|desert|
+island,desert_island|1f3dd|desert island|
+national_park|1f3de|park|
+stadium|1f3df|stadium|
+classical_building|1f3db|classical|
+construction_site,building_construction|1f3d7|construction|
+bricks|1f9f1|bricks clay mortar wall|
+rock|1faa8|boulder heavy solid stone|
+wood|1fab5|log lumber timber|
+hut|1f6d6|house roundhouse yurt|
+homes,houses|1f3d8|houses|
+house_abandoned,derelict_house|1f3da|derelict house|
+house|1f3e0|home|
+house_with_garden|1f3e1|garden home house|
+office|1f3e2|building|
+post_office|1f3e3|japanese japanese post office post|
+european_post_office|1f3e4|european post|
+hospital|1f3e5|doctor medicine|
+bank|1f3e6|building|
+hotel|1f3e8|building|
+love_hotel|1f3e9|hotel love|
+convenience_store|1f3ea|convenience store|
+school|1f3eb|building|
+department_store|1f3ec|department store|
+factory|1f3ed|building|
+japanese_castle|1f3ef|castle japanese|
+european_castle,castle|1f3f0|european|
+wedding|1f492|chapel romance|
+tokyo_tower|1f5fc|tokyo tower|
+statue_of_liberty|1f5fd|liberty statue statue of liberty|
+church|26ea|christian cross religion|
+mosque|1f54c|islam muslim religion|
+hindu_temple|1f6d5|hindu temple|
+synagogue|1f54d|jew jewish religion temple|
+shinto_shrine|26e9|religion shinto shrine|
+kaaba|1f54b|islam muslim religion|
+fountain|26f2|fountain|
+tent|26fa|camping|
+foggy|1f301|fog|
+night_with_stars|1f303|night star|
+cityscape|1f3d9|city|
+sunrise_over_mountains|1f304|morning mountain sun sunrise|
+sunrise|1f305|morning sun|
+city_dusk|1f306|city dusk evening landscape sunset|
+city_sunset,city_sunrise|1f307|dusk sun|
+bridge_at_night|1f309|bridge night|
+hotsprings|2668|hot hotsprings springs steaming|
+carousel_horse|1f3a0|carousel horse|
+playground_slide,slide|1f6dd|amusement park play theme park|
+ferris_wheel|1f3a1|amusement park ferris theme park wheel|
+roller_coaster|1f3a2|amusement park coaster roller theme park|
+barber,barber_pole|1f488|barber haircut pole|
+circus_tent|1f3aa|circus tent|
+steam_locomotive|1f682|engine railway steam train|
+railway_car|1f683|car electric railway train tram trolleybus|
+bullettrain_side|1f684|railway shinkansen speed train|
+bullettrain_front|1f685|bullet railway shinkansen speed train|
+train|1f686|railway|
+metro|1f687|subway|
+light_rail|1f688|railway|
+station|1f689|railway train|
+tram|1f68a|trolleybus|
+monorail|1f69d|vehicle|
+mountain_railway|1f69e|car mountain railway|
+tram_car|1f68b|car tram trolleybus|
+bus|1f68c|vehicle|
+oncoming_bus|1f68d|bus oncoming|
+trolleybus|1f68e|bus tram trolley|
+minibus|1f690|bus|
+ambulance|1f691|vehicle|
+fire_engine|1f692|engine fire truck|
+police_car|1f693|car patrol police|
+oncoming_police_car|1f694|car oncoming police|
+taxi|1f695|vehicle|
+oncoming_taxi|1f696|oncoming taxi|
+red_car,car|1f697|car|
+oncoming_automobile|1f698|automobile car oncoming|
+blue_car,suv|1f699|recreational sport utility|
+pickup_truck|1f6fb|pick-up pickup truck|
+truck,delivery_truck|1f69a|delivery truck|
+articulated_lorry|1f69b|lorry semi truck|
+tractor|1f69c|vehicle|
+racing_car|1f3ce|car racing|
+motorcycle|1f3cd|racing|
+motor_scooter|1f6f5|motor scooter|
+manual_wheelchair|1f9bd|accessibility|
+motorized_wheelchair|1f9bc|accessibility|
+auto_rickshaw|1f6fa|tuk tuk|
+bike,bicycle|1f6b2|bike|
+scooter|1f6f4|kick scooter|
+skateboard|1f6f9|board|
+roller_skate|1f6fc|roller skate|
+busstop|1f68f|bus stop|
+motorway|1f6e3|highway road|
+railway_track|1f6e4|railway train|
+oil_drum|1f6e2|drum oil|
+fuelpump|26fd|diesel fuel fuelpump gas pump station|
+wheel|1f6de|circle tire turn|
+rotating_light|1f6a8|beacon car light police revolving|
+traffic_light|1f6a5|light signal traffic|
+vertical_traffic_light|1f6a6|light signal traffic|
+octagonal_sign,stop_sign|1f6d1|octagonal sign stop|
+construction|1f6a7|barrier|
+anchor|2693|ship tool|
+lifebuoy,ring_buoy|1f6df|float life preserver life saver rescue safety|
+sailboat|26f5|boat resort sea yacht|
+canoe|1f6f6|boat|
+speedboat|1f6a4|boat|
+cruise_ship,passenger_ship|1f6f3|passenger ship|
+ferry|26f4|boat passenger|
+motorboat|1f6e5|boat motorboat|
+ship|1f6a2|boat passenger|
+airplane|2708|aeroplane|
+small_airplane|1f6e9|aeroplane airplane|
+airplane_departure|1f6eb|aeroplane airplane check-in departure departures|
+airplane_arriving|1f6ec|aeroplane airplane arrivals arriving landing|
+parachute|1fa82|hang-glide parasail skydive|
+seat|1f4ba|chair|
+helicopter|1f681|vehicle|
+suspension_railway|1f69f|railway suspension|
+mountain_cableway|1f6a0|cable gondola mountain|
+aerial_tramway|1f6a1|aerial cable car gondola tramway|
+satellite|1f6f0|space|
+rocket|1f680|space|
+flying_saucer|1f6f8|ufo|
+bellhop|1f6ce|bell bellhop hotel|
+luggage|1f9f3|packing travel|
+hourglass|231b|sand timer|
+hourglass_flowing_sand|23f3|hourglass sand timer|
+watch|231a|clock|
+alarm_clock|23f0|alarm clock|
+stopwatch|23f1|clock|
+timer_clock|23f2|clock timer|
+clock|1f570|clock|
+clock12|1f55b|00 12 12:00 clock o’clock twelve|
+clock1230|1f567|12 12:30 clock thirty twelve|
+clock1|1f550|00 1 1:00 clock one o’clock|
+clock130|1f55c|1 1:30 clock one thirty|
+clock2|1f551|00 2 2:00 clock o’clock two|
+clock230|1f55d|2 2:30 clock thirty two|
+clock3|1f552|00 3 3:00 clock o’clock three|
+clock330|1f55e|3 3:30 clock thirty three|
+clock4|1f553|00 4 4:00 clock four o’clock|
+clock430|1f55f|4 4:30 clock four thirty|
+clock5|1f554|00 5 5:00 clock five o’clock|
+clock530|1f560|5 5:30 clock five thirty|
+clock6|1f555|00 6 6:00 clock o’clock six|
+clock630|1f561|6 6:30 clock six thirty|
+clock7|1f556|00 7 7:00 clock o’clock seven|
+clock730|1f562|7 7:30 clock seven thirty|
+clock8|1f557|00 8 8:00 clock eight o’clock|
+clock830|1f563|8 8:30 clock eight thirty|
+clock9|1f558|00 9 9:00 clock nine o’clock|
+clock930|1f564|9 9:30 clock nine thirty|
+clock10|1f559|00 10 10:00 clock o’clock ten|
+clock1030|1f565|10 10:30 clock ten thirty|
+clock11|1f55a|00 11 11:00 clock eleven o’clock|
+clock1130|1f566|11 11:30 clock eleven thirty|
+new_moon|1f311|dark moon|
+waxing_crescent_moon|1f312|crescent moon waxing|
+first_quarter_moon|1f313|moon quarter|
+waxing_gibbous_moon|1f314|gibbous moon waxing|
+full_moon|1f315|full moon|
+waning_gibbous_moon|1f316|gibbous moon waning|
+last_quarter_moon|1f317|moon quarter|
+waning_crescent_moon|1f318|crescent moon waning|
+crescent_moon,moon|1f319|crescent moon|
+new_moon_with_face|1f31a|face moon|
+first_quarter_moon_with_face|1f31b|face moon quarter|
+last_quarter_moon_with_face|1f31c|face moon quarter|
+thermometer|1f321|weather|
+sun|2600|bright rays sunny|
+full_moon_with_face|1f31d|bright face full moon|
+sun_with_face|1f31e|bright face sun|
+ringed_planet,saturn|1fa90|saturn saturnine|
+star|2b50|star|
+star2,glowing_star|1f31f|glittery glow shining sparkle star|
+stars,shooting_star|1f320|falling shooting star|
+milky_way|1f30c|space|
+cloud|2601|weather|
+partly_sunny,sun_behind_cloud|26c5|cloud sun|
+stormy,thunder_cloud_and_rain|26c8|cloud rain thunder|
+sunny,sun_behind_small_cloud|1f324|cloud sun|
+cloudy,sun_behind_large_cloud|1f325|cloud sun|
+sun_and_rain,sun_behind_rain_cloud|1f326|cloud rain sun|
+cloud_with_rain,rainy|1f327|cloud rain|
+cloud_with_snow,snowy|1f328|cloud cold snow|
+cloud_with_lightning,lightning|1f329|cloud lightning|
+tornado|1f32a|cloud whirlwind|
+fog|1f32b|cloud|
+wind_blowing_face|1f32c|blow cloud face wind|
+cyclone|1f300|dizzy hurricane twister typhoon|
+rainbow|1f308|rain|
+closed_umbrella|1f302|clothing rain umbrella|
+umbrella|2602|clothing rain|
+umbrella_with_rain|2614|clothing drop rain umbrella|
+beach_umbrella,umbrella_on_ground|26f1|rain sun umbrella|
+zap,high_voltage|26a1|danger electric lightning voltage zap|
+snowflake|2744|cold snow|
+snowman2|2603|cold snow|
+snowman|26c4|cold snow snowman|
+comet|2604|space|
+fire|1f525|flame tool|
+droplet|1f4a7|cold comic drop sweat|
+ocean,water_wave|1f30a|ocean water wave|
+# Activities
+jack_o_lantern|1f383|celebration halloween jack lantern|
+christmas_tree|1f384|celebration christmas tree|
+fireworks|1f386|celebration|
+sparkler|1f387|celebration fireworks sparkle|
+firecracker|1f9e8|dynamite explosive fireworks|
+sparkles|2728|* sparkle star|
+balloon|1f388|celebration|
+tada,party,party_popper|1f389|celebration party popper tada|
+confetti_ball|1f38a|ball celebration confetti|
+tanabata_tree|1f38b|banner celebration japanese tree|
+bamboo|1f38d|bamboo celebration japanese pine|
+dolls|1f38e|celebration doll festival japanese japanese dolls|
+flags,carp_streamer|1f38f|carp celebration streamer|
+wind_chime|1f390|bell celebration chime wind|
+rice_scene,moon_ceremony|1f391|celebration ceremony moon|
+red_envelope|1f9e7|gift good luck hóngbāo lai see money|
+ribbon|1f380|celebration|
+gift|1f381|box celebration gift present wrapped|
+reminder_ribbon|1f397|celebration reminder ribbon|
+tickets,admission_tickets|1f39f|admission ticket|
+ticket|1f3ab|admission|
+military_medal|1f396|celebration medal military|
+trophy|1f3c6|prize|
+medal,sports_medal|1f3c5|medal|
+first_place,1st,first_place_medal|1f947|first gold medal|
+second_place,2nd,second_place_medal|1f948|medal second silver|
+third_place,3rd,third_place_medal|1f949|bronze medal third|
+soccer|26bd|ball football soccer|
+baseball|26be|ball|
+softball|1f94e|ball glove underarm|
+basketball|1f3c0|ball hoop|
+volleyball|1f3d0|ball game|
+football|1f3c8|american ball football|
+rugby_football|1f3c9|ball football rugby|
+tennis|1f3be|ball racquet|
+flying_disc|1f94f|ultimate|
+bowling|1f3b3|ball game|
+cricket_game|1f3cf|ball bat game|
+field_hockey|1f3d1|ball field game hockey stick|
+hockey|1f3d2|game hockey ice puck stick|
+lacrosse|1f94d|ball goal stick|
+ping_pong|1f3d3|ball bat game paddle table tennis|
+badminton|1f3f8|birdie game racquet shuttlecock|
+boxing_glove|1f94a|boxing glove|
+martial_arts_uniform|1f94b|judo karate martial arts taekwondo uniform|
+goal_net|1f945|goal net|
+golf|26f3|golf hole|
+ice_skate|26f8|ice skate|
+fishing_pole_and_fish,fishing_pole|1f3a3|fish pole|
+diving_mask|1f93f|diving scuba snorkeling|
+running_shirt_with_sash,running_shirt|1f3bd|athletics running sash shirt|
+ski|1f3bf|ski snow|
+sled|1f6f7|sledge sleigh|
+curling_stone|1f94c|game rock|
+dart,bullseye,direct_hit|1f3af|dart direct hit game hit target|
+yo_yo|1fa80|fluctuate toy|
+kite|1fa81|fly soar|
+gun,pistol|1f52b|gun handgun pistol revolver tool water weapon|
+8ball,billiards|1f3b1|8 ball billiard eight game|
+crystal_ball|1f52e|ball crystal fairy tale fantasy fortune tool|
+magic_wand|1fa84|magic witch wizard|
+video_game,controller|1f3ae|controller game|
+joystick|1f579|game video game|
+slot_machine|1f3b0|game slot|
+game_die|1f3b2|dice die game|
+jigsaw,puzzle_piece|1f9e9|clue interlocking jigsaw piece puzzle|
+teddy_bear|1f9f8|plaything plush stuffed toy|
+pinata|1fa85|celebration party|
+disco,disco_ball,mirror_ball|1faa9|dance disco glitter party|
+nesting_dolls|1fa86|doll nesting russia|
+spades|2660|card game|
+hearts|2665|card game|
+diamonds|2666|card game|
+clubs|2663|card game|
+chess_pawn|265f|chess dupe expendable|
+black_joker|1f0cf|card game wildcard|
+mahjong|1f004|game mahjong red|
+flower_playing_cards|1f3b4|card flower game japanese playing|
+performing_arts|1f3ad|art mask performing theater theatre|
+frame_with_picture,framed_picture|1f5bc|art frame museum painting picture|
+art,palette|1f3a8|art museum painting palette|
+thread|1f9f5|needle sewing spool string|
+sewing_needle|1faa1|embroidery needle sewing stitches sutures tailoring|
+yarn|1f9f6|ball crochet knit|
+knot|1faa2|rope tangled tie twine twist|
+# Objects
+eyeglasses,glasses|1f453|clothing eye eyeglasses eyewear|
+sunglasses|1f576|dark eye eyewear glasses|
+goggles|1f97d|eye protection swimming welding|
+lab_coat|1f97c|doctor experiment scientist|
+safety_vest|1f9ba|emergency safety vest|
+necktie|1f454|clothing tie|
+shirt|1f455|clothing shirt tshirt|
+jeans|1f456|clothing pants trousers|
+scarf|1f9e3|neck|
+gloves|1f9e4|hand|
+coat|1f9e5|jacket|
+socks|1f9e6|stocking|
+dress|1f457|clothing|
+kimono|1f458|clothing|
+sari|1f97b|clothing dress|
+one_piece_swimsuit|1fa71|bathing suit|
+briefs|1fa72|bathing suit one-piece swimsuit underwear|
+shorts|1fa73|bathing suit pants underwear|
+bikini|1f459|clothing swim|
+womans_clothes|1f45a|clothing woman|
+folding_fan|1faad|cooling dance fan flutter hot shy|
+purse|1f45b|clothing coin|
+handbag|1f45c|bag clothing purse|
+pouch,clutch_bag|1f45d|bag clothing pouch|
+shopping_bags|1f6cd|bag hotel shopping|
+school_satchel,backpack|1f392|bag rucksack satchel school|
+thong_sandal|1fa74|beach sandals sandals thong sandals thongs zōri|
+mans_shoe|1f45e|clothing man shoe|
+athletic_shoe,sneaker|1f45f|athletic clothing shoe sneaker|
+hiking_boot|1f97e|backpacking boot camping hiking|
+womans_flat_shoe,flat_shoe|1f97f|ballet flat slip-on slipper|
+high_heel|1f460|clothing heel shoe woman|
+sandal|1f461|clothing sandal shoe woman|
+ballet_shoes|1fa70|ballet dance|
+boot|1f462|boot clothing shoe woman|
+hair_pick|1faae|afro comb hair pick|
+crown|1f451|clothing king queen|
+womans_hat|1f452|clothing hat woman|
+tophat,top_hat|1f3a9|clothing hat top tophat|
+mortar_board,graduation_cap|1f393|cap celebration clothing graduation hat|
+billed_cap|1f9e2|baseball cap|
+military_helmet|1fa96|army helmet military soldier warrior|
+helmet_with_cross,rescue_worker_helmet|26d1|aid cross face hat helmet|
+prayer_beads|1f4ff|beads clothing necklace prayer religion|
+lipstick|1f484|cosmetics makeup|
+ring|1f48d|diamond|
+gem|1f48e|diamond gem jewel|
+mute,no_sound|1f507|mute quiet silent speaker|
+speaker,low_volume,quiet_sound|1f508|soft|
+sound,medium_volumne|1f509|medium|
+loud_sound,high_volume|1f50a|loud|
+loudspeaker|1f4e2|loud public address|
+mega,megaphone|1f4e3|cheering|
+postal_horn|1f4ef|horn post postal|
+bell|1f514|bell|
+no_bell|1f515|bell forbidden mute quiet silent|
+musical_score|1f3bc|music score|
+musical_note|1f3b5|music note|
+notes,musical_notes|1f3b6|music note notes|
+studio_microphone|1f399|mic microphone music studio|
+level_slider|1f39a|level music slider|
+control_knobs|1f39b|control knobs music|
+microphone|1f3a4|karaoke mic|
+headphones|1f3a7|earbud|
+radio|1f4fb|video|
+saxophone|1f3b7|instrument music sax|
+accordion|1fa97|concertina squeeze box|
+guitar|1f3b8|instrument music|
+musical_keyboard,piano|1f3b9|instrument keyboard music piano|
+trumpet|1f3ba|instrument music|
+violin|1f3bb|instrument music|
+banjo|1fa95|music stringed|
+drum|1f941|drumsticks music|
+long_drum|1fa98|beat conga drum rhythm|
+maracas|1fa87|instrument music percussion rattle shake|
+flute|1fa88|fife music pipe recorder woodwind|
+iphone,android,mobile_phone|1f4f1|cell mobile phone telephone|
+calling,mobile_phone_arrow|1f4f2|arrow cell mobile phone receive|
+telephone|260e|phone|
+telephone_receiver|1f4de|phone receiver telephone|
+pager|1f4df|pager|
+fax,fax_machine|1f4e0|fax|
+battery|1f50b|battery|
+low_battery|1faab|electronic low energy|
+electric_plug|1f50c|electric electricity plug|
+laptop|1f4bb|computer pc personal|
+computer,desktop_computer|1f5a5|computer desktop|
+printer|1f5a8|computer|
+keyboard|2328|computer|
+computer_mouse|1f5b1|computer|
+trackball|1f5b2|computer|
+minidisc,computer_disk|1f4bd|computer disk minidisk optical|
+floppy_disk|1f4be|computer disk floppy|
+cd,optical_disk|1f4bf|cd computer disk optical|
+dvd|1f4c0|blu-ray computer disk optical|
+abacus|1f9ee|calculation|
+movie_camera|1f3a5|camera cinema movie|
+film_frames|1f39e|cinema film frames movie|
+film_projector|1f4fd|cinema film movie projector video|
+clapper|1f3ac|clapper movie|
+tv|1f4fa|tv video|
+camera|1f4f7|video|
+camera_with_flash,camera_flash|1f4f8|camera flash video|
+video_camera|1f4f9|camera video|
+vhs,videocassette|1f4fc|tape vhs video|
+mag|1f50d|glass magnifying search tool|
+mag_right|1f50e|glass magnifying search tool|
+candle|1f56f|light|
+bulb,light_bulb|1f4a1|bulb comic electric idea light|
+flashlight|1f526|electric light tool torch|
+izakaya_lantern,red_paper_lantern|1f3ee|bar lantern light red|
+diya_lamp|1fa94|diya lamp oil|
+notebook_with_decorative_cover|1f4d4|book cover decorated notebook|
+closed_book|1f4d5|book closed|
+book,open_book|1f4d6|book open|
+green_book|1f4d7|book green|
+blue_book|1f4d8|blue book|
+orange_book|1f4d9|book orange|
+books|1f4da|book|
+notebook|1f4d3|notebook|
+ledger|1f4d2|notebook|
+page_with_curl|1f4c3|curl document page|
+scroll|1f4dc|paper|
+page_facing_up|1f4c4|document page|
+newspaper|1f4f0|news paper|
+rolled_up_newspaper|1f5de|news newspaper paper rolled|
+bookmark_tabs|1f4d1|bookmark mark marker tabs|
+bookmark|1f516|mark|
+label|1f3f7|label|
+moneybag,money_bag|1f4b0|bag dollar money moneybag|
+coin|1fa99|gold metal money silver treasure|
+yen|1f4b4|banknote bill currency money note yen|
+dollar|1f4b5|banknote bill currency dollar money note|
+euro|1f4b6|banknote bill currency euro money note|
+pound|1f4b7|banknote bill currency money note pound|
+money_with_wings|1f4b8|banknote bill fly money wings|
+credit_card|1f4b3|card credit money|
+receipt|1f9fe|accounting bookkeeping evidence proof|
+chart|1f4b9|chart graph growth money yen|
+envelope|2709|email letter|
+e-mail,email|1f4e7|email letter mail|
+incoming_envelope|1f4e8|e-mail email envelope incoming letter receive|
+envelope_with_arrow|1f4e9|arrow e-mail email envelope outgoing|
+outbox_tray|1f4e4|box letter mail outbox sent tray|
+inbox_tray|1f4e5|box inbox letter mail receive tray|
+package|1f4e6|box parcel|
+mailbox|1f4eb|closed mail mailbox postbox|
+mailbox_closed|1f4ea|closed lowered mail mailbox postbox|
+mailbox_with_mail|1f4ec|mail mailbox open postbox|
+mailbox_with_no_mail|1f4ed|lowered mail mailbox open postbox|
+postbox|1f4ee|mail mailbox|
+ballot_box|1f5f3|ballot box|
+pencil|270f|pencil|
+black_nib|2712|nib pen|
+fountain_pen|1f58b|fountain pen|
+pen|1f58a|ballpoint|
+paintbrush|1f58c|painting|
+crayon|1f58d|crayon|
+memo|1f4dd|pencil|
+briefcase|1f4bc|briefcase|
+file_folder|1f4c1|file folder|
+open_file_folder|1f4c2|file folder open|
+card_index_dividers|1f5c2|card dividers index|
+date|1f4c5|date|
+calendar|1f4c6|calendar|
+notepad_spiral|1f5d2|note pad spiral|
+calendar_spiral|1f5d3|calendar pad spiral|
+card_index|1f4c7|card index rolodex|
+chart_with_upwards_trend,chart_increasing|1f4c8|chart graph growth trend upward|
+chart_with_downwards_trend,chart_decreasing|1f4c9|chart down graph trend|
+bar_chart|1f4ca|bar chart graph|
+clipboard|1f4cb|clipboard|
+pushpin|1f4cc|pin|
+round_pushpin|1f4cd|pin pushpin|
+paperclip|1f4ce|paperclip|
+paperclips|1f587|link paperclip|
+straight_ruler|1f4cf|ruler straight edge|
+triangular_ruler|1f4d0|ruler set triangle|
+scissors|2702|cutting tool|
+card_file_box|1f5c3|box card file|
+file_cabinet|1f5c4|cabinet file filing|
+wastebasket,trashcan|1f5d1|wastebasket|
+lock,locked|1f512|closed|
+unlock,unlocked|1f513|lock open unlock|
+lock_with_ink_pen,locked_with_pen|1f50f|ink lock nib pen privacy|
+closed_lock_with_key,locked_with_key|1f510|closed key lock secure|
+key|1f511|lock password|
+old_key|1f5dd|clue key lock old|
+hammer|1f528|tool|
+axe|1fa93|chop hatchet split wood|
+pick|26cf|mining tool|
+hammer_and_pick|2692|hammer pick tool|
+hammer_and_wrench|1f6e0|hammer spanner tool wrench|
+dagger|1f5e1|knife weapon|
+crossed_swords|2694|crossed swords weapon|
+bomb|1f4a3|comic|
+boomerang|1fa83|rebound repercussion|
+bow_and_arrow|1f3f9|archer arrow bow sagittarius zodiac|
+shield|1f6e1|weapon|
+carpentry_saw|1fa9a|carpenter lumber saw tool|
+wrench|1f527|spanner tool|
+screwdriver|1fa9b|screw tool|
+nut_and_bolt|1f529|bolt nut tool|
+gear|2699|cog cogwheel tool|
+compression,clamp|1f5dc|compress tool vice|
+scales|2696|balance justice libra scale zodiac|
+probing_cane,white_cane|1f9af|accessibility blind|
+link|1f517|link|
+broken_chain|26d3-fe0f-200d-1f4a5|break breaking chain cuffs freedom|
+chains|26d3|chain|
+hook|1fa9d|catch crook curve ensnare selling point|
+toolbox|1f9f0|chest mechanic tool|
+magnet|1f9f2|attraction horseshoe magnetic|
+ladder|1fa9c|climb rung step|
+alembic|2697|chemistry tool|
+test_tube|1f9ea|chemist chemistry experiment lab science|
+petri_dish|1f9eb|bacteria biologist biology culture lab|
+dna,double_helix|1f9ec|biologist evolution gene genetics life|
+microscope|1f52c|science tool|
+telescope|1f52d|science tool|
+satellite_antenna|1f4e1|antenna dish satellite|
+syringe|1f489|medicine needle shot sick|
+drop_of_blood|1fa78|bleed blood donation injury medicine menstruation|
+pill|1f48a|doctor medicine sick|
+adhesive_bandage,bandaid|1fa79|bandage|
+crutch|1fa7c|cane disability hurt mobility aid stick|
+stethoscope|1fa7a|doctor heart medicine|
+x-ray,xray|1fa7b|bones doctor medical skeleton|
+door|1f6aa|door|
+elevator|1f6d7|accessibility hoist lift|
+mirror|1fa9e|reflection reflector speculum|
+window|1fa9f|frame fresh air opening transparent view|
+bed|1f6cf|hotel sleep|
+couch,couch_and_lamp|1f6cb|couch hotel lamp|
+chair|1fa91|seat sit|
+toilet|1f6bd|toilet|
+plunger|1faa0|force cup plumber suction toilet|
+shower|1f6bf|water|
+bathtub|1f6c1|bath|
+mouse_trap|1faa4|bait mousetrap snare trap|
+razor|1fa92|sharp shave|
+lotion_bottle|1f9f4|lotion moisturizer shampoo sunscreen|
+safety_pin|1f9f7|diaper punk rock|
+broom|1f9f9|cleaning sweeping witch|
+basket|1f9fa|farming laundry picnic|
+roll_of_paper,toilet_paper|1f9fb|paper towels toilet paper|
+bucket|1faa3|cask pail vat|
+soap|1f9fc|bar bathing cleaning lather soapdish|
+bubbles|1fae7|burp clean soap underwater|
+toothbrush|1faa5|bathroom brush clean dental hygiene teeth|
+sponge|1f9fd|absorbing cleaning porous|
+fire_extinguisher|1f9ef|extinguish fire quench|
+shopping_cart|1f6d2|cart shopping trolley|
+smoking,cigarette|1f6ac|smoking|
+coffin|26b0|death|
+headstone|1faa6|cemetery grave graveyard tombstone|
+funeral_urn|26b1|ashes death funeral urn|
+nazar_amulet|1f9ff|bead charm evil-eye nazar talisman|
+hamsa|1faac|amulet fatima hand mary miriam protection|
+moyai,moai|1f5ff|face moyai statue|
+placard|1faa7|demonstration picket protest sign|
+id_card|1faaa|credentials id license security|
+# Symbols
+atm|1f3e7|atm atm sign automated bank teller|
+put_litter_in_its_place,litter_bin|1f6ae|litter litter bin|
+potable_water|1f6b0|drinking potable water|
+wheelchair,handicapped|267f|access|
+mens|1f6b9|bathroom lavatory man restroom toilet wc|
+womens|1f6ba|bathroom lavatory restroom toilet wc woman|
+restroom,bathroom|1f6bb|bathroom lavatory toilet wc|
+baby_symbol|1f6bc|baby changing|
+wc,water_closet|1f6be|bathroom closet lavatory restroom toilet water wc|
+passport_control|1f6c2|control passport|
+customs|1f6c3|customs|
+baggage_claim|1f6c4|baggage claim|
+left_luggage|1f6c5|baggage locker luggage|
+warning|26a0|warning|
+children_crossing|1f6b8|child crossing pedestrian traffic|
+no_entry|26d4|entry forbidden no not prohibited traffic|
+no_entry_sign|1f6ab|entry forbidden no not|
+no_bicycles|1f6b3|bicycle bike forbidden no prohibited|
+no_smoking|1f6ad|forbidden no not prohibited smoking|
+do_not_litter,no_littering|1f6af|forbidden litter no not prohibited|
+non-potable_water|1f6b1|non-drinking non-potable water|
+no_pedestrians|1f6b7|forbidden no not pedestrian prohibited|
+no_mobile_phones|1f4f5|cell forbidden mobile no phone|
+underage,no_one_under_18|1f51e|18 age restriction eighteen prohibited underage|
+radioactive|2622|sign|
+biohazard|2623|sign|
+arrow_up|2b06|arrow cardinal direction north|
+arrow_upper_right|2197|arrow direction intercardinal northeast|
+arrow_right|27a1|arrow cardinal direction east|
+arrow_lower_right|2198|arrow direction intercardinal southeast|
+arrow_down|2b07|arrow cardinal direction down south|
+arrow_lower_left|2199|arrow direction intercardinal southwest|
+arrow_left|2b05|arrow cardinal direction west|
+arrow_upper_left|2196|arrow direction intercardinal northwest|
+arrow_up_down|2195|arrow|
+left_right_arrow|2194|arrow|
+leftwards_arrow_with_hook,arrow_left_hook|21a9|arrow|
+arrow_right_hook,rightwards_arrow_with_hook|21aa|arrow|
+arrow_heading_up|2934|arrow|
+arrow_heading_down|2935|arrow down|
+arrows_clockwise,clockwise|1f503|arrow clockwise reload|
+arrows_counterclockwise,counterclockwise|1f504|anticlockwise arrow counterclockwise withershins|
+back|1f519|arrow back|
+end|1f51a|arrow end|
+on|1f51b|arrow mark on on!|
+soon|1f51c|arrow soon|
+top|1f51d|arrow top up|
+place_of_worship|1f6d0|religion worship|
+atom,atom_symbol|269b|atheist atom|
+om|1f549|hindu religion|
+star_of_david|2721|david jew jewish religion star star of david|
+wheel_of_dharma|2638|buddhist dharma religion wheel|
+yin_yang|262f|religion tao taoist yang yin|
+latin_cross|271d|christian cross religion|
+orthodox_cross|2626|christian cross religion|
+star_and_crescent|262a|islam muslim religion|
+peace,peace_symbol|262e|peace|
+menorah|1f54e|candelabrum candlestick religion|
+six_pointed_star|1f52f|fortune star|
+khanda|1faaf|religion sikh|
+aries|2648|aries ram zodiac|
+taurus|2649|bull ox taurus zodiac|
+gemini|264a|gemini twins zodiac|
+cancer|264b|cancer crab zodiac|
+leo|264c|leo lion zodiac|
+virgo|264d|virgo zodiac|
+libra|264e|balance justice libra scales zodiac|
+scorpius|264f|scorpio scorpion scorpius zodiac|
+sagittarius|2650|archer sagittarius zodiac|
+capricorn|2651|capricorn goat zodiac|
+aquarius|2652|aquarius bearer water zodiac|
+pisces|2653|fish pisces zodiac|
+ophiuchus|26ce|bearer ophiuchus serpent snake zodiac|
+twisted_rightwards_arrows,shuffle|1f500|arrow crossed|
+repeat|1f501|arrow clockwise repeat|
+repeat_one|1f502|arrow clockwise once|
+arrow_forward,play|25b6|arrow play right triangle|
+fast_forward|23e9|arrow double fast forward|
+next_track|23ed|arrow next scene next track triangle|
+play_pause|23ef|arrow pause play right triangle|
+arrow_backward,reverse|25c0|arrow left reverse triangle|
+rewind,fast_reverse|23ea|arrow double rewind|
+previous_track|23ee|arrow previous scene previous track triangle|
+arrow_up_small,up|1f53c|arrow button|
+arrow_double_up,fast_up|23eb|arrow double|
+arrow_down_small,down|1f53d|arrow button down|
+arrow_double_down,fast_down|23ec|arrow double down|
+pause|23f8|bar double pause vertical|
+stop|23f9|square stop|
+record|23fa|circle record|
+eject|23cf|eject|
+cinema|1f3a6|camera film movie|
+low_brightness,dim_button|1f505|brightness dim low|
+high_brightness,bright_button|1f506|bright brightness|
+signal_strength,antenna_bars|1f4f6|antenna bar cell mobile phone|
+wireless|1f6dc|computer internet network wi-fi wifi|
+vibration_mode|1f4f3|cell mobile mode phone telephone vibration|
+mobile_phone_off|1f4f4|cell mobile off phone telephone|
+female_sign,female|2640|woman|
+male_sign,male|2642|man|
+transgender_symbol|26a7|transgender|
+multiplication,multiply|2716|cancel multiplication sign x ×|
+plus|2795|+ math sign|
+minus|2796|- math sign −|
+divide,division|2797|division math sign ÷|
+heavy_equals_sign|1f7f0|equality math|
+infinity|267e|forever unbounded universal|
+bangbang,double_exclamation|203c|! !! bangbang exclamation mark|
+interrobang,exclamation_question|2049|! !? ? exclamation interrobang mark punctuation question|
+question|2753|? mark punctuation question|
+grey_question,white_question|2754|? mark outlined punctuation question|
+grey_exclamation,white_exclamation|2755|! exclamation mark outlined punctuation|
+exclamation|2757|! exclamation mark punctuation|
+wavy_dash|3030|dash punctuation wavy|
+currency_exchange|1f4b1|bank currency exchange money|
+heavy_dollar_sign|1f4b2|currency dollar money|
+medical_symbol,medical|2695|aesculapius medicine staff|
+recycle,recycling_symbol|267b|recycle|
+fleur-de-lis|269c|fleur-de-lis|
+trident|1f531|anchor emblem ship tool trident|
+name_badge|1f4db|badge name|
+beginner|1f530|beginner chevron japanese japanese symbol for beginner leaf|
+hollow_red_circle,red_o|2b55|circle large o red|
+white_check_mark,check,check_mark_button|2705|button check mark ✓|
+ballot_box_with_check|2611|box check ✓|
+heavy_check_mark,check_mark|2714|check mark ✓|
+x,cross_mark|274c|cancel cross mark multiplication multiply x ×|
+negative_squared_cross_mark,cross_mark_button|274e|mark square x ×|
+curly_loop|27b0|curl loop|
+loop,double_curly_loop|27bf|curl double loop|
+part_alternation_mark|303d|mark part|
+eight_spoked_asterisk|2733|* asterisk|
+eight_pointed_black_star|2734|* star|
+sparkle|2747|*|
+copyright|a9|c|
+registered|ae|r|
+tm,trade_mark|2122|mark tm trademark|
+hash,number_sign|23-20e3|keycap|
+asterisk|2a-20e3|keycap|
+zero|30-20e3|keycap|
+one|31-20e3|keycap|
+two|32-20e3|keycap|
+three|33-20e3|keycap|
+four|34-20e3|keycap|
+five|35-20e3|keycap|
+six|36-20e3|keycap|
+seven|37-20e3|keycap|
+eight|38-20e3|keycap|
+nine|39-20e3|keycap|
+ten|1f51f|keycap|
+capital_abcd|1f520|abcd input latin letters uppercase|
+abcd|1f521|abcd input latin letters lowercase|
+1234|1f522|1234 input numbers|
+symbols|1f523|input 〒♪&%|
+abc|1f524|abc alphabet input latin letters|
+a,a_blood|1f170|a a button (blood type) blood type|
+ab,ab_blood|1f18e|ab ab button (blood type) blood type|
+b,b_blood|1f171|b b button (blood type) blood type|
+cl|1f191|cl cl button|
+cool|1f192|cool cool button|
+free|1f193|free free button|
+information_source,info|2139|i|
+id|1f194|id id button identity|
+m|24c2|circle circled m m|
+new|1f195|new new button|
+ng|1f196|ng ng button|
+o,o_blood|1f17e|blood type o o button (blood type)|
+ok|1f197|ok ok button|
+parking|1f17f|p p button parking|
+sos|1f198|help sos sos button|
+up2|1f199|mark up up! up! button|
+vs|1f19a|versus vs vs button|
+koko,ja_here|1f201|japanese japanese “here” button katakana “here” ココ|
+ja_service_charge|1f202|japanese japanese “service charge” button katakana “service charge” サ|
+ja_monthly_amount|1f237|ideograph japanese japanese “monthly amount” button “monthly amount” 月|
+ja_not_free_of_carge|1f236|ideograph japanese japanese “not free of charge” button “not free of charge” 有|
+ja_reserved|1f22f|ideograph japanese japanese “reserved” button “reserved” 指|
+ideograph_advantage,ja_bargain|1f250|ideograph japanese japanese “bargain” button “bargain” 得|
+ja_discount|1f239|ideograph japanese japanese “discount” button “discount” 割|
+ja_free_of_charge|1f21a|ideograph japanese japanese “free of charge” button “free of charge” 無|
+ja_prohibited|1f232|ideograph japanese japanese “prohibited” button “prohibited” 禁|
+accept,ja_acceptable|1f251|ideograph japanese japanese “acceptable” button “acceptable” 可|
+ja_application|1f238|ideograph japanese japanese “application” button “application” 申|
+ja_passing_grade|1f234|ideograph japanese japanese “passing grade” button “passing grade” 合|
+ja_vacancy|1f233|ideograph japanese japanese “vacancy” button “vacancy” 空|
+congratulations,ja_congratulations|3297|ideograph japanese japanese “congratulations” button “congratulations” 祝|
+secret,ja_secret|3299|ideograph japanese japanese “secret” button “secret” 秘|
+ja_open_for_business|1f23a|ideograph japanese japanese “open for business” button “open for business” 営|
+ja_no_vacancy|1f235|ideograph japanese japanese “no vacancy” button “no vacancy” 満|
+red_circle|1f534|circle geometric red|
+orange_circle|1f7e0|circle orange|
+yellow_circle|1f7e1|circle yellow|
+green_circle|1f7e2|circle green|
+blue_circle|1f535|blue circle geometric|
+purple_circle|1f7e3|circle purple|
+brown_circle|1f7e4|brown circle|
+black_circle|26ab|circle geometric|
+white_circle|26aa|circle geometric|
+red_square|1f7e5|red square|
+orange_square|1f7e7|orange square|
+yellow_square|1f7e8|square yellow|
+green_square|1f7e9|green square|
+blue_square|1f7e6|blue square|
+purple_square|1f7ea|purple square|
+brown_square|1f7eb|brown square|
+black_large_square|2b1b|geometric square|
+white_large_square|2b1c|geometric square|
+black_medium_square|25fc|geometric square|
+white_medium_square|25fb|geometric square|
+black_medium_small_square|25fe|geometric square|
+white_medium_small_square|25fd|geometric square|
+black_small_square|25aa|geometric square|
+white_small_square|25ab|geometric square|
+large_orange_diamond|1f536|diamond geometric orange|
+large_blue_diamond|1f537|blue diamond geometric|
+small_orange_diamond|1f538|diamond geometric orange|
+small_blue_diamond|1f539|blue diamond geometric|
+small_red_triangle|1f53a|geometric red|
+small_red_triangle_down|1f53b|down geometric red|
+diamond_shape_with_a_dot_inside,diamond_with_a_dot|1f4a0|comic diamond geometric inside|
+radio_button|1f518|button geometric radio|
+white_square_button|1f533|button geometric outlined square|
+black_square_button|1f532|button geometric square|
+# Flags
+checkered_flag|1f3c1|checkered chequered racing|
+triangular_flag_on_post,triangular_flag|1f6a9|post|
+crossed_flags|1f38c|celebration cross crossed japanese|
+black_flag|1f3f4|waving|
+white_flag|1f3f3|waving|
+rainbow_flag|1f3f3-fe0f-200d-1f308|pride rainbow|
+transgender_flag|1f3f3-fe0f-200d-26a7-fe0f|flag light blue pink transgender white|
+pirate_flag,jolly_roger|1f3f4-200d-2620-fe0f|jolly roger pirate plunder treasure|
+flag_ac,ascension_island|1f1e6-1f1e8|AC flag flag: ascension island|
+flag_ad,andorra|1f1e6-1f1e9|AD flag flag: andorra|
+flag_ae,united_arab_emirates|1f1e6-1f1ea|AE flag flag: united arab emirates|
+flag_af,afghanistan|1f1e6-1f1eb|AF flag flag: afghanistan|
+flag_ag,antigua_barbuda|1f1e6-1f1ec|AG flag flag: antigua & barbuda|
+flag_ai,anguilla|1f1e6-1f1ee|AI flag flag: anguilla|
+flag_al,albania|1f1e6-1f1f1|AL flag flag: albania|
+flag_am,armenia|1f1e6-1f1f2|AM flag flag: armenia|
+flag_ao,angola|1f1e6-1f1f4|AO flag flag: angola|
+flag_aq,antarctica|1f1e6-1f1f6|AQ flag flag: antarctica|
+flag_ar,argentina|1f1e6-1f1f7|AR flag flag: argentina|
+flag_as,american_samoa|1f1e6-1f1f8|AS flag flag: american samoa|
+flag_at,austria|1f1e6-1f1f9|AT flag flag: austria|
+flag_au,australia|1f1e6-1f1fa|AU flag flag: australia|
+flag_aw,aruba|1f1e6-1f1fc|AW flag flag: aruba|
+flag_ax,aland_islands|1f1e6-1f1fd|AX flag flag: åland islands|
+flag_az,azerbaijan|1f1e6-1f1ff|AZ flag flag: azerbaijan|
+flag_ba,bosnia_herzegovina|1f1e7-1f1e6|BA flag flag: bosnia & herzegovina|
+flag_bb,barbados|1f1e7-1f1e7|BB flag flag: barbados|
+flag_bd,bangladesh|1f1e7-1f1e9|BD flag flag: bangladesh|
+flag_be,belgium|1f1e7-1f1ea|BE flag flag: belgium|
+flag_bf,burkina_faso|1f1e7-1f1eb|BF flag flag: burkina faso|
+flag_bg,bulgaria|1f1e7-1f1ec|BG flag flag: bulgaria|
+flag_bh,bahrain|1f1e7-1f1ed|BH flag flag: bahrain|
+flag_bi,burundi|1f1e7-1f1ee|BI flag flag: burundi|
+flag_bj,benin|1f1e7-1f1ef|BJ flag flag: benin|
+flag_bl,st_barthelemy|1f1e7-1f1f1|BL flag flag: st. barthélemy|
+flag_bm,bermuda|1f1e7-1f1f2|BM flag flag: bermuda|
+flag_bn,brunei|1f1e7-1f1f3|BN flag flag: brunei|
+flag_bo,bolivia|1f1e7-1f1f4|BO flag flag: bolivia|
+flag_bq,caribbean_netherlands|1f1e7-1f1f6|BQ flag flag: caribbean netherlands|
+flag_br,brazil|1f1e7-1f1f7|BR flag flag: brazil|
+flag_bs,bahamas|1f1e7-1f1f8|BS flag flag: bahamas|
+flag_bt,bhutan|1f1e7-1f1f9|BT flag flag: bhutan|
+flag_bv,bouvet_island|1f1e7-1f1fb|BV flag flag: bouvet island|
+flag_bw,botswana|1f1e7-1f1fc|BW flag flag: botswana|
+flag_by,belarus|1f1e7-1f1fe|BY flag flag: belarus|
+flag_bz,belize|1f1e7-1f1ff|BZ flag flag: belize|
+flag_ca,canada|1f1e8-1f1e6|CA flag flag: canada|
+flag_cc,cocos_islands|1f1e8-1f1e8|CC flag flag: cocos (keeling) islands|
+flag_cd,congo_kinshasa|1f1e8-1f1e9|CD flag flag: congo - kinshasa|
+flag_cf,central_african_republic|1f1e8-1f1eb|CF flag flag: central african republic|
+flag_cg,congo_brazzaville|1f1e8-1f1ec|CG flag flag: congo - brazzaville|
+flag_ch,switzerland|1f1e8-1f1ed|CH flag flag: switzerland|
+flag_ci,cote_divoire|1f1e8-1f1ee|CI flag flag: côte d’ivoire|
+flag_ck,cook_islands|1f1e8-1f1f0|CK flag flag: cook islands|
+flag_cl,chile|1f1e8-1f1f1|CL flag flag: chile|
+flag_cm,cameroon|1f1e8-1f1f2|CM flag flag: cameroon|
+flag_cn,china|1f1e8-1f1f3|CN flag flag: china|
+flag_co,colombia|1f1e8-1f1f4|CO flag flag: colombia|
+flag_cp,clipperton_island|1f1e8-1f1f5|CP flag flag: clipperton island|
+flag_cr,costa_rica|1f1e8-1f1f7|CR flag flag: costa rica|
+flag_cu,cuba|1f1e8-1f1fa|CU flag flag: cuba|
+flag_cv,cape_verde|1f1e8-1f1fb|CV flag flag: cape verde|
+flag_cw,curacao|1f1e8-1f1fc|CW flag flag: curaçao|
+flag_cx,christmas_island|1f1e8-1f1fd|CX flag flag: christmas island|
+flag_cy,cyprus|1f1e8-1f1fe|CY flag flag: cyprus|
+flag_cz,czech_republic,czechia|1f1e8-1f1ff|CZ flag flag: czechia|
+flag_de,germany|1f1e9-1f1ea|DE flag flag: germany|
+flag_dg,diego_garcia|1f1e9-1f1ec|DG flag flag: diego garcia|
+flag_dj,djibouti|1f1e9-1f1ef|DJ flag flag: djibouti|
+flag_dk,denmark|1f1e9-1f1f0|DK flag flag: denmark|
+flag_dm,dominica|1f1e9-1f1f2|DM flag flag: dominica|
+flag_do,dominican_republic|1f1e9-1f1f4|DO flag flag: dominican republic|
+flag_dz,algeria|1f1e9-1f1ff|DZ flag flag: algeria|
+flag_ea,ceuta_melilla|1f1ea-1f1e6|EA flag flag: ceuta & melilla|
+flag_ec,ecuador|1f1ea-1f1e8|EC flag flag: ecuador|
+flag_ee,estonia|1f1ea-1f1ea|EE flag flag: estonia|
+flag_eg,egypt|1f1ea-1f1ec|EG flag flag: egypt|
+flag_eh,western_sahara|1f1ea-1f1ed|EH flag flag: western sahara|
+flag_er,eritrea|1f1ea-1f1f7|ER flag flag: eritrea|
+flag_es,spain|1f1ea-1f1f8|ES flag flag: spain|
+flag_et,ethiopia|1f1ea-1f1f9|ET flag flag: ethiopia|
+flag_eu,european_union|1f1ea-1f1fa|EU flag flag: european union|
+flag_fi,finland|1f1eb-1f1ee|FI flag flag: finland|
+flag_fj,fiji|1f1eb-1f1ef|FJ flag flag: fiji|
+flag_fk,falkland_islands|1f1eb-1f1f0|FK flag flag: falkland islands|
+flag_fm,micronesia|1f1eb-1f1f2|FM flag flag: micronesia|
+flag_fo,faroe_islands|1f1eb-1f1f4|FO flag flag: faroe islands|
+flag_fr,france|1f1eb-1f1f7|FR flag flag: france|
+flag_ga,gabon|1f1ec-1f1e6|GA flag flag: gabon|
+flag_gb,uk,united_kingdom|1f1ec-1f1e7|GB flag flag: united kingdom|
+flag_gd,grenada|1f1ec-1f1e9|GD flag flag: grenada|
+flag_ge,georgia|1f1ec-1f1ea|GE flag flag: georgia|
+flag_gf,french_guiana|1f1ec-1f1eb|GF flag flag: french guiana|
+flag_gg,guernsey|1f1ec-1f1ec|GG flag flag: guernsey|
+flag_gh,ghana|1f1ec-1f1ed|GH flag flag: ghana|
+flag_gi,gibraltar|1f1ec-1f1ee|GI flag flag: gibraltar|
+flag_gl,greenland|1f1ec-1f1f1|GL flag flag: greenland|
+flag_gm,gambia|1f1ec-1f1f2|GM flag flag: gambia|
+flag_gn,guinea|1f1ec-1f1f3|GN flag flag: guinea|
+flag_gp,guadeloupe|1f1ec-1f1f5|GP flag flag: guadeloupe|
+flag_gq,equatorial_guinea|1f1ec-1f1f6|GQ flag flag: equatorial guinea|
+flag_gr,greece|1f1ec-1f1f7|GR flag flag: greece|
+flag_gs,south_georgia_south_sandwich_islands|1f1ec-1f1f8|GS flag flag: south georgia & south sandwich islands|
+flag_gt,guatemala|1f1ec-1f1f9|GT flag flag: guatemala|
+flag_gu,guam|1f1ec-1f1fa|GU flag flag: guam|
+flag_gw,guinea_bissau|1f1ec-1f1fc|GW flag flag: guinea-bissau|
+flag_gy,guyana|1f1ec-1f1fe|GY flag flag: guyana|
+flag_hk,hong_kong|1f1ed-1f1f0|HK flag flag: hong kong sar china|
+flag_hm,heard_mcdonald_islands|1f1ed-1f1f2|HM flag flag: heard & mcdonald islands|
+flag_hn,honduras|1f1ed-1f1f3|HN flag flag: honduras|
+flag_hr,croatia|1f1ed-1f1f7|HR flag flag: croatia|
+flag_ht,haiti|1f1ed-1f1f9|HT flag flag: haiti|
+flag_hu,hungary|1f1ed-1f1fa|HU flag flag: hungary|
+flag_ic,canary_islands|1f1ee-1f1e8|IC flag flag: canary islands|
+flag_id,indonesia|1f1ee-1f1e9|ID flag flag: indonesia|
+flag_ie,ireland|1f1ee-1f1ea|IE flag flag: ireland|
+flag_il,israel|1f1ee-1f1f1|IL flag flag: israel|
+flag_im,isle_of_man|1f1ee-1f1f2|IM flag flag: isle of man|
+flag_in,india|1f1ee-1f1f3|IN flag flag: india|
+flag_io,british_indian_ocean_territory|1f1ee-1f1f4|IO flag flag: british indian ocean territory|
+flag_iq,iraq|1f1ee-1f1f6|IQ flag flag: iraq|
+flag_ir,iran|1f1ee-1f1f7|IR flag flag: iran|
+flag_is,iceland|1f1ee-1f1f8|IS flag flag: iceland|
+flag_it,italy|1f1ee-1f1f9|IT flag flag: italy|
+flag_je,jersey|1f1ef-1f1ea|JE flag flag: jersey|
+flag_jm,jamaica|1f1ef-1f1f2|JM flag flag: jamaica|
+flag_jo,jordan|1f1ef-1f1f4|JO flag flag: jordan|
+flag_jp,japan|1f1ef-1f1f5|JP flag flag: japan|
+flag_ke,kenya|1f1f0-1f1ea|KE flag flag: kenya|
+flag_kg,kyrgyzstan|1f1f0-1f1ec|KG flag flag: kyrgyzstan|
+flag_kh,cambodia|1f1f0-1f1ed|KH flag flag: cambodia|
+flag_ki,kiribati|1f1f0-1f1ee|KI flag flag: kiribati|
+flag_km,comoros|1f1f0-1f1f2|KM flag flag: comoros|
+flag_kn,st_kitts_nevis|1f1f0-1f1f3|KN flag flag: st. kitts & nevis|
+flag_kp,north_korea|1f1f0-1f1f5|KP flag flag: north korea|
+flag_kr,south_korea|1f1f0-1f1f7|KR flag flag: south korea|
+flag_kw,kuwait|1f1f0-1f1fc|KW flag flag: kuwait|
+flag_ky,cayman_islands|1f1f0-1f1fe|KY flag flag: cayman islands|
+flag_kz,kazakhstan|1f1f0-1f1ff|KZ flag flag: kazakhstan|
+flag_la,laos|1f1f1-1f1e6|LA flag flag: laos|
+flag_lb,lebanon|1f1f1-1f1e7|LB flag flag: lebanon|
+flag_lc,st_lucia|1f1f1-1f1e8|LC flag flag: st. lucia|
+flag_li,liechtenstein|1f1f1-1f1ee|LI flag flag: liechtenstein|
+flag_lk,sri_lanka|1f1f1-1f1f0|LK flag flag: sri lanka|
+flag_lr,liberia|1f1f1-1f1f7|LR flag flag: liberia|
+flag_ls,lesotho|1f1f1-1f1f8|LS flag flag: lesotho|
+flag_lt,lithuania|1f1f1-1f1f9|LT flag flag: lithuania|
+flag_lu,luxembourg|1f1f1-1f1fa|LU flag flag: luxembourg|
+flag_lv,latvia|1f1f1-1f1fb|LV flag flag: latvia|
+flag_ly,libya|1f1f1-1f1fe|LY flag flag: libya|
+flag_ma,morocco|1f1f2-1f1e6|MA flag flag: morocco|
+flag_mc,monaco|1f1f2-1f1e8|MC flag flag: monaco|
+flag_md,moldova|1f1f2-1f1e9|MD flag flag: moldova|
+flag_me,montenegro|1f1f2-1f1ea|ME flag flag: montenegro|
+flag_mf,st_martin|1f1f2-1f1eb|MF flag flag: st. martin|
+flag_mg,madagascar|1f1f2-1f1ec|MG flag flag: madagascar|
+flag_mh,marshall_islands|1f1f2-1f1ed|MH flag flag: marshall islands|
+flag_mk,macedonia|1f1f2-1f1f0|MK flag flag: north macedonia|
+flag_ml,mali|1f1f2-1f1f1|ML flag flag: mali|
+flag_mm,burma,myanmar|1f1f2-1f1f2|MM flag flag: myanmar (burma)|
+flag_mn,mongolia|1f1f2-1f1f3|MN flag flag: mongolia|
+flag_mo,macao,macau|1f1f2-1f1f4|MO flag flag: macao sar china|
+flag_mp,northern_mariana_islands|1f1f2-1f1f5|MP flag flag: northern mariana islands|
+flag_mq,martinique|1f1f2-1f1f6|MQ flag flag: martinique|
+flag_mr,mauritania|1f1f2-1f1f7|MR flag flag: mauritania|
+flag_ms,montserrat|1f1f2-1f1f8|MS flag flag: montserrat|
+flag_mt,malta|1f1f2-1f1f9|MT flag flag: malta|
+flag_mu,mauritius|1f1f2-1f1fa|MU flag flag: mauritius|
+flag_mv,maldives|1f1f2-1f1fb|MV flag flag: maldives|
+flag_mw,malawi|1f1f2-1f1fc|MW flag flag: malawi|
+flag_mx,mexico|1f1f2-1f1fd|MX flag flag: mexico|
+flag_my,malaysia|1f1f2-1f1fe|MY flag flag: malaysia|
+flag_mz,mozambique|1f1f2-1f1ff|MZ flag flag: mozambique|
+flag_na,namibia|1f1f3-1f1e6|NA flag flag: namibia|
+flag_nc,new_caledonia|1f1f3-1f1e8|NC flag flag: new caledonia|
+flag_ne,niger|1f1f3-1f1ea|NE flag flag: niger|
+flag_nf,norfolk_island|1f1f3-1f1eb|NF flag flag: norfolk island|
+flag_ng,nigeria|1f1f3-1f1ec|NG flag flag: nigeria|
+flag_ni,nicaragua|1f1f3-1f1ee|NI flag flag: nicaragua|
+flag_nl,netherlands|1f1f3-1f1f1|NL flag flag: netherlands|
+flag_no,norway|1f1f3-1f1f4|NO flag flag: norway|
+flag_np,nepal|1f1f3-1f1f5|NP flag flag: nepal|
+flag_nr,nauru|1f1f3-1f1f7|NR flag flag: nauru|
+flag_nu,niue|1f1f3-1f1fa|NU flag flag: niue|
+flag_nz,new_zealand|1f1f3-1f1ff|NZ flag flag: new zealand|
+flag_om,oman|1f1f4-1f1f2|OM flag flag: oman|
+flag_pa,panama|1f1f5-1f1e6|PA flag flag: panama|
+flag_pe,peru|1f1f5-1f1ea|PE flag flag: peru|
+flag_pf,french_polynesia|1f1f5-1f1eb|PF flag flag: french polynesia|
+flag_pg,papua_new_guinea|1f1f5-1f1ec|PG flag flag: papua new guinea|
+flag_ph,philippines|1f1f5-1f1ed|PH flag flag: philippines|
+flag_pk,pakistan|1f1f5-1f1f0|PK flag flag: pakistan|
+flag_pl,poland|1f1f5-1f1f1|PL flag flag: poland|
+flag_pm,st_pierre_miquelon|1f1f5-1f1f2|PM flag flag: st. pierre & miquelon|
+flag_pn,pitcairn_islands|1f1f5-1f1f3|PN flag flag: pitcairn islands|
+flag_pr,puerto_rico|1f1f5-1f1f7|PR flag flag: puerto rico|
+flag_ps,palestinian_territories|1f1f5-1f1f8|PS flag flag: palestinian territories|
+flag_pt,portugal|1f1f5-1f1f9|PT flag flag: portugal|
+flag_pw,palau|1f1f5-1f1fc|PW flag flag: palau|
+flag_py,paraguay|1f1f5-1f1fe|PY flag flag: paraguay|
+flag_qa,qatar|1f1f6-1f1e6|QA flag flag: qatar|
+flag_re,reunion|1f1f7-1f1ea|RE flag flag: réunion|
+flag_ro,romania|1f1f7-1f1f4|RO flag flag: romania|
+flag_rs,serbia|1f1f7-1f1f8|RS flag flag: serbia|
+flag_ru,russia|1f1f7-1f1fa|RU flag flag: russia|
+flag_rw,rwanda|1f1f7-1f1fc|RW flag flag: rwanda|
+flag_sa,saudi_arabia|1f1f8-1f1e6|SA flag flag: saudi arabia|
+flag_sb,solomon_islands|1f1f8-1f1e7|SB flag flag: solomon islands|
+flag_sc,seychelles|1f1f8-1f1e8|SC flag flag: seychelles|
+flag_sd,sudan|1f1f8-1f1e9|SD flag flag: sudan|
+flag_se,sweden|1f1f8-1f1ea|SE flag flag: sweden|
+flag_sg,singapore|1f1f8-1f1ec|SG flag flag: singapore|
+flag_sh,st_helena|1f1f8-1f1ed|SH flag flag: st. helena|
+flag_si,slovenia|1f1f8-1f1ee|SI flag flag: slovenia|
+flag_sj,svalbard_jan_mayen|1f1f8-1f1ef|SJ flag flag: svalbard & jan mayen|
+flag_sk,slovakia|1f1f8-1f1f0|SK flag flag: slovakia|
+flag_sl,sierra_leone|1f1f8-1f1f1|SL flag flag: sierra leone|
+flag_sm,san_marino|1f1f8-1f1f2|SM flag flag: san marino|
+flag_sn,senegal|1f1f8-1f1f3|SN flag flag: senegal|
+flag_so,somalia|1f1f8-1f1f4|SO flag flag: somalia|
+flag_sr,suriname|1f1f8-1f1f7|SR flag flag: suriname|
+flag_ss,south_sudan|1f1f8-1f1f8|SS flag flag: south sudan|
+flag_st,sao_tome_principe|1f1f8-1f1f9|ST flag flag: são tomé & príncipe|
+flag_sv,el_salvador|1f1f8-1f1fb|SV flag flag: el salvador|
+flag_sx,sint_maarten|1f1f8-1f1fd|SX flag flag: sint maarten|
+flag_sy,syria|1f1f8-1f1fe|SY flag flag: syria|
+flag_sz,eswatini,swaziland|1f1f8-1f1ff|SZ flag flag: eswatini|
+flag_ta,tristan_da_cunha|1f1f9-1f1e6|TA flag flag: tristan da cunha|
+flag_tc,turks_caicos_islands|1f1f9-1f1e8|TC flag flag: turks & caicos islands|
+flag_td,chad|1f1f9-1f1e9|TD flag flag: chad|
+flag_tf,french_southern_territories|1f1f9-1f1eb|TF flag flag: french southern territories|
+flag_tg,togo|1f1f9-1f1ec|TG flag flag: togo|
+flag_th,thailand|1f1f9-1f1ed|TH flag flag: thailand|
+flag_tj,tajikistan|1f1f9-1f1ef|TJ flag flag: tajikistan|
+flag_tk,tokelau|1f1f9-1f1f0|TK flag flag: tokelau|
+flag_tl,timor_leste|1f1f9-1f1f1|TL flag flag: timor-leste|
+flag_tm,turkmenistan|1f1f9-1f1f2|TM flag flag: turkmenistan|
+flag_tn,tunisia|1f1f9-1f1f3|TN flag flag: tunisia|
+flag_to,tonga|1f1f9-1f1f4|TO flag flag: tonga|
+flag_tr,turkey_tr|1f1f9-1f1f7|TR flag flag: türkiye|
+flag_tt,trinidad_tobago|1f1f9-1f1f9|TT flag flag: trinidad & tobago|
+flag_tv,tuvalu|1f1f9-1f1fb|TV flag flag: tuvalu|
+flag_tw,taiwan|1f1f9-1f1fc|TW flag flag: taiwan|
+flag_tz,tanzania|1f1f9-1f1ff|TZ flag flag: tanzania|
+flag_ua,ukraine|1f1fa-1f1e6|UA flag flag: ukraine|
+flag_ug,uganda|1f1fa-1f1ec|UG flag flag: uganda|
+flag_um,us_outlying_islands|1f1fa-1f1f2|UM flag flag: u.s. outlying islands|
+united_nations,flag_un,un|1f1fa-1f1f3|UN flag flag: united nations|
+flag_us,united_states,usa|1f1fa-1f1f8|US flag flag: united states|
+flag_uy,uruguay|1f1fa-1f1fe|UY flag flag: uruguay|
+flag_uz,uzbekistan|1f1fa-1f1ff|UZ flag flag: uzbekistan|
+flag_va,vatican_city|1f1fb-1f1e6|VA flag flag: vatican city|
+flag_vc,st_vincent_grenadines|1f1fb-1f1e8|VC flag flag: st. vincent & grenadines|
+flag_ve,venezuela|1f1fb-1f1ea|VE flag flag: venezuela|
+flag_vg,british_virgin_islands|1f1fb-1f1ec|VG flag flag: british virgin islands|
+flag_vi,us_virgin_islands|1f1fb-1f1ee|VI flag flag: u.s. virgin islands|
+flag_vn,vietnam|1f1fb-1f1f3|VN flag flag: vietnam|
+flag_vu,vanuatu|1f1fb-1f1fa|VU flag flag: vanuatu|
+flag_wf,wallis_futuna|1f1fc-1f1eb|WF flag flag: wallis & futuna|
+flag_ws,samoa|1f1fc-1f1f8|WS flag flag: samoa|
+flag_xk,kosovo|1f1fd-1f1f0|XK flag flag: kosovo|
+flag_ye,yemen|1f1fe-1f1ea|YE flag flag: yemen|
+flag_yt,mayotte|1f1fe-1f1f9|YT flag flag: mayotte|
+flag_za,south_africa|1f1ff-1f1e6|ZA flag flag: south africa|
+flag_zm,zambia|1f1ff-1f1f2|ZM flag flag: zambia|
+flag_zw,zimbabwe|1f1ff-1f1fc|ZW flag flag: zimbabwe|
+england,flag_gbeng|1f3f4-e0067-e0062-e0065-e006e-e0067-e007f|flag flag: england gbeng|
+scotland,flag_gbsct|1f3f4-e0067-e0062-e0073-e0063-e0074-e007f|flag flag: scotland gbsct|
+wales,flag_gbwls|1f3f4-e0067-e0062-e0077-e006c-e0073-e007f|flag flag: wales gbwls|

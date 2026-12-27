@@ -1,0 +1,100 @@
+using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.Utility.Raii;
+
+namespace Murmur.UI;
+
+public sealed partial class SettingsWindow
+{
+    private void Typing(Configuration c)
+    {
+        Check("Open with Enter and chat keys", ref c.TakeKeys, "Uses the game's chat keybinds.");
+        NeedsChat2Off();
+        Check("Keep typing after sending", ref c.KeepFocus, "Press Escape or an empty Enter to stop.");
+        Check("Switch channel with /p, /fc, /r...", ref c.SwitchAsTyped);
+        Check("Confirm before Shout, Yell and FC", ref c.AskFirst, "Only when you were last talking somewhere else.");
+        Check("Text box in popouts", ref c.PanelInput);
+        Label("Character count");
+        foreach (var (kind, name) in new[] { (RoomLeft.Number, "Number"), (RoomLeft.Bar, "Bar"), (RoomLeft.Off, "Off") })
+        {
+            if (Choice(name, c.RoomLeft == kind))
+            {
+                c.RoomLeft = kind;
+                plugin.Save();
+            }
+            ImGui.SameLine();
+        }
+
+        ImGui.NewLine();
+        Section("Spelling");
+        Spelling(c);
+    }
+
+    private void Spelling(Configuration c)
+    {
+        var s = plugin.Spelling;
+        if (ImGui.Checkbox("Check spelling", ref c.Spelling))
+        {
+            if (c.Spelling)
+                s.Use(c.SpellLanguage);
+            plugin.Save();
+        }
+
+        if (ImGui.IsItemHovered())
+            UI.Draw.Tip("Uses the Windows spell checker. Right-click a word to fix it.");
+        if (!c.Spelling)
+            return;
+        if (s.Broken)
+        {
+            ImGui.TextDisabled("The Windows spell checker isn't available.");
+            return;
+        }
+
+        Check("Autocorrect", ref c.AutoCorrect, "Fixes obvious typos. Press Backspace to undo.");
+        Label("Language");
+        ImGui.SetNextItemWidth(UI.Draw.Px(300));
+        using (
+            var combo = ImRaii.Combo(
+                "##language",
+                c.SpellLanguage.Length == 0 ? $"Same as Windows ({LanguageName(s.Language)})" : LanguageName(c.SpellLanguage)
+            )
+        )
+            if (combo)
+                foreach (var l in s.Languages.Prepend(""))
+                    if (ImGui.Selectable((l.Length == 0 ? "Same as Windows" : LanguageName(l)) + "##" + l, c.SpellLanguage == l))
+                    {
+                        c.SpellLanguage = l;
+                        s.Use(l);
+                        plugin.Save();
+                    }
+
+        if (c.OwnWords.Count == 0)
+            return;
+        Label("Added words");
+        ImGui.SetNextItemWidth(UI.Draw.Px(180));
+        using var words = ImRaii.Combo("##own", c.OwnWords.Count == 1 ? "1 word" : $"{c.OwnWords.Count} words");
+        if (!words)
+            return;
+        ImGui.TextDisabled("Click to remove");
+        foreach (var w in c.OwnWords.Order().ToList())
+            if (ImGui.Selectable(w, false, ImGuiSelectableFlags.DontClosePopups))
+            {
+                c.OwnWords.Remove(w);
+                s.Refresh();
+                plugin.Save();
+            }
+    }
+
+    private static string LanguageName(string tag)
+    {
+        if (tag.Length == 0)
+            return "…";
+        try
+        {
+            return System.Globalization.CultureInfo.GetCultureInfo(tag).EnglishName;
+        }
+        catch (System.Globalization.CultureNotFoundException)
+        {
+            return tag;
+        }
+    }
+}
