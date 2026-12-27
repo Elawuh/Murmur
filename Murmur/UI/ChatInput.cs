@@ -338,6 +338,17 @@ public sealed partial class ChatInput
             Focus();
     }
 
+    // Ctrl+Z brings the text back.
+    private void ClearText()
+    {
+        Note();
+        SetText("", 0);
+        Note();
+        (question, historyAt, partsSent) = (("", default), -1, 0);
+        CloseList();
+        Focus();
+    }
+
     private int Callback(ref ImGuiInputTextCallbackData data)
     {
         try

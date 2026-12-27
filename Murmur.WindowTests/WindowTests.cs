@@ -113,6 +113,7 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
         {
             TestTyping();
             TestEmoji();
+            TestClearButton();
         }
         if (part is "" or "panels")
         {

@@ -323,6 +323,25 @@ public sealed partial class ChatInput
             }
         }
 
+        if (HasText && !Big && !narrow)
+        {
+            right -= bh;
+            ImGui.SetCursorPos(origin + new Vector2(right, in3));
+            if (
+                UI.Draw.IconButton(
+                    "clear",
+                    FontAwesomeIcon.Times,
+                    "Clear the text",
+                    bh,
+                    UI.Draw.Px(12),
+                    t.Dim,
+                    Theme.Mix(t.Raise, t.Ink, 0.12f),
+                    alpha
+                )
+            )
+                ClearText();
+        }
+
         var left = Room(parts);
         var show = parts.Count > 0 && !Big ? plugin.Config.RoomLeft : RoomLeft.Off;
         if (show == RoomLeft.Number && (!narrow || left.Left <= 50))
