@@ -32,7 +32,7 @@ public static class Draw
     {
         if (text.Length == 0)
             return;
-        using var f = small ? Push() : null;
+        using var f = small ? Small() : null;
         if (!HasBar(text))
         {
             List.AddText(Round(at), colour, text);
@@ -107,15 +107,15 @@ public static class Draw
 
     public static Vector2 Size(string text, bool small = false)
     {
-        using var f = small ? Push() : null;
+        using var f = small ? Small() : null;
         return HasBar(text) ? new Vector2(Width(text), ImGui.GetTextLineHeight()) : ImGui.CalcTextSize(text);
     }
 
-    private static IDisposable? Push() => SmallFont is { Available: true } s ? s.Push() : null;
+    public static IDisposable? Small() => SmallFont is { Available: true } s ? s.Push() : null;
 
     public static string Fit(string text, float width, bool small = false)
     {
-        using var f = small ? Push() : null;
+        using var f = small ? Small() : null;
         if (Width(text) <= width)
             return text;
         int lo = 0,

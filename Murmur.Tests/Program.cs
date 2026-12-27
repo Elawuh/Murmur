@@ -1224,6 +1224,13 @@ Ok(
     Ok("tells join one window once", d is [{ Tells: true }] && All(d) == "tell:a+tell:b" && d[0].Root.Open == "tell:a", All(d));
 }
 
+var evening = new DateTime(2026, 1, 1, 19, 5, 0, DateTimeKind.Utc);
+Ok("clock: server time", WorldClock.Read(ClockKind.Server, evening, true) == "19:05");
+Ok("clock: twelve hours", WorldClock.Read(ClockKind.Server, evening, false) == "7:05 PM");
+Ok("clock: local time", WorldClock.Read(ClockKind.Local, evening, true) == evening.ToLocalTime().ToString("HH:mm"));
+Ok("clock: an Eorzean day is 70 minutes", WorldClock.Eorzea(evening.AddMinutes(70)) == WorldClock.Eorzea(evening).AddDays(1));
+Ok("clock: it starts at midnight", WorldClock.Read(ClockKind.Eorzea, DateTime.UnixEpoch.AddSeconds(175 * 6), true) == "06:00");
+Ok("clock: goes round", WorldClock.Next(ClockKind.Eorzea) == ClockKind.Local);
 var log = new SoundLog();
 var noon = new DateTime(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc);
 Ok("sound: none is none", log.Note("a", null, false, noon) is null);

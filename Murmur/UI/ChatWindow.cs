@@ -401,7 +401,8 @@ public sealed partial class ChatWindow : Window
             ImGui.SetCursorPos(new Vector2(rail, 0));
             DrawHeader(w, head);
 
-            var below = Input.Height(w);
+            var bar = plugin.ServerBar.Height();
+            var below = Input.Height(w) + bar;
             var warn = plugin is { OtherChatActive: true, HideChatTwoWarning: false } ? UI.Draw.Px(34) : 0;
             if (warn > 0)
                 ChatTwoWarning(new Vector2(rail, head), w);
@@ -439,6 +440,11 @@ public sealed partial class ChatWindow : Window
             ImGui.SetCursorPos(new Vector2(rail, size.Y - below));
             using (ImRaii.PushStyle(ImGuiStyleVar.Alpha, Math.Max(0.001f, fade)))
                 Input.Draw(w, fade);
+            if (bar > 0)
+            {
+                ImGui.SetCursorPos(new Vector2(rail, size.Y - bar - UI.Draw.Px(3)));
+                plugin.ServerBar.Draw(w, fade);
+            }
         }
 
         DrawPopups();

@@ -52,6 +52,9 @@ public sealed class Svc
     public static ISeStringEvaluator Evaluator { get; private set; } = null!;
 
     [PluginService]
+    public static IDtrBar ServerBar { get; private set; } = null!;
+
+    [PluginService]
     public static ITargetManager Targets { get; private set; } = null!;
 
     [PluginService]

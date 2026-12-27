@@ -72,6 +72,8 @@ public sealed class Plugin : IDalamudPlugin
 
     public PairStats PairStats { get; }
 
+    public ServerBar ServerBar { get; }
+
     public EmojiRenderer EmojiArt { get; }
 
     public ChatWindow Window { get; }
@@ -179,6 +181,7 @@ public sealed class Plugin : IDalamudPlugin
         Names.Tab = id => Config.Tabs.Find(t => t.Id == id);
         Store.SetTabs(Config.Tabs);
 
+        ServerBar = new ServerBar(this);
         Window = new ChatWindow(this);
         Previews = new PreviewWindow(this);
         Settings = new SettingsWindow(this);

@@ -108,7 +108,10 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             TestEmoji();
         }
         if (part is "" or "panels")
+        {
             TestPanels();
+            TestServerBar();
+        }
         if (part is "" or "docking")
             TestDocking();
         if (part is "overview")
@@ -409,6 +412,7 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
         Set(Fake.Of<IObjectTable>(("GetEnumerator", _ => new List<Dalamud.Game.ClientState.Objects.Types.IGameObject>().GetEnumerator())));
         Set(Fake.Of<IPartyList>(("GetEnumerator", _ => new List<Dalamud.Game.ClientState.Party.IPartyMember>().GetEnumerator())));
         Set(Fake.Of<ITargetManager>());
+        Set<IDtrBar>(bar);
         Set(Fake.Of<IChatGui>(("add_ChatMessageUnhandled", a => onChat = (Delegate)a[0]!), ("add_LogMessage", a =>
                 {
                     onLog.Add((Delegate)a[0]!);

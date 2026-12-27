@@ -45,6 +45,10 @@ public sealed class Configuration : IPluginConfiguration
     public float Opacity = 0.82f;
     public bool Locked;
     public bool Clock24;
+    public bool BarInChat = true;
+    public bool BarTime = true;
+    public ClockKind BarClock;
+    public Dictionary<string, bool> BarEntries = [];
     public bool NameColours = true;
     public bool WorldIcon = true;
     public bool FriendIcon = true;

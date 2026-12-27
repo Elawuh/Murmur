@@ -75,9 +75,10 @@ public sealed unsafe partial class WindowTests
         Ok("a broken message is logged, not thrown", errors.RemoveAll(e => e.Contains("broken on purpose")) == 1);
         Frames(8);
         Shot("1-home");
+        var link = LineOf("example.com");
         foreach (var button in new[] { 0, 1 })
         {
-            ImGui.GetIO().AddMousePosEvent(302, 427);
+            ImGui.GetIO().AddMousePosEvent(link.X + 20, link.Y + 8);
             Frames(2);
             ImGui.GetIO().AddMouseButtonEvent(button, true);
             Frames(2);

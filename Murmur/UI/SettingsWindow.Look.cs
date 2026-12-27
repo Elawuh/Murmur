@@ -102,6 +102,14 @@ public sealed partial class SettingsWindow
         NeedsChat2Off();
 
         Section("Duties");
+        DutyPart(c);
+
+        Section("Server info bar");
+        BarPart(c);
+    }
+
+    private void DutyPart(Configuration c)
+    {
         Check("Use a smaller chat in duties", ref c.DutyMode, "Has its own size and position.");
         if (!c.DutyMode)
             return;
@@ -118,6 +126,20 @@ public sealed partial class SettingsWindow
                     plugin.Window.Open(conv);
                 plugin.Save();
             }
+    }
+
+    private void BarPart(Configuration c)
+    {
+        Check("Show it below the text box", ref c.BarInChat);
+        if (!c.BarInChat)
+            return;
+        using var indent = ImRaii.PushIndent();
+        Check("Time", ref c.BarTime, "Click it to switch between local, server and Eorzea time.");
+        foreach (var entry in ServerBar.Entries.OrderBy(e => e.Title))
+        {
+            var on = plugin.ServerBar.Has(entry);
+            Check(entry.Title, ref on, "", () => c.BarEntries[entry.Title] = on);
+        }
     }
 
     private void ColourPage(Configuration c)
