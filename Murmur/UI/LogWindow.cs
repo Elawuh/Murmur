@@ -44,9 +44,6 @@ public sealed class LogWindow : Window, IDisposable
         reader = new LogReader(plugin.History);
         DisableWindowSounds = true;
         ShowCloseButton = false;
-        Size = new Vector2(600, 380);
-        SizeCondition = ImGuiCond.FirstUseEver;
-        SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(430, 240), MaximumSize = new Vector2(2000, 1600) };
     }
 
     public void Dispose() => reader.Dispose();
@@ -107,6 +104,8 @@ public sealed class LogWindow : Window, IDisposable
         Flags =
             ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.NoCollapse;
         var view = ImGui.GetMainViewport();
+        (Size, SizeCondition) = (UI.Draw.WindowSize(600, 380), ImGuiCond.FirstUseEver);
+        SizeConstraints = new WindowSizeConstraints { MinimumSize = UI.Draw.WindowSize(430, 240), MaximumSize = new Vector2(3000, 2400) };
         var size = Size!.Value * ImGuiHelpers.GlobalScale;
         ImGui.SetNextWindowPos(Vector2.Max(view.Pos, view.Pos + ((view.Size - size) / 2)), ImGuiCond.FirstUseEver);
         style = new ChatWindow.Stack2(
@@ -185,7 +184,7 @@ public sealed class LogWindow : Window, IDisposable
 
     private void Filters(float full)
     {
-        var each = Math.Min(UI.Draw.Px(150), full * 0.27f);
+        var each = Math.Min(UI.Draw.Px(150), full * 0.3f);
         var gap = ImGui.GetStyle().ItemSpacing.X;
         ImGui.SetNextItemWidth(full - (2 * (each + gap)));
         if (ImGui.InputTextWithHint("##words", "Search the logs", ref words, 80))

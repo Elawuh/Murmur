@@ -38,6 +38,7 @@ public sealed partial class ChatWindow : Window
     private Place? place;
     private string placeNote = "";
     private bool leftDuty;
+    private DateTime keepUntil;
     private string fullView = Convs.Home;
     public Func<bool> InDuty = () =>
         Svc.Condition[ConditionFlag.BoundByDuty]
@@ -88,12 +89,12 @@ public sealed partial class ChatWindow : Window
         RespectCloseHotkey = false;
         DisableWindowSounds = true;
         ShowCloseButton = false;
-        Size = new Vector2(400, 285);
-        SizeCondition = ImGuiCond.FirstUseEver;
-        SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(290, 190), MaximumSize = new Vector2(1400, 1400) };
     }
 
     public void Wake() => lastHover = DateTime.Now;
+
+    // Bigger text can make the window grow past the edge of the screen. The new font takes a moment to load.
+    public void KeepOnScreen() => keepUntil = DateTime.Now.AddSeconds(3);
 
     public override bool DrawConditions() => plugin.Config.Shown && GameReady;
 
@@ -109,11 +110,11 @@ public sealed partial class ChatWindow : Window
         if (fade < 0.01f)
             fade = 0;
         BgAlpha = 0;
-        SizeCondition = ImGuiCond.FirstUseEver;
+        (Size, SizeCondition) = (UI.Draw.WindowSize(400, 285), ImGuiCond.FirstUseEver);
         SizeConstraints = new WindowSizeConstraints
         {
-            MinimumSize = Small ? new Vector2(220, 100) : new Vector2(290, 190),
-            MaximumSize = new Vector2(1400, 1400),
+            MinimumSize = Small ? UI.Draw.WindowSize(220, 100) : UI.Draw.WindowSize(290, 190),
+            MaximumSize = new Vector2(3000, 2400),
         };
         if (!SwitchLayout())
             ImGui.SetNextWindowPos(
@@ -357,6 +358,11 @@ public sealed partial class ChatWindow : Window
         At = ImGui.GetWindowPos();
         Width = ImGui.GetWindowWidth();
         height = ImGui.GetWindowHeight();
+        if (DateTime.Now < keepUntil && !ImGui.IsWindowDocked())
+        {
+            var view = ImGui.GetWindowViewport();
+            ImGui.SetWindowPos(Vector2.Clamp(At, view.Pos, Vector2.Max(view.Pos, view.Pos + view.Size - new Vector2(Width, height))));
+        }
         if (ImGui.IsWindowHovered(ImGuiHoveredFlags.RootAndChildWindows | ImGuiHoveredFlags.AllowWhenBlockedByActiveItem) || Input.Active)
             lastHover = DateTime.Now;
 
@@ -568,10 +574,15 @@ public sealed partial class ChatWindow : Window
             )
                 Input.Fail(problem);
 
-            x -= side + UI.Draw.Px(2);
-            ImGui.SetCursorPos(new Vector2(x, y));
-            if (UI.Draw.IconButton("logs", FontAwesomeIcon.Book, "Chat logs", side, UI.Draw.Px(11), t.Dim, t.Raise, fade))
-                plugin.Logs.OpenLogs();
+            // These tabs have a button more. In a narrow window the name needs the room.
+            var extra = View == Convs.Novice || (View == Convs.Party && plugin.Standing.Now.InParty);
+            if (!extra || width > UI.Draw.Px(290))
+            {
+                x -= side + UI.Draw.Px(2);
+                ImGui.SetCursorPos(new Vector2(x, y));
+                if (UI.Draw.IconButton("logs", FontAwesomeIcon.Book, "Chat logs", side, UI.Draw.Px(11), t.Dim, t.Raise, fade))
+                    plugin.Logs.OpenLogs();
+            }
 
             x -= side + UI.Draw.Px(2);
             ImGui.SetCursorPos(new Vector2(x, y));

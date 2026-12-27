@@ -28,6 +28,9 @@ public static class Draw
 
     public static float Px(float v) => MathF.Round(v * Scale);
 
+    // For a window's own size and limits, which Dalamud multiplies by its scale again.
+    public static Vector2 WindowSize(float x, float y) => new Vector2(x, y) * Scale / Math.Max(0.1f, ImGuiHelpers.GlobalScale);
+
     public static void Text(Vector2 at, uint colour, string text, bool small = false)
     {
         if (text.Length == 0)

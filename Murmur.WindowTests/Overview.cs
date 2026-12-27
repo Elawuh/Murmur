@@ -13,38 +13,9 @@ public sealed unsafe partial class WindowTests
 
     private void TakeOverview()
     {
-        const string Hale = "Hale Winter",
-            Juno = "Juno Farrow",
-            Miri = "Miri Ashdown",
-            Sela = "Sela Marsh",
-            Corin = "Corin Bly",
-            Me = "Wren Halloway";
+        const string Sela = "Sela Marsh";
         var (w, config, here) = (plugin.Window, plugin.Config, plugin.HomeWorld);
-        plugin.People.ReadFriends = () => [(Hale, here), (Sela, here)];
-        plugin.People.ReadNearby = () => [(100, Hale, here), (200, Juno, here), (300, Sela, here), (400, Corin, here), (500, Miri, here)];
-        plugin.People.AskSync = (p, _) => p == "LightlessSync" ? [200, 300] : null;
-        plugin.People.Refresh();
-        config.TellWindow = true;
-        Names.LinkshellName = c => c == "cw1" ? "Moonlit Teahouse" : "";
-        Say(XivChatType.Say, Miri, "evening all! is the couch taken?");
-        Say(XivChatType.Say, Juno, "by a cat, so yes :smile_cat:");
-        Say(XivChatType.StandardEmote, Hale, "Hale Winter gently pats the cat.");
-        Say(XivChatType.Say, Juno, "wait, it let you?");
-        Say(XivChatType.Say, Juno, "it bit me yesterday :sob:");
-        Say(XivChatType.FreeCompany, Sela, "maps tomorrow at half eight? bring food :pizza:");
-        Say(XivChatType.FreeCompany, Me, "yes! I'll bring snacks :heart:");
-        Say(XivChatType.FreeCompany, Corin, "count me in");
-        Say(XivChatType.Party, Hale, "ready when you are");
-        Say(XivChatType.Party, Miri, "one sec, repairing");
-        Say(XivChatType.Party, Me, "no rush :tea:");
-        Say(XivChatType.CrossLinkShell1, Juno, "anyone for a hunt train?");
-        Say(XivChatType.CrossLinkShell1, Hale, "give me five minutes");
-        Say(XivChatType.Say, Corin, "that cat knows what you did");
-        Say(XivChatType.TellIncoming, Sela, "are you around later?");
-        Say(XivChatType.TellOutgoing, Sela, "after dinner, yes!");
-        Say(XivChatType.TellIncoming, Sela, "perfect, I found the glam you wanted :sparkles:");
-        Say(XivChatType.TellIncoming, Juno, "psst");
-        Say(XivChatType.TellIncoming, Miri, "got a minute?");
+        FillChat();
         foreach (var c in new[] { Convs.Company, Convs.Party })
             w.TogglePop(c);
         w.Open(Convs.Home);
@@ -127,7 +98,50 @@ public sealed unsafe partial class WindowTests
         TestPairs();
     }
 
+    private void FillChat()
+    {
+        const string Hale = "Hale Winter",
+            Juno = "Juno Farrow",
+            Miri = "Miri Ashdown",
+            Sela = "Sela Marsh",
+            Corin = "Corin Bly",
+            Me = "Wren Halloway";
+        var (config, here) = (plugin.Config, plugin.HomeWorld);
+        plugin.People.ReadFriends = () => [(Hale, here), (Sela, here)];
+        plugin.People.ReadNearby = () => [(100, Hale, here), (200, Juno, here), (300, Sela, here), (400, Corin, here), (500, Miri, here)];
+        plugin.People.AskSync = (p, _) => p == "LightlessSync" ? [200, 300] : null;
+        plugin.People.Refresh();
+        config.TellWindow = true;
+        Names.LinkshellName = c => c == "cw1" ? "Moonlit Teahouse" : "";
+        Say(XivChatType.Say, Miri, "evening all! is the couch taken?");
+        Say(XivChatType.Say, Juno, "by a cat, so yes :smile_cat:");
+        Say(XivChatType.StandardEmote, Hale, "Hale Winter gently pats the cat.");
+        Say(XivChatType.Say, Juno, "wait, it let you?");
+        Say(XivChatType.Say, Juno, "it bit me yesterday :sob:");
+        Say(XivChatType.FreeCompany, Sela, "maps tomorrow at half eight? bring food :pizza:");
+        Say(XivChatType.FreeCompany, Me, "yes! I'll bring snacks :heart:");
+        Say(XivChatType.FreeCompany, Corin, "count me in");
+        Say(XivChatType.Party, Hale, "ready when you are");
+        Say(XivChatType.Party, Miri, "one sec, repairing");
+        Say(XivChatType.Party, Me, "no rush :tea:");
+        Say(XivChatType.CrossLinkShell1, Juno, "anyone for a hunt train?");
+        Say(XivChatType.CrossLinkShell1, Hale, "give me five minutes");
+        Say(XivChatType.Say, Corin, "that cat knows what you did");
+        Say(XivChatType.TellIncoming, Sela, "are you around later?");
+        Say(XivChatType.TellOutgoing, Sela, "after dinner, yes!");
+        Say(XivChatType.TellIncoming, Sela, "perfect, I found the glam you wanted :sparkles:");
+        Say(XivChatType.TellIncoming, Juno, "psst");
+        Say(XivChatType.TellIncoming, Miri, "got a minute?");
+    }
+
     private void ShowPairs()
+    {
+        ImGui.SetWindowSize("Murmur###MurmurMain", new Vector2(PairsWidth, 452));
+        SamplePairs();
+        Frames(60);
+    }
+
+    private void SamplePairs()
     {
         var stats = plugin.PairStats;
         var now = DateTime.UtcNow;
@@ -160,10 +174,9 @@ public sealed unsafe partial class WindowTests
         stats.Mods.ReadMoves = who => who == 200 ? [1] : [];
         stats.Mods.NameOf = _ => "emote/dance01";
         stats.Mods.ReadEffects = _ => [300];
-        ImGui.SetWindowSize("Murmur###MurmurMain", new Vector2(PairsWidth, 452));
         plugin.Side.Show(SidePanel.Pairs);
         Thread.Sleep(550);
-        Frames(60);
+        Frames(3);
     }
 
     private void TestOtherPlugins()

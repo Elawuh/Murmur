@@ -1,6 +1,7 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
+using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Windowing;
 
@@ -47,7 +48,26 @@ public sealed partial class SettingsWindow : Window
     public SettingsWindow(Plugin plugin)
         : base("Murmur settings###MurmurSettings", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse) => this.plugin = plugin;
 
-    public override void PreDraw() => style = plugin.Theme.Push(UI.Draw.Scale);
+    private readonly Dictionary<string, float> tall = [];
+
+    private static float Tallest => ImGui.GetMainViewport().Size.Y * 0.88f;
+
+    public override void PreDraw()
+    {
+        SizeConstraints = new WindowSizeConstraints
+        {
+            MinimumSize = Vector2.One,
+            MaximumSize = new Vector2(9999, Tallest / Math.Max(0.1f, ImGuiHelpers.GlobalScale)),
+        };
+        style = new ChatWindow.Stack2(
+            plugin.Theme.Push(UI.Draw.Scale),
+            ImRaii
+                .PushStyle(ImGuiStyleVar.FramePadding, new Vector2(UI.Draw.Px(4), UI.Draw.Px(3)))
+                .Push(ImGuiStyleVar.ItemSpacing, new Vector2(UI.Draw.Px(8), UI.Draw.Px(4)))
+                .Push(ImGuiStyleVar.ItemInnerSpacing, new Vector2(UI.Draw.Px(4)))
+                .Push(ImGuiStyleVar.IndentSpacing, UI.Draw.Px(21))
+        );
+    }
 
     public override void PostDraw()
     {
@@ -140,8 +160,26 @@ public sealed partial class SettingsWindow : Window
         void Page(string name, Action<Configuration> draw, bool select = false)
         {
             using var t = ImRaii.TabItem(name, select ? ImGuiTabItemFlags.SetSelected : ImGuiTabItemFlags.None);
-            if (t)
+            if (!t)
+                return;
+            // A page taller than the screen scrolls below the tabs.
+            var most = Tallest - ImGui.GetCursorPosY() - ImGui.GetStyle().WindowPadding.Y;
+            var size = new Vector2(Math.Max(UI.Draw.Px(500), ImGui.GetContentRegionAvail().X), most);
+            if (tall.GetValueOrDefault(name) <= most)
+            {
+                Measured();
+                return;
+            }
+            using var scroll = ImRaii.Child(name, size, false, ImGuiWindowFlags.NoBackground);
+            if (scroll)
+                Measured();
+
+            void Measured()
+            {
+                var top = ImGui.GetCursorPosY();
                 draw(c);
+                tall[name] = ImGui.GetCursorPosY() - top;
+            }
         }
     }
 

@@ -492,6 +492,7 @@ public sealed class Plugin : IDalamudPlugin
         var old = Fonts;
         Fonts = new Fonts(Config);
         old.Dispose();
+        Window.KeepOnScreen();
     }
 
     public void RefreshHighlights()

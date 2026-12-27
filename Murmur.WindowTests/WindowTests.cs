@@ -20,6 +20,7 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
 
     private static int W = 900,
         H = 560;
+    private int textPx = 17;
     private int fails,
         passes,
         fontTextures;
@@ -63,6 +64,12 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
 
     public int Run(string part)
     {
+        // "sizes:24:1920x1080" is the text height and the screen.
+        if (part.Split(':') is ["sizes", var px, var screen])
+        {
+            (part, textPx) = ("sizes", int.Parse(px));
+            (W, H) = (int.Parse(screen.Split('x')[0]), int.Parse(screen.Split('x')[1]));
+        }
         Console.OutputEncoding = Encoding.UTF8;
         var game = new GameData(
             Path.Combine(Environment.GetEnvironmentVariable("FFXIV_PATH") ?? @"C:\FINAL FANTASY XIV - A Realm Reborn", "game", "sqpack"),
@@ -114,6 +121,8 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
         }
         if (part is "" or "docking")
             TestDocking();
+        if (part is "sizes")
+            TakeSizes();
         if (part is "overview")
         {
             (W, H) = (1114, 706);
@@ -325,20 +334,20 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
         var hi = System.Runtime.InteropServices.GCHandle.Alloc(icons, System.Runtime.InteropServices.GCHandleType.Pinned);
         var text = io.Fonts.AddFontFromFileTTF(
             Path.Combine(assets, @"UIRes\NotoSansCJKjp-Medium.otf"),
-            17,
+            textPx,
             null,
             (ushort*)hb.AddrOfPinnedObject()
         );
         var small = io.Fonts.AddFontFromFileTTF(
             Path.Combine(assets, @"UIRes\NotoSansCJKjp-Medium.otf"),
-            14,
+            MathF.Round(textPx * 0.85f),
             null,
             (ushort*)hb.AddrOfPinnedObject()
         );
         var handles = 0;
         var icon = io.Fonts.AddFontFromFileTTF(
             Path.Combine(assets, @"UIRes\FontAwesomeFreeSolid.otf"),
-            17,
+            textPx,
             null,
             (ushort*)hi.AddrOfPinnedObject()
         );

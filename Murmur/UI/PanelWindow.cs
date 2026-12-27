@@ -28,6 +28,8 @@ public sealed class PanelWindow : Window
 
     // An ordinary window it is docked with decides the size, so there is nothing to fold then.
     private bool Folded => Dock.Folded && !Joined;
+    private readonly int others;
+    private bool started;
 
     public PanelWindow(Plugin plugin, Panels panels, Dock dock, int others)
         : base($"Murmur###MurmurPop{dock.Id}")
@@ -37,13 +39,23 @@ public sealed class PanelWindow : Window
         RespectCloseHotkey = false;
         DisableWindowSounds = true;
         ShowCloseButton = false;
-        Position =
-            plugin.Window.At
-            + new Vector2(plugin.Window.Width + 44 + (plugin.Side.Tab.Length > 0 ? plugin.Config.SideWidth : 0), 0)
-            + new Vector2(28 * (others % 8));
+        this.others = others;
+    }
+
+    // Beside the chat and its side tabs, one next to the other for as long as there is room.
+    private void FirstPlace()
+    {
+        (Size, SizeCondition) = (UI.Draw.WindowSize(280, 220), ImGuiCond.FirstUseEver);
+        var (chat, side, view) = (plugin.Window, plugin.Side, ImGui.GetMainViewport());
+        var size = Size.Value * ImGuiHelpers.GlobalScale;
+        var step = size.X + UI.Draw.Px(8);
+        var beside = UI.Draw.Px(35 + (side.Tab.Length > 0 ? plugin.Config.SideWidth : 0));
+        var from = side.OnLeft ? chat.At.X - beside - size.X : chat.At.X + chat.Width + beside;
+        var room = side.OnLeft ? from - view.Pos.X : view.Pos.X + view.Size.X - from - size.X;
+        var fits = Math.Max(1, 1 + (int)(room / step));
+        var at = new Vector2(from + (others % fits * step * (side.OnLeft ? -1 : 1)), chat.At.Y - (others / fits * UI.Draw.Px(28)));
+        Position = Vector2.Clamp(at, view.Pos, Vector2.Max(view.Pos, view.Pos + view.Size - size));
         PositionCondition = ImGuiCond.FirstUseEver;
-        Size = new Vector2(280, 220);
-        SizeCondition = ImGuiCond.FirstUseEver;
     }
 
     public void Place(Vector2 at, Vector2 size, bool keep = true)
@@ -97,16 +109,19 @@ public sealed class PanelWindow : Window
         var scale = Math.Max(0.1f, ImGuiHelpers.GlobalScale);
         SizeConstraints = new WindowSizeConstraints
         {
-            MinimumSize = Docks.Least(Dock.Root, new Vector2(170, 120), 5),
+            MinimumSize = Docks.Least(Dock.Root, UI.Draw.WindowSize(170, 120), UI.Draw.WindowSize(5, 0).X),
             MaximumSize = new Vector2(3000, 2400),
         };
         if (Folded)
             SizeConstraints = new WindowSizeConstraints
             {
-                MinimumSize = new Vector2(120, Panels.Head / scale),
+                MinimumSize = new Vector2(UI.Draw.WindowSize(120, 0).X, Panels.Head / scale),
                 MaximumSize = new Vector2(3000, Panels.Head / scale),
             };
 
+        if (!started)
+            FirstPlace();
+        started = true;
         // Through the window's own settings: Dalamud sets those last.
         if (place is { } p)
         {

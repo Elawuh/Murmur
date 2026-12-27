@@ -25,9 +25,6 @@ public sealed class DuelWindow : Window
         RespectCloseHotkey = false;
         DisableWindowSounds = true;
         ShowCloseButton = false;
-        Size = new Vector2(280, 200);
-        SizeCondition = ImGuiCond.FirstUseEver;
-        SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(240, 185), MaximumSize = new Vector2(700, 500) };
     }
 
     public void Open((string Name, string World)? who = null)
@@ -60,6 +57,12 @@ public sealed class DuelWindow : Window
             | ImGuiWindowFlags.NoScrollWithMouse
             | ImGuiWindowFlags.NoCollapse
             | ImGuiWindowFlags.NoFocusOnAppearing;
+        (Size, SizeCondition) = (UI.Draw.WindowSize(280, 200), ImGuiCond.FirstUseEver);
+        SizeConstraints = new WindowSizeConstraints
+        {
+            MinimumSize = UI.Draw.WindowSize(250, 185),
+            MaximumSize = UI.Draw.WindowSize(700, 500),
+        };
         ImGui.SetNextWindowPos(plugin.Window.At + new Vector2(plugin.Window.Width + UI.Draw.Px(38), 0), ImGuiCond.FirstUseEver);
         style = new ChatWindow.Stack2(
             plugin.Theme.Push(UI.Draw.Scale),

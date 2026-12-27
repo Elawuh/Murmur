@@ -40,9 +40,6 @@ public sealed class ComposeWindow : Window
         RespectCloseHotkey = false;
         DisableWindowSounds = true;
         ShowCloseButton = false;
-        Size = new Vector2(440, 330);
-        SizeCondition = ImGuiCond.FirstUseEver;
-        SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(300, 220), MaximumSize = new Vector2(1200, 1200) };
     }
 
     public void Open()
@@ -68,6 +65,8 @@ public sealed class ComposeWindow : Window
         Flags =
             ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.NoCollapse;
         var view = ImGui.GetMainViewport();
+        (Size, SizeCondition) = (UI.Draw.WindowSize(440, 330), ImGuiCond.FirstUseEver);
+        SizeConstraints = new WindowSizeConstraints { MinimumSize = UI.Draw.WindowSize(300, 220), MaximumSize = new Vector2(3000, 2400) };
         var tall = Size!.Value * ImGuiHelpers.GlobalScale;
         ImGui.SetNextWindowPos(
             Vector2.Clamp(
