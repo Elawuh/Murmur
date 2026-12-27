@@ -51,6 +51,7 @@ public sealed partial class ChatInput
     private int keepCaret = -1;
     private int partsSent;
     private DateTime slashAt;
+    private int slashFrame;
     private int historyAt = -1;
     private Completer.Result list = Completer.Result.None;
     private int selected = -1;
@@ -145,7 +146,7 @@ public sealed partial class ChatInput
     {
         if (!HasText)
             SetText(s, s.Length);
-        slashAt = DateTime.Now;
+        (slashAt, slashFrame) = (DateTime.Now, ImGui.GetFrameCount());
         Focus();
     }
 

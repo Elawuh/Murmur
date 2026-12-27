@@ -494,7 +494,7 @@ public sealed partial class ChatInput
         }
 
         // The key press that opened the box can also arrive as a typed character.
-        if (text == "//" && (DateTime.Now - slashAt).TotalMilliseconds < 200)
+        if (text == "//" && ((DateTime.Now - slashAt).TotalMilliseconds < 200 || ImGui.GetFrameCount() - slashFrame < 6))
             SetText("/", 1);
         if (text != before)
         {
