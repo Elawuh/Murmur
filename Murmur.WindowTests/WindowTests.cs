@@ -35,7 +35,18 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
     private readonly Queue<Action> ticks = [];
     private WindowSystem windows = null!;
     private readonly System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
-    private static readonly string[] SettingsPages = ["Look", "Colours", "Messages", "Typing", "Alerts", "Tabs", "Players", "History"];
+    private static readonly string[] SettingsPages =
+    [
+        "Look",
+        "Colours",
+        "Messages",
+        "Typing",
+        "Alerts",
+        "Tabs",
+        "Players",
+        "Integrations",
+        "History",
+    ];
 
     private void At(string what) => Console.WriteLine($"{clock.Elapsed.TotalSeconds, 5:0.0}s  {what}");
 
@@ -124,8 +135,15 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
         Frames(3);
     }
 
-    private void SettingsPage(string name)
+    private void SettingsPage(string name, bool open = false)
     {
+        if (open)
+        {
+            plugin.Settings.IsOpen = true;
+            Frames(4);
+        }
+
+        ImGui.SetWindowPos("x###MurmurSettings", new Vector2(60, 60));
         var last = LineOf("History");
         ClickOn(last.X + 8, last.Y + 9);
         var at = LineOf(string.Concat(SettingsPages.SkipWhile(p => p != name)));

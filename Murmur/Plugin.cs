@@ -110,7 +110,18 @@ public sealed class Plugin : IDalamudPlugin
 
     public IReadOnlyList<string> HighlightWords { get; private set; } = [];
 
-    public bool OtherChatActive { get; private set; }
+    public bool OtherChatActive
+    {
+        get;
+        private set
+        {
+            if (value && !field)
+                HideChatTwoWarning = false;
+            field = value;
+        }
+    }
+
+    public bool HideChatTwoWarning { get; set; }
 
     public TellCatcher Tells { get; }
 
@@ -518,7 +529,7 @@ public sealed class Plugin : IDalamudPlugin
             if (DateTime.Now >= nextCheck)
             {
                 nextCheck = DateTime.Now.AddSeconds(1);
-                OtherChatActive = Svc.Interface.InstalledPlugins.Any(p => p.InternalName == "ChatTwo" && p.IsLoaded);
+                OtherChatActive = OtherPlugins.IsOn(OtherPlugins.ChatTwo);
                 CheckCharacter();
                 SaveDrafts();
                 if (used)

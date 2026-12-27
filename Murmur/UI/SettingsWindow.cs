@@ -122,7 +122,7 @@ public sealed partial class SettingsWindow : Window
     public override void Draw()
     {
         var c = plugin.Config;
-        ImGui.Dummy(new Vector2(UI.Draw.Px(470), 0));
+        ImGui.Dummy(new Vector2(UI.Draw.Px(500), 0));
         using var tabs = ImRaii.TabBar("tabs");
         if (!tabs)
             return;
@@ -133,6 +133,7 @@ public sealed partial class SettingsWindow : Window
         Page("Alerts", Alerts);
         Page("Tabs", Tabs, showTabs);
         Page("Players", Players);
+        Page("Integrations", Integrations);
         Page("History", HistoryPage);
         showTabs = false;
 

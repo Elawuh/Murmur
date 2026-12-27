@@ -34,7 +34,7 @@ public sealed class Moodles
     private DateTime next;
     private bool warned;
 
-    public Func<bool> Running = () => Svc.Interface.InstalledPlugins.Any(p => p.InternalName == "Moodles" && p.IsLoaded);
+    public Func<bool> Running = () => OtherPlugins.IsOn("Moodles");
     public Func<IEnumerable<(nint Address, string Name, string World)>> ReadNearby = GameNearby;
     public Func<nint, List<Info>?> Ask = address =>
         Svc.Interface.GetIpcSubscriber<nint, List<Info>>("Moodles.GetStatusManagerInfoByPtrV2").InvokeFunc(address);

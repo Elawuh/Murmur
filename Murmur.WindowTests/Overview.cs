@@ -2,6 +2,7 @@ using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.Text;
 using Murmur.Core;
+using Murmur.Game;
 using Murmur.UI;
 
 public sealed unsafe partial class WindowTests
@@ -112,13 +113,71 @@ public sealed unsafe partial class WindowTests
         config.BlockColours = false;
         plugin.Save();
         SettingsWindowShows("Colourtextbychannel");
+        TestOtherPlugins();
+    }
+
+    private void TestOtherPlugins()
+    {
+        var was = OtherPlugins.State;
+        var chatTwo = PluginState.On;
+        var asked = new HashSet<string>();
+        OtherPlugins.State = n =>
+        {
+            asked.Add(n);
+            return n switch
+            {
+                OtherPlugins.ChatTwo => chatTwo,
+                "Moodles" => PluginState.On,
+                "Lifestream" => PluginState.Off,
+                _ => PluginState.Missing,
+            };
+        };
+        var opened = "";
+        Murmur.UI.Draw.OpenInstaller = n => opened = n;
+        Look();
+        Shot("chat2");
+        Ok("chat 2: a warning shows when it's on", Paint.Letters().Contains("Chat2isontoo"));
+        var at = LineOf("Turnitoff");
+        ClickOn(at.X + 8, at.Y + 9);
+        Ok("chat 2: the button opens the plugin list", opened == "Chat 2", opened);
+        foreach (var name in new[] { "LightlessSync", "MareSempiterne", "ChatAlerts" })
+            asked.Remove(name);
+        SettingsPage("Integrations", true);
+        Ok(
+            "integrations: asks for each plugin by its real name",
+            new[] { "LightlessSync", "MareSempiterne", "ChatAlerts" }.All(asked.Contains),
+            string.Join(", ", asked)
+        );
+        Shot("integrations");
+        var page = Paint.Letters();
+        Ok(
+            "integrations: says what is on, off and missing",
+            page.Contains("Off") && page.Contains("Notinstalled") && page.Contains("Moodles"),
+            page
+        );
+        plugin.Settings.IsOpen = false;
+        plugin.HideChatTwoWarning = true;
+        Look();
+        Ok("chat 2: the warning can be hidden", !Paint.Letters().Contains("Chat2isontoo"));
+        chatTwo = PluginState.Off;
+        Look();
+        chatTwo = PluginState.On;
+        Look();
+        Ok("chat 2: it's back the next time it's turned on", Paint.Letters().Contains("Chat2isontoo"));
+        OtherPlugins.State = was;
+        Look();
+        Ok("chat 2: no warning without it", !Paint.Letters().Contains("Chat2isontoo"));
+
+        void Look()
+        {
+            typeof(Murmur.Plugin).GetField("nextCheck", Any)!.SetValue(plugin, default(DateTime));
+            Frames(4);
+        }
     }
 
     private void SettingsWindowShows(string option)
     {
-        plugin.Settings.IsOpen = true;
-        Frames(4);
-        SettingsPage("Look");
+        SettingsPage("Look", true);
         Ok("settings: the option shows in blocks", Paint.Letters().Contains(option));
         plugin.Settings.IsOpen = false;
         Frames(2);

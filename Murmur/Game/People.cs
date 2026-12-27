@@ -6,7 +6,7 @@ namespace Murmur.Game;
 
 public sealed unsafe class People
 {
-    private static readonly (string Plugin, string Name, string Call)[] SyncPlugins =
+    public static readonly (string Plugin, string Name, string Call)[] SyncPlugins =
     [
         ("LightlessSync", "Lightless", "LightlessSync.GetHandledAddresses"),
         ("MareSempiterne", "PlayerSync", "PlayerSync.GetHandledAddresses"),
@@ -103,7 +103,7 @@ public sealed unsafe class People
 
     private static List<nint>? Ask(string plugin, string call)
     {
-        if (!Svc.Interface.InstalledPlugins.Any(p => p.InternalName == plugin && p.IsLoaded))
+        if (!OtherPlugins.IsOn(plugin))
             return null;
         try
         {

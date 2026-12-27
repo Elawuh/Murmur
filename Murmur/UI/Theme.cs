@@ -86,6 +86,8 @@ public sealed class Theme
 
     public uint Ooc => Picked("rp:ooc") ?? Dim;
 
+    public uint Good => Plain(Convs.Novice);
+
     public uint Link => Plain(Convs.Company);
 
     public static void Use(Configuration c)

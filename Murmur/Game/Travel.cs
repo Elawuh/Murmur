@@ -23,7 +23,7 @@ public static class Travel
     private static List<(string Name, uint Territory, uint Map)>? zones;
 
     public static Func<string> Here = () => Svc.Player.CurrentWorld.ValueNullable?.Name.ExtractText() ?? "";
-    public static Func<bool> HasLifestream = () => Svc.Interface.InstalledPlugins.Any(p => p.InternalName == "Lifestream" && p.IsLoaded);
+    public static Func<bool> HasLifestream = () => OtherPlugins.IsOn("Lifestream");
     public static Func<bool> Busy = () => Svc.Interface.GetIpcSubscriber<bool>("Lifestream.IsBusy").InvokeFunc();
     public static System.Action Stop = () => Svc.Interface.GetIpcSubscriber<object>("Lifestream.Abort").InvokeAction();
     public static Func<Place, bool> Go = GoWithLifestream;
