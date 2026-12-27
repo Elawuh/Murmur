@@ -14,7 +14,7 @@ public enum SuggestKind
 
 public sealed record Suggestion(SuggestKind Kind, string Label, string Detail, string Insert, PluginIcon? From = null, uint Icon = 0);
 
-public sealed record PluginIcon(string Name, string? Picture);
+public sealed record PluginIcon(string Id, string Name, string? Picture);
 
 public sealed record CommandEntry(string Name, string Detail, bool IsEmote, PluginIcon? From = null, uint Icon = 0);
 

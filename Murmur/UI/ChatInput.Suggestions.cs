@@ -200,12 +200,17 @@ public sealed partial class ChatInput
     {
         var dl = ImGui.GetWindowDrawList();
         var round = UI.Draw.Px(4);
-        if (from.Picture is { } file && plugin.EmojiArt.Get(Path.ChangeExtension(file, null), size) is { } tex)
+        if (
+            (from.Picture ?? plugin.PluginArt.Of(from.Id)) is { } file
+            && plugin.EmojiArt.Get(Path.ChangeExtension(file, null), size) is { } tex
+        )
         {
             dl.AddImageRounded(tex.Handle, at, at + new Vector2(size), Vector2.Zero, Vector2.One, 0xFFFFFFFF, round);
             return;
         }
 
+        if (from.Picture is null)
+            plugin.PluginArt.Want(from.Id);
         var colour = plugin.Theme.NameColour(from.Name);
         dl.AddRectFilled(at, at + new Vector2(size), Theme.Alpha(colour, 0.22f), round);
         var letter = from.Name[..Math.Min(1, from.Name.Length)].ToUpperInvariant();

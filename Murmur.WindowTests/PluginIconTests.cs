@@ -1,8 +1,12 @@
+using System.Collections;
 using System.Collections.ObjectModel;
 using System.Reflection;
 using System.Reflection.Emit;
+using System.Runtime.CompilerServices;
 using Dalamud.Game.Command;
+using Dalamud.Interface.Textures.TextureWraps;
 using Dalamud.Plugin;
+using Dalamud.Plugin.Internal.Types.Manifest;
 using Dalamud.Plugin.Services;
 using Murmur;
 using Murmur.Game;
@@ -14,10 +18,12 @@ public sealed unsafe partial class WindowTests
     {
         var installed = Path.Combine(outDir, "installedPlugins");
         var emoji = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Emoji"), "*.png");
-        foreach (var (path, i) in new[] { "Lanternfish/1.2.0.0/images", "Teacup/2.0.0.0" }.Select((p, i) => (p, i)))
+        foreach (
+            var (path, i) in new[] { "Lanternfish/1.2.0.0/images", "Teacup/2.0.0.0", "Hourglass/1.0.0.0/res" }.Select((p, i) => (p, i))
+        )
         {
             Directory.CreateDirectory(Path.Combine(installed, path));
-            File.Copy(emoji[i * 40], Path.Combine(installed, path, "icon.png"), true);
+            File.Copy(emoji[i * 40], Path.Combine(installed, path, i == 2 ? "hourglass_icon.png" : "icon.png"), true);
         }
 
         PluginIcons.Installed = () => installed;
@@ -28,6 +34,7 @@ public sealed unsafe partial class WindowTests
             {
                 "Lanternfish" => Installed("Lanternfish", "Lanternfish", "1.2.0.0"),
                 "Teacup" => Installed("Teacup", "Teacup Timer", "2.0.0.0"),
+                "Hourglass" => Installed("Hourglass", "Hourglass", "1.0.0.0"),
                 "Quillwork" => Installed("Quillwork", "Quillwork", "0.3.0.0"),
                 "Longname" => Installed("Longname", "The Very Longest Plugin Name Anyone Ever Gave a Plugin", "1.0.0.0"),
                 _ => null,
@@ -37,6 +44,7 @@ public sealed unsafe partial class WindowTests
         {
             ["/zzlantern"] = From("Lanternfish", "Open the lantern list."),
             ["/zztea"] = From("Teacup", "Start a timer, or show how long is left on the one that is running now."),
+            ["/zzhour"] = From("Hourglass", "Turn it over."),
             ["/zzquill"] = From("Quillwork", "Open the writing desk."),
             ["/zzlong"] = From("Longname", "Does a great many things."),
             ["/zzstray"] = new CommandInfo(Nothing) { HelpMessage = "From nowhere known." },
@@ -56,12 +64,14 @@ public sealed unsafe partial class WindowTests
         Frames(4);
         var items = Items();
         PluginIcon? Icon(string command) => items.FirstOrDefault(s => s.Label == command)?.From;
-        Ok("plugin icons: all the commands are listed", items.Count(s => s.Label.StartsWith("/zz")) == 5, items.Count);
+        Ok("plugin icons: all the commands are listed", items.Count(s => s.Label.StartsWith("/zz")) == 6, items.Count);
         Ok("plugin icons: one kept in images", Icon("/zzlantern") is { Name: "Lanternfish", Picture: { } p0 } && File.Exists(p0));
         Ok("plugin icons: one kept beside the plugin", Icon("/zztea") is { Name: "Teacup Timer", Picture: { } p1 } && File.Exists(p1));
+        Ok("plugin icons: one named after the plugin", Icon("/zzhour") is { Picture: { } p2 } && File.Exists(p2));
         Ok("plugin icons: none on this PC", Icon("/zzquill") is { Name: "Quillwork", Picture: null });
         Ok("plugin icons: a command of no plugin has none", Icon("/zzstray") is null);
         Shot("70-plugin-icons");
+        TestBorrowedIcons(emoji);
         Clear();
 
         Type("/hu");
@@ -79,6 +89,170 @@ public sealed unsafe partial class WindowTests
         Clear();
         property.SetValue(null, before);
         hideIcons();
+    }
+
+    // Reads Dalamud's own icon store, so this fails when a Dalamud update changes it.
+    private void TestBorrowedIcons(string[] emoji)
+    {
+        const string Id = "5b0c1f0e-3f0a-4d0c-9a51-0d2f6f1c7a10";
+        var dalamud = typeof(IDalamudPlugin).Assembly;
+        var type = dalamud.GetType("Dalamud.Interface.Internal.Windows.PluginImageCache")!;
+        var cache = RuntimeHelpers.GetUninitializedObject(type);
+        var field = type.GetField("pluginIconMap", Any)!;
+        var map = (IDictionary)Activator.CreateInstance(field.FieldType)!;
+        field.SetValue(cache, map);
+        var theirs = Texture.Add(1, 1, new byte[4]);
+        object Loaded() =>
+            Activator.CreateInstance(
+                type.GetNestedType("LoadedIcon", Any)!,
+                Any | BindingFlags.CreateInstance,
+                null,
+                [theirs, DateTime.Now],
+                null
+            )!;
+
+        var on = ((Fake)(object)Svc.Interface).On;
+        var before = on["get_InstalledPlugins"];
+        IExposedPlugin WithId(string id, string working)
+        {
+            var p = Installed(id, id, "1.0.0.0");
+            var manifest = Fake.Of<ILocalPluginManifest>(("get_WorkingPluginId", _ => Guid.Parse(working)));
+            ((Fake)(object)p).On["get_Manifest"] = _ => manifest;
+            return p;
+        }
+        var plugins = new[] { WithId("Quillwork", Id), WithId("Longname", Guid.NewGuid().ToString()) };
+        on["get_InstalledPlugins"] = _ => plugins;
+
+        var saved = new List<string>();
+        var art = plugin.PluginArt;
+        art.Save = (_, file) =>
+        {
+            File.Copy(emoji[200], file, true);
+            saved.Add(Path.GetFileName(file));
+            return Task.CompletedTask;
+        };
+        var asked = new List<string>();
+        var realAsk = art.Ask;
+        art.Ask = asked.Add;
+        art.Update();
+        Ok("borrowed icons: nothing before Dalamud's store is there", saved.Count == 0);
+        Provide(dalamud, type, cache);
+        art.Update();
+        Frames(3);
+        art.Update();
+        Ok(
+            "borrowed icons: asks once for each letter on the screen, and for nothing else",
+            asked.Order().SequenceEqual(["Longname", "Quillwork"]),
+            string.Join(',', asked)
+        );
+        map[Id] = null;
+        art.Update();
+        Ok("borrowed icons: one still on its way is left", saved.Count == 0 && art.Of("Quillwork") is null);
+        map[Id] = Loaded();
+        art.Update();
+        Ok("borrowed icons: copied once loaded", saved is ["Quillwork.png"] && File.Exists(art.Of("Quillwork")), string.Join(',', saved));
+        map["Longname"] = Loaded();
+        art.Update();
+        art.Update();
+        Ok("borrowed icons: also by name, and each once", saved is ["Quillwork.png", "Longname.png"], string.Join(',', saved));
+        Frames(3);
+        Shot("70b-borrowed-icons");
+
+        var folder = Path.GetDirectoryName(art.Of("Quillwork"))!;
+        using var next = new BorrowedIcons(folder);
+        Ok("borrowed icons: still there next time", File.Exists(next.Of("Quillwork")) && next.Of("Teacup") is null);
+        var tries = 0;
+        next.Loaded = () =>
+        {
+            tries++;
+            throw new MissingFieldException("changed");
+        };
+        next.Update();
+        next.Update();
+        Ok("borrowed icons: if Dalamud changes it stops asking and keeps what it has", tries == 1 && next.Of("Quillwork") is not null);
+        using var third = new BorrowedIcons(folder);
+        third.Save = art.Save;
+        saved.Clear();
+        var calls = 0;
+        third.Ask = _ =>
+        {
+            calls++;
+            throw new MissingMethodException("changed");
+        };
+        third.Want("Quillwork");
+        third.Update();
+        Ok("borrowed icons: never asks for one it has", calls == 0);
+        third.Want("Teacup");
+        third.Want("Lanternfish");
+        third.Update();
+        Ok("borrowed icons: if it can't be asked, the loaded ones still come", calls == 1 && saved.Count == 2, calls + " " + saved.Count);
+
+        TestAskingDalamud(dalamud, map, realAsk);
+        TestClosedIcons(map, folder, Id);
+        on["get_InstalledPlugins"] = before;
+        theirs.Dispose();
+    }
+
+    private void TestClosedIcons(IDictionary map, string folder, string id)
+    {
+        var closed = false;
+        var icon = Fake.Of<IDalamudTextureWrap>(
+            ("get_Handle", _ => closed ? throw new ObjectDisposedException("icon") : new Dalamud.Bindings.ImGui.ImTextureID(1UL))
+        );
+        object Holding() => Activator.CreateInstance(map["Longname"]!.GetType(), icon, DateTime.Now)!;
+        map[id] = Holding();
+        var saves = 0;
+        using var careless = new BorrowedIcons(folder);
+        careless.Save = (_, _) =>
+        {
+            saves++;
+            closed = true;
+            return Task.CompletedTask;
+        };
+        careless.Update();
+        careless.Update();
+        Ok("borrowed icons: stops at the first that saving closes", saves == 1, saves);
+
+        using var next = new BorrowedIcons(folder);
+        var others = 0;
+        next.Save = (_, _) =>
+        {
+            others++;
+            return Task.CompletedTask;
+        };
+        next.Update();
+        Ok("borrowed icons: a closed one is dropped so Dalamud loads it again", !map.Contains(id) && others == 1, others);
+        closed = false;
+        map[id] = Holding();
+        next.Update();
+        Ok("borrowed icons: and is copied once it has", others == 2, others);
+    }
+
+    // The store marks an icon as on its way when it is asked; nothing can be fetched here, as it was never started.
+    private void TestAskingDalamud(Assembly dalamud, IDictionary map, Action<string> ask)
+    {
+        var id = Guid.NewGuid();
+        var manager = dalamud.GetType("Dalamud.Plugin.Internal.PluginManager")!;
+        var local = dalamud.GetType("Dalamud.Plugin.Internal.Types.LocalPlugin")!;
+        var manifestType = dalamud.GetType("Dalamud.Plugin.Internal.Types.Manifest.LocalPluginManifest")!;
+        var manifest = Activator.CreateInstance(manifestType)!;
+        manifestType.GetProperty("InternalName", Any)!.SetValue(manifest, "Inkwell");
+        manifestType.GetProperty("WorkingPluginId", Any)!.SetValue(manifest, id);
+        var one = RuntimeHelpers.GetUninitializedObject(local);
+        local.GetField("manifest", Any)!.SetValue(one, manifest);
+        var all = RuntimeHelpers.GetUninitializedObject(manager);
+        var gate = manager.GetField("pluginListLock", Any)!;
+        gate.SetValue(all, Activator.CreateInstance(gate.FieldType));
+        var listField = manager.GetField("installedPluginsList", Any)!;
+        var list = (IList)Activator.CreateInstance(listField.FieldType)!;
+        list.Add(one);
+        listField.SetValue(all, list);
+        Provide(dalamud, manager, all);
+        ask("Inkwell");
+        Ok("borrowed icons: Dalamud takes the question", map.Contains(id.ToString()) && map[id.ToString()] is null, map.Count);
+        ask("Nobody");
+        Ok("borrowed icons: a plugin it doesn't know is no trouble", map.Count == 3, map.Count);
+        list.Clear();
     }
 
     private static void Nothing(string command, string arguments) { }

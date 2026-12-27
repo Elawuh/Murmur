@@ -77,6 +77,8 @@ public sealed class Plugin : IDalamudPlugin
 
     public EmojiRenderer EmojiArt { get; }
 
+    public BorrowedIcons PluginArt { get; }
+
     public ChatWindow Window { get; }
 
     public PreviewWindow Previews { get; }
@@ -174,6 +176,7 @@ public sealed class Plugin : IDalamudPlugin
         Online = new Online(this);
         PairStats = new PairStats(this);
         EmojiArt = new EmojiRenderer(Path.Combine(pi.AssemblyLocation.DirectoryName!, "Emoji"));
+        PluginArt = new BorrowedIcons(Path.Combine(pi.GetPluginConfigDirectory(), "plugin-icons"));
         Fonts = new Fonts(Config);
         HoverFocus = new HoverFocus(() => Config.HoverFocus);
         Watchers = new Watchers(() => Config.Watchers && Character.Length > 0, () => Config.WatchParty);
@@ -275,6 +278,7 @@ public sealed class Plugin : IDalamudPlugin
         windows.RemoveAllWindows();
         Logs.Dispose();
         History.Dispose();
+        PluginArt.Dispose();
         EmojiArt.Dispose();
         Fonts.Dispose();
     }
@@ -564,6 +568,7 @@ public sealed class Plugin : IDalamudPlugin
                 }
                 if (Mutes.Expire(DateTime.Now))
                     Save();
+                PluginArt.Update();
                 if (Character.Length > 0 && Config.OnlineDots)
                     Online.Update();
                 if (Character.Length > 0 && People.Refresh())
