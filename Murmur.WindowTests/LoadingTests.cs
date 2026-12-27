@@ -1,0 +1,35 @@
+using Murmur.Game;
+
+public sealed unsafe partial class WindowTests
+{
+    private bool loading;
+
+    private void TestLoading()
+    {
+        var native = (NativeChat)typeof(Murmur.Plugin).GetField("native", Any)!.GetValue(plugin)!;
+        List<bool> shown = [];
+        native.Set = shown.Add;
+        plugin.Config.HideNative = true;
+        Frames(4);
+        Ok("loading: the game's chat is hidden behind ours", shown.Count > 0 && !shown.Contains(true));
+
+        loading = true;
+        Frames(20);
+        Ok("loading: ours is away", !plugin.Window.CanFocus);
+        loading = false;
+        Frames(10);
+        Ok("loading: the game's chat never shows, during it or right after", !shown.Contains(true) && plugin.Window.CanFocus);
+
+        // Not loading, and still not drawn: something else is wrong, so the game's chat is there to use.
+        plugin.Window.IsOpen = false;
+        Thread.Sleep(1100);
+        Frames(5);
+        Ok("loading: it does come back when ours can't show", shown[^1]);
+        plugin.Window.IsOpen = true;
+        Frames(4);
+        Ok("loading: and goes again with ours", !shown[^1]);
+        plugin.Config.HideNative = false;
+        Frames(3);
+        Ok("loading: and shows when the setting is off", shown[^1]);
+    }
+}

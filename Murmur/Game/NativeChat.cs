@@ -8,6 +8,8 @@ public sealed unsafe class NativeChat : IDisposable
 
     private bool hidden;
 
+    public Action<bool> Set = SetVisible;
+
     public void Update(bool hide)
     {
         if (!hide && !hidden)
@@ -16,7 +18,7 @@ public sealed unsafe class NativeChat : IDisposable
         hidden = hide;
     }
 
-    private static void Set(bool visible)
+    private static void SetVisible(bool visible)
     {
         foreach (var name in Addons)
         {

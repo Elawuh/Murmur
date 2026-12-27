@@ -21,6 +21,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly WindowSystem windows = new("Murmur");
     private readonly KeyTakeover keys;
     private readonly NativeChat native = new();
+    private DateTime loadingUntil;
     private readonly LinkCatcher links;
     private DateTime nextCheck;
     private int updateErrors;
@@ -137,6 +138,13 @@ public sealed class Plugin : IDalamudPlugin
     private bool Posing => !Config.ShowInGpose && Svc.ClientState.IsGPosing;
 
     private bool WaitsInPose => Posing && !summoned && ImGui.GetFrameCount() - lastAsked <= 2;
+
+    // The game's chat comes back whenever ours can't show, except while loading and until we have drawn again.
+    private bool HidesNative =>
+        Config is { HideNative: true, Shown: true }
+        && !OtherChatActive
+        && Svc.ClientState.IsLoggedIn
+        && (Window.CanFocus || WaitsInPose || DateTime.Now < loadingUntil);
 
     public bool HidesTells => Config.HideNames && Config.HideTells;
 
@@ -590,9 +598,9 @@ public sealed class Plugin : IDalamudPlugin
             Standing.Update();
             Calls.Update();
             GameActions.PlaceGameMenu();
-            native.Update(
-                Config.HideNative && (Window.CanFocus || WaitsInPose) && Config.Shown && !OtherChatActive && Svc.ClientState.IsLoggedIn
-            );
+            if (!ChatWindow.GameReady)
+                loadingUntil = DateTime.Now.AddSeconds(1);
+            native.Update(HidesNative);
         }
         catch (Exception e)
         {
