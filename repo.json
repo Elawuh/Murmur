@@ -1,0 +1,26 @@
+[
+  {
+    "Author": "elawuh",
+    "Name": "Murmur",
+    "InternalName": "Murmur",
+    "AssemblyVersion": "0.1.0.0",
+    "Description": "Chat window with tabs, popouts, name colours, emoji and chat logs.",
+    "Punchline": "A small chat window with tabs and popouts.",
+    "ApplicableVersion": "any",
+    "Tags": [
+      "chat",
+      "social",
+      "ui",
+      "emoji",
+      "tells"
+    ],
+    "DalamudApiLevel": 15,
+    "RepoUrl": "https://github.com/elawuh/Murmur",
+    "IconUrl": "https://raw.githubusercontent.com/elawuh/Murmur/main/Murmur/images/icon.png",
+    "DownloadLinkInstall": "https://github.com/elawuh/Murmur/releases/latest/download/latest.zip",
+    "DownloadLinkUpdate": "https://github.com/elawuh/Murmur/releases/latest/download/latest.zip",
+    "DownloadLinkTesting": "https://github.com/elawuh/Murmur/releases/latest/download/latest.zip",
+    "IsHide": false,
+    "IsTestingExclusive": false
+  }
+]
