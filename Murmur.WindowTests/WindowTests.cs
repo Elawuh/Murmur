@@ -119,6 +119,7 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             TestPanels();
             TestServerBar();
             TestLoading();
+            TestKeys();
         }
         if (part is "" or "docking")
             TestDocking();
