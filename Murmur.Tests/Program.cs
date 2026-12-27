@@ -1,0 +1,1261 @@
+using System.Numerics;
+using System.Text;
+using Dalamud.Game.Text;
+using Lumina;
+using Lumina.Excel.Sheets;
+using Lumina.Text;
+using Lumina.Text.ReadOnly;
+using Murmur.Core;
+using Murmur.Store;
+using Murmur.Text;
+using Murmur.UI;
+
+Console.OutputEncoding = Encoding.UTF8;
+int fails = 0,
+    passes = 0;
+void Ok(string what, bool good, object? got = null)
+{
+    if (good)
+    {
+        passes++;
+        return;
+    }
+    fails++;
+    Console.WriteLine($"FAIL  {what}{(got is null ? "" : $"  (got: {got})")}");
+}
+
+CommandParser.Result P(string s) => CommandParser.Parse(s);
+Ok("/fc hello", P("/fc hello") is { Kind: CommandParser.Kind.Channel, Target.Chan: Chan.FreeCompany, Rest: "hello" });
+Ok("/p with only a space", P("/p ") is { Target.Chan: Chan.Party, Rest: "" });
+Ok("/fc without a space does nothing yet", P("/fc").Kind == CommandParser.Kind.None);
+Ok("/r hi", P("/r hi") is { Kind: CommandParser.Kind.Reply, Rest: "hi" });
+Ok("/reply hi", P("/reply hi").Kind == CommandParser.Kind.Reply);
+Ok("/cwl3", P("/cwl3 x") is { Target: { Chan: Chan.CrossLinkshell, Index: 3 } });
+Ok("/linkshell8", P("/linkshell8 x") is { Target: { Chan: Chan.Linkshell, Index: 8 } });
+Ok("/l9 isn't a channel", P("/l9 x").Kind == CommandParser.Kind.None);
+Ok("/t with a world", P("/t Y'mhitra Rhul@Gilgamesh hey") is { Target: { Name: "Y'mhitra Rhul", World: "Gilgamesh" }, Rest: "hey" });
+Ok("/t half typed", P("/t Y'mhitra Rh").Kind == CommandParser.Kind.None);
+Ok("/pat isn't party", P("/pat motion").Kind == CommandParser.Kind.None);
+Ok("tell round trip", Convs.ReplyTarget(Convs.Tell("A'b Cd", "Gilgamesh")) is { Name: "A'b Cd", World: "Gilgamesh" });
+for (var i = 1; i <= 8; i++)
+{
+    var ls = Enum.Parse<XivChatType>("Ls" + i);
+    var cw = Enum.Parse<XivChatType>("CrossLinkShell" + i);
+    Ok($"linkshell {i}", Convs.For(ls) == "ls" + i, Convs.For(ls));
+    Ok($"cross-world linkshell {i}", Convs.For(cw) == "cw" + i, Convs.For(cw));
+}
+foreach (var t in Enum.GetValues<XivChatType>())
+    if (Convs.IsTellType(t))
+        Ok("tell type isn't filed elsewhere: " + t, Convs.For(t) == Convs.Log);
+
+var bytes = (string s) => Encoding.UTF8.GetByteCount(s);
+var post = string.Join(' ', Enumerable.Repeat("lantern-light", 80));
+var parts = Splitter.Split(post, 490, bytes);
+Ok("long post splits", parts.Count == 3, parts.Count);
+Ok("every part fits, numbered", parts.Select((p, i) => Splitter.Number(p, i + 1, parts.Count)).All(p => bytes(p) <= 490));
+Ok("nothing lost", string.Join(' ', parts) == post);
+Ok("short text untouched", Splitter.Split(" hi ", 490, bytes) is ["hi"]);
+Ok(
+    "one huge word",
+    Splitter.Split(new string('é', 900), 490, bytes) is { Count: > 3 } big
+        && string.Concat(big) == new string('é', 900)
+        && big.All(b => bytes(b) <= 490)
+);
+Ok(
+    "emoji pairs not cut",
+    Splitter.Split(string.Concat(Enumerable.Repeat("😄", 300)), 490, bytes).All(p => !p.Contains('\uFFFD') && !char.IsLowSurrogate(p[0]))
+);
+Ok("phrase kept whole", Splitter.Split(new string('a', 470) + " «Nice to meet you.» end", 490, bytes)[1].StartsWith("«Nice to meet you.»"));
+
+{
+    var d = new Duel("Hale Winter", "Gilgamesh", 999);
+    Roll Me(int v, int max) => new(true, "", "Random! You roll a " + v, v, max);
+    Roll Them(int v, int max, string who = "Hale Winter") => new(false, "", $"Random! {who} rolls a {v} (out of {max}).", v, max);
+    Ok("either may start", d.MyTurn && d.Next == 999);
+    Ok("strangers are ignored", !d.Add(Them(5, 999, "Corin Bly")) && d.Rolls.Count == 0);
+    Ok("I open", d.Add(Me(700, 999)) && !d.MyTurn && d.Next == 700);
+    Ok("wrong range doesn't count", d.Add(Them(50, 999)) && d.Rolls.Count == 1 && d.Note.Contains("not 700"), d.Note);
+    Ok("rolling twice doesn't count", d.Add(Me(20, 700)) && d.Rolls.Count == 1 && d.Note.Contains("out of turn"), d.Note);
+    Ok("they answer", d.Add(Them(61, 700)) && d.MyTurn && d.Next == 61 && d.Note == "");
+    Ok(
+        "dice and random mix",
+        d.Add(Me(9, 61)) && d.Add(new Roll(false, "Hale Winter", "Random! (1-9) 1", 1, 9)) && d.Over && d.Won == 1 && d.Lost == 0
+    );
+    Ok("the next roll starts a new game", d.Add(Them(300, 500)) && d.Rolls.Count == 1 && d.MyTurn && d.Next == 300);
+    Ok("losing counts", d.Add(Me(1, 300)) && d is { Over: true, Lost: 1, Won: 1 });
+    Ok("a dice roll by someone else is ignored", !d.Add(new Roll(false, "Corin Bly", "Random! (1-999) 7", 7, 999)));
+    foreach (var n in new[] { "Hale W.", "H. Winter", "H. W." })
+        Ok("short name " + n, Duel.Mentions($"Random! {n} rolls a 5.", "Hale Winter"));
+    Ok(
+        "reads dice",
+        Duel.ReadDice("Random! (1-61) 40") == (40, 61)
+            && Duel.ReadDice("Random! 412") == (412, 999)
+            && Duel.ReadDice("Random! (1-61) 99") is null
+            && Duel.ReadDice("no") is null
+    );
+    var real = new Lumina.Text.SeStringBuilder()
+        .AppendIcon(54)
+        .Append("Random! (1-61) ")
+        .AppendIcon(73)
+        .Append("40")
+        .AppendIcon(55)
+        .ToArray();
+    Ok("real dice are recognised", MessageText.Dice(real, "Random!") == "Random! (1-61) 40", MessageText.Dice(real, "Random!") ?? "null");
+    Ok("typed dice are not", MessageText.Dice("Random! (1-61) 1"u8, "Random!") is null);
+    Ok(
+        "a phrase isn't dice",
+        MessageText.Dice(MessageText.AppendPhrase(new Lumina.Text.SeStringBuilder(), "Level 50").ToArray(), "Random!") is null
+    );
+}
+
+var dr = new DeathRoll();
+var now = DateTime.Now;
+Ok("reads roll and range", DeathRoll.Read("Random! Hale Winter rolls a 17 (out of 18).", "Hale Winter") == (17, 18));
+Ok("reads plain roll", DeathRoll.Read("Random! Hale Winter rolls a 23.", "Hale Winter") == (23, 999));
+Ok("chain ends at 1", dr.Add(17, 18, now) is null && dr.Add(5, 17, now) is null && dr.Add(1, 5, now) is [17, 5, 1]);
+Ok("unrelated rolls don't chain", dr.Add(50, 100, now) is null && dr.Add(1, 100, now) is null);
+
+int M(string s, out string g) => Emoji.Match(Encoding.UTF8.GetBytes(s), out g);
+Ok("shortcode", M(":smile: hi", out var g1) == 7 && g1 == "1f604");
+Ok("alias", M(":+1:", out var g2) == 4 && g2 == "1f44d");
+Ok("a time isn't emoji", M(":30:45", out _) == 0);
+Ok("unknown name", M(":nothing:", out _) == 0);
+Ok("plain heart suit is text", M("♥", out _) == 0);
+Ok("red heart", M("❤️!", out _) == 6);
+Ok("family joined", M("👨‍👩‍👧x", out _) == bytes("👨‍👩‍👧"));
+Ok("skin tone", M("👋🏽x", out var g3) == 8 && g3 == "1f44b-1f3fd", g3);
+Ok("flag", M("🇬🇧🇬🇧", out _) == 8);
+Ok("keycap", M("1️⃣x", out _) == 7);
+Ok("digit is text", M("12", out _) == 0);
+Ok("to shortcodes", Emoji.ToShortcodes("hi 😄 all ❤️") == "hi :smile: all :heart:", Emoji.ToShortcodes("hi 😄 all ❤️"));
+Ok("text kept", Emoji.ToShortcodes("10:30 :smile: ♥") == "10:30 :smile: ♥");
+Ok(
+    "names are unique",
+    Emoji.All.Select(e => e.Name).Distinct().Count() == Emoji.All.Count,
+    string.Join(',', Emoji.All.GroupBy(e => e.Name).Where(x => x.Count() > 1).Select(x => x.Key))
+);
+foreach (var e in Emoji.All)
+{
+    var ch = string.Concat(e.File.Split('-').Select(h => char.ConvertFromUtf32(Convert.ToInt32(h, 16))));
+    if (e.File.Split('-').Length == 1 && Convert.ToInt32(e.File, 16) < 0x1F000)
+        ch += "\uFE0F";
+    if (M(ch, out var f) != bytes(ch) || f != e.File)
+        Ok($"recognised: {e.Name} {e.File}", false, f);
+}
+Ok("found by meaning", Emoji.Search("happy").Any());
+Console.WriteLine($"{Emoji.All.Count} emoji");
+
+var style = new MessageText.Style(0xFF96ABFF, 0xFFF0DC8F);
+string Macro(byte[] b) => new ReadOnlySeStringSpan(b).ToMacroString();
+byte[] Body(ReadOnlySpan<byte> raw, out List<string> urls, params string[] words)
+{
+    var sb = new SeStringBuilder();
+    urls = [];
+    MessageText.AppendBody(sb, raw, words, style, urls);
+    return sb.ToArray();
+}
+var alert = new Dalamud.Game.Text.SeStringHandling.SeStringBuilder()
+    .AddText("hey ")
+    .AddUiForeground("Wren", 500)
+    .AddText(" and Wren")
+    .Build()
+    .Encode();
+var outAlert = Body(alert, out _, "Wren");
+Ok(
+    "another plugin's highlight is untouched",
+    outAlert.AsSpan().IndexOf(alert.AsSpan(0, alert.Length - " and Wren".Length)) == 0,
+    Macro(outAlert)
+);
+Ok("own highlight still works after it", Macro(outAlert).Split("<color(").Length == 3, Macro(outAlert));
+Ok("text is the same", MessageText.Plain(outAlert) == "hey Wren and Wren");
+var glow = new Dalamud.Game.Text.SeStringHandling.SeStringBuilder().AddUiGlow("glow", 37).AddText(" x").Build().Encode();
+Ok("glow survives", Macro(Body(glow, out _)) == Macro(glow), Macro(Body(glow, out _)));
+Body("see https://example.com/a?b=1. ok"u8, out var urls1);
+Ok("web address found, full stop left out", urls1 is ["https://example.com/a?b=1"], string.Join('|', urls1));
+Ok("whole words only", MessageText.Find("Wrench and wren", ["Wren"]) == (11, 4));
+Ok(
+    "cut-off link is closed",
+    Macro(Body(new SeStringBuilder().PushLinkCharacter("A B").Append("x").ToArray()[..^0], out _)).Contains("link")
+);
+
+var path = Environment.GetEnvironmentVariable("FFXIV_PATH") ?? @"C:\FINAL FANTASY XIV - A Realm Reborn";
+var sq = Path.Combine(path, "game", "sqpack");
+if (Directory.Exists(sq))
+{
+    var game = new GameData(sq, new LuminaOptions { PanicOnSheetChecksumMismatch = false });
+    var at = new AutoTranslate(game.Excel, s => s.ExtractText());
+    Console.WriteLine($"{at.All.Count} auto-translate phrases in {at.All.Select(p => p.GroupId).Distinct().Count()} groups");
+    Ok("dictionary is full", at.All.Count > 3000, at.All.Count);
+    Ok("has common phrases", at.TryGet("Hello!", out _) && at.TryGet("Nice to meet you.", out _));
+    at.TryGet("Hello!", out var hello);
+    var enc = AutoTranslate.Encode(hello);
+    var ours = Convert.ToHexString(enc);
+    var dalamud = Convert.ToHexString(
+        new Dalamud.Game.Text.SeStringHandling.Payloads.AutoTranslatePayload(hello.GroupId, hello.Key).Encode()
+    );
+    Ok("encodes exactly as Dalamud does", ours == dalamud, ours + " / " + dalamud);
+    var line = at.Encode("hi «Hello!» «not a phrase» «Nice to meet you.»", Encoding.UTF8.GetBytes);
+    Ok(
+        "two phrases, one left alone",
+        new ReadOnlySeString(line).Count(p => p.Type == ReadOnlySePayloadType.Macro) == 2
+            && Encoding.UTF8.GetString(line).Contains("«not a phrase»")
+    );
+    Ok("Japanese language is a phrase", at.TryGet("Japanese language", out _));
+    Ok("neighbouring phrases", at.Parse("«Hello!»«Hello!»").Count(x => x.Phrase is not null) == 2);
+    var shown = MessageText.Resolve(line, s =>
+    {
+        s.First().TryGetExpression(out _, out var k);
+        k.TryGetUInt(out var key);
+        return game.GetExcelSheet<Completion>()!.GetRow(key).Text;
+    });
+    Ok(
+        "shown with its text",
+        MessageText.Plain(shown).Contains("Hello!") && Macro(shown).Contains("<icon(54)>Hello!<icon(55)>"),
+        Macro(shown)
+    );
+    foreach (var grp in at.All.GroupBy(p => p.GroupId))
+        if (grp.Any(p => p.Text.Contains('»')))
+            Console.WriteLine("note: phrase with » in group " + grp.Key);
+
+    var cmds = game.GetExcelSheet<TextCommand>()!
+        .SelectMany(c => new[] { c.Command, c.ShortCommand, c.Alias, c.ShortAlias })
+        .Select(c => c.ExtractText())
+        .Where(c => c.Length > 0)
+        .ToHashSet();
+    var targets = Enum.GetValues<Chan>()
+        .Where(c => c is not (Chan.Linkshell or Chan.CrossLinkshell))
+        .Select(c => new Target(c, 0, "A B", "C"))
+        .Concat(Enumerable.Range(1, 8).SelectMany(i => new[] { new Target(Chan.Linkshell, i), new Target(Chan.CrossLinkshell, i) }));
+    foreach (var t in targets)
+        Ok("game knows " + t.Prefix, cmds.Contains(t.Prefix.Split(' ')[0]));
+    foreach (var c in new[] { "/r", "/reply", "/s", "/y", "/sh", "/p", "/a", "/fc", "/l1", "/cwl1", "/t", "/e", "/b", "/n", "/pt" })
+        Ok(
+            "short form " + c,
+            cmds.Contains(c) && P(c + (c == "/t" ? " A B@C x" : " x")).Kind != CommandParser.Kind.None,
+            cmds.Contains(c) ? "not parsed" : "not in game"
+        );
+    Ok("emotes have commands", game.GetExcelSheet<Emote>()!.Count(e => e.TextCommand.RowId != 0) > 150);
+
+    var tab = new Completer(
+        at,
+        () => [new("/pat", "Pat", true), new("/party", "", false), new("/p", "/party", false), new("/aback", "", true)],
+        () => [("Miri Ashdown", "Gilgamesh"), ("Juno Farrow", "Leviathan")]
+    );
+    Ok("/pa", tab.Find("/pa", false).Items.Select(i => i.Label).SequenceEqual(["/pat", "/party"]));
+    Ok("emoji opens by itself", tab.Find("so :smi", false) is { Start: 3, Items: [{ Kind: SuggestKind.Emoji }, ..] });
+    Ok("not inside a time", tab.Find("at 10:30", false).Items.Count == 0);
+    Ok("plain words wait for Tab", tab.Find("hello", false).Items.Count == 0);
+    Ok(
+        "Tab on a word",
+        tab.Find("oh hello", true).Items.Any(i => i.Insert == "«Hello!» "),
+        string.Join('|', tab.Find("oh hello", true).Items.Take(5).Select(i => i.Label))
+    );
+    Ok(
+        "phrase of several words",
+        tab.Find("hi nice to me", true) is { Start: 3 } r3 && r3.Items[0].Label == "Nice to meet you.",
+        tab.Find("hi nice to me", true).Start + tab.Find("hi nice to me", true).Items.FirstOrDefault()?.Label
+    );
+    Ok("player name", tab.Find("hey mir", true).Items[0] is { Kind: SuggestKind.Player, Insert: "Miri Ashdown " });
+    Ok("/t name", tab.Find("/t mir", false).Items[0].Insert == "Miri Ashdown@Gilgamesh ");
+    Ok("placeholders", tab.Find("over <po", false).Items is [{ Label: "<pos>" }]);
+    Ok("Tab on nothing lists phrases", tab.Find("", true).Items.Count > 20);
+}
+else
+    Console.WriteLine("Game files not found, so those checks were skipped. Set FFXIV_PATH to run them.");
+
+var tmp = Path.Combine(Path.GetTempPath(), "murmur-test-" + Guid.NewGuid().ToString("N"));
+Exception? bad = null;
+ChatMessage Msg(string conv, string name, string text, bool mine = false) =>
+    new()
+    {
+        Time = DateTime.Now,
+        Type = XivChatType.Say,
+        Conv = conv,
+        Name = name,
+        World = "W",
+        Mine = mine,
+        Body = Encoding.UTF8.GetBytes(text),
+        Text = text,
+    };
+using (var h = new History(tmp, (e, _) => bad = e))
+    for (var i = 0; i < 50; i++)
+        h.Add("Wren Halloway@W", Msg(Convs.Near, "A B", "line " + i));
+using (var h = new History(tmp, (e, _) => bad = e))
+{
+    var back = h.Load("Wren Halloway@W", 20);
+    Ok(
+        "newest 20 come back in order",
+        back.Count == 20 && back[0].Text == "line 30" && back[^1].Text == "line 49" && back.All(b => b.Old),
+        back.Count
+    );
+    File.AppendAllText(Directory.GetFiles(tmp, "*.jsonl", SearchOption.AllDirectories)[0], "{broken\n");
+    Ok("a damaged line is skipped", h.Load("Wren Halloway@W", 999).Count == 50);
+    Ok("other characters stay separate", h.Load("Someone Else@W", 10).Count == 0);
+    var folder = Path.GetDirectoryName(Directory.GetFiles(tmp, "*.jsonl", SearchOption.AllDirectories)[0])!;
+    string Row(DateTime at, string conv, XivChatType type, string name, string text, bool mine = false) =>
+        System.Text.Json.JsonSerializer.Serialize(
+            new
+            {
+                T = new DateTimeOffset(at).ToUnixTimeSeconds(),
+                K = (int)type,
+                C = conv,
+                N = name,
+                W = "W",
+                M = mine,
+                B = Convert.ToBase64String(Encoding.UTF8.GetBytes(text)),
+                H = false,
+            }
+        );
+    var (d1, d2) = (new DateTime(2026, 3, 1, 20, 0, 0), new DateTime(2026, 3, 2, 21, 5, 0));
+    File.WriteAllLines(
+        Path.Combine(folder, "2026-03-01.jsonl"),
+        [
+            Row(d1, Convs.Party, XivChatType.Party, "Juno Farrow", "tank here"),
+            Row(d1, Convs.Party, XivChatType.Alliance, "Miri Ashdown", "left side"),
+        ]
+    );
+    File.WriteAllLines(
+        Path.Combine(folder, "2026-03-02.jsonl"),
+        [
+            Row(d2, Convs.Tell("Juno Farrow", "W"), XivChatType.TellIncoming, "Juno Farrow", "good run"),
+            Row(d2, Convs.Tell("Juno Farrow", "W"), XivChatType.TellOutgoing, "Wren Halloway", "it was!", true),
+            Row(d2, Convs.Near, XivChatType.Say, "Miri Ashdown", "Good evening"),
+        ]
+    );
+    Ok("days, newest first", h.Days("Wren Halloway@W").Select(d => d.ToString("MMdd")).Skip(1).SequenceEqual(["0302", "0301"]));
+    using var logs = new LogReader(h);
+    LogReader.Result Find(DateTime? day, string words = "", string[]? from = null, LogReader.Person? who = null)
+    {
+        logs.Start(new LogReader.Query("Wren Halloway@W", day, words, (from ?? []).ToHashSet(), who));
+        for (var i = 0; i < 2000; i++)
+        {
+            if (logs.Take() is { } r)
+                return r;
+            Thread.Sleep(2);
+        }
+        throw new TimeoutException();
+    }
+    string Got(LogReader.Result r) => string.Join("|", r.Messages.Select(m => m.Text));
+    Ok("one day", Got(Find(d2.Date)) == "good run|it was!|Good evening", Got(Find(d2.Date)));
+    Ok(
+        "all days, oldest first",
+        Find(null) is { More: false } every && every.Messages.Count == 55 && every.Messages[0].Text == "tank here"
+    );
+    Ok("words on all days, any case", Got(Find(null, "GOOD")) == "good run|Good evening");
+    Ok(
+        "a channel",
+        Got(Find(null, "", [Sources.Alliance])) == "left side"
+            && Got(Find(null, "", [Sources.Alliance, Convs.Party])) == "tank here|left side"
+    );
+    Ok("a player, with my side of the tells", Got(Find(null, "", null, new("Juno Farrow", "W"))) == "tank here|good run|it was!");
+    Ok("only me", Got(Find(null, "", null, new("", "", true))) == "it was!");
+    Ok("filters together", Got(Find(null, "good", [Sources.Tells], new("Juno Farrow", "W"))) == "good run");
+    Ok(
+        "choices come from what is there",
+        Find(d1.Date) is { } first
+            && first.Channels.SequenceEqual([Convs.Party, Sources.Alliance])
+            && first.People.Select(p => p.Name).SequenceEqual(["Juno Farrow", "Miri Ashdown"])
+    );
+    Ok("a missing day is empty", Find(new DateTime(2020, 1, 1)).Messages.Count == 0);
+    bad = null; // that one was meant to fail
+    var writing = Task.Run(() =>
+    {
+        for (var i = 0; i < 150; i++)
+        {
+            h.Add("Wren Halloway@W", Msg(Convs.Near, "A B", "busy " + i));
+            Thread.Sleep(1);
+        }
+    });
+    while (!writing.IsCompleted)
+        Find(null);
+    for (var i = 0; i < 100 && Find(null, "busy ").Messages.Count < 150; i++)
+        Thread.Sleep(20);
+    Ok("nothing lost while reading", Find(null, "busy ").Messages.Count == 150 && bad is null, bad);
+    Ok(
+        "as a line of text",
+        LogReader.AsText(Find(d2.Date).Messages[1], "Tells").StartsWith("[2026-03-02 21:05] [Tells] to ")
+            && LogReader.AsText(Find(d1.Date).Messages[0], "Party") == "[2026-03-01 20:00] [Party] Juno Farrow@W: tank here",
+        LogReader.AsText(Find(d2.Date).Messages[1], "Tells")
+    );
+    var copy = h.WriteText(["one", "two"]);
+    Ok("the text copy is written", File.ReadAllLines(copy).SequenceEqual(["one", "two"]));
+    h.DeleteAll();
+    Ok("and deleted with the rest", !File.Exists(copy));
+    Ok("delete works", h.Load("Wren Halloway@W", 10).Count == 0);
+}
+Ok("no history errors", bad is null, bad);
+Directory.Delete(tmp, true);
+
+var st = new MessageStore();
+var tell = Convs.Tell("Miri Ashdown", "Gilgamesh");
+st.Add(Msg(tell, "Miri Ashdown", "hi"));
+st.Add(Msg(tell, "Wren Halloway", "yo", true));
+st.Add(Msg(Convs.Near, "Juno Farrow", "x"));
+Ok("/r answers the last person to write, not me", st.LastTeller == ("Miri Ashdown", "W"), st.LastTeller);
+Ok("home leaves tells out", st.Get(Convs.Home).Count == 1);
+Ok("people list", st.People[0].Name == "Juno Farrow" && st.People.All(p => p.Name != "Wren Halloway"));
+
+var pics = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../Murmur/Emoji"));
+using (var raster = new EmojiRaster())
+{
+    const int px = 20;
+    var sw = System.Diagnostics.Stopwatch.StartNew();
+    var bad2 = new List<string>();
+    var rows = (Emoji.All.Count + 49) / 50;
+    var sheet = new byte[50 * px * 4 * px * rows];
+    for (var i = 0; i < Emoji.All.Count; i++)
+    {
+        var p = raster.Load(Path.Combine(pics, Emoji.All[i].File + ".png"), px);
+        var solid = 0;
+        for (var k = 3; k < p.Length; k += 4)
+            if (p[k] > 100)
+                solid++;
+        if (solid < 12)
+            bad2.Add(Emoji.All[i].Name);
+        for (var y = 0; y < px; y++)
+            Array.Copy(p, y * px * 4, sheet, ((i / 50 * px + y) * 50 * px + i % 50 * px) * 4, px * 4);
+    }
+    Console.WriteLine($"scaled {Emoji.All.Count} emoji pictures, {sw.Elapsed.TotalMilliseconds / Emoji.All.Count:0.00} ms each");
+    Ok("none blank", bad2.Count == 0, string.Join(' ', bad2));
+    if (args.Length > 0)
+        WriteBmp(args[0], 50 * px, sheet);
+}
+
+{
+    string? World(string w) =>
+        new[] { "Gilgamesh", "Phoenix", "Balmung" }.FirstOrDefault(x => x.Equals(w, StringComparison.OrdinalIgnoreCase));
+    string One(string t) =>
+        string.Join(
+            "; ",
+            Places
+                .Find(t, t, World)
+                .Select(f => $"[{t.Substring(f.At, f.Length)}] {(f.Place.World.Length > 0 ? f.Place.World + " " : "")}{f.Place.Label}")
+        );
+    void Is(string t, string want)
+    {
+        var got = One(t);
+        Ok($"place: {t}", got == want, got);
+    }
+    Is("Come by! Mist W12 P30 tonight", "[Mist W12 P30] Mist, Ward 12, Plot 30");
+    Is("Balmung | Goblet | Ward 5 | Plot 41", "[Balmung | Goblet | Ward 5 | Plot 41] Balmung Goblet, Ward 5, Plot 41");
+    Is("w5p12 lavender beds on Phoenix", "[w5p12 lavender beds] Phoenix Lavender Beds, Ward 5, Plot 12");
+    Is("Shirogane, Ward 3, Plot 8", "[Shirogane, Ward 3, Plot 8] Shirogane, Ward 3, Plot 8");
+    Is("Plot 60, Ward 30, Empyreum", "[Plot 60, Ward 30, Empyreum] Empyreum, Ward 30, Plot 60");
+    Is("the Mist, W2 sub Apt 14", "[the Mist, W2 sub Apt 14] Mist, Ward 2, Apartment 14 (subdivision)");
+    Is("LB w10 a7", "[LB w10 a7] Lavender Beds, Ward 10, Apartment 7");
+    Is("it's at ward 4 plot 9", "[ward 4 plot 9] Ward 4, Plot 9");
+    Is("Mist W31 P5 and W5 P61", "");
+    Is("we won 5 plots", "");
+    Is("I need 12 more, pls w8 4 me", "");
+    Is("hunt at (12.3, 8.1) now", "[(12.3, 8.1)] X 12.3, Y 8.1");
+    Is("x: 21.4 y: 6.0 for the chest", "[x: 21.4 y: 6.0] X 21.4, Y 6.0");
+    Is("X:10, Y:20", "[X:10, Y:20] X 10.0, Y 20.0");
+    Is("(99.1, 8.1) or 3.5, 4.5 or x2", "");
+    Is("Mist w1 p1 or Goblet w2 p2", "[Mist w1 p1] Mist, Ward 1, Plot 1; [Goblet w2 p2] Goblet, Ward 2, Plot 2");
+    var split = Places.Find(" W12 P30", "Mist W12 P30", World);
+    Ok("a district in auto-translate still counts", split is [{ Place.District: "Mist" }]);
+}
+
+{
+    string Rp(params string[] pieces)
+    {
+        var st = new RpText.State();
+        return string.Concat(
+            pieces
+                .SelectMany(p => RpText.Split(p, st))
+                .Select(p => p.Kind == RpText.Kind.None ? p.Text : $"<{p.Kind.ToString()[0]}:{p.Text}>")
+        );
+    }
+    void Is(string t, string want)
+    {
+        var got = Rp(t);
+        Ok($"rp: {t}", got == want, got);
+    }
+    Is("She nods. \"Fine,\" she says.", "She nods. <S:\"Fine,\"> she says.");
+    Is("*waves* hello ((brb phone))", "<A:*waves*> hello <O:((brb phone))>");
+    Is("“Curly too” ok", "<S:“Curly too”> ok");
+    Is("\"This goes on in the next post", "<S:\"This goes on in the next post>");
+    Is("a 6\" ruler and 5*3*2", "a 6\" ruler and 5*3*2");
+    Is("lonely * star", "lonely * star");
+    Is("((left open", "<O:((left open>");
+    Is("nothing here", "nothing here");
+    Ok(
+        "a quote carries on past a phrase",
+        Rp("say \"one ", "two\" done") == "say <S:\"one ><S:two\"> done",
+        Rp("say \"one ", "two\" done")
+    );
+    var made = new Lumina.Text.SeStringBuilder();
+    var spots = new List<Place>();
+    MessageText.AppendBody(
+        made,
+        "\"Meet at Mist W1 P2\" *grins*"u8,
+        ["grins"],
+        new MessageText.Style(1, 2, new(3, 4, 5), (a, b) => Places.Find(a, b, _ => null)),
+        [],
+        spots
+    );
+    Ok(
+        "styles and places leave the words as they were",
+        MessageText.Plain(made.ToArray()) == "\"Meet at Mist W1 P2\" *grins*" && spots is [{ Ward: 1, Plot: 2 }],
+        MessageText.Plain(made.ToArray())
+    );
+}
+
+{
+    static float Wide(string t) => t.Length;
+    var raw = "one two three four five";
+    Ok("wraps on spaces, same length", SoftWrap.Flow(raw, 9, Wide) == "one two\nthree\nfour five", SoftWrap.Flow(raw, 9, Wide));
+    Ok("a long word stays whole", SoftWrap.Flow("aaaaaaaaaaaaaaaa b", 9, Wide) == "aaaaaaaaaaaaaaaa\nb");
+    Ok("typing keeps wraps as spaces", SoftWrap.Read("one twoo\nthree", "one two\nthree", 8) == ("one twoo three", 8));
+    var (r, c) = SoftWrap.Read("one\ntwo\nthree", "one two\nthree", 4);
+    Ok("Enter makes a real break", r == "one¶ two three" && c == 5, r + c);
+    var shown = SoftWrap.Flow("one¶ two", 50, Wide);
+    Ok("shown on its own line", shown == "one¶\ntwo");
+    Ok("Backspace joins them again", SoftWrap.Read("one¶two", shown, 4) == ("onetwo", 3), SoftWrap.Read("one¶two", shown, 4));
+    Ok("pasting lines keeps them apart", SoftWrap.Read("a\nb\nc", "", 5).Raw == "a¶ b¶ c");
+    Ok("each part is its own message", Splitter.Split("one¶ two¶ ¶ three", 490, bytes).SequenceEqual(new[] { "one", "two", "three" }));
+    Ok(
+        "long parts are split further",
+        Splitter.Split("short¶ " + post, 490, bytes) is { Count: > 2 } many && many[0] == "short" && many.All(m => bytes(m) <= 480)
+    );
+}
+
+{
+    var k = new Mask { On = true };
+    k.Learn("Hale Winter", true);
+    k.Learn("Juno Farrow", true);
+    k.Learn("Rose D'an-Moss", false);
+    string Bars(string x) => string.Concat(x.Select(c => k.IsBar(c) ? $"[{k.Who(c)}]" : c.ToString()));
+    void Is(string t, Mask.Kind kind, string want)
+    {
+        var got = Bars(k.Text(t, kind));
+        Ok($"hidden: {t}", got == want, got);
+    }
+    Is("Hale Winter casts Cure.", Mask.Kind.Event, "[Hale Winter] casts Cure.");
+    Is("thanks Hale, and juno farrow's too", Mask.Kind.Talk, "thanks [Hale Winter], and [Juno Farrow]'s too");
+    Is("Winter's here. Ask Farrow.", Mask.Kind.Talk, "[Hale Winter]'s here. Ask [Juno Farrow].");
+    Is("H. Winter hits Juno F. for 10. J. F. falls.", Mask.Kind.Event, "[Hale Winter] hits [Juno Farrow] for 10. [Juno Farrow] falls.");
+    Is("Winter is coming", Mask.Kind.Event, "Winter is coming");
+    Is("a Rose for Rose D'an-Moss.", Mask.Kind.Talk, "a Rose for [Rose D'an-Moss].");
+    Is("Hale Winter@Gilgamesh, Haley Winters", Mask.Kind.Talk, "[Hale Winter], Haley Winters");
+    Is("Zed Unknown hugs Ivy Stranger.", Mask.Kind.Emote, "[Zed Unknown] hugs [Ivy Stranger].");
+    Is("Zed Other pats Ivy Other's head.", Mask.Kind.Emote, "[Zed Other] pats [Ivy Other]'s head.");
+    Ok("one bar a person", k.Name("Hale Winter") == k.Name("Hale W.") && k.Name("Hale Winter") != k.Name("Juno Farrow"));
+    Ok("as plain text", k.Plain("a " + k.Name("Hale Winter")) == "a █████");
+    string Cover(SeStringBuilder b, Mask.Kind kind) => Bars(new ReadOnlySeString(MessageText.Hide(b.ToArray(), k, kind)).ToMacroString());
+    var far = Cover(
+        new SeStringBuilder().Append("Hale Winter").AppendIcon(88).Append("Sophia cheers Ada Marsh").AppendIcon(88).Append("Kujata up."),
+        Mask.Kind.Event
+    );
+    Ok("worlds go with the names, known or not", far == "[Hale Winter] cheers [Ada Marsh] up.", far);
+    var linked = Cover(
+        new SeStringBuilder().PushLinkCharacter("Cleo Finch", 63).Append("Cleo Finch").PopLink().AppendIcon(88).Append("Odin has joined."),
+        Mask.Kind.Event
+    );
+    Ok("a linked player", linked.Contains("[Cleo Finch]") && !linked.Contains("Odin") && linked.EndsWith(" has joined."), linked);
+    k.On = false;
+    Ok("off changes nothing", k.Name("Hale Winter") == "Hale Winter" && k.Text("Hale Winter", Mask.Kind.Talk) == "Hale Winter");
+}
+
+{
+    string Fold(string by, params string[] t)
+    {
+        var g = EmoteGroup.Of(by, t[0], t[1]);
+        foreach (var x in t.Skip(2))
+            if (g is null || !g.Add(x))
+                return "no";
+        return g is null ? "no" : g.Text(false);
+    }
+    void Is(string want, string by, params string[] t)
+    {
+        var got = Fold(by, t);
+        Ok($"emotes: {want}", got == want, got);
+    }
+    const string H = "Hale Winter";
+    Is(
+        "Hale Winter tries to cheer Ann Bell and Bob Cole up.",
+        H,
+        "Hale Winter tries to cheer Ann Bell up.",
+        "Hale Winter tries to cheer Bob Cole up."
+    );
+    Is(
+        "Hale Winter tries to cheer you, Sol Reed@Sophia and 3 others up.",
+        H,
+        "Hale Winter tries to cheer Sol Reed@Sophia up.",
+        "Hale Winter tries to cheer D'an Moss up.",
+        "Hale Winter tries to cheer you up.",
+        "Hale Winter tries to cheer Nai Fen@Cactuar up.",
+        "Hale Winter tries to cheer Mia Holt up."
+    );
+    Is(
+        "Hale Winter waves to Ann Bell, Bob Cole and Mia Holt.",
+        H,
+        "Hale Winter waves to Ann Bell.",
+        "Hale Winter waves to Bob Cole.",
+        "Hale Winter waves to Mia Holt."
+    );
+    Is("Hale Winter pats Ann Bell and D'an Moss's head.", H, "Hale Winter pats Ann Bell's head.", "Hale Winter pats D'an Moss's head.");
+    Is("You wave to Ann Bell and Bob Bell.", "Wren Halloway", "You wave to Ann Bell.", "You wave to Bob Bell.");
+    Is("You wave to Ann Bell and Ann Cole.", "Wren Halloway", "You wave to Ann Bell.", "You wave to Ann Cole.");
+    Is(
+        "Hale Winter@Odin waves to Ann Bell and you.".Replace("Ann Bell and you", "you and Ann Bell"),
+        H,
+        "Hale Winter@Odin waves to Ann Bell.",
+        "Hale Winter@Odin waves to you."
+    );
+    Is("no", H, "Hale Winter waves.", "Hale Winter dances.");
+    Is("no", H, "Hale Winter waves to Ann Bell.", "Hale Winter bows to Ann Bell.");
+    Is("no", H, "Hale Winter waves.", "Hale Winter waves to Ann Bell.");
+    Is("no", H, "Hale Winter looks around happily.", "Hale Winter looks around sadly.");
+    var again = EmoteGroup.Of(H, "Hale Winter waves to Ann Bell.", "Hale Winter waves to Bob Cole.")!;
+    Ok("the same person twice is one name", again.Add("Hale Winter waves to Ann Bell.") && again.Targets.Count == 2 && again.Count == 3);
+    Ok(
+        "another emote is left alone",
+        !again.Add("Hale Winter bows to Ann Bell.") && again.Text() == "Hale Winter waves to Ann Bell and Bob Cole."
+    );
+}
+
+{
+    var j = new JobNames();
+    j.Set([
+        ("Hale Winter", "Gilgamesh", 24),
+        ("Hale Winters", "Gilgamesh", 41),
+        ("Juno Farrow", "Phoenix", 19),
+        ("Jude Frost", "Phoenix", 21),
+        ("Nobody Yet", "Phoenix", 0),
+    ]);
+    string Line(string t) =>
+        j.In(t) is { } who ? new ReadOnlySeString(MessageText.AddJobs(Encoding.UTF8.GetBytes(t), who)).ToMacroString() : t;
+    void Is(string t, string want)
+    {
+        var got = Line(t);
+        Ok($"jobs: {t}", got == want, got);
+    }
+    Is("Hale Winter casts Cure.", "<icon(151)> Hale Winter casts Cure.");
+    Is("Hale Winters hits Juno Farrow for 10.", "<icon(170)> Hale Winters hits <icon(146)> Juno Farrow for 10.");
+    Is("Juno F. uses Shield Lob on H. Winter.", "<icon(146)> Juno F. uses Shield Lob on <icon(151)> H. Winter.");
+    Is("J. F. attacks.", "J. F. attacks.");
+    Is("The striking dummy takes 5 damage.", "The striking dummy takes 5 damage.");
+    Is("McHale Winter waves.", "McHale Winter waves.");
+    Ok("someone's job by name and world", j.Of("Juno Farrow", "Phoenix") == 19 && j.Of("Juno Farrow", "Gilgamesh") == 0);
+    var linked = new SeStringBuilder()
+        .PushLinkCharacter("Hale Winter", 63)
+        .Append("Hale Winter")
+        .PopLink()
+        .Append(" casts Cure.")
+        .ToArray();
+    Ok(
+        "also inside a link, words unchanged",
+        MessageText.Plain(MessageText.AddJobs(linked, j.In("Hale Winter casts Cure.")!)) == " Hale Winter casts Cure."
+    );
+}
+
+{
+    var u = new UndoLog();
+    var clock = new DateTime(2026, 1, 1);
+    foreach (var t in new[] { "h", "hi", "hi ", "hi y", "hi yo" })
+        u.Note(t, t.Length, clock = clock.AddMilliseconds(100));
+    Ok("undo goes back a word", u.Step(-1)?.Text == "hi" && u.Step(-1)?.Text == "" && u.Step(-1) is null);
+    Ok("and forward", u.Step(1)?.Text == "hi" && u.Step(1)?.Text == "hi yo" && u.Step(1) is null);
+    u.Step(-1);
+    u.Note("hi there", 8, clock);
+    Ok("typing after undo drops what was undone", u.Step(1) is null && u.Step(-1)?.Text == "hi");
+    u.Clear("rest");
+    Ok("a sent message can't come back", u.Step(-1) is null);
+    Ok("pasted lines can become spaces", SoftWrap.Read("a\nb", "", 3, false) == ("a b", 3));
+}
+
+{
+    var s2 = new MessageStore();
+    var at = new DateTime(2026, 1, 1);
+    void Put(XivChatType type, string text, string conv = "") =>
+        s2.Add(
+            new ChatMessage
+            {
+                Time = at = at.AddSeconds(1),
+                Type = type,
+                Conv = conv.Length > 0 ? conv : Convs.For(type),
+                Name = "Near One",
+                World = "Gilgamesh",
+                Body = [],
+                Text = text,
+            }
+        );
+    string Read(string id) => string.Join(",", s2.Get(id).Select(m => m.Text));
+    Put(XivChatType.Say, "say1");
+    Put(XivChatType.FreeCompany, "fc1");
+    Put(XivChatType.Shout, "shout1");
+    Put(XivChatType.TellIncoming, "tell1", Convs.Tell("Near One", "Gilgamesh"));
+    var one = CustomTab.New([]);
+    one.From = [Sources.Shout, Convs.Company, Sources.Tells];
+    var two = CustomTab.New([one]);
+    two.From = [Sources.Say];
+    s2.SetTabs([one, two]);
+    Ok("new tabs get their own id", one.Id == "tab:1" && two.Id == "tab:2" && CustomTab.New([two]).Id == "tab:1");
+    Ok("a new tab fills with what is loaded, in order", Read(one.Id) == "fc1,shout1,tell1", Read(one.Id));
+    var v = s2.Version(one.Id);
+    Put(XivChatType.Yell, "yell1");
+    Put(XivChatType.FreeCompany, "fc2");
+    Put(XivChatType.StandardEmote, "emote1");
+    Ok(
+        "then only takes its own channels",
+        Read(one.Id) == "fc1,shout1,tell1,fc2" && Read(two.Id) == "say1" && s2.Version(one.Id) == v + 1,
+        Read(one.Id)
+    );
+    foreach (var m in new[] { s2.Get(Convs.Near)[0], s2.Get(Convs.Near)[1], s2.Get(Convs.Company)[0] })
+        s2.MarkUnread(m);
+    Ok("unread counts per tab", s2.Unread(one.Id) == 2 && s2.Unread(two.Id) == 1 && s2.Unread(Convs.Near) == 2, s2.Unread(one.Id));
+    s2.MarkRead(Convs.Company);
+    Ok("reading the channel clears it here too", s2.Unread(one.Id) == 1);
+    s2.MarkRead(one.Id);
+    Ok("reading the tab leaves other channels alone", s2.Unread(one.Id) == 0 && s2.Unread(Convs.Near) == 1);
+    Ok("typing goes to the first channel that can be typed in", one.Target == new Target(Chan.Shout), one.Target);
+    one.Reply = Convs.Company;
+    Ok("or the one picked", one.Target == new Target(Chan.FreeCompany));
+    one.From.Remove(Convs.Company);
+    Ok("not one it no longer has", one.Target == new Target(Chan.Shout));
+    Ok("nowhere to type", new CustomTab { From = [Sources.Tells, Convs.Alerts] }.Target is null);
+    Ok(
+        "every message type belongs to a known channel",
+        Enum.GetValues<XivChatType>().All(t => Convs.For(t) == "" || Sources.All.Contains(Sources.Of(Convs.For(t), t)))
+    );
+    s2.Clear();
+    Ok("a new character starts empty", s2.Get(one.Id).Count == 0);
+    Put(XivChatType.Shout, "after");
+    Ok("and keeps filling", Read(one.Id) == "after");
+}
+
+{
+    var (loot, prog, dig) = (XivChatType.LootNotice, XivChatType.Progress, XivChatType.Gathering);
+    void Is(string what, Loot? got, Loot? want) => Ok("loot: " + what, got == want, got);
+    Is("one item", Loot.Read(loot, "You obtain an iron ore.", 5111), new Loot(1, 0, 0));
+    Is("several", Loot.Read(loot, "You obtain 1,203 iron ores.", 5111), new Loot(1203, 0, 0));
+    Is("with a bonus", Loot.Read(loot, "You obtain 3(+20%) iron ores.", 5111), new Loot(3, 0, 0));
+    Is("gil", Loot.Read(loot, "You obtain 12,345 gil.", 0), new Loot(0, 12345, 0));
+    Is(
+        "tomestones by name",
+        Loot.Read(loot, "You obtain 40 Allagan tomestones of poetics.", 28),
+        new Loot(0, 0, 0, "Allagan tomestones of poetics", 40)
+    );
+    Is(
+        "both in one",
+        Loot.Read(loot, "A bonus of 5,000 experience points and 1,200 gil has been awarded for using the duty roulette.", 0),
+        new Loot(0, 1200, 5000)
+    );
+    Is("EXP", Loot.Read(prog, "You gain 12,000 (+50%) experience points.", 0), new Loot(0, 0, 12000));
+    Is("EXP for a job", Loot.Read(prog, "You gain 900 Paladin experience points.", 0), new Loot(0, 0, 900));
+    Is("someone else's", Loot.Read(loot, "Juno Farrow obtains a rare minion.", 5111), null);
+    Is("other people's EXP", Loot.Read(prog, "Juno Farrow gains 900 experience points.", 0), null);
+    Is("other kinds of EXP", Loot.Read(prog, "You gain 300 elemental experience points.", 0), null);
+    Is("losing it", Loot.Read(prog, "You lose 300 experience points.", 0), null);
+    Is("a level", Loot.Read(prog, "You attain level 50!", 0), null);
+    Is("no gil", Loot.Read(loot, "Unable to obtain gil.", 0), null);
+    Is("another kind of line", Loot.Read(XivChatType.SystemMessage, "You obtain 500 gil.", 0), null);
+    Is("German items", Loot.Read(loot, "Du hast 1.203 Eisenerze erhalten.", 5111), new Loot(1203, 0, 0));
+    Is("German gil", Loot.Read(loot, "Du hast 12.345 Gil erhalten.", 0), new Loot(0, 12345, 0));
+    Is("German EXP", Loot.Read(prog, "Deine Routine als Paladin steigt um 12.000\u00A0(+50\u00A0%).", 0), new Loot(0, 0, 12000));
+    Is("French items", Loot.Read(loot, "Vous obtenez 3 minerais de fer.", 5111), new Loot(3, 0, 0));
+    Is("French gil", Loot.Read(loot, "Vous obtenez 12\u00A0345 gils.", 0), new Loot(0, 12345, 0));
+    Is("Japanese items", Loot.Read(loot, "アイアンオア×3を手に入れた。", 5111), new Loot(3, 0, 0));
+    Is("Japanese gil", Loot.Read(loot, "12,345ギルを手に入れた。", 0), new Loot(0, 12345, 0));
+    Is("someone else's in Japanese", Loot.Read(loot, "Juno Farrowは、アイアンオアを手に入れた。", 5111), null);
+    Is("gathering in German", Loot.Read(dig, "3 Eisenerze", 5111), new Loot(3, 0, 0));
+    var h = new Haul();
+    h.Add(new Loot(0, 0, 900));
+    h.Add(new Loot(0, 0, 1100));
+    Ok("only EXP is gained", h.Text() == "Gained 2,000 EXP", h.Text());
+    h.Add(new Loot(1, 0, 0));
+    h.Add(new Loot(0, 1500, 0));
+    h.Add(new Loot(0, 0, 0, "tomestones", 40));
+    h.Add(new Loot(0, 0, 0, "tomestones", 20));
+    Ok("the rest in order", h.Text() == "Obtained 1 item · 1,500 gil · 60 tomestones · 2,000 EXP", h.Text());
+}
+
+{
+    PartyChange.Member A = new("Hale Winter", "Kujata", 19),
+        B = new("Juno Farrow", "Kujata", 24),
+        C = new("Miri Ashdown", "Gilgamesh", 42);
+    var p = new PartyChange();
+    string See(params PartyChange.Member[]? now) =>
+        string.Join("|", p.Look(now).Select(l => l.Before + string.Join(",", l.Who.Select(m => m.Name[..4])) + l.After));
+    Ok("party: the first look says nothing", See(A) == "" && See(A) == "");
+    Ok("party: a change has to last", See(A, B) == "" && See(A, B) == "Juno joined the party" && See(A, B) == "");
+    See(A, B, C);
+    See(A);
+    Ok("party: a flicker is ignored", See(A, B) == "" && See(A, B) == "");
+    See(A, C);
+    Ok("party: swapped", See(A, C) == "Juno left the party|Miri joined the party");
+    See(null);
+    See(null);
+    See(A, C);
+    Ok("party: loading is not leaving", See(A, C) == "");
+    See(A with { Job = 21 }, C);
+    Ok("party: nor is another job", See(A with { Job = 21 }, C) == "");
+    See();
+    Ok("party: over", See() == "You're no longer in a party");
+    See(A, B);
+    Ok("party: joined one", See(A, B) == "You're in a party with Hale,Juno");
+}
+
+{
+    var s3 = new MessageStore();
+    ChatMessage New(string conv, string text)
+    {
+        var m = new ChatMessage
+        {
+            Time = new DateTime(2026, 1, 1),
+            Type = XivChatType.Say,
+            Conv = conv,
+            Name = "Near One",
+            World = "Kujata",
+            Body = [],
+            Text = text,
+        };
+        s3.Add(m);
+        s3.MarkUnread(m);
+        return m;
+    }
+    Ok("nothing unread, nothing new", s3.MarkRead(Convs.Near) is null);
+    var a1 = New(Convs.Company, "1");
+    var a2 = New(Convs.Near, "2");
+    New(Convs.Company, "3");
+    Ok("the first unread one comes back", s3.MarkRead(Convs.Near) == a2);
+    New(Convs.Near, "4");
+    Ok("over several channels the earliest", s3.MarkRead([Convs.Near, Convs.Company]) == a1);
+    Ok("only once", s3.MarkRead(Convs.Company) is null);
+}
+
+{
+    void Is(string text, string want)
+    {
+        var got = string.Join(",", SpellText.Words(text).Select(w => w.Text));
+        Ok("spelling: " + text, got == want, got);
+    }
+    Is("did you see that", "did,you,see,that");
+    Is("I don't think so", "don't,think,so");
+    Is("lol brb gonna glam", "");
+    Is("soooo good hahaha", "good");
+    Is("meet Hale at the inn. Tehre he is", "meet,at,the,inn,Tehre,he,is");
+    Is("WTB LFG STATIC now", "now");
+    Is("w-what are you do- hey", "what,are,you,hey");
+    Is("just walkin' by", "just,by");
+    Is("see https://example.com/thing or www.thing.net/x ok", "see,or,ok");
+    Is("«Nice to meet you.» hi :smile_cat: <flag> yes", "hi,yes");
+    Is("ask Juno Farrow@Kujata about p8s and 3pm", "ask,about,and");
+    Is("/echo wrogn", "");
+    Is("one¶ Two \"Three\"", "one,Two");
+    Is("“Wait” *She waits*", "Wait,waits");
+    Ok("spelling: places are right", SpellText.Words("oh my wrod").All(w => "oh my wrod".Substring(w.Start, w.Text.Length) == w.Text));
+    Ok(
+        "spelling: plurals of known words",
+        SpellText.Forms("Lalafells").Contains("lalafell") && SpellText.Forms("Miqo’te's").Contains("miqo'te")
+    );
+    string[] have = ["de-DE", "en-AU", "en-GB", "en-US"];
+    Ok("spelling: the exact language", WindowsSpeller.Best(have, ["en-GB", "de-DE"]) == "en-GB");
+    Ok("spelling: a relative", WindowsSpeller.Best(have, ["en-XX"]) == "en-US" && WindowsSpeller.Best(have, ["de-AT"]) == "de-DE");
+    Ok("spelling: the next wish", WindowsSpeller.Best(have, ["fr-FR", "de-DE"]) == "de-DE");
+    Ok("spelling: none at all", WindowsSpeller.Best([], ["en-GB"]) == "");
+
+    var trouble = new List<Exception>();
+    var real = new Spelling(() => new WindowsSpeller(), () => ["Lalafell"], trouble.Add);
+    real.Use("en-GB");
+    IReadOnlyList<SpellText.Word> seen = [];
+    IReadOnlyList<string>? ideas = null;
+    for (var i = 0; i < 300 && (seen.Count == 0 || ideas is null); i++)
+    {
+        seen = real.Find("I recieve colour from a lalafell");
+        ideas = real.Suggest("recieve");
+        Thread.Sleep(10);
+    }
+    Ok(
+        "spelling: Windows finds a typo",
+        trouble.Count == 0 && seen.Count == 1 && seen[0].Text == "recieve",
+        string.Join(",", seen.Select(w => w.Text)) + string.Join(",", trouble.Select(t => t.Message))
+    );
+    Ok("spelling: and knows better", ideas?.FirstOrDefault() == "receive", ideas is null ? "nothing" : string.Join(",", ideas));
+    var clock = System.Diagnostics.Stopwatch.StartNew();
+    real.Dispose();
+    Ok("spelling: stops at once", clock.ElapsedMilliseconds < 500, clock.ElapsedMilliseconds);
+    var none = new Spelling(() => throw new InvalidOperationException("none here"), () => [], trouble.Add);
+    none.Use("");
+    for (var i = 0; i < 100 && !none.Broken; i++)
+        Thread.Sleep(5);
+    Ok("spelling: a PC without it just goes without", none.Broken && none.Find("recieve").Count == 0 && trouble.Count == 1);
+    none.Dispose();
+}
+
+{
+    var answers = new Dictionary<string, string?>
+    {
+        ["teh"] = "the",
+        ["alot"] = "a lot",
+        ["cat"] = "",
+    };
+    var f = new AutoFix(w => answers.GetValueOrDefault(w));
+    var t0 = new DateTime(2026, 1, 1);
+    Ok("autofix: at the end", f.Step("teh", "teh ", 4, t0) == ("the ", 4));
+    Ok("autofix: Backspace", f.Step("the ", "the", 3, t0) == ("teh ", 4));
+    Ok("autofix: then not again", f.Step("teh", "teh ", 4, t0) is null);
+    f = new AutoFix(w => answers.GetValueOrDefault(w));
+    Ok("autofix: in the middle", f.Step("so teh end", "so teh  end", 7, t0) == ("so the  end", 7));
+    Ok("autofix: longer", f.Step("I alot", "I alot ", 7, t0) == ("I a lot ", 8));
+    Ok(
+        "autofix: other typing ends the way back",
+        f.Step("I a lot ", "I a lot x", 9, t0) is null && f.Step("I a lot x", "I a lot ", 8, t0) is null
+    );
+    Ok("autofix: fine words", f.Step("cat", "cat ", 4, t0) is null);
+    Ok("autofix: waits for the answer", f.Step("adn", "adn ", 4, t0) is null);
+    answers["adn"] = "and";
+    Ok("autofix: and takes it", f.Step("adn ", "adn ", 4, t0.AddMilliseconds(100)) == ("and ", 4));
+    answers.Remove("adn");
+    f.Step("adn", "adn ", 4, t0);
+    answers["adn"] = "and";
+    Ok("autofix: but not late", f.Step("adn ", "adn ", 4, t0.AddSeconds(1)) is null);
+    Ok("autofix: pasting is left alone", f.Step("", "teh ", 4, t0) is null);
+    Ok("autofix: nor commands", f.Step("/teh", "/teh ", 5, t0) is null);
+    Ok(
+        "autofix: written the same way",
+        AutoFix.InEnglish("Becuase") == "Because"
+            && AutoFix.InEnglish("BECUASE") == "BECAUSE"
+            && AutoFix.InEnglish("alot") == "a lot"
+            && AutoFix.InEnglish("cat") == ""
+    );
+    foreach (var lang in new[] { "en-GB", "en-US" })
+    {
+        using var real = new WindowsSpeller();
+        if (!real.Languages.Contains(lang))
+            continue;
+        real.Use(lang);
+        Ok(
+            "autofix: Windows, " + lang,
+            real.IsWrong("teh", out var the)
+                && the == "the"
+                && real.IsWrong("lalafell", out var no)
+                && no == ""
+                && !real.IsWrong("cat", out _),
+            the
+        );
+    }
+}
+
+{
+    var use = new Dictionary<string, Habit>();
+    var d = new DateTime(2026, 1, 1);
+    for (var i = 0; i < 5; i++)
+        Habits.Use(use, "old", d);
+    for (var i = 0; i < 2; i++)
+        Habits.Use(use, "new", d.AddDays(1));
+    Ok("habits: most used first", Habits.Top(use, d.AddDays(1)).SequenceEqual(["old", "new"]));
+    for (var i = 0; i < 2; i++)
+        Habits.Use(use, "new", d.AddDays(60));
+    Ok("habits: old ones sink", Habits.Top(use, d.AddDays(60)).SequenceEqual(["new", "old"]));
+    for (var i = 0; i < 400; i++)
+        Habits.Use(use, "x" + i, d.AddDays(61));
+    Ok("habits: not without end", use.Count == 150 && use.ContainsKey("x399"), use.Count);
+}
+
+{
+    var list = new List<Mute>();
+    var m = new Mutes(list, "run1");
+    var d = new DateTime(2026, 1, 1);
+    m.Add("Hale Winter", "Odin", d.AddHours(1));
+    m.Add("Juno Farrow", "Odin", null);
+    Ok(
+        "mute: by name and world",
+        m.Has("Hale Winter", "Odin") && m.Has("Hale Winter", "") && !m.Has("Hale Winter", "Zodiark") && !m.Has("Corin Bly", "Odin")
+    );
+    Ok(
+        "mute: time left",
+        Mutes.Left(list[0], d) == "60 minutes left"
+            && Mutes.Left(list[0], d.AddMinutes(59.5)) == "1 minute left"
+            && Mutes.Left(list[1], d) == "until you log out"
+    );
+    Ok("mute: ends", !m.Expire(d.AddMinutes(59)) && m.Expire(d.AddHours(1)) && list.Count == 1);
+    Ok("mute: a reload keeps it", new Mutes(list, "run1").All.Count == 1);
+    Ok("mute: a new game doesn't", new Mutes(list, "run2").All.Count == 0);
+}
+
+Ok(
+    "emoji only",
+    Emoji.Only(":pizza:") == 1
+        && Emoji.Only(" :pizza: :cat:🍕 ") == 3
+        && Emoji.Only(":pizza: hi") == 0
+        && Emoji.Only(":oh:") == 0
+        && Emoji.Only("") == 0
+);
+Ok(
+    "emoji names",
+    Emoji.Names("a 🍕 :pizza: b :cat: :nope:").SequenceEqual(["pizza", "cat2"]),
+    string.Join(",", Emoji.Names("a 🍕 :pizza: b :cat: :nope:"))
+);
+
+{
+    double Apart(uint a, uint b)
+    {
+        static uint Rgb(uint c) => ((c & 255) << 16) | (c & 0xFF00) | ((c >> 16) & 255);
+        return NameColours.Apart(Rgb(a), Rgb(b));
+    }
+    double Least(uint[] set) => set.SelectMany((a, i) => set.Skip(i + 1).Select(b => Apart(a, b))).Min();
+    Ok("colours: 30 of each", NameColours.Dark.Distinct().Count() == 30 && NameColours.Light.Distinct().Count() == 30);
+    Ok(
+        "colours: none alike",
+        Least(NameColours.Dark) > 0.05 && Least(NameColours.Light) > 0.05,
+        Least(NameColours.Dark) + " " + Least(NameColours.Light)
+    );
+    Ok(
+        "colours: none greyish",
+        NameColours
+            .Dark.Concat(NameColours.Light)
+            .All(x =>
+                Math.Max(Math.Max(x & 255, (x >> 8) & 255), (x >> 16) & 255) - Math.Min(Math.Min(x & 255, (x >> 8) & 255), (x >> 16) & 255)
+                > 60
+            ),
+        ""
+    );
+    var kept = new Dictionary<string, int>();
+    var c = new NameColours(kept);
+    var rng = new Random(5);
+    var names = Enumerable.Range(0, 400).Select(i => $"Name{rng.Next(100000)} Test").Distinct().ToList();
+    var (shared, least) = (0, 9.0);
+    for (var i = 0; i < names.Count; i++)
+    {
+        c.Meet(names[i]);
+        if (names.Skip(Math.Max(0, i - 12)).Take(Math.Min(i, 12)).Any(n => c.Of(n) == c.Of(names[i])))
+            shared++;
+        foreach (var n in names.Skip(Math.Max(0, i - 6)).Take(Math.Min(i, 6)))
+            least = Math.Min(
+                least,
+                Math.Min(
+                    Apart(NameColours.Dark[c.Of(n)], NameColours.Dark[c.Of(names[i])]),
+                    Apart(NameColours.Light[c.Of(n)], NameColours.Light[c.Of(names[i])])
+                )
+            );
+    }
+    Ok("colours: nor looks like one of the last 6", least > 0.08, least);
+    Ok("colours: no newcomer shares with the last 12", shared == 0, shared);
+    Ok("colours: not kept without end", kept.Count <= 300, kept.Count);
+    var alone = new NameColours([]);
+    alone.Meet("Hale Winter");
+    Ok("colours: alone you get your own", alone.Of("Hale Winter") == NameColours.Leaning("Hale Winter"));
+    Ok("colours: remembered", kept.All(k => new NameColours(kept).Of(k.Key) == k.Value));
+}
+
+{
+    List<(int, Guid, int, string, string, string, long, Mood, int, int, MoodMods, Guid, MoodChain, string, string, bool)> theirs =
+    [
+        (
+            1,
+            Guid.NewGuid(),
+            210201,
+            "[Color=5]A[/COLOR] [i]b[/i]",
+            "x [glow=Red]y[/glow]\nz [note]",
+            null!,
+            -1,
+            Mood.Special,
+            3,
+            1,
+            (MoodMods)127,
+            Guid.Empty,
+            MoodChain.TimerExpired,
+            "p",
+            null!,
+            true
+        ),
+    ];
+    var json = Newtonsoft.Json.JsonConvert.SerializeObject(theirs);
+    var ours = Newtonsoft.Json.JsonConvert.DeserializeObject<
+        List<(int, Guid, int, string, string, string, long, int, int, int, uint, Guid, int, string, string, bool)>
+    >(json);
+    var read = Moodle.Read(ours);
+    Ok("moodles: read across", read is [{ Icon: 210203, Title: "A b", Text: "x y\nz [note]" }], read.FirstOrDefault());
+    Ok("moodles: the last field too", ours![0].Item16 && ours[0].Item8 == 2);
+    Ok(
+        "moodles: long text is cut",
+        Moodle.Clean(new string('a', 9) + "😀b", 10) == "aaaaaaaaa…",
+        Moodle.Clean(new string('a', 9) + "😀b", 10)
+    );
+    Ok("moodles: nothing is nothing", Moodle.Clean(null, 5) == "" && Moodle.Read(null).Count == 0);
+}
+
+{
+    var list = new List<AltGroup>();
+    var alts = new Alts(list);
+    (string, string) A = ("Hale Winter", "W"),
+        B = ("Juno Farrow", "W"),
+        C = ("Corin Bly", "X"),
+        D = ("Sela Marsh", "W");
+    Ok("alts: alone", alts.Main("Hale Winter") == "Hale Winter" && alts.Everyone("Hale Winter", "W").Count == 1);
+    alts.Link(B, A);
+    Ok("alts: the known one is the main one", alts.Main("Juno Farrow") == "Hale Winter" && alts.Main("Hale Winter") == "Hale Winter");
+    alts.Link(A, C);
+    alts.Link(A, C);
+    alts.Link(A, A);
+    Ok("alts: a third joins, once", list.Count == 1 && list[0].Who.Count == 3 && alts.Main("Corin Bly") == "Hale Winter");
+    alts.Lead("Corin Bly@X");
+    Ok("alts: another main one", alts.Main("Juno Farrow") == "Corin Bly");
+    Ok("alts: a world matters", alts.Of("Juno Farrow", "X") is null);
+    alts.Link(D, ("Miri Ashdown", "W"));
+    alts.Link(D, A);
+    Ok(
+        "alts: two groups become one",
+        list.Count == 1 && list[0].Who.Count == 5 && alts.Main("Sela Marsh") == "Corin Bly",
+        string.Join(",", list.Select(l => l.Who.Count))
+    );
+    foreach (var k in list[0].Who.Skip(1).ToList())
+        alts.Unlink(k);
+    Ok("alts: one left is nobody's alt", list.Count == 0 && alts.Main("Juno Farrow") == "Juno Farrow");
+    string? World(string w) => w.ToLowerInvariant() == "phoenix" ? "Phoenix" : null;
+    Ok(
+        "alts: typed",
+        Alts.Read(" hale  winter@phoenix ", "", World) == ("Hale Winter", "Phoenix")
+            && Alts.Read("K'aila Tia", "W", World) == ("K'aila Tia", "W")
+    );
+    Ok(
+        "alts: typed wrong",
+        new[] { "Hale", "Hale Winter@Nowhere", "a b@c@d", "", "Hale Winter Moon", "Hale W1nter" }.All(s => Alts.Read(s, "W", World) is null)
+            && Alts.Read("Hale Winter", "", World) is null
+    );
+}
+
+{
+    var dir = Path.Combine(Path.GetTempPath(), "murmur-quiet-" + Guid.NewGuid().ToString("N"));
+    using (var h = new History(dir, (e, _) => throw e))
+    {
+        for (var i = 0; i < 300; i++)
+            h.Add("W@W", Msg("cw1", "A B", "shell " + i));
+        h.Add("W@W", Msg("tell:Old One@W", "Old One", "bye"));
+        h.Add("W@W", Msg("tell:New One@W", "New One", "first"));
+        for (var i = 0; i < 1500; i++)
+            h.Add("W@W", Msg(Convs.Near, "C D", "say " + i));
+        h.Add("W@W", Msg("tell:New One@W", "New One", "second"));
+    }
+    using (var h = new History(dir, (e, _) => throw e))
+    {
+        var l = h.Load("W@W", 1000);
+        Ok(
+            "a quiet channel is kept",
+            l.Count(m => m.Conv == "cw1") == 200 && l.First(m => m.Conv == "cw1").Text == "shell 100",
+            l.Count(m => m.Conv == "cw1")
+        );
+        Ok("the busy one as asked", l.Count(m => m.Conv == Convs.Near) == 999, l.Count(m => m.Conv == Convs.Near));
+        Ok(
+            "an open tell is whole, an old one stays away",
+            l.Count(m => m.Conv == "tell:New One@W") == 2 && !l.Exists(m => m.Conv == "tell:Old One@W")
+        );
+        Ok("still in order", l[^1].Text == "second" && l.FindIndex(m => m.Conv == "cw1") < l.FindIndex(m => m.Conv == Convs.Near));
+        Ok("none if none are wanted", h.Load("W@W", 0).Count == 0);
+    }
+    Directory.Delete(dir, true);
+}
+
+{
+    string Tree(DockPart p) => p.IsSplit() ? $"({Tree(p.A!)}{(p.Down ? "/" : "|")}{Tree(p.B!)})" : string.Join("+", p.Tabs);
+    string All(List<Dock> d) => string.Join(" ", d.Select(x => Tree(x.Root)));
+    var d = new List<Dock>();
+    Docks.Sync(d, ["a", "b", "c"]);
+    Ok("each panel starts alone", All(d) == "a b c", All(d));
+    Docks.Drop(d, d[1], d[0].Root, DockSide.Middle);
+    Ok("dropped as a tab", All(d) == "a+b c" && d[0].Root.Open == "b", All(d));
+    Docks.Drop(d, d[1], d[0].Root, DockSide.Left);
+    Ok("dropped on the left", All(d) == "(c|a+b)", All(d));
+    var o = Docks.Take(d, d[0], "a");
+    Ok("taken out", d.Count == 2 && Tree(o.Root) == "a" && d.Exists(x => Tree(x.Root) == "(c|b)"), All(d));
+    Ok("no two windows share a name", d.Select(x => x.Id).Distinct().Count() == 2);
+    Docks.Sync(d, ["b"]);
+    Ok("a closed one leaves no gap", All(d) == "b", All(d));
+    var broken = new List<Dock>
+    {
+        null!,
+        new() { Id = "x", Root = null! },
+        new()
+        {
+            Id = "y",
+            Root = new DockPart
+            {
+                A = new DockPart { Tabs = ["b", "b", "gone"], Open = "gone" },
+            },
+        },
+        new()
+        {
+            Id = "y",
+            Root = new DockPart
+            {
+                A = new DockPart { Tabs = ["b"] },
+                B = new DockPart { Tabs = ["c"], Open = "z" },
+                Share = float.NaN,
+            },
+        },
+    };
+    Docks.Sync(broken, ["b", "c"]);
+    var at = Docks.Layout(broken[0].Root, Vector2.Zero, new Vector2(100, 100), 4, _ => true);
+    Ok(
+        "damaged arrangements are mended",
+        broken.SelectMany(x => x.Tabs()).Order().SequenceEqual(["b", "c"])
+            && broken.Select(x => x.Id).Distinct().Count() == broken.Count
+            && broken.All(x => x.Root.Leaves().All(l => l.Tabs.Contains(l.Open))),
+        All(broken) + at
+    );
+    Vector2 P0 = new(0, 0),
+        Sz = new(200, 200);
+    Ok(
+        "which side",
+        Docks.SideAt(P0, Sz, 26, new(100, 10)) == DockSide.Middle
+            && Docks.SideAt(P0, Sz, 26, new(100, 110)) == DockSide.Middle
+            && Docks.SideAt(P0, Sz, 26, new(5, 110)) == DockSide.Left
+            && Docks.SideAt(P0, Sz, 26, new(195, 110)) == DockSide.Right
+            && Docks.SideAt(P0, Sz, 26, new(100, 195)) == DockSide.Below
+    );
+    d = [];
+    Docks.Join(d, "tell:a");
+    Docks.Join(d, "tell:b");
+    Docks.Join(d, "tell:a");
+    Ok("tells join one window once", d is [{ Tells: true }] && All(d) == "tell:a+tell:b" && d[0].Root.Open == "tell:a", All(d));
+}
+
+Console.WriteLine(fails == 0 ? $"All {passes} checks passed" : $"{fails} failed, {passes} passed");
+return fails;
+
+static void WriteBmp(string file, int w, byte[] bgra)
+{
+    var h = bgra.Length / 4 / w;
+    using var o = new BinaryWriter(File.Create(file));
+    o.Write("BM"u8);
+    o.Write(54 + bgra.Length);
+    o.Write(0);
+    o.Write(54);
+    o.Write(40);
+    o.Write(w);
+    o.Write(-h);
+    o.Write((short)1);
+    o.Write((short)32);
+    o.Write(0);
+    o.Write(bgra.Length);
+    o.Write(0L);
+    o.Write(0L);
+    for (var i = 0; i < bgra.Length; i += 4)
+    {
+        var a = bgra[i + 3];
+        for (var c = 0; c < 3; c++)
+            o.Write((byte)((bgra[i + c] * a + 40 * (255 - a)) / 255));
+        o.Write((byte)255);
+    }
+}
+
+internal enum Mood
+{
+    Positive,
+    Negative,
+    Special,
+}
+
+internal enum MoodMods : uint
+{
+    None,
+}
+
+internal enum MoodChain
+{
+    Dispel,
+    HitMaxStacks,
+    TimerExpired,
+}

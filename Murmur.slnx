@@ -1,0 +1,9 @@
+<Solution>
+  <Project Path="Murmur/Murmur.csproj" />
+  <Project Path="Murmur.Tests/Murmur.Tests.csproj">
+    <BuildDependency Project="Murmur/Murmur.csproj" />
+  </Project>
+  <Project Path="Murmur.WindowTests/Murmur.WindowTests.csproj">
+    <BuildDependency Project="Murmur/Murmur.csproj" />
+  </Project>
+</Solution>

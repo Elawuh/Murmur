@@ -1,0 +1,186 @@
+using System.Numerics;
+using Dalamud.Bindings.ImGui;
+
+public static unsafe class Paint
+{
+    public static int Untextured;
+
+    public static string Letters()
+    {
+        var dd = ImGui.GetDrawData();
+        var sb = new System.Text.StringBuilder();
+        for (var n = 0; n < dd.CmdListsCount; n++)
+            sb.Append(Letters(dd.CmdLists[n])).Append('\n');
+        return sb.ToString();
+    }
+
+    public static string Letters(ImDrawListPtr list) => string.Concat(Glyphs(list.Handle).Select(g => g.Letter));
+
+    public static Vector2? Find(string letters)
+    {
+        var dd = ImGui.GetDrawData();
+        for (var n = dd.CmdListsCount - 1; n >= 0; n--)
+        {
+            var all = Glyphs(dd.CmdLists[n]);
+            var at = string.Concat(all.Select(g => g.Letter)).IndexOf(letters, StringComparison.Ordinal);
+            if (at >= 0)
+                return all[at].At - new Vector2(0, 4);
+        }
+
+        return null;
+    }
+
+    public static uint InkOf(string letters)
+    {
+        if (Find(letters) is not { } at)
+            return 0;
+        var dd = ImGui.GetDrawData();
+        for (var n = dd.CmdListsCount - 1; n >= 0; n--)
+        {
+            var list = dd.CmdLists[n];
+            for (var i = 0; i < list->VtxBuffer.Size; i++)
+                if (list->VtxBuffer.Data[i].Pos == at + new Vector2(0, 4))
+                    return list->VtxBuffer.Data[i].Col;
+        }
+
+        return 0;
+    }
+
+    private static List<(char Letter, Vector2 At)> Glyphs(ImDrawList* list)
+    {
+        var at = new Dictionary<(float, float), char>();
+        var fonts = ImGui.GetIO().Fonts;
+        for (var i = 0; i < fonts.Fonts.Size; i++)
+        for (var c = '!'; c <= '~'; c++)
+        {
+            var g = (Dalamud.Interface.Utility.ImGuiHelpers.ImFontGlyphReal*)fonts.Fonts[i].FindGlyphNoFallback(c);
+            if (g != null)
+                at[(g->U0, g->V0)] = c;
+        }
+
+        var found = new List<(char, Vector2)>();
+        for (var k = 0; k < list->CmdBuffer.Size; k++)
+        {
+            var (cmd, was) = (list->CmdBuffer.Data[k], uint.MaxValue);
+            for (var e = 0; e < cmd.ElemCount; e += 3)
+            {
+                var v = list->IdxBuffer.Data[cmd.IdxOffset + e] + cmd.VtxOffset;
+                if (v == was)
+                    continue;
+                was = v;
+                if (at.TryGetValue((list->VtxBuffer.Data[v].Uv.X, list->VtxBuffer.Data[v].Uv.Y), out var c))
+                    found.Add((c, list->VtxBuffer.Data[v].Pos));
+            }
+        }
+
+        return found;
+    }
+
+    public static void SaveList(string file, int w, int h, ImDrawListPtr list)
+    {
+        var px = new Vector3[w * h];
+        Draw(px, w, h, list.Handle);
+        Write(file, px, w, h);
+    }
+
+    public static void Save(string file, int w, int h, Func<int, int, Vector3> back)
+    {
+        var px = new Vector3[w * h];
+        for (var i = 0; i < px.Length; i++)
+            px[i] = back(i % w, i / w);
+        var dd = ImGui.GetDrawData();
+        for (var n = 0; n < dd.CmdListsCount; n++)
+            Draw(px, w, h, dd.Handle->CmdLists[n]);
+        Write(file, px, w, h);
+    }
+
+    private static void Draw(Vector3[] px, int w, int h, ImDrawList* list)
+    {
+        {
+            for (var c = 0; c < list->CmdBuffer.Size; c++)
+            {
+                var cmd = list->CmdBuffer.Data[c];
+                if (cmd.ElemCount == 0)
+                    continue;
+                if (cmd.TextureId.Handle == 0)
+                {
+                    Untextured++;
+                    continue;
+                }
+                var tex = Texture.Get(cmd.TextureId.Handle);
+                for (var e = 0; e < cmd.ElemCount; e += 3)
+                {
+                    ImDrawVert V(int k) => list->VtxBuffer.Data[list->IdxBuffer.Data[cmd.IdxOffset + e + k] + cmd.VtxOffset];
+                    Tri(px, w, h, V(0), V(1), V(2), cmd.ClipRect, tex);
+                }
+            }
+        }
+    }
+
+    private static void Write(string file, Vector3[] px, int w, int h)
+    {
+        using var o = new BinaryWriter(File.Create(file));
+        o.Write("BM"u8);
+        o.Write(54 + (w * h * 4));
+        o.Write(0);
+        o.Write(54);
+        o.Write(40);
+        o.Write(w);
+        o.Write(-h);
+        o.Write((short)1);
+        o.Write((short)32);
+        o.Write(0);
+        o.Write(w * h * 4);
+        o.Write(0L);
+        o.Write(0L);
+        foreach (var p in px)
+        {
+            o.Write((byte)(p.Z * 255));
+            o.Write((byte)(p.Y * 255));
+            o.Write((byte)(p.X * 255));
+            o.Write((byte)255);
+        }
+    }
+
+    private static void Tri(Vector3[] px, int w, int h, ImDrawVert a, ImDrawVert b, ImDrawVert c, Vector4 clip, Texture tex)
+    {
+        float Edge(Vector2 p, Vector2 q, Vector2 r) => ((q.X - p.X) * (r.Y - p.Y)) - ((q.Y - p.Y) * (r.X - p.X));
+        var area = Edge(a.Pos, b.Pos, c.Pos);
+        if (area == 0)
+            return;
+        if (area < 0)
+        {
+            (b, c) = (c, b);
+            area = -area;
+        }
+        int x0 = (int)Math.Max(Math.Max(0, clip.X), MathF.Floor(Math.Min(a.Pos.X, Math.Min(b.Pos.X, c.Pos.X)))),
+            x1 = (int)Math.Min(Math.Min(w, clip.Z), MathF.Ceiling(Math.Max(a.Pos.X, Math.Max(b.Pos.X, c.Pos.X))));
+        int y0 = (int)Math.Max(Math.Max(0, clip.Y), MathF.Floor(Math.Min(a.Pos.Y, Math.Min(b.Pos.Y, c.Pos.Y)))),
+            y1 = (int)Math.Min(Math.Min(h, clip.W), MathF.Ceiling(Math.Max(a.Pos.Y, Math.Max(b.Pos.Y, c.Pos.Y))));
+        Vector4 ca = Col(a.Col),
+            cb = Col(b.Col),
+            cc = Col(c.Col);
+        bool Own(Vector2 p, Vector2 q) => (p.Y == q.Y && q.X > p.X) || q.Y < p.Y;
+        for (var y = y0; y < y1; y++)
+        for (var x = x0; x < x1; x++)
+        {
+            var p = new Vector2(x + 0.5f, y + 0.5f);
+            float wa = Edge(b.Pos, c.Pos, p),
+                wb = Edge(c.Pos, a.Pos, p),
+                wc = Edge(a.Pos, b.Pos, p);
+            if (wa < 0 || wb < 0 || wc < 0)
+                continue;
+            if ((wa == 0 && !Own(b.Pos, c.Pos)) || (wb == 0 && !Own(c.Pos, a.Pos)) || (wc == 0 && !Own(a.Pos, b.Pos)))
+                continue;
+            wa /= area;
+            wb /= area;
+            wc /= area;
+            var uv = (a.Uv * wa) + (b.Uv * wb) + (c.Uv * wc);
+            var s = tex.Sample(uv.X, uv.Y) * ((ca * wa) + (cb * wb) + (cc * wc));
+            ref var d = ref px[(y * w) + x];
+            d = Vector3.Clamp((d * (1 - s.W)) + (new Vector3(s.X, s.Y, s.Z) * s.W), Vector3.Zero, Vector3.One);
+        }
+    }
+
+    private static Vector4 Col(uint c) => new Vector4(c & 0xFF, (c >> 8) & 0xFF, (c >> 16) & 0xFF, c >> 24) / 255f;
+}

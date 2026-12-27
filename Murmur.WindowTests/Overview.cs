@@ -1,0 +1,126 @@
+using System.Numerics;
+using Dalamud.Bindings.ImGui;
+using Dalamud.Game.Text;
+using Murmur.Core;
+using Murmur.UI;
+
+public sealed unsafe partial class WindowTests
+{
+    private void TakeOverview()
+    {
+        const string Hale = "Hale Winter",
+            Juno = "Juno Farrow",
+            Miri = "Miri Ashdown",
+            Sela = "Sela Marsh",
+            Corin = "Corin Bly",
+            Me = "Wren Halloway";
+        var (w, config, here) = (plugin.Window, plugin.Config, plugin.HomeWorld);
+        plugin.People.ReadFriends = () => [(Hale, here), (Sela, here)];
+        plugin.People.ReadNearby = () => [(100, Hale, here), (200, Juno, here), (300, Sela, here), (400, Corin, here), (500, Miri, here)];
+        plugin.People.AskSync = (p, _) => p == "LightlessSync" ? [200, 300] : null;
+        plugin.People.Refresh();
+        config.TellWindow = true;
+        Names.LinkshellName = c => c == "cw1" ? "Moonlit Teahouse" : "";
+        Say(XivChatType.Say, Miri, "evening all! is the couch taken?");
+        Say(XivChatType.Say, Juno, "by a cat, so yes :smile_cat:");
+        Say(XivChatType.StandardEmote, Hale, "Hale Winter gently pats the cat.");
+        Say(XivChatType.Say, Juno, "wait, it let you?");
+        Say(XivChatType.Say, Juno, "it bit me yesterday :sob:");
+        Say(XivChatType.FreeCompany, Sela, "maps tomorrow at half eight? bring food :pizza:");
+        Say(XivChatType.FreeCompany, Me, "yes! I'll bring snacks :heart:");
+        Say(XivChatType.FreeCompany, Corin, "count me in");
+        Say(XivChatType.Party, Hale, "ready when you are");
+        Say(XivChatType.Party, Miri, "one sec, repairing");
+        Say(XivChatType.Party, Me, "no rush :tea:");
+        Say(XivChatType.CrossLinkShell1, Juno, "anyone for a hunt train?");
+        Say(XivChatType.CrossLinkShell1, Hale, "give me five minutes");
+        Say(XivChatType.Say, Corin, "that cat knows what you did");
+        Say(XivChatType.TellIncoming, Sela, "are you around later?");
+        Say(XivChatType.TellOutgoing, Sela, "after dinner, yes!");
+        Say(XivChatType.TellIncoming, Sela, "perfect, I found the glam you wanted :sparkles:");
+        Say(XivChatType.TellIncoming, Juno, "psst");
+        Say(XivChatType.TellIncoming, Miri, "got a minute?");
+        foreach (var c in new[] { Convs.Company, Convs.Party })
+            w.TogglePop(c);
+        w.Open(Convs.Home);
+        Frames(6);
+        Docks.Drop(
+            config.Docks,
+            config.Docks.Single(d => d.Find(Convs.Party) is not null),
+            config.Docks.Single(d => d.Find(Convs.Company) is not null).Root,
+            DockSide.Below
+        );
+        plugin.SyncPopouts();
+        Frames(3);
+        var both = config.Docks.Single(d => !d.Tells).Id;
+        ImGui.SetWindowPos("Murmur###MurmurMain", new Vector2(24, 232));
+        ImGui.SetWindowSize("Murmur###MurmurMain", new Vector2(560, 450));
+        ImGui.SetWindowPos($"x###MurmurPop{both}", new Vector2(690, 290));
+        ImGui.SetWindowSize($"x###MurmurPop{both}", new Vector2(400, 392));
+        ImGui.SetWindowPos("x###MurmurPoptells", new Vector2(690, 24));
+        ImGui.SetWindowSize("x###MurmurPoptells", new Vector2(400, 240));
+        w.Open(Convs.Tell(Sela, here));
+        Frames(4);
+        w.Open(Convs.Home);
+        ImGui.GetIO().AddMousePosEvent(620, 100);
+        Frames(60);
+        Shot("overview");
+        config.Layout = Murmur.Layout.Rows;
+        plugin.Save();
+        Frames(6);
+        Shot("rows");
+        var theme = plugin.Theme;
+        Ok("rows: party text has the party colour", Paint.InkOf("onesec,") == theme.Colour(Convs.Party), $"{Paint.InkOf("onesec,"):x8}");
+        Ok("rows: linkshell text has its own", Paint.InkOf("anyonefora") == theme.Colour("cw1"), $"{Paint.InkOf("anyonefora"):x8}");
+        Ok("rows: say stays plain", Paint.InkOf("thatcatknows") == theme.Ink, $"{Paint.InkOf("thatcatknows"):x8}");
+        config.RowColours = false;
+        plugin.Save();
+        Frames(3);
+        Ok("rows: all plain when switched off", Paint.InkOf("onesec,") == theme.Ink, $"{Paint.InkOf("onesec,"):x8}");
+        config.RowColours = true;
+        plugin.Save();
+        config.Layout = Murmur.Layout.Blocks;
+        plugin.Save();
+        Frames(3);
+        Ok("blocks: text is plain as before", Paint.InkOf("onesec,") == theme.Ink, $"{Paint.InkOf("onesec,"):x8}");
+        config.BlockColours = true;
+        plugin.Save();
+        Frames(3);
+        Shot("blocks");
+        config.Theme = "Smoke";
+        plugin.Restyle();
+        plugin.Window.Open("cw1");
+        Frames(6);
+        Shot("blocks-linkshell");
+        plugin.Window.Open(Convs.Home);
+        Frames(6);
+        Shot("blocks-smoke");
+        config.Theme = "Plum";
+        plugin.Restyle();
+        Frames(3);
+        Ok(
+            "blocks: party text can have the party colour",
+            Paint.InkOf("onesec,") == theme.Colour(Convs.Party),
+            $"{Paint.InkOf("onesec,"):x8}"
+        );
+        Ok(
+            "blocks: your own keep dark text",
+            Paint.InkOf("norush") == Theme.InkOn(theme.Colour(Convs.Party)),
+            $"{Paint.InkOf("norush"):x8}"
+        );
+        Ok("blocks: say stays plain", Paint.InkOf("thatcatknows") == theme.Ink, $"{Paint.InkOf("thatcatknows"):x8}");
+        config.BlockColours = false;
+        plugin.Save();
+        SettingsWindowShows("Colourtextbychannel");
+    }
+
+    private void SettingsWindowShows(string option)
+    {
+        plugin.Settings.IsOpen = true;
+        Frames(4);
+        SettingsPage("Look");
+        Ok("settings: the option shows in blocks", Paint.Letters().Contains(option));
+        plugin.Settings.IsOpen = false;
+        Frames(2);
+    }
+}
