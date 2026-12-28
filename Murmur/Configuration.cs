@@ -48,6 +48,7 @@ public sealed class Configuration : IPluginConfiguration
     public bool SmoothFont;
     public float Opacity = 0.82f;
     public bool Locked;
+    public bool LocksApart;
     public bool Clock24;
     public bool BarInChat = true;
     public bool BarTime = true;
@@ -149,4 +150,18 @@ public sealed class Configuration : IPluginConfiguration
     public bool FlashTaskbar;
 
     public int Version { get; set; } = 1;
+
+    public void LockAll(bool on)
+    {
+        Locked = on;
+        Docks.ForEach(d => d.Locked = on);
+    }
+
+    // There used to be one lock for every window.
+    public void SplitLock()
+    {
+        if (!LocksApart && Locked)
+            LockAll(true);
+        LocksApart = true;
+    }
 }

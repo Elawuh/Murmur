@@ -16,7 +16,7 @@ public sealed unsafe partial class WindowTests
         ("afk", "Markyourselfasaway"),
         ("logs", "Chatlogs"),
         ("names", "Hidenames,"),
-        ("lock", "Lockthewindows"),
+        ("lock", "Lockthiswindow"),
         ("fold", "Showonlypinnedbuttons"),
         ("unfold", "Showeverybutton"),
     ];

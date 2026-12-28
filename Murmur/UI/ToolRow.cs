@@ -25,7 +25,7 @@ public sealed class ToolRow(Plugin plugin)
     private List<string> Pinned => plugin.Config.PinnedTools ??= ["find", "hide"];
 
     // The ones that do the same wherever they are.
-    public IEnumerable<Tool> Shared(string conv, ChatInput input, System.Action logs)
+    public IEnumerable<Tool> Shared(string conv, ChatInput input, System.Action logs, Dock? popout = null)
     {
         var t = plugin.Theme;
         yield return new("duel", FontAwesomeIcon.Dice, "Death roll", () => plugin.Duel.Open());
@@ -47,14 +47,17 @@ public sealed class ToolRow(Plugin plugin)
             Lit = hiding,
             Colour = hiding ? t.Accent : t.Dim,
         };
-        var locked = plugin.Config.Locked;
+        var locked = popout?.Locked ?? plugin.Config.Locked;
         yield return new(
             "lock",
             locked ? FontAwesomeIcon.Lock : FontAwesomeIcon.LockOpen,
-            locked ? "Windows are locked in place. Click to unlock them" : "Lock the windows in place",
+            locked ? "This window is locked in place. Click to unlock it" : "Lock this window in place",
             () =>
             {
-                plugin.Config.Locked = !locked;
+                if (popout is null)
+                    plugin.Config.Locked = !locked;
+                else
+                    popout.Locked = !locked;
                 plugin.SaveQuietly();
             }
         )

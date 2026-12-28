@@ -7,6 +7,7 @@ public sealed class Dock
     public DockPart Root = new();
     public bool Tells;
     public bool Folded;
+    public bool Locked;
     public float Tall;
 
     // Minimised to a bubble. Its size is kept for when it comes back.

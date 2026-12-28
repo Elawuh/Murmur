@@ -125,7 +125,7 @@ public sealed class PanelWindow : Window
             | ImGuiWindowFlags.NoScrollWithMouse
             | ImGuiWindowFlags.NoCollapse
             | ImGuiWindowFlags.NoFocusOnAppearing;
-        if (c.Locked)
+        if (Dock.Locked)
             Flags |= ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoResize;
         if (Folded || Dock.Small)
             Flags |= ImGuiWindowFlags.NoResize;
@@ -247,7 +247,7 @@ public sealed class PanelWindow : Window
                     ChatWindow.Face(plugin, open, at, side, alpha);
             }))
             Svc.Framework.RunOnTick(Restore);
-        if (ImGui.IsItemActive() && ImGui.IsMouseDragging(ImGuiMouseButton.Left) && !plugin.Config.Locked)
+        if (ImGui.IsItemActive() && ImGui.IsMouseDragging(ImGuiMouseButton.Left) && !Dock.Locked)
             panels.Pick = (Dock.Id, null);
         Menu(open);
     }
@@ -352,7 +352,7 @@ public sealed class PanelWindow : Window
             {
                 Px = 10,
             };
-        foreach (var o in p.Row.Shared(p.Conv, p.Input, () => plugin.Logs.OpenLogs(p.Conv)))
+        foreach (var o in p.Row.Shared(p.Conv, p.Input, () => plugin.Logs.OpenLogs(p.Conv), Dock))
             yield return o;
     }
 
@@ -380,7 +380,7 @@ public sealed class PanelWindow : Window
         var at = s.At + (s.Down ? new Vector2(0, first) : new Vector2(first, 0));
         var size = s.Down ? new Vector2(s.Size.X, gap) : new Vector2(gap, s.Size.Y);
         var lit = false;
-        if (!plugin.Config.Locked)
+        if (!Dock.Locked)
         {
             ImGui.SetCursorScreenPos(at);
             ImGui.InvisibleButton("divider" + n, Vector2.Max(size, Vector2.One));

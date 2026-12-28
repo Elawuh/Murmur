@@ -288,12 +288,32 @@ public sealed unsafe partial class WindowTests
         Frames(2);
         Ok("docking: Shift leaves it apart", config.Docks.Count == 3, Look());
         Put(Of(Convs.Party).Id, 680, 300, 200, 180);
-        config.Locked = true;
+        Vector2 At(string conv) => ImGuiP.FindWindowByName(Name(Of(conv).Id)).Pos;
+        Of(Convs.Party).Locked = true;
         Frames(2);
         Drag(new(700, 313), new(560, 120));
-        win = ImGuiP.FindWindowByName(Name(Of(Convs.Party).Id));
-        Ok("docking: nothing moves while locked", config.Docks.Count == 3 && win.Pos == new Vector2(680, 300), $"{win.Pos} {Look()}");
-        config.Locked = false;
+        Ok(
+            "docking: a locked one stays put",
+            config.Docks.Count == 3 && At(Convs.Party) == new Vector2(680, 300),
+            $"{At(Convs.Party)} {Look()}"
+        );
+        Drag(new(480, 313), new(780, 400));
+        Ok("docking: others still move, but not into it", config.Docks.Count == 3 && At(Convs.Near) != new Vector2(460, 300), Look());
+        Put(Of(Convs.Near).Id, 460, 300, 200, 180);
+        Of(Convs.Party).Locked = false;
+        config.Locked = true;
+        Frames(2);
+        Drag(new(700, 313), new(740, 353));
+        Ok("docking: the main window's lock leaves popouts alone", At(Convs.Party) != new Vector2(680, 300), At(Convs.Party));
+        Put(Of(Convs.Party).Id, 680, 300, 200, 180);
+
+        config.SplitLock();
+        Ok("docking: once told apart, a lock stays with its window", config.Docks.TrueForAll(d => !d.Locked));
+        config.LocksApart = false;
+        config.SplitLock();
+        Ok("docking: the old lock for all is kept", config.Locked && config.Docks.TrueForAll(d => d.Locked));
+        config.LockAll(false);
+        Ok("docking: settings unlock them all", !config.Locked && !config.Docks.Exists(d => d.Locked));
         Frames(2);
 
         var other = false;

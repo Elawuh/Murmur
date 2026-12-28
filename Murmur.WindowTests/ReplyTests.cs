@@ -131,6 +131,35 @@ public sealed unsafe partial class WindowTests
             panel.Input.Target.Chan == Chan.FreeCompany && w.Input.Target.Chan != Chan.FreeCompany,
             $"{panel.Input.Target} {w.Input.Target}"
         );
+
+        Vector2? Along(float from, float to, float y, string tip)
+        {
+            for (var x = from; x < to; x += 5)
+            {
+                io.AddMousePosEvent(x, y);
+                Frames(2);
+                if (Paint.Letters().Contains(tip))
+                    return new Vector2(x + 3, y);
+            }
+            return null;
+        }
+        var dock = plugin.Config.Docks.First(d => d.Find(mixed.Id) is not null);
+        if (Along(700, 855, 243, "Showeverybutton") is { } more)
+            ClickOn(more.X, more.Y);
+        var key = Along(560, 855, 243, "Lockthiswindow");
+        Ok("lock: a popout has its own button", key is not null);
+        if (key is { } k)
+            ClickOn(k.X, k.Y);
+        Ok("lock: it locks only that popout", dock.Locked && !plugin.Config.Locked, $"{dock.Locked} {plugin.Config.Locked}");
+        Shot("84-locks");
+        key = Along(180, 410, 235, "Lockthiswindow");
+        Ok("lock: the main window still shows its own as open", key is not null);
+        if (key is { } mainKey)
+            ClickOn(mainKey.X, mainKey.Y);
+        dock.Locked = false;
+        Ok("lock: and locks itself", plugin.Config.Locked && !dock.Locked);
+        plugin.Config.LockAll(false);
+
         w.TogglePop(mixed.Id);
         plugin.Config.Tabs.Clear();
         plugin.Config.Tabs.AddRange(tabs);

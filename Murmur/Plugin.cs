@@ -170,6 +170,7 @@ public sealed class Plugin : IDalamudPlugin
     {
         pi.Create<Svc>();
         Config = pi.GetPluginConfig() as Configuration ?? new Configuration();
+        Config.SplitLock();
         History = new History(Path.Combine(pi.GetPluginConfigDirectory(), "history"), (e, what) => Svc.Log.Error(e, "{What}", what));
         Phrases = new AutoTranslate(Svc.Data.Excel, s => Svc.Evaluator.Evaluate(s).ExtractText());
         Outbox = new Outbox(Phrases);

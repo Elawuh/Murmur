@@ -108,7 +108,7 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
 
     public void Down(Dock dock, string conv)
     {
-        if (!plugin.Config.Locked)
+        if (!dock.Locked)
             press = new Press(dock.Id, conv, ImGui.GetMousePos());
     }
 
@@ -116,7 +116,7 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
     {
         var c = plugin.Config;
         var g = ImGui.GetCurrentContext();
-        if (!ImGui.IsMouseDown(ImGuiMouseButton.Left) || c.Locked)
+        if (!ImGui.IsMouseDown(ImGuiMouseButton.Left))
         {
             if (Moving.Length > 0 && c.Docks.Find(d => d.Id == Moving) is { } done)
                 Finish(done);
@@ -149,7 +149,7 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
             return;
         var under = g.HoveredWindowUnderMovingWindow.RootWindow.ID;
         var mouse = ImGui.GetMousePos();
-        if (windows.Values.FirstOrDefault(w => w.Key == under && w != moving && !w.Dock.Small) is not { } onto)
+        if (windows.Values.FirstOrDefault(w => w.Key == under && w != moving && w.Dock is { Small: false, Locked: false }) is not { } onto)
             return;
         foreach (var l in onto.Dock.Root.Leaves().Where(l => l.Tabs.Exists(Visible)))
             if (mouse.X >= l.At.X && mouse.Y >= l.At.Y && mouse.X < l.At.X + l.Size.X && mouse.Y < l.At.Y + l.Size.Y)
