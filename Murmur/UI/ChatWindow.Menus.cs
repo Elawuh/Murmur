@@ -51,22 +51,11 @@ public sealed partial class ChatWindow
     private void PlayerMenu()
     {
         var pair = plugin.Side.HasPairs ? plugin.PairStats.Want(who.Name, who.World) : null;
-        var at = ImGui.GetCursorScreenPos();
-        ImGui.Dummy(UI.Draw.Size(Names.Mask.Name(who.Name)));
-        NameArt.Text(at, plugin.Theme.NamePaint(who.Name, plugin.Theme.Accent), Names.Mask.Name(who.Name));
-        if (who.World.Length > 0 && !Names.Mask.On)
-        {
-            ImGui.SameLine();
-            ImGui.TextDisabled(who.World);
-        }
-        if (
-            plugin.People.IsFriend(who.Name, who.World)
-            || plugin.People.SyncedBy(who.Name, who.World).Length > 0
-            || pair is not null
-            || plugin.Alts.Of(who.Name, who.World) is not null
-        )
-            foreach (var part in plugin.About(who.Name, who.World).Split('\n'))
-                UI.Draw.Words(part, plugin.Theme.Dim);
+        var (about, card) = (plugin.About(who.Name, who.World), plugin.PersonCard);
+        card.Top(who.Name, who.World, about, UI.Draw.Px(200));
+        card.Past(about);
+        card.Syncs(about, false);
+        card.Divide();
         if (ImGui.Selectable("Send a tell"))
         {
             Answer(Convs.Tell(who.Name, who.World));

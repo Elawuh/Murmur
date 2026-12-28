@@ -44,11 +44,7 @@ public sealed unsafe partial class WindowTests
         ImGui.GetIO().AddMousePosEvent(plugin.Window.At.X + plugin.Window.Width + 60, plugin.Window.At.Y + 36);
         Frames(6);
         Shot("pairs-hover");
-        Ok(
-            "pairs: pointing at one shows the details",
-            Paint.Letters().Contains("216MB:200MBtextures,16MBmodels240ktriangles,3files"),
-            Paint.Letters()
-        );
+        Ok("pairs: pointing at one shows the details", Paint.Letters().Contains("216MBGPUmemory240ktriangles3files"), Paint.Letters());
         ImGui.GetIO().AddMousePosEvent(5, 5);
         Frames(4);
         config.PairSort = PairSort.Triangles;
@@ -236,8 +232,8 @@ public sealed unsafe partial class WindowTests
         Point(80, 0);
         Shot("syncs-hover");
         var tip = Paint.Letters();
-        Ok("syncs: the tooltip names the shell", tip.Contains("Lightless:directpair,alsoinTeaParty"), tip);
-        Ok("syncs: and the sound", tip.Contains("Playingamoddedsound"), tip);
+        Ok("syncs: the tooltip names the shell", tip.Contains("LightlessDirectpair") && tip.Contains("AlsoinTeaParty"), tip);
+        Ok("syncs: and the sound", tip.Contains("Moddedsoundplaying"), tip);
         var end = config.SideWidth + 27 - 6;
         Point(end - 40 - 17, 0, true);
         Ok("parts: VFX can be turned off", switched is ["Lightless U200 Vfx True"], string.Join("; ", switched));
@@ -245,7 +241,7 @@ public sealed unsafe partial class WindowTests
         Shot("syncs-off");
         Ok("parts: only one tooltip at a time", !Paint.Letters().Contains("GPUmemory"), Paint.Letters());
         Point(40, 0);
-        Ok("parts: the tooltip says so", Paint.Letters().Contains("(VFXoff)"), Paint.Letters());
+        Ok("parts: the tooltip says so", Paint.Letters().Contains("VFXoff"), Paint.Letters());
         Point(end - 40 - 17, 0, true);
         Ok("parts: and on again", switched is [_, "Lightless U200 Vfx False"], string.Join("; ", switched));
         switched.Clear();
@@ -317,8 +313,34 @@ public sealed unsafe partial class WindowTests
         Ok("finder: can be turned off", !Paint.Letters().Contains("LanternNight"), Paint.Letters());
         config.Broadcasts = true;
 
+        // Many syncshells, one of them without a name: they wrap, and the card stays as wide as it is.
+        var (few, friends) = (stats.ReadSyncs, plugin.People.ReadFriends);
+        IReadOnlyList<string> many = ["Lantern Night", "Moonlit Garden", "MSS-0A1B2C3D4E5F", "Tea Party After Dark"];
+        stats.ReadSyncs = r => few(r).ConvertAll(s => s with { Kind = PairKind.Shell, Shells = many });
+        plugin.People.ReadFriends = () => stats.All.Select(p => (p.Name, p.World)).ToList();
+        plugin.People.Refresh();
+        Later();
+        Point(80, 1);
+        Shot("card");
+        var card = Paint.Letters();
+        Ok(
+            "card: says how you know someone",
+            card.Contains("Friend") && card.Contains("4syncshells") && card.Contains("1withoutaname"),
+            card
+        );
+        Ok("card: without the code", !card.Contains("MSS-"), card);
         plugin.Window.OpenPlayer("Juno Farrow", plugin.HomeWorld);
         Frames(4);
+        Later();
+        var row = Paint.Find("4syncshells") ?? new Vector2(-1);
+        Ok("card: the menu only says how many", row.X > 0 && !Paint.Letters().Contains("MoonlitGarden"), Paint.Letters());
+        ImGui.GetIO().AddMousePosEvent(row.X + 4, row.Y + 4);
+        Frames(4);
+        Shot("card-menu");
+        Ok("card: and which ones when you point at it", Paint.Letters().Contains("MoonlitGarden"), Paint.Letters());
+        ImGui.GetIO().AddMousePosEvent(5, 5);
+        (stats.ReadSyncs, plugin.People.ReadFriends) = (few, friends);
+        plugin.People.Refresh();
         Later();
         Shot("syncs-menu");
         Ok("syncs: the player menu can pause", Paint.Letters().Contains("PauseinLightless"), Paint.Letters());

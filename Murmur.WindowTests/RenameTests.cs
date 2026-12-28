@@ -88,8 +88,8 @@ public sealed unsafe partial class WindowTests
         Shot("90-renamed");
         Ok(
             "names: the old one is on their card",
-            plugin.About(Hazel, other).Contains($"Before: {Hale} on {here}"),
-            plugin.About(Hazel, other)
+            plugin.About(Hazel, other).Before == $"{Hale} on {here}",
+            plugin.About(Hazel, other).Before
         );
         asked.Clear();
         Look();

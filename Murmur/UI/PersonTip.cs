@@ -2,49 +2,58 @@ using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility.Raii;
 using Murmur.Core;
+using Murmur.Game;
 
 namespace Murmur.UI;
 
 public sealed class PersonTip(Plugin plugin)
 {
+    private const float Wide = 256;
     private float tall;
 
     public void Show(string name, string world, string note = "", (float Edge, bool Left, float Y)? beside = null)
     {
-        var stats = Stats(name, world);
-        var tip = string.Join("\n", new[] { plugin.About(name, world), note, stats }.Where(s => s.Length > 0));
+        var who = plugin.About(name, world);
+        var pair = plugin.Side.HasPairs ? plugin.PairStats.Want(name, world) : null;
         var moodles = plugin.MoodlesOf(name, world);
-        if (tip.Length + moodles.Count == 0)
+        if (!who.Known && note.Length + moodles.Count == 0 && pair is null)
             return;
         if (beside is { } b)
             Beside(b.Edge, b.Left, b.Y);
-        UI.Draw.Tip(tip, () =>
+        UI.Draw.Tip("", () =>
         {
+            Draw(name, world, who, pair, note);
             Written(moodles);
             tall = ImGui.GetWindowHeight();
         });
     }
 
-    private string Stats(string name, string world)
+    private void Draw(string name, string world, Acquaintance who, PairStats.Pair? pair, string note)
     {
-        if (!plugin.Side.HasPairs || plugin.PairStats.Want(name, world) is not { } pair)
-            return "";
-        return string.Join(
-            "\n",
-            new[]
-            {
-                pair.Cost?.Details ?? "",
-                Last("animation", pair.Animation),
-                Last("VFX", pair.Vfx, "Modded VFX running"),
-                Last("sound", pair.Sound),
-            }.Where(l => l.Length > 0)
-        );
-    }
+        var card = plugin.PersonCard;
+        card.Top(name, world, who, UI.Draw.Px(Wide));
+        card.Past(who);
+        if (note.Length > 0)
+            UI.Draw.Wrapped(note, plugin.Theme.Dim, UI.Draw.Px(Wide));
+        if (who.PairedIn.Length + who.Syncs.Count > 0)
+        {
+            card.Divide();
+            card.Syncs(who, true);
+        }
 
-    private static string Last(string what, Heard? heard, string now = "") =>
-        heard is not { } h ? ""
-        : h.Playing ? (now.Length > 0 ? now : $"Playing a modded {what}")
-        : $"Last modded {what} {h.Ago(DateTime.UtcNow)} ago";
+        if (pair?.Cost is { } cost)
+        {
+            card.Divide();
+            card.Cost(cost);
+        }
+
+        if (pair is null || (pair.Animation ?? pair.Vfx ?? pair.Sound) is null)
+            return;
+        card.Divide();
+        card.Activity(PairParts.Animations, pair.Animation);
+        card.Activity(PairParts.Vfx, pair.Vfx);
+        card.Activity(PairParts.Sounds, pair.Sound);
+    }
 
     private void Beside(float edge, bool left, float y)
     {
@@ -65,7 +74,7 @@ public sealed class PersonTip(Plugin plugin)
         const int Most = 8;
         var t = plugin.Theme;
         var icon = new Vector2(UI.Draw.Px(20), UI.Draw.Px(26));
-        var wide = UI.Draw.Px(240);
+        var wide = UI.Draw.Px(Wide - 28);
         foreach (var m in all.Take(Most))
         {
             ImGui.Dummy(new Vector2(1, UI.Draw.Px(6)));

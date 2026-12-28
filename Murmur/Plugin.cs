@@ -60,6 +60,7 @@ public sealed class Plugin : IDalamudPlugin
     public Moodles Moodles { get; } = new();
 
     public PersonTip PersonTip { get; }
+    public PersonCard PersonCard { get; }
 
     public Alts Alts { get; }
 
@@ -218,6 +219,7 @@ public sealed class Plugin : IDalamudPlugin
         Watchers = new Watchers(() => Config.Watchers && Character.Length > 0, () => Config.WatchParty);
 
         PersonTip = new PersonTip(this);
+        PersonCard = new PersonCard(this);
         Renames = new Renames(Config.Renames);
         NameChanges = new NameChanges(this);
         Alts = new Alts(Config.Alts, Renames);
@@ -422,34 +424,27 @@ public sealed class Plugin : IDalamudPlugin
     public IReadOnlyList<Moodle> MoodlesOf(string name, string world) =>
         Config.Moodles && !Mutes.Has(name, world) ? Moodles.Want(name, world) : [];
 
-    public string About(string name, string world)
+    public Acquaintance About(string name, string world)
     {
-        var parts = new List<string>();
-        if (world.Length > 0 && world != HomeWorld)
-            parts.Add(Config.HideNames ? "From another world" : "From " + world);
-        if (People.IsFriend(name, world))
-            parts.Add("Friend");
         var syncs = PairStats.Of(name, world)?.Syncs ?? [];
-        if (syncs.Count == 0 && People.SyncedBy(name, world) is { Length: > 0 } by)
-            parts.Add("Paired in " + by);
-        if (PairStats.IsFinder(name, world))
-            parts.Add("On Lightfinder");
-        var also = string.Join(", ", Alts.Others(name, world).Select(o => UI.Names.Mask.Name(o.Name)));
         var was = Config.HideNames ? [] : Renames.Before(Core.Alts.Key(name, world)).Select(Core.Alts.Split);
-        var before = string.Join(
-            ", ",
-            was.Select(w =>
-                w.Name == name ? w.World
-                : w.World == world ? w.Name
-                : $"{w.Name} on {w.World}"
-            )
-        );
-        return string.Join(
-            "\n",
-            new[] { string.Join(" · ", parts), before.Length > 0 ? "Before: " + before : "", also.Length > 0 ? "Also " + also : "" }
-                .Concat(syncs.Select(s => s.About(Config.HideNames)))
-                .Where(l => l.Length > 0)
-        );
+        return new Acquaintance
+        {
+            Away = world.Length > 0 && world != HomeWorld,
+            Friend = People.IsFriend(name, world),
+            Finder = PairStats.IsFinder(name, world),
+            PairedIn = syncs.Count == 0 ? People.SyncedBy(name, world) : "",
+            Also = string.Join(", ", Alts.Others(name, world).Select(o => UI.Names.Mask.Name(o.Name))),
+            Before = string.Join(
+                ", ",
+                was.Select(w =>
+                    w.Name == name ? w.World
+                    : w.World == world ? w.Name
+                    : $"{w.Name} on {w.World}"
+                )
+            ),
+            Syncs = syncs,
+        };
     }
 
     public void HideNames(bool on)

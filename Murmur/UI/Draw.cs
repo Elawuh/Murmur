@@ -92,6 +92,20 @@ public static class Draw
         Text(at, colour ?? ImGui.GetColorU32(ImGuiCol.Text), text);
     }
 
+    public static void Wrapped(string text, uint colour, float width, bool small = false)
+    {
+        using var f = small ? Small() : null;
+        if (HasBar(text))
+        {
+            Words(text, colour);
+            return;
+        }
+
+        using var wrap = ImRaii.TextWrapPos(ImGui.GetCursorPosX() + width);
+        using var c = ImRaii.PushColor(ImGuiCol.Text, colour);
+        ImGui.TextUnformatted(text);
+    }
+
     public static bool Option(
         string text,
         string id,

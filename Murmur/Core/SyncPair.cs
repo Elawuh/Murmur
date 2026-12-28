@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 namespace Murmur.Core;
 
 public enum PairKind
@@ -16,7 +18,7 @@ public enum PairParts
     Sounds = 4,
 }
 
-public sealed record SyncPair(string Plugin, string Uid, PairKind Kind, IReadOnlyList<string> Shells)
+public sealed partial record SyncPair(string Plugin, string Uid, PairKind Kind, IReadOnlyList<string> Shells)
 {
     public static readonly PairParts[] Parts = [PairParts.Animations, PairParts.Vfx, PairParts.Sounds];
 
@@ -28,22 +30,33 @@ public sealed record SyncPair(string Plugin, string Uid, PairKind Kind, IReadOnl
     public PairParts Off { get; init; }
     public IReadOnlyList<string> Animations { get; init; } = [];
 
-    public string About(bool hideShells)
-    {
-        var shells = hideShells ? "" : string.Join(", ", Shells);
-        var kind = Kind switch
+    public string KindText =>
+        Kind switch
         {
-            PairKind.Direct => "direct pair" + (shells.Length > 0 ? ", also in " + shells : ""),
+            PairKind.Direct => "Direct pair",
             PairKind.Zone => "ZoneSync",
-            _ => shells.Length > 0 ? "syncshell " + shells : "syncshell",
+            _ => Shells.Count > 1 ? $"{Shells.Count} syncshells" : "Syncshell",
         };
-        var off = string.Join(", ", Parts.Where(p => Off.HasFlag(p)).Select(NameOf));
-        var state =
-            Paused ? " (paused)"
-            : off.Length > 0 ? $" ({off} off)"
-            : "";
-        return $"{Plugin}: {kind}{state}";
+
+    public string OffText => Off == PairParts.None ? "" : string.Join(", ", Parts.Where(p => Off.HasFlag(p)).Select(NameOf)) + " off";
+
+    // A syncshell without a name only has a long code, which says little next to real names.
+    public string ShellText
+    {
+        get
+        {
+            var named = Shells.Where(s => !Code().IsMatch(s)).ToList();
+            if (named.Count == 0)
+                named = [.. Shells];
+            var rest = Shells.Count - named.Count;
+            return (Kind == PairKind.Direct && Shells.Count > 0 ? "Also in " : "")
+                + string.Join(", ", named)
+                + (rest > 0 ? $" and {rest} without a name" : "");
+        }
     }
+
+    [GeneratedRegex("^(MSS|LLS)-[A-Z0-9]{6,}$")]
+    private static partial Regex Code();
 
     public static string NameOf(PairParts part) => part == PairParts.Vfx ? "VFX" : part.ToString().ToLowerInvariant();
 

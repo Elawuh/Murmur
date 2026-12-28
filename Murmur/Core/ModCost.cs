@@ -9,11 +9,6 @@ public readonly record struct ModCost(long Textures, long Models, long Triangles
 
     public long Memory => Textures + Models;
 
-    public string Details =>
-        Memory + Triangles + OnDisk == 0 ? "No mods loaded"
-        : Files == 0 ? $"{Size(Memory)} of GPU memory, {Count(Triangles)} triangles\n{Size(OnDisk)} of files"
-        : $"{Size(Memory)}: {Size(Textures)} textures, {Size(Models)} models\n{Count(Triangles)} triangles, {Files} {(Files == 1 ? "file" : "files")}";
-
     public static ModCost operator +(ModCost a, ModCost b) =>
         new(a.Textures + b.Textures, a.Models + b.Models, a.Triangles + b.Triangles, a.Files + b.Files, a.OnDisk + b.OnDisk);
 

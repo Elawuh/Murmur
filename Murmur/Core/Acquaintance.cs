@@ -1,0 +1,15 @@
+namespace Murmur.Core;
+
+// What Murmur knows about someone besides their name.
+public sealed record Acquaintance
+{
+    public bool Away { get; init; }
+    public bool Friend { get; init; }
+    public bool Finder { get; init; }
+    public string PairedIn { get; init; } = "";
+    public string Before { get; init; } = "";
+    public string Also { get; init; } = "";
+    public IReadOnlyList<SyncPair> Syncs { get; init; } = [];
+
+    public bool Known => Away || Friend || Finder || PairedIn.Length + Before.Length + Also.Length + Syncs.Count > 0;
+}

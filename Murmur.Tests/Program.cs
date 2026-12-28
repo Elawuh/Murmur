@@ -1337,8 +1337,7 @@ mods.Prune(noon.AddHours(1));
 Ok("mods: old ones go", mods.Of(1, "c", () => dance, noon.AddHours(1)) is (null, null));
 Ok(
     "parts: off is told",
-    (new SyncPair("Lightless", "u", PairKind.Direct, []) { Off = PairParts.Vfx | PairParts.Sounds }).About(false)
-        == "Lightless: direct pair (VFX, sounds off)"
+    (new SyncPair("Lightless", "u", PairKind.Direct, []) { Off = PairParts.Vfx | PairParts.Sounds }).OffText == "VFX, sounds off"
 );
 Ok(
     "pair kinds",
@@ -1347,7 +1346,15 @@ Ok(
         && SyncPair.KindOf(false, [true, false]) == PairKind.Shell
         && SyncPair.KindOf(false, []) == PairKind.Shell
 );
-Ok("shells can be hidden", !new SyncPair("Lightless", "u", PairKind.Shell, ["Tea Party"]).About(true).Contains("Tea"));
+Ok(
+    "shells with a name come before codes",
+    new SyncPair("PlayerSync", "u", PairKind.Shell, ["Tea Party", "MSS-0A1B2C3D4E5F", "Moonlit"])
+        is { ShellText: "Tea Party, Moonlit and 1 without a name", KindText: "3 syncshells" }
+);
+Ok(
+    "a shell with only a code keeps it",
+    new SyncPair("Lightless", "u", PairKind.Direct, ["LLS-0A1B2C3D"]).ShellText == "Also in LLS-0A1B2C3D"
+);
 const long Mb = 1048576;
 Ok("texture: BC7 1024 with one mip", ModCost.TextureSize(25650, 1024, 1024, 1, 1) == Mb);
 Ok("texture: BC1 is half that", ModCost.TextureSize(13344, 1024, 1024, 1, 1) == Mb / 2);

@@ -320,7 +320,7 @@ public sealed unsafe partial class WindowTests
                 && !Paint.Letters().Contains("HaleWinter("),
             Paint.Letters()
         );
-        Ok("alts: pointing says so too", plugin.About(Hale, here).Contains($"Also {Juno}, {Corin}"), plugin.About(Hale, here));
+        Ok("alts: pointing says so too", plugin.About(Hale, here).Also == $"{Juno}, {Corin}", plugin.About(Hale, here).Also);
         w.ShowOnly(Corin, here);
         Frames(3);
         Ok(
@@ -339,7 +339,7 @@ public sealed unsafe partial class WindowTests
         Ok("alts: and back", plugin.Mutes.All.Count == 0);
         plugin.HideNames(true);
         Frames(3);
-        Ok("alts: hidden names give nothing away", !Paint.Letters().Contains("(Hale)") && !plugin.About(Hale, here).Contains("Juno"));
+        Ok("alts: hidden names give nothing away", !Paint.Letters().Contains("(Hale)") && !plugin.About(Hale, here).Also.Contains("Juno"));
         plugin.HideNames(false);
         config.Alts.Clear();
         plugin.Alts.Unlink("");
