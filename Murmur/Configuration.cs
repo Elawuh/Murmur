@@ -36,6 +36,8 @@ public enum PairSort
 public sealed class Configuration : IPluginConfiguration
 {
     public bool Shown = true;
+    public bool ToolsFolded;
+    public List<string>? PinnedTools;
     public Layout Layout = Layout.Blocks;
     public bool RowColours = true;
     public bool BlockColours;

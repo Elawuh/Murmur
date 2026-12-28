@@ -49,7 +49,8 @@ public sealed partial class ChatWindow : Window
     private static readonly uint[] Crowds = [23, 26, 41, 46, 47, 48, 49, 60, 61];
     private float fade = 1;
     private DateTime lastHover = DateTime.Now;
-    private int lastFrame = -10;
+    private int lastFrame = -10,
+        tuckedFrame = -10;
     private ChatMessage? newFrom;
     private System.Action? toPicture;
     private string alt = "";
@@ -70,6 +71,11 @@ public sealed partial class ChatWindow : Window
     public float Fade => fade;
 
     public bool CanFocus => ImGui.GetFrameCount() - lastFrame <= 2;
+
+    // Hidden with its own button. The game's chat stays away, and Enter or an answer brings ours back.
+    public bool Tucked { get; private set; }
+
+    public bool Ready => CanFocus || (Tucked && ImGui.GetFrameCount() - tuckedFrame <= 2);
 
     public static bool GameReady =>
         Svc.ClientState.IsLoggedIn && !Svc.Condition[ConditionFlag.BetweenAreas] && !Svc.Condition[ConditionFlag.BetweenAreas51];
@@ -93,10 +99,30 @@ public sealed partial class ChatWindow : Window
 
     public void Wake() => lastHover = DateTime.Now;
 
+    private void Tuck()
+    {
+        Tucked = true;
+        tuckedFrame = ImGui.GetFrameCount();
+        CloseFind();
+        Input.Rest();
+    }
+
+    public void Untuck()
+    {
+        Tucked = false;
+        Wake();
+    }
+
+    public void WhileTucked()
+    {
+        tuckedFrame = ImGui.GetFrameCount();
+        DrawPopups();
+    }
+
     // Bigger text can make the window grow past the edge of the screen. The new font takes a moment to load.
     public void KeepOnScreen() => keepUntil = DateTime.Now.AddSeconds(3);
 
-    public override bool DrawConditions() => plugin.Config.Shown && GameReady;
+    public override bool DrawConditions() => plugin.Config.Shown && GameReady && !Tucked;
 
     public override void PreDraw()
     {
@@ -269,6 +295,7 @@ public sealed partial class ChatWindow : Window
         if (target is { Chan: Chan.Tell } && text.Length == 0 && plugin.Panels.Show(target.Conv, true))
             return;
 
+        Untuck();
         if (target is not null)
         {
             Input.SetTarget(target);
@@ -278,12 +305,12 @@ public sealed partial class ChatWindow : Window
             Input.StartCommand(text);
         else
             Input.Focus();
-        lastHover = DateTime.Now;
         plugin.Summon();
     }
 
     public void ShowOnly(string name, string world)
     {
+        Untuck();
         CloseFind();
         only = (name, world);
         theirsAt = -1;
@@ -293,7 +320,10 @@ public sealed partial class ChatWindow : Window
     {
         Open(conv);
         if (View == conv)
+        {
+            Untuck();
             Input.Focus();
+        }
         else if (plugin.Panels.For(conv) is { Typing: true } p)
             p.Input.Focus();
         else if (Names.ReplyTarget(conv) is { } target)
@@ -481,160 +511,7 @@ public sealed partial class ChatWindow : Window
         var origin = ImGui.GetCursorPos();
         var side = UI.Draw.Px(22);
         var y = origin.Y + ((height - side) / 2);
-        var x = origin.X + width - side - UI.Draw.Px(5);
-        ImGui.SetCursorPos(new Vector2(x, y));
-        if (
-            UI.Draw.IconButton(
-                "find",
-                finding || only is not null ? FontAwesomeIcon.Times : FontAwesomeIcon.Search,
-                only is not null ? "Show everyone again"
-                    : finding ? "Close search"
-                    : "Search messages",
-                side,
-                UI.Draw.Px(12),
-                t.Dim,
-                t.Raise,
-                fade
-            )
-        )
-        {
-            if (finding || only is not null)
-                CloseFind();
-            else
-                finding = focusFind = true;
-        }
-
-        if (Small && !finding)
-        {
-            x -= side + UI.Draw.Px(2);
-            ImGui.SetCursorPos(new Vector2(x, y));
-            if (
-                UI.Draw.IconButton(
-                    "full",
-                    FontAwesomeIcon.ExpandAlt,
-                    "Full chat for the rest of this duty",
-                    side,
-                    UI.Draw.Px(11),
-                    t.Dim,
-                    t.Raise,
-                    fade
-                )
-            )
-                leftDuty = true;
-        }
-
-        if (!finding && !Small)
-        {
-            x -= side + UI.Draw.Px(2);
-            ImGui.SetCursorPos(new Vector2(x, y));
-            if (
-                UI.Draw.IconButton(
-                    "only",
-                    FontAwesomeIcon.Filter,
-                    "Show only one player",
-                    side,
-                    UI.Draw.Px(12),
-                    only is null ? t.Dim : t.Accent,
-                    t.Raise,
-                    fade
-                )
-            )
-                popup = "people";
-        }
-
-        if (!finding && !Small && only is null && View is not (Convs.Home or Convs.Log or Convs.Battle))
-        {
-            x -= side + UI.Draw.Px(2);
-            ImGui.SetCursorPos(new Vector2(x, y));
-            if (UI.Draw.IconButton("pop", FontAwesomeIcon.ExternalLinkAlt, "Pop out", side, UI.Draw.Px(12), t.Dim, t.Raise, fade))
-                TogglePop(View);
-        }
-
-        if (!finding && !Small && only is null)
-        {
-            x -= side + UI.Draw.Px(2);
-            ImGui.SetCursorPos(new Vector2(x, y));
-            if (UI.Draw.IconButton("duel", FontAwesomeIcon.Dice, "Death roll", side, UI.Draw.Px(12), t.Dim, t.Raise, fade))
-                plugin.Duel.Open();
-
-            x -= side + UI.Draw.Px(2);
-            ImGui.SetCursorPos(new Vector2(x, y));
-            var away = plugin.Standing.Now.Away;
-            if (
-                UI.Draw.IconButton(
-                    "afk",
-                    FontAwesomeIcon.Moon,
-                    away ? "You're marked as away. Click to be back" : "Mark yourself as away",
-                    side,
-                    UI.Draw.Px(12),
-                    away ? t.Accent : t.Dim,
-                    t.Raise,
-                    fade
-                ) && plugin.Outbox.Send(away ? "/afk off" : "/afk on", Target.Say) is { } problem
-            )
-                Input.Fail(problem);
-
-            // These tabs have a button more. In a narrow window the name needs the room.
-            var extra = View == Convs.Novice || (View == Convs.Party && plugin.Standing.Now.InParty);
-            if (!extra || width > UI.Draw.Px(290))
-            {
-                x -= side + UI.Draw.Px(2);
-                ImGui.SetCursorPos(new Vector2(x, y));
-                if (UI.Draw.IconButton("logs", FontAwesomeIcon.Book, "Chat logs", side, UI.Draw.Px(11), t.Dim, t.Raise, fade))
-                    plugin.Logs.OpenLogs();
-            }
-
-            x -= side + UI.Draw.Px(2);
-            ImGui.SetCursorPos(new Vector2(x, y));
-            var hiding = plugin.Config.HideNames;
-            if (
-                UI.Draw.IconButton(
-                    "names",
-                    FontAwesomeIcon.UserSecret,
-                    hiding ? "Names are hidden. Click to show them" : "Hide names, for a screenshot",
-                    side,
-                    UI.Draw.Px(12),
-                    hiding ? t.Accent : t.Dim,
-                    t.Raise,
-                    fade
-                )
-            )
-                plugin.HideNames(!hiding);
-
-            if (View == Convs.Party && plugin.Standing.Now.InParty)
-            {
-                x -= side + UI.Draw.Px(2);
-                ImGui.SetCursorPos(new Vector2(x, y));
-                if (UI.Draw.IconButton("party", FontAwesomeIcon.SignOutAlt, "Leave the party…", side, UI.Draw.Px(12), t.Dim, t.Raise, fade))
-                    popup = "leaveparty";
-            }
-
-            if (View == Convs.Novice)
-            {
-                x -= side + UI.Draw.Px(2);
-                ImGui.SetCursorPos(new Vector2(x, y));
-                var inside = plugin.Standing.Now.InNovice;
-                if (
-                    UI.Draw.IconButton(
-                        "novice",
-                        inside ? FontAwesomeIcon.SignOutAlt : FontAwesomeIcon.SignInAlt,
-                        inside ? "Leave the Novice Network…" : "Join the Novice Network",
-                        side,
-                        UI.Draw.Px(12),
-                        inside ? t.Dim : t.Accent,
-                        t.Raise,
-                        fade
-                    )
-                )
-                {
-                    if (inside)
-                        popup = "leave";
-                    else
-                        plugin.Standing.JoinNovice();
-                }
-            }
-        }
-
+        var x = DrawTools(origin, width, height);
         var left = origin.X + UI.Draw.Px(10);
         var line = origin.Y + ((height - ImGui.GetTextLineHeight()) / 2);
         if (Small && !finding && only is null && View != plugin.Config.DutyView)

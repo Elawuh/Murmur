@@ -56,6 +56,7 @@ public sealed class PreviewWindow : Window
             || m.Conv is Convs.Log or Convs.Battle
             || plugin.Window.Shows(m)
             || plugin.IsPopped(m)
+            || (plugin.Window.Tucked && !Convs.IsTell(m.Conv) && !m.Mention)
         )
             return;
         if (notes.Find(n => n.Message.Conv == m.Conv) is { } same)
@@ -135,7 +136,8 @@ public sealed class PreviewWindow : Window
 
     public override void PreDraw()
     {
-        ImGui.SetNextWindowPos(plugin.Window.At - new Vector2(0, UI.Draw.Px(6)), ImGuiCond.Always, new Vector2(0, 1));
+        var above = plugin.Window.Tucked ? plugin.Bubble.At : plugin.Window.At;
+        ImGui.SetNextWindowPos(above - new Vector2(0, UI.Draw.Px(6)), ImGuiCond.Always, new Vector2(0, 1));
         style = new ChatWindow.Stack2(
             plugin.Theme.Push(UI.Draw.Scale),
             ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, Vector2.Zero).Push(ImGuiStyleVar.WindowMinSize, Vector2.One)

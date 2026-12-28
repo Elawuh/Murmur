@@ -501,7 +501,7 @@ public sealed unsafe partial class WindowTests
             Leaks() is var plain && plain.Contains("Hale") && plain.Contains("Farrow") && plain.Contains("Sophia"),
             plain
         );
-        ClickOn(w.At.X + w.Width - 16 - (24 * 6), w.At.Y + 14);
+        ClickOn(w.At.X + w.Width - 16 - (24 * 7), w.At.Y + 14);
         Ok("the button hides names", plugin.Config.HideNames && Murmur.UI.Names.Mask.On);
         ImGui.GetIO().AddMousePosEvent(890, 550);
         Hidden("Nearby", "33-hidden-near");
@@ -621,7 +621,7 @@ public sealed unsafe partial class WindowTests
 
         w.Open(Convs.Near);
         Frames(3);
-        ClickOn(w.At.X + w.Width - 16 - (24 * 5), w.At.Y + 14);
+        ClickOn(w.At.X + w.Width - 16 - (24 * 6), w.At.Y + 14);
         var logs = plugin.Logs;
         void Ready()
         {
@@ -705,7 +705,7 @@ public sealed unsafe partial class WindowTests
         standing = standing with { Allowed = true };
         Settle();
         Ok("a mentor gets the tab", Railed());
-        float Button(int fromRight) => w.At.X + w.Width - 16 - (24 * fromRight);
+        float Button(int fromRight) => w.At.X + w.Width - 16 - (24 * (fromRight + 1));
         ClickOn(Button(4), w.At.Y + 14);
         Frames(3);
         Ok("the moon marks you away", raw == "/afk on", raw);
@@ -743,6 +743,8 @@ public sealed unsafe partial class WindowTests
             "no leave button without a party",
             sent.Count == before && !ImGui.IsPopupOpen("", ImGuiPopupFlags.AnyPopupId | ImGuiPopupFlags.AnyPopupLevel)
         );
+        Ok("the fold button is in its place", plugin.Config.ToolsFolded);
+        plugin.Config.ToolsFolded = false;
         standing = standing with { InParty = true };
         Settle();
         ClickOn(Button(7), w.At.Y + 14);

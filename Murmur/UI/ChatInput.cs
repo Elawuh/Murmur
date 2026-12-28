@@ -68,6 +68,8 @@ public sealed partial class ChatInput
 
     public Target Target { get; private set; } = Target.Say;
 
+    public void Rest() => active = false;
+
     public bool Active => active || (own is null && plugin.Compose.Active);
 
     private bool Big => own is null && plugin.Compose.IsOpen;

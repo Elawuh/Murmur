@@ -80,6 +80,7 @@ public sealed partial class SidePanel : Window
 
     public override bool DrawConditions() =>
         plugin.Config.Shown
+        && !plugin.Window.Tucked
         && !plugin.Config.InDutyLayout
         && ChatWindow.GameReady
         && plugin.Window.Width > 0

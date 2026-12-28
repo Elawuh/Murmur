@@ -59,6 +59,7 @@ public sealed class WatchPopup : Window
             left > 0
             && plugin.Config is { InDutyLayout: false, WatchPopup: true, Watchers: true, Shown: true }
             && ChatWindow.GameReady
+            && !plugin.Window.Tucked
             && plugin.Side.Tab != SidePanel.Looking
         )
             return true;

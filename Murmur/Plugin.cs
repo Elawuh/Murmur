@@ -89,6 +89,8 @@ public sealed class Plugin : IDalamudPlugin
 
     public DuelWindow Duel { get; }
 
+    public Bubble Bubble { get; }
+
     public ComposeWindow Compose { get; }
 
     public LogWindow Logs { get; }
@@ -135,7 +137,7 @@ public sealed class Plugin : IDalamudPlugin
     public Panels Panels { get; }
 
     public bool TakesInput =>
-        Config.TakeKeys && Config.Shown && !OtherChatActive && Svc.ClientState.IsLoggedIn && (Window.CanFocus || WaitsInPose);
+        Config.TakeKeys && Config.Shown && !OtherChatActive && Svc.ClientState.IsLoggedIn && (Window.Ready || WaitsInPose);
 
     private bool Posing => !Config.ShowInGpose && Svc.ClientState.IsGPosing;
 
@@ -146,7 +148,7 @@ public sealed class Plugin : IDalamudPlugin
         Config is { HideNative: true, Shown: true }
         && !OtherChatActive
         && Svc.ClientState.IsLoggedIn
-        && (Window.CanFocus || WaitsInPose || DateTime.Now < loadingUntil);
+        && (Window.Ready || WaitsInPose || DateTime.Now < loadingUntil);
 
     public bool HidesTells => Config.HideNames && Config.HideTells;
 
@@ -200,6 +202,7 @@ public sealed class Plugin : IDalamudPlugin
         Compose = new ComposeWindow(this);
         Logs = new LogWindow(this);
         Picture = new Picture(this);
+        Bubble = new Bubble(this);
         Side = new SidePanel(this);
         WatchPopup = new WatchPopup(this);
         Watchers.Noticed += (name, world) =>
@@ -208,6 +211,7 @@ public sealed class Plugin : IDalamudPlugin
                 WatchPopup.Add(name, world);
         };
         windows.AddWindow(Window);
+        windows.AddWindow(Bubble);
         windows.AddWindow(Side);
         windows.AddWindow(WatchPopup);
         windows.AddWindow(Previews);
@@ -495,6 +499,12 @@ public sealed class Plugin : IDalamudPlugin
 
     public void ToggleShown()
     {
+        if (Config.Shown && Window.Tucked)
+        {
+            Window.Untuck();
+            return;
+        }
+
         Config.Shown = !Config.Shown;
         Save();
     }

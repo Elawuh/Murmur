@@ -120,6 +120,7 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             TestPanels();
             TestServerBar();
             TestLoading();
+            TestToolbar();
             TestKeys();
             TestPluginIcons();
         }
