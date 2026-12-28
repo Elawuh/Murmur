@@ -101,15 +101,27 @@ public sealed unsafe partial class WindowTests
         var shape = Shape();
         Ok("characters: three popouts in one window", c.Docks.Count == 1 && all.Split(' ').Length > 2, shape);
 
+        w.Open(Convs.Home);
+        w.Input.SetTarget(Target.Say);
+        w.Input.SetText("half a thought", 14);
+        var box = plugin.Panels.All[hers].Input;
+        box.SetText("half a tell", 11);
+        typeof(Plugin).GetMethod("SaveDrafts", Any)!.Invoke(plugin, [true]);
         Play("Tam Reed");
         Ok("characters: the tells stay with who had them", Popped() == Convs.Company, Popped());
         Ok("characters: the free company is still popped out", plugin.IsPopped(Convs.Company) && !plugin.IsPopped(hers));
+        Ok("characters: nothing of it in the other one's box", w.Input.Text.Length == 0, w.Input.Text);
         var mine = Convs.Tell("Nell Ashby", here);
         Say(XivChatType.TellIncoming, "Nell Ashby", "hi");
         w.TogglePop(mine);
         Frames(3);
         Play(first);
         Ok("characters: they are back with the first one", Popped() == all, Popped());
+        Ok(
+            "characters: what they were writing is back too",
+            w.Input.Text == "half a thought" && plugin.Panels.All[hers].Input.Text == "half a tell",
+            (w.Input.Text, plugin.Panels.All[hers].Input.Text)
+        );
         Ok("characters: in the same window as before", Shape() == shape, Shape());
         Play("Tam Reed");
         Ok("characters: and the other one has theirs", plugin.IsPopped(mine) && !plugin.IsPopped(his), Popped());
@@ -118,6 +130,8 @@ public sealed unsafe partial class WindowTests
         Play(first);
         c.Popouts.Clear();
         c.TellPopouts.Clear();
+        c.Drafts.Clear();
+        w.Input.SetText("", 0);
         plugin.SyncPopouts();
         plugin.Store.Clear();
         w.Open(Convs.Home);
