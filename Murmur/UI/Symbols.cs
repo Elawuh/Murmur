@@ -5,8 +5,8 @@ using Dalamud.Game.Text;
 
 namespace Murmur.UI;
 
-// The game's own signs, which everyone sees in chat.
-public static partial class Symbols
+// Signs the game's own font has, so everyone sees them in chat.
+public static unsafe partial class Symbols
 {
     private static readonly (string Title, SeIconChar[] All)[] Groups =
     [
@@ -72,22 +72,88 @@ public static partial class Symbols
         ),
     ];
 
+    public static readonly (string Title, (string Sign, string Name)[] All)[] Written =
+    [
+        (
+            "Hearts and stars",
+            [
+                ("♥", "Heart"),
+                ("♡", "White heart"),
+                ("★", "Star"),
+                ("☆", "White star"),
+                ("♪", "Music note"),
+                ("♭", "Flat"),
+                ("♯", "Sharp"),
+                ("☀", "Sun"),
+                ("☁", "Cloud"),
+                ("☂", "Umbrella"),
+                ("☃", "Snowman"),
+                ("✓", "Tick"),
+                ("♀", "Female"),
+                ("♂", "Male"),
+                ("♠", "Spade"),
+                ("♣", "Club"),
+                ("♦", "Diamond suit"),
+                ("♤", "White spade"),
+                ("♧", "White club"),
+                ("♢", "White diamond suit"),
+                ("※", "Note mark"),
+                ("†", "Dagger"),
+                ("‡", "Double dagger"),
+                ("∞", "Infinity"),
+                ("〒", "Postal mark"),
+            ]
+        ),
+        (
+            "Lines and arrows",
+            [
+                ("←", "Arrow left"),
+                ("↑", "Arrow up"),
+                ("→", "Arrow right"),
+                ("↓", "Arrow down"),
+                ("⇒", "Double arrow right"),
+                ("⇔", "Double arrow both ways"),
+                ("●", "Black circle"),
+                ("○", "White circle"),
+                ("◎", "Bullseye"),
+                ("■", "Black square"),
+                ("□", "White square"),
+                ("◆", "Black diamond"),
+                ("◇", "White diamond"),
+                ("▲", "Black triangle"),
+                ("△", "White triangle"),
+                ("▼", "Black triangle down"),
+                ("▽", "White triangle down"),
+                ("•", "Bullet"),
+                ("…", "Dots"),
+                ("―", "Long dash"),
+                ("「", "Open quote"),
+                ("」", "Close quote"),
+                ("『", "Open double quote"),
+                ("』", "Close double quote"),
+                ("【", "Open bracket"),
+                ("】", "Close bracket"),
+                ("《", "Open double angle"),
+                ("》", "Close double angle"),
+            ]
+        ),
+    ];
+
     private static List<(string Title, List<(string Sign, string Name)> All)>? shown;
 
     private static SeIconChar[] Range(SeIconChar from, int count) => [.. Enumerable.Range((int)from, count).Select(i => (SeIconChar)i)];
 
     // Leaves out what the game would take out of a message.
     private static List<(string Title, List<(string Sign, string Name)> All)> Usable(Plugin plugin) =>
-        Groups
-            .Select(g =>
-                (
-                    g.Title,
-                    g.All.Select(c => (Sign: ((char)c).ToString(), Name: Words(c.ToString())))
-                        .Where(s => plugin.Outbox.Clean(s.Sign).Length > 0)
-                        .ToList()
-                )
+        Written
+            .Concat(
+                Groups.Select(g => (g.Title, All: g.All.Select(c => (Sign: ((char)c).ToString(), Name: Words(c.ToString()))).ToArray()))
             )
+            .Select(g => (g.Title, g.All.Where(s => plugin.Outbox.Clean(s.Sign).Length > 0).ToList()))
             .ToList();
+
+    // One the font doesn't have would show as a question mark.
+    private static bool Drawn(string sign) => ImGui.GetFont().FindGlyphNoFallback(sign[0]) != null;
 
     private static string Words(string name) =>
         name == "Hyadelyn" ? "Hydaelyn" : Capitals().Replace(name, m => " " + (m.Length > 1 ? m.Value : m.Value.ToLowerInvariant()));
@@ -101,7 +167,7 @@ public static partial class Symbols
         var any = false;
         foreach (var (title, all) in shown)
         {
-            var found = q.Length == 0 ? all : all.FindAll(s => s.Name.Contains(q, StringComparison.OrdinalIgnoreCase));
+            var found = all.FindAll(s => Drawn(s.Sign) && s.Name.Contains(q, StringComparison.OrdinalIgnoreCase));
             if (found.Count == 0)
                 continue;
             any = true;

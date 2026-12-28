@@ -51,12 +51,12 @@ public static unsafe class Paint
         var at = new Dictionary<(float, float), char>();
         var fonts = ImGui.GetIO().Fonts;
         for (var i = 0; i < fonts.Fonts.Size; i++)
-        for (var c = '!'; c <= '~'; c++)
-        {
-            var g = (Dalamud.Interface.Utility.ImGuiHelpers.ImFontGlyphReal*)fonts.Fonts[i].FindGlyphNoFallback(c);
-            if (g != null)
-                at[(g->U0, g->V0)] = c;
-        }
+            foreach (var c in Enumerable.Range('!', '~' - '!' + 1).Concat(Enumerable.Range('♠', 8)).Select(n => (char)n))
+            {
+                var g = (Dalamud.Interface.Utility.ImGuiHelpers.ImFontGlyphReal*)fonts.Fonts[i].FindGlyphNoFallback(c);
+                if (g != null)
+                    at[(g->U0, g->V0)] = c;
+            }
 
         var found = new List<(char, Vector2)>();
         for (var k = 0; k < list->CmdBuffer.Size; k++)

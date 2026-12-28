@@ -44,6 +44,11 @@ public sealed partial class SettingsWindow
         if (plugin.Alts.All.Count == 0)
             return;
         Section("Linked characters");
+        LongList("alts", Linked);
+    }
+
+    private void Linked()
+    {
         foreach (var g in plugin.Alts.All.ToList())
         {
             using var id = ImRaii.PushId(g.Who[0]);

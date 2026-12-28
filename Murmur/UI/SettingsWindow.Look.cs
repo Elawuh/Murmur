@@ -137,11 +137,14 @@ public sealed partial class SettingsWindow
             return;
         using var indent = ImRaii.PushIndent();
         Check("Time", ref c.BarTime, "Click it to switch between local, server and Eorzea time.");
-        foreach (var entry in ServerBar.Entries.OrderBy(e => e.Title))
+        LongList("bar", () =>
         {
-            var on = plugin.ServerBar.Has(entry);
-            Check(entry.Title, ref on, "", () => c.BarEntries[entry.Title] = on);
-        }
+            foreach (var entry in ServerBar.Entries.OrderBy(e => e.Title))
+            {
+                var on = plugin.ServerBar.Has(entry);
+                Check(entry.Title, ref on, "", () => c.BarEntries[entry.Title] = on);
+            }
+        });
     }
 
     private void ColourPage(Configuration c)
@@ -223,35 +226,40 @@ public sealed partial class SettingsWindow
         Section("Players");
         if (c.PeopleColours.Count == 0 && c.PeopleLooks.Count == 0)
             ImGui.TextDisabled("Click a name in chat to set its colour.");
-        foreach (var (who, colour) in c.PeopleColours.ToList())
-        {
-            using var id = ImRaii.PushId(who);
-            var now = colour;
-            if (Names.Mask.On)
-            {
-                UI.Draw.Words(Names.Mask.Name(who.Split('@')[0]));
-                ImGui.SameLine();
-            }
-            if (Colours.Edit((Names.Mask.On ? "" : who.Replace("@", ", ")) + "##c", ref now, out var done))
-            {
-                c.PeopleColours[who] = now;
-                plugin.Restyle();
-            }
-            if (done)
-                plugin.Save();
-            ImGui.SameLine();
-            if (ImGui.SmallButton("Remove"))
-                Remove(who);
-        }
+        LongList("people", People);
 
-        foreach (var who in c.PeopleLooks.Keys.Where(k => !c.PeopleColours.ContainsKey(k)).ToList())
+        void People()
         {
-            using var id = ImRaii.PushId(who);
-            var (name, world) = (who.Split('@')[0], who.Split('@')[^1]);
-            UI.Draw.Words(Names.Mask.On ? Names.Mask.Name(name) : $"{name}, {world}");
-            ImGui.SameLine();
-            if (ImGui.SmallButton("Remove"))
-                Remove(who);
+            foreach (var (who, colour) in c.PeopleColours.ToList())
+            {
+                using var id = ImRaii.PushId(who);
+                var now = colour;
+                if (Names.Mask.On)
+                {
+                    UI.Draw.Words(Names.Mask.Name(who.Split('@')[0]));
+                    ImGui.SameLine();
+                }
+                if (Colours.Edit((Names.Mask.On ? "" : who.Replace("@", ", ")) + "##c", ref now, out var done))
+                {
+                    c.PeopleColours[who] = now;
+                    plugin.Restyle();
+                }
+                if (done)
+                    plugin.Save();
+                ImGui.SameLine();
+                if (ImGui.SmallButton("Remove"))
+                    Remove(who);
+            }
+
+            foreach (var who in c.PeopleLooks.Keys.Where(k => !c.PeopleColours.ContainsKey(k)).ToList())
+            {
+                using var id = ImRaii.PushId(who);
+                var (name, world) = (who.Split('@')[0], who.Split('@')[^1]);
+                UI.Draw.Words(Names.Mask.On ? Names.Mask.Name(name) : $"{name}, {world}");
+                ImGui.SameLine();
+                if (ImGui.SmallButton("Remove"))
+                    Remove(who);
+            }
         }
 
         void Remove(string who)

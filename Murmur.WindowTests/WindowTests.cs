@@ -128,6 +128,9 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
         if (part is "" or "tools")
         {
             TestToolbar();
+            TestSymbols();
+            TestChannelColours();
+            TestLongLists();
             TestRenames();
         }
         if (part is "" or "docking")
@@ -339,7 +342,28 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
         var assets = Directory
             .GetDirectories(Path.Combine(hooks, @"..\..\..\dalamudAssets"))
             .First(d => File.Exists(Path.Combine(d, @"UIRes\NotoSansCJKjp-Medium.otf")));
-        ushort[] basic = [0x20, 0x24F, 0x2010, 0x2030, 0x203B, 0x203B, 0x3000, 0x30FF, 0];
+        ushort[] basic =
+        [
+            0x20,
+            0x24F,
+            0x2010,
+            0x2030,
+            0x203B,
+            0x203B,
+            0x2190,
+            0x21FF,
+            0x221E,
+            0x221E,
+            0x25A0,
+            0x2662,
+            0x2664,
+            0x26FF,
+            0x2713,
+            0x2713,
+            0x3000,
+            0x30FF,
+            0,
+        ];
         ushort[] icons = [0xE005, 0xF8FF, 0];
         var hb = System.Runtime.InteropServices.GCHandle.Alloc(basic, System.Runtime.InteropServices.GCHandleType.Pinned);
         var hi = System.Runtime.InteropServices.GCHandle.Alloc(icons, System.Runtime.InteropServices.GCHandleType.Pinned);

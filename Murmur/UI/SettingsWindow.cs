@@ -191,6 +191,28 @@ public sealed partial class SettingsWindow : Window
         }
     }
 
+    // A list that has grown long scrolls by itself, so what's below it stays in reach.
+    private void LongList(string name, Action draw)
+    {
+        var most = UI.Draw.Px(190);
+        if (tall.GetValueOrDefault(name) <= most)
+        {
+            Measured();
+            return;
+        }
+
+        using var scroll = ImRaii.Child(name, new Vector2(ImGui.GetContentRegionAvail().X, most), false, ImGuiWindowFlags.NoBackground);
+        if (scroll)
+            Measured();
+
+        void Measured()
+        {
+            var top = ImGui.GetCursorPosY();
+            draw();
+            tall[name] = ImGui.GetCursorPosY() - top;
+        }
+    }
+
     private void StartOwn(Configuration c)
     {
         if (c.MyTheme.Bg == 0)

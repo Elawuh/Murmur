@@ -45,15 +45,18 @@ public sealed partial class SettingsWindow
         if (ImGui.Checkbox("My first name", ref c.HighlightMyName))
             Changed();
         var remove = -1;
-        for (var i = 0; i < c.HighlightWords.Count; i++)
+        LongList("words", () =>
         {
-            ImGui.PushID(i);
-            if (ImGui.SmallButton("Remove"))
-                remove = i;
-            ImGui.SameLine();
-            ImGui.TextUnformatted(c.HighlightWords[i]);
-            ImGui.PopID();
-        }
+            for (var i = 0; i < c.HighlightWords.Count; i++)
+            {
+                ImGui.PushID(i);
+                if (ImGui.SmallButton("Remove"))
+                    remove = i;
+                ImGui.SameLine();
+                ImGui.TextUnformatted(c.HighlightWords[i]);
+                ImGui.PopID();
+            }
+        });
 
         if (remove >= 0)
         {
