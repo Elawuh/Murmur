@@ -42,14 +42,19 @@ public sealed class Picker(Plugin plugin, ChatInput input)
             focusSearch = true;
         }
 
-        var size = new Vector2(UI.Draw.Px(330), UI.Draw.Px(270));
+        // Some fonts are wider than others: the window grows to fit its tabs, and the tabs fill the window.
+        var (edge, gap, inside) = (UI.Draw.Px(8), UI.Draw.Px(4), UI.Draw.Px(8));
+        var tabs = Tabs.Select(n => MathF.Ceiling(ImGui.CalcTextSize(n).X) + (inside * 2)).ToList();
+        var needed = tabs.Sum() + (gap * (tabs.Count - 1)) + (edge * 2);
+        var size = new Vector2(Math.Max(UI.Draw.Px(330), needed), UI.Draw.Px(270));
+        var spare = MathF.Floor((size.X - needed) / tabs.Count);
         var view = ImGui.GetMainViewport();
         ImGui.SetNextWindowPos(Vector2.Max(corner, view.Pos + size), ImGuiCond.Appearing, new Vector2(1, 1));
         ImGui.SetNextWindowSize(size);
         using var style = ImRaii
-            .PushStyle(ImGuiStyleVar.WindowPadding, new Vector2(UI.Draw.Px(8)))
+            .PushStyle(ImGuiStyleVar.WindowPadding, new Vector2(edge))
             .Push(ImGuiStyleVar.ItemSpacing, new Vector2(UI.Draw.Px(6)))
-            .Push(ImGuiStyleVar.FramePadding, new Vector2(UI.Draw.Px(8), UI.Draw.Px(3)));
+            .Push(ImGuiStyleVar.FramePadding, new Vector2(inside, UI.Draw.Px(3)));
         using var popup = ImRaii.Popup("picker");
         if (!popup)
             return;
@@ -57,12 +62,12 @@ public sealed class Picker(Plugin plugin, ChatInput input)
         for (var i = 0; i < Tabs.Length; i++)
         {
             if (i > 0)
-                ImGui.SameLine(0, UI.Draw.Px(4));
+                ImGui.SameLine(0, gap);
             using var c = ImRaii
                 .PushColor(ImGuiCol.Button, plugin.Theme.Accent, i == tab)
                 .Push(ImGuiCol.ButtonHovered, plugin.Theme.Accent, i == tab)
                 .Push(ImGuiCol.Text, plugin.Theme.On, i == tab);
-            if (ImGui.Button(Tabs[i]))
+            if (ImGui.Button(Tabs[i], new Vector2(tabs[i] + spare, 0)))
             {
                 tab = i;
                 focusSearch = true;

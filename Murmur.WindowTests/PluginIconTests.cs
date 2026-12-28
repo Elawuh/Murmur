@@ -122,7 +122,29 @@ public sealed unsafe partial class WindowTests
         Frames(3);
         Ok("plugin commands: Ctrl+Z brings the words back", Text() == "half a thought", Text());
         plugin.Config.CommandKept.Clear();
+        TestWideTabs(picker);
         picker.GetType().GetField("tab", Any)!.SetValue(picker, 0);
+    }
+
+    // Longer names stand in for a wider font.
+    private void TestWideTabs(Murmur.UI.Picker picker)
+    {
+        var names = (string[])picker.GetType().GetField("Tabs", Any)!.GetValue(null)!;
+        var tab = picker.GetType().GetField("tab", Any)!;
+        var real = names.ToArray();
+        for (var i = 0; i < names.Length; i++)
+            names[i] += "wide";
+        tab.SetValue(picker, 0);
+        picker.Open();
+        Frames(6);
+        Shot("73c-wide-tabs");
+        var last = LineOf(names[^1]);
+        ClickOn(last.X + ImGui.CalcTextSize(names[^1]).X - 2, last.Y + 6);
+        Frames(3);
+        Ok("plugin commands: the last tab fits in a wider font", (int)tab.GetValue(picker)! == names.Length - 1, tab.GetValue(picker));
+        real.CopyTo(names, 0);
+        Press(ImGuiKey.Escape);
+        Frames(3);
     }
 
     // Reads Dalamud's own icon store, so this fails when a Dalamud update changes it.
