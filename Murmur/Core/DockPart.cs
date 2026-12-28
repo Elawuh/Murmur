@@ -22,6 +22,13 @@ public sealed class DockPart
     [NonSerialized]
     public string Sighted = "";
 
+    public DockPart Copy()
+    {
+        var p = (DockPart)MemberwiseClone();
+        (p.Tabs, p.A, p.B) = ([.. Tabs], A?.Copy(), B?.Copy());
+        return p;
+    }
+
     public bool IsSplit() => A is not null && B is not null;
 
     public IEnumerable<DockPart> Leaves() => IsSplit() ? A!.Leaves().Concat(B!.Leaves()) : [this];

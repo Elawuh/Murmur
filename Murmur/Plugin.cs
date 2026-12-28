@@ -34,6 +34,7 @@ public sealed class Plugin : IDalamudPlugin
     private DateTime away;
     private bool used;
     private int coloured;
+    private readonly SettingsFile file;
     private DateTime draftsSaved;
     public ChatInput? Typed;
     public Action FlashGame = () => Dalamud.Utility.Util.FlashWindow();
@@ -178,7 +179,12 @@ public sealed class Plugin : IDalamudPlugin
     public Plugin(IDalamudPluginInterface pi)
     {
         pi.Create<Svc>();
-        Config = pi.GetPluginConfig() as Configuration ?? new Configuration();
+        file = new SettingsFile(
+            () => pi.GetPluginConfig() as Configuration,
+            pi.SavePluginConfig,
+            () => pi.ConfigFile is { } f && File.Exists(f.FullName) ? File.GetLastWriteTimeUtc(f.FullName) : null
+        );
+        Config = file.Load();
         Config.SplitLock();
         History = new History(Path.Combine(pi.GetPluginConfigDirectory(), "history"), (e, what) => Svc.Log.Error(e, "{What}", what));
         Phrases = new AutoTranslate(Svc.Data.Excel, s => Svc.Evaluator.Evaluate(s).ExtractText());
@@ -388,7 +394,14 @@ public sealed class Plugin : IDalamudPlugin
     public void SaveQuietly()
     {
         used = false;
-        Svc.Interface.SavePluginConfig(Config);
+        Write();
+    }
+
+    private void Write()
+    {
+        if (Character.Length > 0)
+            Config.TellPopouts[Character] = OwnTells.Of(Config.Popouts, Config.Docks);
+        file.Save(Config);
     }
 
     public IReadOnlyList<Moodle> MoodlesOf(string name, string world) =>
@@ -482,7 +495,7 @@ public sealed class Plugin : IDalamudPlugin
         }
 
         StyleStamp++;
-        Svc.Interface.SavePluginConfig(Config);
+        Write();
     }
 
     public void Restyle()
@@ -515,7 +528,7 @@ public sealed class Plugin : IDalamudPlugin
             Config.Drafts[Character] = all;
         else
             Config.Drafts.Remove(Character);
-        Svc.Interface.SavePluginConfig(Config);
+        Write();
     }
 
     private void OnCommand(string args)
@@ -691,6 +704,14 @@ public sealed class Plugin : IDalamudPlugin
         }
 
         (PlayerName, HomeWorld) = (name, world);
+        // Before there were lists for each character, whoever logs in first keeps what is there.
+        if (Config.TellPopouts.Count > 0)
+        {
+            (Config.TellPopouts.GetValueOrDefault(now) ?? new OwnTells()).Use(Config.Popouts, Config.Docks, Renames.Conv);
+            SyncPopouts();
+        }
+        else
+            used = true;
         RefreshHighlights();
         People.Clear();
         Moodles.Clear();

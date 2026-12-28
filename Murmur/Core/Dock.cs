@@ -18,6 +18,13 @@ public sealed class Dock
     public Vector2? BubbleAt;
     public Vector2? FullAt;
 
+    public Dock Copy()
+    {
+        var d = (Dock)MemberwiseClone();
+        d.Root = Root.Copy();
+        return d;
+    }
+
     public IEnumerable<string> Tabs() => Root.Leaves().SelectMany(l => l.Tabs);
 
     public DockPart? Find(string conv) => Root.Leaves().FirstOrDefault(l => l.Tabs.Contains(conv));

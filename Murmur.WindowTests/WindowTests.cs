@@ -133,6 +133,8 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             TestReplyButton();
             TestUnsent();
             TestOlder();
+            TestTwoGames();
+            TestCharacters();
             TestSymbols();
             TestChannelColours();
             TestLongLists();
@@ -258,6 +260,8 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
                 ("get_Timestamp", _ => (int)DateTimeOffset.Now.ToUnixTimeSeconds())
             )
         );
+
+    private string character = "Wren Halloway";
 
     private void Say(XivChatType type, string name, SeString text, uint world = 63)
     {
@@ -449,7 +453,7 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
         Set(
             Fake.Of<IPlayerState>(
                 ("get_IsLoaded", _ => true),
-                ("get_CharacterName", _ => "Wren Halloway"),
+                ("get_CharacterName", _ => character),
                 ("get_HomeWorld", _ => new Lumina.Excel.RowRef<World>(game.Excel, 63))
             )
         );

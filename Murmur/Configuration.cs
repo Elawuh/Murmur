@@ -147,6 +147,9 @@ public sealed class Configuration : IPluginConfiguration
     public List<string> Popouts = [];
     public Dictionary<string, DateTime> ClosedTells = [];
     public List<Core.Dock> Docks = [];
+
+    // By character. The ones in the two lists above belong to whoever is logged in.
+    public Dictionary<string, OwnTells> TellPopouts = [];
     public bool KeepPopped;
     public bool TellWindow;
     public bool FlashTells = true;
