@@ -86,7 +86,7 @@ public sealed partial class ChatWindow : Window
     {
         this.plugin = plugin;
         stream = new StreamView(plugin, "stream");
-        Input = new ChatInput(plugin);
+        stream.Box = Input = new ChatInput(plugin);
         (shrink, row) = (new Shrinker(plugin), new ToolRow(plugin));
         Search = choosing = new ChatSearch(plugin);
         IsOpen = true;

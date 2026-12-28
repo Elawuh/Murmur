@@ -349,6 +349,16 @@ public sealed partial class StreamView(Plugin plugin, string id)
         }
         plugin.EmojiArt.OnColour = b.Ink;
 
+        var looking =
+            !picture
+            && plugin.Config is { EyeIcon: true, Watchers: true }
+            && b.First.HasSender
+            && !b.First.Mine
+            && plugin.Watchers.IsLooking(b.First.Name, b.First.World);
+        var reply = picture ? null : OtherChannel(b, at, width);
+        var corner = Corner(b, looking);
+        var replyHover = reply is not null && ReplyButton(reply, local + corner);
+
         if (b.Lines.Exists(l => l.Message.Mention))
             dl.AddRectFilled(
                 at + new Vector2(b.Flat ? -UI.Draw.Px(4) : 0, UI.Draw.Px(4)),
@@ -407,13 +417,9 @@ public sealed partial class StreamView(Plugin plugin, string id)
         if (b.First.Rolls is { } rolls)
             DrawRolls(rolls, at + new Vector2(pad.X, y + UI.Draw.Px(5)));
 
-        if (
-            !picture
-            && plugin.Config is { EyeIcon: true, Watchers: true }
-            && b.First.HasSender
-            && !b.First.Mine
-            && plugin.Watchers.IsLooking(b.First.Name, b.First.World)
-        )
+        if (reply is not null)
+            DrawReply(reply, at + corner, replyHover);
+        if (looking)
         {
             var mid = b.Flat ? at + new Vector2(b.Size.X + UI.Draw.Px(8), b.Size.Y / 2) : at + new Vector2(b.Size.X, UI.Draw.Px(7));
             if (!b.Flat)
@@ -428,7 +434,7 @@ public sealed partial class StreamView(Plugin plugin, string id)
         if (back2 is not null && plugin.EmoteBack.For(back2) is { } emote)
         {
             var side = UI.Draw.Px(20);
-            var room = b.Time.Length > 0 ? UI.Draw.Size(b.Time, true).X + UI.Draw.Px(6) : 0;
+            var room = b.Time.Length > 0 ? UI.Draw.Size(b.Time, true).X + UI.Draw.Px(looking ? 16 : 6) : 0;
             var beside = b.Size.X + room + UI.Draw.Px(6);
             var fits = beside + side <= width + UI.Draw.Px(3);
             if (!fits)
@@ -443,16 +449,7 @@ public sealed partial class StreamView(Plugin plugin, string id)
         var size = UI.Draw.Size(b.Time, true);
         var x = b.Right
             ? at.X - size.X - UI.Draw.Px(6)
-            : at.X
-                + b.Size.X
-                + UI.Draw.Px(
-                    !picture
-                    && b.Flat
-                    && plugin.Config is { EyeIcon: true, Watchers: true }
-                    && plugin.Watchers.IsLooking(b.First.Name, b.First.World)
-                        ? 16
-                        : 6
-                );
+            : at.X + b.Size.X + UI.Draw.Px(6 + (b.Flat && looking ? 10 : 0) + (b.Flat && reply is not null ? 12 : 0));
         UI.Draw.Text(new Vector2(x, at.Y + b.Size.Y - size.Y - UI.Draw.Px(b.Flat ? 1 : 4)), Theme.Alpha(t.Dim, 0.85f * seen), b.Time, true);
     }
 

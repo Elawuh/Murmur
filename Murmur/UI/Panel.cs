@@ -36,6 +36,7 @@ public sealed class Panel
         if (size.X < UI.Draw.Px(70))
             return;
         var typing = Typing;
+        stream.Box = typing ? Input : null;
         using var gap = ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, Vector2.Zero);
         var below = typing ? Input.Height(size.X) : UI.Draw.Px(4);
         ImGui.SetCursorPos(new Vector2(0, head));

@@ -39,7 +39,14 @@ public sealed partial class ChatInput
         return tab.Has(Sources.Tells) ? all.Concat(plugin.Store.Tells.Take(5).Select(Convs.ReplyTarget).OfType<Target>()) : all;
     }
 
-    private bool Takes(Target t) =>
+    public void ReplyTo(Target t)
+    {
+        SetTarget(t);
+        Meant();
+        Focus();
+    }
+
+    public bool Takes(Target t) =>
         own is null
         || Own().Any(o => o.Prefix == t.Prefix)
         || (own == Convs.Party && t.Chan == Chan.Alliance)
