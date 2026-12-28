@@ -100,6 +100,7 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             sent.Add(new ReadOnlySeString(b).ToMacroString());
         };
         ReplaceGameCalls();
+        plugin.Absence.InFront = () => true;
         windows = (WindowSystem)typeof(Plugin).GetField("windows", Any)!.GetValue(plugin)!;
         Frames(3);
         At("first frames drawn");

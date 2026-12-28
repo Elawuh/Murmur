@@ -137,6 +137,7 @@ public sealed unsafe partial class WindowTests
         Say(XivChatType.FreeCompany, Me, "caught up");
         Frames(3);
         Ok("answering takes it away", stream.NewFrom is null);
+        TestTabbedOut(stream);
         w.Open(Convs.Near);
         Frames(2);
         w.Open(Convs.Company);

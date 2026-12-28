@@ -96,6 +96,7 @@ public sealed class Plugin : IDalamudPlugin
     public DuelWindow Duel { get; }
 
     public Bubble Bubble { get; }
+    public Absence Absence { get; } = new();
 
     public ComposeWindow Compose { get; }
 
@@ -249,6 +250,7 @@ public sealed class Plugin : IDalamudPlugin
         };
         Listener.Received += OnTell;
         Listener.Received += Window.OnReceived;
+        Listener.Received += Panels.OnReceived;
         Listener.Received += Previews.OnReceived;
         EmoteBack = new EmoteBack(this);
         Listener.Received += EmoteBack.OnReceived;
@@ -640,6 +642,7 @@ public sealed class Plugin : IDalamudPlugin
                 }
             }
 
+            Absence.Update();
             Tells.Update();
             keys.Update();
             HoverFocus.Update();

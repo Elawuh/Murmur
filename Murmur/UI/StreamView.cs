@@ -34,6 +34,17 @@ public sealed partial class StreamView(Plugin plugin, string id)
     private int lastFrame;
     private readonly List<(Block In, Line What)> arrived = [];
     public ChatMessage? NewFrom;
+    private int left;
+
+    // The first one that came while the player was in another program, each time they are.
+    public bool Missed(ChatMessage m)
+    {
+        if (!plugin.Absence.Away || m.Mine || m.Quiet || left == plugin.Absence.Times)
+            return false;
+        left = plugin.Absence.Times;
+        return true;
+    }
+
     private readonly HashSet<ChatMessage> opened = [];
     private int behind,
         skipped;

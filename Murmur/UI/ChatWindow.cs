@@ -408,6 +408,8 @@ public sealed partial class ChatWindow : Window
     {
         if (m.Mine && Shows(m))
             newFrom = null;
+        else if (Shows(m) && stream.Missed(m))
+            newFrom = m;
         if (m.Mine || m.Quiet || Shows(m) || plugin.IsPopped(m) || m.Conv is Convs.Log or Convs.Battle)
             return;
         plugin.Store.MarkUnread(m);

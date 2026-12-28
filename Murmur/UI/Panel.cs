@@ -2,6 +2,7 @@ using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility.Raii;
 using Murmur.Core;
+using Murmur.Store;
 
 namespace Murmur.UI;
 
@@ -27,6 +28,16 @@ public sealed class Panel
         stream = new StreamView(plugin, "stream");
         (Search, Row) = (new ChatSearch(plugin, conv), new ToolRow(plugin));
         Input = new ChatInput(plugin, conv, stream.ScrollToEnd);
+    }
+
+    public void OnReceived(ChatMessage m)
+    {
+        if (!Showing || Search.On || !plugin.Store.Covers(Conv, m.Conv, m.Source))
+            return;
+        if (m.Mine)
+            stream.NewFrom = null;
+        else if (stream.Missed(m))
+            stream.NewFrom = m;
     }
 
     public void Draw(Vector2 size, float head)

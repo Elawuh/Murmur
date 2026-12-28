@@ -2,6 +2,7 @@ using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Windowing;
 using Murmur.Core;
+using Murmur.Store;
 
 namespace Murmur.UI;
 
@@ -32,6 +33,12 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
     public bool Visible(string conv) => all.ContainsKey(conv) && !(plugin.HidesTells && Convs.IsTell(conv));
 
     public Panel? For(string conv) => Ready && Visible(conv) ? all[conv] : null;
+
+    public void OnReceived(ChatMessage m)
+    {
+        foreach (var p in all.Values)
+            p.OnReceived(m);
+    }
 
     public bool Minimised(string conv) => plugin.Config.Docks.Exists(d => d.Small && d.Find(conv) is not null);
 
