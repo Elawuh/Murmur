@@ -58,7 +58,7 @@ public sealed class PreviewWindow : Window
             || m.Conv is Convs.Log or Convs.Battle
             || plugin.Window.Shows(m)
             || plugin.IsPopped(m)
-            || (talk && (small || plugin.Window.Tucked))
+            || (talk && (small || plugin.Window.Tucked || plugin.Store.HomeWithout.Contains(m.Conv)))
         )
             return;
         if (notes.Find(n => n.Message.Conv == m.Conv) is { } same)
@@ -124,7 +124,7 @@ public sealed class PreviewWindow : Window
 
     public void Seen(string conv) =>
         notes.RemoveAll(n =>
-            plugin.Store.Covers(conv, n.Message.Conv, n.Message.Source) || (conv == Convs.Home && Convs.InHome(n.Message.Conv))
+            plugin.Store.Covers(conv, n.Message.Conv, n.Message.Source) || (conv == Convs.Mentions && MessageStore.IsMention(n.Message))
         );
 
     public override bool DrawConditions()

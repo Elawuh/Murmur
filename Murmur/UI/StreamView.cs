@@ -99,6 +99,7 @@ public sealed partial class StreamView(Plugin plugin, string id)
             (page, asked) = (1, false);
             plugin.Older.Opened(conv);
         }
+        Seek(conv, messages);
         var older = plugin.Older.Version(conv);
         if (asked && older != key.Older)
         {
@@ -206,6 +207,7 @@ public sealed partial class StreamView(Plugin plugin, string id)
                 y += NewLine;
             }
 
+            Reach(b, y);
             if (y + b.Size.Y >= top && y <= bottom)
             {
                 ImGui.PushID(i);
@@ -438,6 +440,8 @@ public sealed partial class StreamView(Plugin plugin, string id)
         var reply = picture ? null : OtherChannel(b, at, width);
         var corner = Corner(b, looking);
         var replyHover = reply is not null && ReplyButton(reply, local + corner);
+        var go = !picture && OverMention(b, at, width);
+        var goHover = go && GoButton(b.First, local + corner);
 
         if (b.Lines.Exists(l => l.Message.Mention))
             dl.AddRectFilled(
@@ -493,7 +497,11 @@ public sealed partial class StreamView(Plugin plugin, string id)
             DrawRolls(rolls, at + new Vector2(pad.X, y + UI.Draw.Px(5)));
 
         if (reply is not null)
-            DrawReply(reply, at + corner, replyHover);
+            DrawCorner(FontAwesomeIcon.Reply, t.Colour(reply), at + corner, replyHover);
+        if (go)
+            DrawCorner(FontAwesomeIcon.ArrowRight, t.Colour(b.First.Conv, b.First.Type), at + corner, goHover);
+        if (!picture)
+            Glow(b, at);
         if (looking)
         {
             var mid = b.Flat ? at + new Vector2(b.Size.X + UI.Draw.Px(8), b.Size.Y / 2) : at + new Vector2(b.Size.X, UI.Draw.Px(7));
@@ -532,7 +540,7 @@ public sealed partial class StreamView(Plugin plugin, string id)
         var size = UI.Draw.Size(b.Time, true);
         var x = b.Right
             ? at.X - size.X - UI.Draw.Px(6)
-            : at.X + b.Size.X + UI.Draw.Px(6 + (b.Flat && looking ? 10 : 0) + (b.Flat && reply is not null ? 12 : 0));
+            : at.X + b.Size.X + UI.Draw.Px(6 + (b.Flat && looking ? 10 : 0) + (b.Flat && (reply is not null || go) ? 12 : 0));
         UI.Draw.Text(new Vector2(x, at.Y + b.Size.Y - size.Y - UI.Draw.Px(b.Flat ? 1 : 4)), Theme.Alpha(t.Dim, 0.85f * seen), b.Time, true);
     }
 

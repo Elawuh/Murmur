@@ -274,7 +274,7 @@ public sealed partial class ChatWindow : Window
 
     private void See()
     {
-        if (plugin.Store.MarkRead(View == Convs.Home ? [View, .. Convs.HomeSet(plugin.Store.Linkshells)] : [View]) is { } first)
+        if (plugin.Store.MarkRead(View) is { } first)
             newFrom = first;
     }
 
@@ -402,7 +402,17 @@ public sealed partial class ChatWindow : Window
     }
 
     public bool Shows(ChatMessage m) =>
-        CanFocus && !Search.On && (plugin.Store.Covers(View, m.Conv, m.Source) || (View == Convs.Home && Convs.InHome(m.Conv)));
+        CanFocus && !Search.On && (plugin.Store.Covers(View, m.Conv, m.Source) || (View == Convs.Mentions && MessageStore.IsMention(m)));
+
+    // To where a message was said, also if that is in a popout.
+    public void GoTo(ChatMessage m)
+    {
+        Open(m.Conv);
+        if (plugin.Panels.For(m.Conv) is { } panel)
+            panel.GoTo(m);
+        else
+            stream.GoTo(m);
+    }
 
     public void OnReceived(ChatMessage m)
     {
@@ -486,10 +496,11 @@ public sealed partial class ChatWindow : Window
                     View,
                     plugin.Older.With(View),
                     plugin.Store.Version(View),
-                    View == Convs.Home || Convs.IsTab(View),
+                    View is Convs.Home or Convs.Mentions || Convs.IsTab(View),
                     Names.Tab(View) is { From.Count: 0 } ? "Right-click the tab to pick its channels"
                         : View == Convs.Novice && !plugin.Standing.Now.InNovice
                             ? "You're not in the Novice Network. The arrow at the top joins it"
+                        : View == Convs.Mentions ? "Nobody has said your name or a highlighted word yet"
                         : plugin.HidesTells && Convs.IsTell(View) ? "Tells are hidden along with the names"
                         : "Nothing here yet"
                 );

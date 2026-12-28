@@ -36,7 +36,7 @@ public sealed class Older(MessageStore store, History history, Renames renames, 
     public bool Can(string view) =>
         character().Length > 0
         && view != Convs.Battle
-        && (view == Convs.Home || tab(view) is not null || Convs.ReplyTarget(view) is not null || Convs.IsEvents(view))
+        && (IsMixed(view) || Convs.ReplyTarget(view) is not null || Convs.IsEvents(view))
         && !Done(view)
         && !(history.LoadedAll && store.Get(view).Count < MessageStore.MaxPerConv);
 
@@ -116,7 +116,7 @@ public sealed class Older(MessageStore store, History history, Renames renames, 
 
     private static DateTime Second(DateTime t) => new(t.Ticks - (t.Ticks % TimeSpan.TicksPerSecond), t.Kind);
 
-    private bool IsMixed(string view) => view == Convs.Home || tab(view) is not null;
+    private bool IsMixed(string view) => view is Convs.Home or Convs.Mentions || tab(view) is not null;
 
     // Someone you haven't talked to for a while looks like a stranger otherwise.
     public void Opened(string view)
@@ -143,7 +143,8 @@ public sealed class Older(MessageStore store, History history, Renames renames, 
         var (who, from, skip, token) = (character(), p.From, p.Skip, stop.Token);
         var sources = tab(view)?.From.ToHashSet();
         Func<ChatMessage, bool> wanted =
-            view == Convs.Home ? m => Convs.InHome(m.Conv)
+            view == Convs.Home ? m => store.InHome(m.Conv)
+            : view == Convs.Mentions ? MessageStore.IsMention
             : sources is not null ? m => sources.Contains(m.Source)
             : _ => true;
         var only =

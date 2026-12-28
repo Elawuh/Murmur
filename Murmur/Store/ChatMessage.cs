@@ -21,6 +21,9 @@ public sealed class ChatMessage
 
     public bool Quiet { get; init; }
 
+    // Which one it was to arrive. The game's times only go down to the second.
+    public int Number { get; set; }
+
     public uint EmoteAtMe { get; set; }
 
     // On the report of a message that wasn't sent: what it said, until that has been put back in the text box.

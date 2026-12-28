@@ -85,6 +85,7 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
         plugin = new Plugin(Svc.Interface);
         At("plugin started");
         plugin.EmojiArt.Sheet = () => GameIcons.Sheet;
+        (firstStart, plugin.Config.Welcome, plugin.Start.IsOpen) = (plugin.Start.IsOpen, false, false);
         plugin.Config.Animate = false; // still pictures, except where this is what is tested
         plugin.Config.TakeKeys = false; // needs the game's keyboard
         plugin.EmojiArt.MakeTexture = (n, b) =>
@@ -139,6 +140,9 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             TestChannelColours();
             TestLongLists();
             TestSettingsSearch();
+            TestHomeChoice();
+            TestMentions();
+            TestStart();
             TestRenames();
         }
         if (part is "" or "docking")

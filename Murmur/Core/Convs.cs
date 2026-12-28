@@ -5,6 +5,7 @@ namespace Murmur.Core;
 public static class Convs
 {
     public const string Home = "home",
+        Mentions = "mentions",
         Near = "near",
         Party = "party",
         Company = "fc",
@@ -29,8 +30,6 @@ public static class Convs
     public static bool InHome(string id) => id is Near or Party or Company or Pvp || IsLinkshell(id);
 
     public static bool IsEvents(string id) => id is Alerts or Log or Battle;
-
-    public static IEnumerable<string> HomeSet(IEnumerable<string> linkshells) => linkshells.Concat([Near, Party, Company, Pvp]);
 
     public static Target? ReplyTarget(string id)
     {

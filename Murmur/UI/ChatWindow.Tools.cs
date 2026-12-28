@@ -29,7 +29,7 @@ public sealed partial class ChatWindow
         if (Search.Only is not null)
             yield break;
 
-        if (View is not (Convs.Home or Convs.Log or Convs.Battle))
+        if (View is not (Convs.Home or Convs.Mentions or Convs.Log or Convs.Battle))
             yield return new("pop", FontAwesomeIcon.ExternalLinkAlt, "Pop out", () => TogglePop(View));
         foreach (var o in row.Shared(View, Input, () => plugin.Logs.OpenLogs()))
             yield return o;

@@ -30,6 +30,12 @@ public sealed class Panel
         Input = new ChatInput(plugin, conv, stream.ScrollToEnd);
     }
 
+    public void GoTo(ChatMessage m)
+    {
+        Search.Close();
+        stream.GoTo(m);
+    }
+
     public void OnReceived(ChatMessage m)
     {
         if (!Showing || Search.On || !plugin.Store.Covers(Conv, m.Conv, m.Source))

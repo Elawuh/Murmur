@@ -18,7 +18,7 @@ public sealed class SettingsFile(Func<Configuration?> read, Action<Configuration
     public Configuration Load()
     {
         stamp = written();
-        var c = read() ?? new Configuration();
+        var c = read() ?? new Configuration { Welcome = true };
         last = JsonConvert.SerializeObject(c, Json);
         return c;
     }

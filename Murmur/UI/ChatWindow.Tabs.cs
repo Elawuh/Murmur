@@ -100,6 +100,8 @@ public sealed partial class ChatWindow
                 yield return c;
         if (plugin.Store.Get(Convs.Pvp).Count > 0 && Wanted(Convs.Pvp))
             yield return Convs.Pvp;
+        if ((View == Convs.Mentions || plugin.Store.Get(Convs.Mentions).Count > 0) && Wanted(Convs.Mentions))
+            yield return Convs.Mentions;
         if (Wanted(Convs.Alerts))
             yield return Convs.Alerts;
         if (plugin.Config.Battle != BattleScope.Off)
@@ -211,7 +213,10 @@ public sealed partial class ChatWindow
         if (!menu)
             return;
         UI.Draw.Words(Names.Of(conv), plugin.Theme.Dim);
-        if (conv is not (Convs.Home or Convs.Log or Convs.Battle) && ImGui.Selectable(plugin.IsPopped(conv) ? "Close popout" : "Pop out"))
+        if (
+            conv is not (Convs.Home or Convs.Mentions or Convs.Log or Convs.Battle)
+            && ImGui.Selectable(plugin.IsPopped(conv) ? "Close popout" : "Pop out")
+        )
             TogglePop(conv);
         if (Convs.IsTab(conv) && ImGui.Selectable("Edit this tab…"))
             plugin.Settings.EditTab(conv);
@@ -223,6 +228,10 @@ public sealed partial class ChatWindow
             plugin.Save();
         }
 
+        if (conv == Convs.Home && ImGui.Selectable("Choose what it shows…"))
+            plugin.Settings.EditTab("");
+        if (Convs.InHome(conv) && ImGui.Selectable(plugin.Store.InHome(conv) ? "Leave out of Home" : "Show in Home"))
+            plugin.ShowInHome(conv, !plugin.Store.InHome(conv));
         if (Convs.IsLinkshell(conv))
         {
             var quiet = plugin.Config.QuietShells.Contains(conv);

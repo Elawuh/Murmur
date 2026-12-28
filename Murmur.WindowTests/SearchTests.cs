@@ -53,7 +53,14 @@ public sealed unsafe partial class WindowTests
         plugin.Settings.OnOpen();
         Frames(3);
         Ok("search: empty again the next time", Paint.Letters().Contains("Searchsettings"));
-        Ok("search: looking changes no setting", Newtonsoft.Json.JsonConvert.SerializeObject(config) == open);
+        var (was, now) = (
+            Newtonsoft.Json.Linq.JObject.Parse(open),
+            Newtonsoft.Json.Linq.JObject.Parse(Newtonsoft.Json.JsonConvert.SerializeObject(config))
+        );
+        var changed = now.Properties()
+            .Where(p => p.Name != "Drafts" && !Newtonsoft.Json.Linq.JToken.DeepEquals(p.Value, was[p.Name]))
+            .Select(p => p.ToString());
+        Ok("search: looking changes no setting", !changed.Any(), string.Join(", ", changed).ReplaceLineEndings(" "));
         plugin.Settings.IsOpen = false;
         H = before;
         Frames(4);

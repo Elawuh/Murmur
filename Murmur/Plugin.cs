@@ -148,6 +148,8 @@ public sealed class Plugin : IDalamudPlugin
 
     public TellCatcher Tells { get; }
 
+    public StartWindow Start { get; }
+
     public Panels Panels { get; }
 
     public Unsent Unsent { get; }
@@ -218,11 +220,13 @@ public sealed class Plugin : IDalamudPlugin
         UI.Draw.BarColour = c => Config.NameColours ? Theme.NameColour(Names.Mask.Who(c)) : Theme.Accent;
         Names.Tab = id => Config.Tabs.Find(t => t.Id == id);
         Store.SetTabs(Config.Tabs);
+        Store.SetHome(Config.HomeWithout, Config.HomeTells);
 
         ServerBar = new ServerBar(this);
         Window = new ChatWindow(this);
         Previews = new PreviewWindow(this);
         Settings = new SettingsWindow(this);
+        Start = new StartWindow(this);
         Duel = new DuelWindow(this);
         Compose = new ComposeWindow(this);
         Logs = new LogWindow(this);
@@ -241,6 +245,7 @@ public sealed class Plugin : IDalamudPlugin
         windows.AddWindow(WatchPopup);
         windows.AddWindow(Previews);
         windows.AddWindow(Settings);
+        windows.AddWindow(Start);
         windows.AddWindow(Duel);
         windows.AddWindow(Compose);
         windows.AddWindow(Logs);
@@ -537,6 +542,8 @@ public sealed class Plugin : IDalamudPlugin
             Settings.Toggle();
         else if (args.Trim() is "names")
             HideNames(!Config.HideNames);
+        else if (args.Trim() is "start")
+            Start.IsOpen = true;
         else if (args.Trim() is "reset")
             ResetPlaces();
         else if (args.Trim() is "log" or "logs")
@@ -595,6 +602,22 @@ public sealed class Plugin : IDalamudPlugin
             if (p.Showing && Store.Covers(id, m.Conv, m.Source))
                 return true;
         return false;
+    }
+
+    public void ShowInHome(string conv, bool on)
+    {
+        Config.HomeWithout.Remove(conv);
+        if (!on)
+            Config.HomeWithout.Add(conv);
+        HomeChanged();
+    }
+
+    public void HomeChanged()
+    {
+        Store.SetHome(Config.HomeWithout, Config.HomeTells);
+        Older.Forget();
+        Previews.Seen(Window.View);
+        Save();
     }
 
     public void TabsChanged()

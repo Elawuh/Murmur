@@ -143,6 +143,9 @@ public sealed class Configuration : IPluginConfiguration
     public OwnTheme MyTheme = new();
     public List<CustomTab> Tabs = [];
     public List<string> HiddenTabs = [];
+    public bool Welcome;
+    public List<string> HomeWithout = [];
+    public bool HomeTells;
     public List<string> QuietShells = [];
     public List<string> Popouts = [];
     public Dictionary<string, DateTime> ClosedTells = [];

@@ -17,6 +17,7 @@ public static class Names
         {
             _ when Convs.IsTab(conv) => Tab(conv)?.Name is { Length: > 0 } n ? n : "Unnamed tab",
             Convs.Home => "Home",
+            Convs.Mentions => "Mentions",
             Convs.Near => "Nearby",
             Convs.Party => "Party",
             Convs.Company => "Free Company",
@@ -61,6 +62,7 @@ public static class Names
         {
             _ when Convs.IsTab(conv) => (FontAwesomeIcon)(Tab(conv)?.Icon ?? 0xf005),
             Convs.Home => FontAwesomeIcon.Home,
+            Convs.Mentions => FontAwesomeIcon.At,
             Convs.Near => FontAwesomeIcon.CommentAlt,
             Convs.Party => FontAwesomeIcon.UserFriends,
             Convs.Company => FontAwesomeIcon.Flag,

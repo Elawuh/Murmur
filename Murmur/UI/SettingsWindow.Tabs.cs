@@ -54,6 +54,24 @@ public sealed partial class SettingsWindow
         Check("Keep popped out tabs in the main window", ref c.KeepPopped);
         ImGui.TextDisabled("Drag a popout onto another to dock it. Hold Shift to stop it docking.");
 
+        Section("Home");
+        if (ImGui.BeginTable("home", 3))
+        {
+            foreach (var conv in new[] { Convs.Near, Convs.Company, Convs.Party, Convs.Pvp }.Concat(plugin.Linkshells))
+            {
+                ImGui.TableNextColumn();
+                var on = plugin.Store.InHome(conv);
+                if (ImGui.Checkbox(UI.Draw.Fit(Names.Of(conv), UI.Draw.Px(105)) + "##" + conv, ref on))
+                    plugin.ShowInHome(conv, on);
+            }
+
+            ImGui.TableNextColumn();
+            if (ImGui.Checkbox("Tells", ref c.HomeTells))
+                plugin.HomeChanged();
+            ImGui.EndTable();
+        }
+        ImGui.TextDisabled("Leaving out a channel also turns off its previews.");
+
         Section("Built-in tabs");
         Label("Battle");
         foreach (
@@ -81,9 +99,17 @@ public sealed partial class SettingsWindow
         if (!ImGui.BeginTable("built", 3))
             return;
         foreach (
-            var conv in new[] { Convs.Near, Convs.Company, Convs.Party, Convs.Novice, Convs.Pvp, Convs.Alerts, Convs.Log }.Concat(
-                plugin.Linkshells
-            )
+            var conv in new[]
+            {
+                Convs.Near,
+                Convs.Company,
+                Convs.Party,
+                Convs.Novice,
+                Convs.Pvp,
+                Convs.Mentions,
+                Convs.Alerts,
+                Convs.Log,
+            }.Concat(plugin.Linkshells)
         )
         {
             ImGui.TableNextColumn();

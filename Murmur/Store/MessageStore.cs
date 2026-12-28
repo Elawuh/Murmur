@@ -14,11 +14,15 @@ public sealed class MessageStore
     private readonly Dictionary<string, List<ChatMessage>> mixed = [];
     private IReadOnlyList<CustomTab> tabs = [];
     private readonly Dictionary<string, int> versions = [];
-    private readonly List<ChatMessage> home = [];
+    private readonly List<ChatMessage> home = [],
+        mentions = [];
+    private readonly List<ChatMessage> newMentions = [];
     private readonly List<(string Name, string World)> people = [];
     public Func<ChatMessage, bool> Skips = _ => false;
     public Action<string> Talks = _ => { };
     public Dictionary<string, DateTime> Closed = [];
+
+    private int numbers;
 
     public int Epoch { get; private set; }
 
@@ -41,12 +45,35 @@ public sealed class MessageStore
 
     public IReadOnlyList<ChatMessage> Get(string conv) =>
         conv == Convs.Home ? home
+        : conv == Convs.Mentions ? mentions
         : mixed.TryGetValue(conv, out var t) ? t
         : convs.TryGetValue(conv, out var l) ? l
         : [];
 
+    // Channels that were taken out of Home. Never changed in place, because it is read in the background as well.
+    public IReadOnlySet<string> HomeWithout { get; private set; } = new HashSet<string>();
+
+    private bool homeTells;
+
+    public bool InHome(string conv) => Convs.IsTell(conv) ? homeTells : Convs.InHome(conv) && !HomeWithout.Contains(conv);
+
+    public void SetHome(IEnumerable<string> without, bool tells)
+    {
+        (HomeWithout, homeTells) = (without.ToHashSet(), tells);
+        home.Clear();
+        home.AddRange(InOrder(convs.Where(c => InHome(c.Key)).SelectMany(c => c.Value)).TakeLast(MaxPerConv));
+        versions[Convs.Home] = Version(Convs.Home) + 1;
+    }
+
+    // A tell is meant for you anyway.
+    public static bool IsMention(ChatMessage m) => m.Mention && !Convs.IsTell(m.Conv);
+
     public int Unread(string conv)
     {
+        if (conv == Convs.Mentions)
+            return newMentions.Count;
+        if (conv == Convs.Home)
+            return 0;
         var n = 0;
         foreach (var (k, v) in unread)
             if (Covers(conv, k.Conv, k.Source))
@@ -58,6 +85,15 @@ public sealed class MessageStore
     {
         if (unread.Count == 0)
             return null;
+        if (views.Contains(Convs.Mentions))
+        {
+            var oldest = newMentions.FirstOrDefault();
+            newMentions.Clear();
+            return oldest;
+        }
+
+        if (newMentions.Count > 0)
+            newMentions.RemoveAll(m => views.Any(v => Covers(v, m.Conv, m.Source)));
         (ChatMessage Message, int Order)? first = null;
         foreach (var k in unread.Keys.Where(k => views.Any(v => Covers(v, k.Conv, k.Source))).ToList())
         {
@@ -74,10 +110,14 @@ public sealed class MessageStore
         var k = (m.Conv, m.Source);
         unread[k] = unread.GetValueOrDefault(k) + 1;
         firstUnread.TryAdd(k, (m, Total));
+        if (IsMention(m))
+            newMentions.Add(m);
     }
 
     public bool Covers(string view, string conv, string source) =>
-        view == conv || (Convs.IsTab(view) && tabs.FirstOrDefault(t => t.Id == view) is { } t && t.Has(source));
+        view == conv
+        || (view == Convs.Home && InHome(conv))
+        || (Convs.IsTab(view) && tabs.FirstOrDefault(t => t.Id == view) is { } t && t.Has(source));
 
     public void SetTabs(IReadOnlyList<CustomTab> now)
     {
@@ -85,13 +125,16 @@ public sealed class MessageStore
         mixed.Clear();
         foreach (var t in tabs)
         {
-            mixed[t.Id] = convs.SelectMany(c => c.Value).Where(m => t.Has(m.Source)).OrderBy(m => m.Time).TakeLast(MaxPerConv).ToList();
+            mixed[t.Id] = InOrder(convs.SelectMany(c => c.Value).Where(m => t.Has(m.Source))).TakeLast(MaxPerConv).ToList();
             versions[t.Id] = Version(t.Id) + 1;
         }
     }
 
+    private static IEnumerable<ChatMessage> InOrder(IEnumerable<ChatMessage> all) => all.OrderBy(m => m.Time).ThenBy(m => m.Number);
+
     public void Add(ChatMessage m)
     {
+        m.Number = ++numbers;
         if (m.Conv != Convs.Battle)
             Total++;
         if (Closed.TryGetValue(m.Conv, out var until) && (!m.Old || m.Time > until))
@@ -100,10 +143,16 @@ public sealed class MessageStore
             convs[m.Conv] = list = [];
         Push(list, m);
         versions[m.Conv] = Version(m.Conv) + 1;
-        if (Convs.InHome(m.Conv))
+        if (InHome(m.Conv))
         {
             Push(home, m);
             versions[Convs.Home] = Version(Convs.Home) + 1;
+        }
+
+        if (IsMention(m))
+        {
+            Push(mentions, m);
+            versions[Convs.Mentions] = Version(Convs.Mentions) + 1;
         }
 
         foreach (var tab in tabs)
@@ -155,7 +204,7 @@ public sealed class MessageStore
             return;
         foreach (var m in old)
             m.Conv = now;
-        convs[now] = old.Concat(Get(now)).OrderBy(m => m.Time).TakeLast(MaxPerConv).ToList();
+        convs[now] = InOrder(old.Concat(Get(now))).TakeLast(MaxPerConv).ToList();
         foreach (var k in unread.Keys.Where(k => k.Conv == was).ToList())
         {
             unread.Remove(k, out var n);
@@ -186,6 +235,8 @@ public sealed class MessageStore
         unread.Clear();
         firstUnread.Clear();
         home.Clear();
+        mentions.Clear();
+        newMentions.Clear();
         foreach (var t in mixed.Values)
             t.Clear();
         people.Clear();
@@ -204,6 +255,7 @@ public sealed class MessageStore
             .SelectMany(c => c.Value)
             .Where(m => tells.Contains(m.Conv) || who.Any(w => m.Name == w.Name && (w.World.Length == 0 || m.World == w.World)))
             .OrderBy(m => m.Time)
+            .ThenBy(m => m.Number)
             .TakeLast(max)
             .ToList();
     }
@@ -220,6 +272,7 @@ public sealed class MessageStore
             .SelectMany(c => c.Value)
             .Where(m => Matches(m, q))
             .OrderBy(m => m.Time)
+            .ThenBy(m => m.Number)
             .TakeLast(max)
             .ToList();
 }

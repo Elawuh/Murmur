@@ -17,6 +17,7 @@ public sealed partial class StreamView
         var mouse = ImGui.GetMousePos();
         return
             Box is not null
+            && key.Conv != Convs.Mentions
             && chosen is null
             && mouse.Y >= at.Y
             && mouse.Y < at.Y + b.Size.Y
@@ -41,31 +42,36 @@ public sealed partial class StreamView
             : new Vector2(b.Size.X + (looking ? UI.Draw.Px(16) : 0), UI.Draw.Px(7));
 
     // Placed before the text, which would take the click otherwise, and drawn after it.
-    private bool ReplyButton(Target target, Vector2 middle)
+    private static (bool Hit, bool Hover) CornerButton(string id, Vector2 middle, string tip)
     {
         var was = ImGui.GetCursorPos();
         ImGui.SetCursorPos(middle - new Vector2(UI.Draw.Px(8)));
-        var hit = ImGui.InvisibleButton("reply", new Vector2(UI.Draw.Px(16)));
+        var hit = ImGui.InvisibleButton(id, new Vector2(UI.Draw.Px(16)));
         var hover = ImGui.IsItemHovered();
         ImGui.SetCursorPos(was);
         if (hover)
         {
             ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
-            UI.Draw.Tip((target.Chan == Chan.Tell ? "Reply to " : "Reply in ") + Names.Of(target));
+            UI.Draw.Tip(tip);
         }
 
+        return (hit, hover);
+    }
+
+    private bool ReplyButton(Target target, Vector2 middle)
+    {
+        var (hit, hover) = CornerButton("reply", middle, (target.Chan == Chan.Tell ? "Reply to " : "Reply in ") + Names.Of(target));
         if (hit)
             Box!.ReplyTo(target);
         return hover;
     }
 
-    private void DrawReply(Target target, Vector2 middle, bool hover)
+    private void DrawCorner(FontAwesomeIcon icon, uint colour, Vector2 middle, bool hover)
     {
         var t = plugin.Theme;
-        var colour = t.Colour(target);
         var dl = ImGui.GetWindowDrawList();
         dl.AddCircleFilled(middle, UI.Draw.Px(8), t.Bg);
         dl.AddCircleFilled(middle, UI.Draw.Px(7), hover ? Theme.Mix(colour, t.Ink, 0.35f) : colour);
-        UI.Draw.Icon(FontAwesomeIcon.Reply, middle, t.Bg, UI.Draw.Px(8));
+        UI.Draw.Icon(icon, middle, t.Bg, UI.Draw.Px(8));
     }
 }
