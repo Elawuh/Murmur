@@ -56,6 +56,8 @@ public sealed unsafe partial class WindowTests
             return true;
         };
         stats.ReadBroadcasts = () => Broadcasts.None;
+        // Not asked for real while both plugins are said to be on: without Dalamud around, that never comes back.
+        stats.ReadShells = _ => [];
         sync.Clock = () => now;
         var usual = (stats.Between, stats.Quiet);
         stats.Between = stats.Quiet = TimeSpan.FromSeconds(0.05);

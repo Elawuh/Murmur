@@ -303,28 +303,60 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
     {
         for (var i = 0; i < n; i++)
         {
+            (step, stepAt) = ("ticks", Environment.TickCount64);
             while (ticks.TryDequeue(out var t))
                 t();
+            step = "update";
             onUpdate!.DynamicInvoke(Svc.Framework);
             var io = ImGui.GetIO();
             io.DisplaySize = new Vector2(W, H);
             io.DeltaTime = 1 / 60f;
+            step = "new frame";
             ImGui.NewFrame();
+            step = "prepare";
             var from = Murmur.Core.FrameCost.Now;
             plugin.PrepareDraw();
             if (plugin.ShouldDraw())
                 foreach (var w in windows.Windows.OfType<Window>().ToList())
                     DrawWindow(w);
             plugin.Cost.Add(Murmur.Core.FrameCost.Now - from);
+            step = "render";
             alsoDraw?.Invoke();
             ImGui.Render();
+            step = "between frames";
         }
+    }
+
+    private static string step = "start";
+    private static long stepAt = Environment.TickCount64;
+
+    // Says where it is stuck, which is all that is left of a run that never ends.
+    private static void Watch()
+    {
+        new Thread(() =>
+        {
+            for (var told = 0L; ; Thread.Sleep(1000))
+            {
+                if (Environment.TickCount64 - stepAt < 12000 || told == stepAt)
+                    continue;
+                told = stepAt;
+                var cpu = Environment.CpuUsage.TotalTime;
+                Thread.Sleep(1000);
+                Console.WriteLine(
+                    $"STUCK in {step}, using {(Environment.CpuUsage.TotalTime - cpu).TotalSeconds:0.0} s of processor per second"
+                );
+            }
+        })
+        {
+            IsBackground = true,
+        }.Start();
     }
 
     private static void DrawWindow(Window w)
     {
         if (!w.IsOpen || !w.DrawConditions())
             return;
+        step = "drawing " + w.WindowName;
         w.PreDraw();
         if (w.Size is { } s)
             ImGui.SetNextWindowSize(s, w.SizeCondition);
@@ -351,6 +383,7 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
 
     private void Setup(GameData game)
     {
+        Watch();
         var dalamud = typeof(Dalamud.Plugin.IDalamudPlugin).Assembly;
         dalamud.GetType("Dalamud.Utility.ThreadSafety")!.GetMethod("MarkMainThread", Any)!.Invoke(null, null);
 
