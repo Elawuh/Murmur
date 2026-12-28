@@ -16,6 +16,7 @@ using FFXIVClientStructs.FFXIV.Component.GUI;
 using Lumina.Excel.Sheets;
 using Lumina.Text.Payloads;
 using Lumina.Text.ReadOnly;
+using Murmur.Core;
 using Murmur.Text;
 
 namespace Murmur.Game;
@@ -29,8 +30,8 @@ public sealed unsafe class GameActions(Plugin plugin)
     private List<EmoteInfo>? emotes;
     private List<CommandEntry>? gameCommands;
     private static bool warned;
-    private static Vector4 menuBeside;
-    private static float menuY;
+    private static IReadOnlyList<(Vector2 At, Vector2 Size)> menuAround = [];
+    private static Vector2 menuFrom;
     private static int menuFrames;
 
     // For things the window asks every frame. After a game patch some lookups can fail until Dalamud catches up;
@@ -251,13 +252,13 @@ public sealed unsafe class GameActions(Plugin plugin)
 
     public static bool HasGameMenu(string name, string world) => Nearby(name, world) is not null || Safe(() => PartySlot(name) >= 0, false);
 
-    public static void OpenGameMenu(string name, string world, Vector4 beside, float y) =>
+    public static void OpenGameMenu(string name, string world, IReadOnlyList<(Vector2 At, Vector2 Size)> around, Vector2 from) =>
         Svc.Framework.RunOnTick(() =>
         {
             var hud = AgentHUD.Instance();
             if (hud == null)
                 return;
-            (menuBeside, menuY, menuFrames) = (beside, y, 30);
+            (menuAround, menuFrom, menuFrames) = (around, from, 30);
             if (Nearby(name, world) is { } p)
             {
                 hud->OpenContextMenuFromTarget((GameObject*)p.Address);
@@ -289,6 +290,9 @@ public sealed unsafe class GameActions(Plugin plugin)
         return -1;
     }
 
+    public static Func<bool> GameMenuOpen = () =>
+        Svc.GameGui.GetAddonByName<AtkUnitBase>("ContextMenu") is var menu && menu != null && menu->IsVisible;
+
     public static void PlaceGameMenu()
     {
         if (menuFrames <= 0)
@@ -297,15 +301,12 @@ public sealed unsafe class GameActions(Plugin plugin)
         var menu = Svc.GameGui.GetAddonByName<AtkUnitBase>("ContextMenu");
         if (menu == null || !menu->IsReady || !menu->IsVisible)
             return;
-        menuFrames = Math.Min(menuFrames, 2);
+        // With one already open, the game takes a moment to change it for the next.
+        menuFrames = Math.Min(menuFrames, 10);
         var screen = ImGui.GetMainViewport();
-        float w = menu->GetScaledWidth(true),
-            h = menu->GetScaledHeight(true);
-        var x = menuBeside.Z + 6;
-        if (x + w > screen.Pos.X + screen.Size.X)
-            x = menuBeside.X - w - 6;
-        var y = Math.Min(menuY, screen.Pos.Y + screen.Size.Y - h - 4);
-        menu->SetPosition((short)Math.Max(0, x - screen.Pos.X), (short)Math.Max(0, y - screen.Pos.Y));
+        var size = new Vector2(menu->GetScaledWidth(true), menu->GetScaledHeight(true));
+        var at = MenuSpot.Find(size, menuFrom, menuAround, (screen.Pos, screen.Size)) - screen.Pos;
+        menu->SetPosition((short)at.X, (short)at.Y);
     }
 
     // The game invites people on this world by name, and those on another one by character id.

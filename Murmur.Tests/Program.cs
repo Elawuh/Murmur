@@ -24,6 +24,30 @@ void Ok(string what, bool good, object? got = null)
     Console.WriteLine($"FAIL  {what}{(got is null ? "" : $"  (got: {got})")}");
 }
 
+{
+    var (menu, screen) = (new Vector2(200, 300), (Vector2.Zero, new Vector2(1920, 1080)));
+    (Vector2, Vector2) chat = (new Vector2(20, 600), new Vector2(560, 450)),
+        side = (new Vector2(580, 600), new Vector2(230, 300)),
+        popout = (new Vector2(820, 500), new Vector2(380, 500));
+    Vector2 Spot(Vector2 pointer, params (Vector2, Vector2)[] taken) => MenuSpot.Find(menu, pointer, taken, screen);
+    bool Free(Vector2 at, params (Vector2, Vector2)[] taken) => taken.All(w => MenuSpot.Covered(at, menu, w) == 0);
+    Ok("menu: beside the chat", Spot(new(300, 700), chat) == new Vector2(586, 700), Spot(new(300, 700), chat));
+    Ok("menu: past the side tabs", Spot(new(700, 640), chat, side) == new Vector2(816, 640), Spot(new(700, 640), chat, side));
+    var clear = Spot(new(700, 640), chat, side, popout);
+    Ok("menu: clear of a popout as well", Free(clear, chat, side, popout), clear);
+    (Vector2, Vector2) right = (new Vector2(1340, 600), new Vector2(560, 450)),
+        onLeft = (new Vector2(1110, 600), new Vector2(230, 300));
+    Ok(
+        "menu: to the left at the right edge",
+        Spot(new(1200, 640), right, onLeft) == new Vector2(904, 640),
+        Spot(new(1200, 640), right, onLeft)
+    );
+    var low = Spot(new(700, 1070), chat);
+    Ok("menu: stays on the screen", low.Y == 780 && Free(low, chat), low);
+    var full = Spot(new(900, 500), (Vector2.Zero, new Vector2(1920, 1080)));
+    Ok("menu: on the screen when there is no room at all", full is { X: >= 0 and <= 1720, Y: >= 0 and <= 780 }, full);
+}
+
 CommandParser.Result P(string s) => CommandParser.Parse(s);
 Ok("/fc hello", P("/fc hello") is { Kind: CommandParser.Kind.Channel, Target.Chan: Chan.FreeCompany, Rest: "hello" });
 Ok("/p with only a space", P("/p ") is { Target.Chan: Chan.Party, Rest: "" });

@@ -28,6 +28,7 @@ public sealed partial class SidePanel : Window
     private bool pulling;
 
     public bool OnLeft { get; private set; }
+    public (Vector2 At, Vector2 Size) Drawn { get; private set; }
 
     public Vector2 Pointer { get; private set; }
 
@@ -108,7 +109,8 @@ public sealed partial class SidePanel : Window
         Full = panel > 0 && size.Y >= chat.Height;
         var x = OnLeft ? chat.At.X - size.X : chat.At.X + chat.Width;
         x = Math.Clamp(x, view.Pos.X, Math.Max(view.Pos.X, view.Pos.X + view.Size.X - size.X));
-        ImGui.SetNextWindowPos(new Vector2(x, chat.At.Y), ImGuiCond.Always);
+        Drawn = (new Vector2(x, chat.At.Y), size);
+        ImGui.SetNextWindowPos(Drawn.At, ImGuiCond.Always);
         ImGui.SetNextWindowSize(size, ImGuiCond.Always);
         style = new ChatWindow.Stack2(
             plugin.Theme.Push(UI.Draw.Scale),

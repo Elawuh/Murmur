@@ -13,6 +13,9 @@ public sealed class PersonTip(Plugin plugin)
 
     public void Show(string name, string world, string note = "", (float Edge, bool Left, float Y)? beside = null)
     {
+        // It would lie on top of the game's menu.
+        if (GameActions.GameMenuOpen())
+            return;
         var who = plugin.About(name, world);
         var pair = plugin.Side.HasPairs ? plugin.PairStats.Want(name, world) : null;
         var moodles = plugin.MoodlesOf(name, world);

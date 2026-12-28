@@ -381,7 +381,17 @@ public sealed partial class ChatWindow : Window
             OpenPlayer(name, world);
             return;
         }
-        GameActions.OpenGameMenu(name, world, new Vector4(At, At.X + Width, At.Y + height), ImGui.GetMousePos().Y);
+        GameActions.OpenGameMenu(name, world, Taken(), ImGui.GetMousePos());
+    }
+
+    public List<(Vector2 At, Vector2 Size)> Taken()
+    {
+        var all = plugin.Panels.Taken();
+        if (DrawConditions())
+            all.Add((At, new Vector2(Width, height)));
+        if (plugin.Side.DrawConditions())
+            all.Add(plugin.Side.Drawn);
+        return all;
     }
 
     public void OpenPlace(Place p)

@@ -113,6 +113,9 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
         w.Place(new Vector2(leaves.Min(l => l.At.X), leaves.Min(l => l.At.Y)), size);
     }
 
+    public List<(Vector2 At, Vector2 Size)> Taken() =>
+        windows.Values.Where(w => w.DrawConditions()).Select(w => (w.At, w.DrawnSize)).ToList();
+
     // All next to the chat again, in rows that start a little higher each time.
     public void PutBack()
     {
