@@ -334,7 +334,7 @@ public sealed partial class StreamView
                     .PopColor()
                     .PopLink()
                     .Append("   ");
-            if (m.HasSender && !b.Right)
+            if ((m.HasSender && !b.Right) || m.IsOwnEmote)
             {
                 var c = plugin.Config;
                 var away = m.World.Length > 0 && m.World != plugin.HomeWorld;
@@ -372,7 +372,7 @@ public sealed partial class StreamView
                     + (c.SyncIcon ? SyncMarks(plugin.People.SyncedBy(m.Name, m.World)) : "");
                 if (marks.Length > 0)
                     sb.Append(away && (c.WorldIcon || c.ShowWorlds) ? marks : " " + marks);
-                sb.PopColor().PopLink().Append("  ");
+                sb.PopColor().PopLink().Append(m.IsOwnEmote ? " " : "  ");
             }
         }
 

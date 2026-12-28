@@ -78,7 +78,7 @@ public sealed class LogReader(History history) : IDisposable
     {
         var name = m.World.Length > 0 ? $"{m.Name}@{m.World}" : m.Name;
         var to = Convs.IsTell(m.Conv) && m.Mine ? $"to {m.Conv[(m.Conv.IndexOf(':') + 1)..]}, " : "";
-        return $"[{m.Time:yyyy-MM-dd HH:mm}] [{channel}] {(m.HasSender ? $"{to}{name}: " : "")}{m.Text.ReplaceLineEndings(" ")}";
+        return $"[{m.Time:yyyy-MM-dd HH:mm}] [{channel}] {(m.HasSender ? $"{to}{name}: " : m.IsOwnEmote ? name + " " : "")}{m.Text.ReplaceLineEndings(" ")}";
     }
 
     public void Dispose()

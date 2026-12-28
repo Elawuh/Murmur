@@ -25,5 +25,8 @@ public sealed class ChatMessage
 
     public string Source => Sources.Of(Conv, Type);
     public bool IsEmote => Convs.IsEmote(Type);
+
+    // The text of /em is only what someone does. The game leaves putting the name in front to the chat window.
+    public bool IsOwnEmote => Name.Length > 0 && Type == XivChatType.CustomEmote;
     public bool HasSender => Name.Length > 0 && !IsEmote && !Convs.IsEvents(Conv);
 }

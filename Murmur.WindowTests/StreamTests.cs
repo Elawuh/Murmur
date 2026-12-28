@@ -170,6 +170,19 @@ public sealed unsafe partial class WindowTests
         Say(XivChatType.StandardEmote, Miri, "Miri Ashdown waves to Wren Halloway.");
         Ok("nor for your namesake elsewhere", Last().EmoteAtMe == 0);
         GameLog(wave.LogMessageTargeted.RowId, Corin, Me);
+        Say(XivChatType.CustomEmote, Hale, "gives ear wiggles to Juno Farrow.");
+        Say(XivChatType.CustomEmote, "Wren Halloway", "hides behind a chocobo.");
+        Frames(4);
+        var acts = Paint.Letters();
+        Ok(
+            "a custom emote starts with who did it",
+            acts.Contains("HaleWinter")
+                && acts.IndexOf("givesearwiggles") is > 0 and var ears
+                && acts[..ears].TrimEnd().EndsWith("HaleWinter"),
+            acts
+        );
+        Ok("your own as well", acts.Contains("WrenHallowayhidesbehind"), acts);
+        Shot("37-custom-emote");
         Say(XivChatType.StandardEmote, Corin, "Corin Bly waves to you.");
         Ok("no button once they've gone", Last().EmoteAtMe > 0 && plugin.EmoteBack.For(Last()) is null);
         Ok("a button for those who are here", plugin.EmoteBack.For(waved)?.Command == "/wave", plugin.EmoteBack.For(waved)?.Command);

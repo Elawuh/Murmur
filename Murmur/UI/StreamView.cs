@@ -361,7 +361,8 @@ public sealed partial class StreamView(Plugin plugin, string id)
         for (var i = 0; i < b.Lines.Count; i++)
         {
             var l = b.Lines[i];
-            var paint = i == 0 && !b.Right && l.Message.HasSender ? t.NamePaint(l.Message.Name, t.Accent) : default;
+            var paint =
+                i == 0 && !b.Right && (l.Message.HasSender || l.Message.IsOwnEmote) ? t.NamePaint(l.Message.Name, t.Accent) : default;
             var before = dl.VtxBuffer.Size;
             if (picture)
             {
