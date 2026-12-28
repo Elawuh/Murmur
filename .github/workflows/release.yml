@@ -27,11 +27,23 @@ jobs:
           $list = (Get-Content repo.json -Raw | ConvertFrom-Json)[0].AssemblyVersion
           if ($tag -ne $project -or $tag -ne $list) { throw "Versions differ: tag $tag, project $project, repo.json $list" }
       - run: dotnet build Murmur -c Release
+      # For the changelogs in Dalamud's installer, which reads them from the plugin itself.
+      - name: Add what's new
+        run: |
+          $news = (Get-Content repo.json -Raw | ConvertFrom-Json)[0].Changelog
+          if (-not $news) { throw "repo.json has no Changelog" }
+          Set-Content news.md $news
+          $folder = "Murmur/bin/Release/Murmur"
+          $about = Get-Content "$folder/Murmur.json" -Raw | ConvertFrom-Json
+          $about | Add-Member Changelog $news -Force
+          $about | Add-Member LastUpdate ([DateTimeOffset]::UtcNow.ToUnixTimeSeconds()) -Force
+          $about | ConvertTo-Json | Set-Content "$folder/Murmur.json"
+          Compress-Archive "$folder/Murmur.json" "$folder/latest.zip" -Update
       - name: Publish
         run: |
           gh release view $env:TAG 2>$null
           if ($LASTEXITCODE -eq 0) { gh release upload $env:TAG Murmur/bin/Release/Murmur/latest.zip --clobber }
-          else { gh release create $env:TAG Murmur/bin/Release/Murmur/latest.zip --title $env:TAG }
+          else { gh release create $env:TAG Murmur/bin/Release/Murmur/latest.zip --title $env:TAG --notes-file news.md }
           exit $LASTEXITCODE
         env:
           TAG: ${{ github.ref_name }}

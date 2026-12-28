@@ -9,7 +9,7 @@ public sealed partial class SettingsWindow
 {
     public void EditTab(string id)
     {
-        (editing, confirmTab, showTabs, IsOpen) = (id, false, true, true);
+        (editing, confirmTab, open, find, IsOpen) = (id, false, "Tabs", "", true);
         BringToFront();
     }
 
@@ -37,7 +37,7 @@ public sealed partial class SettingsWindow
         }
 
         Flow(ref used, "+ New tab", line);
-        if (ImGui.Button("+ New tab"))
+        if (Button("+ New tab"))
             NewTab();
         if (c.Tabs.Find(t => t.Id == editing) is { } tab)
         {

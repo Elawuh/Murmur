@@ -101,7 +101,7 @@ public sealed partial class SettingsWindow
         Check("Show in group pose", ref c.ShowInGpose, "When off, Enter still opens it.");
         Check("Hide the game's chat", ref c.HideNative);
         NeedsChat2Off();
-        if (ImGui.Button("Reset window positions"))
+        if (Button("Reset window positions"))
             plugin.ResetPlaces();
         if (ImGui.IsItemHovered())
             UI.Draw.Tip("Brings every window and bubble back on screen.\n/murmur reset does the same.");

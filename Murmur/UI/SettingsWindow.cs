@@ -14,8 +14,7 @@ public sealed partial class SettingsWindow : Window
     private string newWord = "";
     private bool confirmDelete;
     private string editing = "";
-    private bool showTabs,
-        confirmTab;
+    private bool confirmTab;
 
     private static readonly FontAwesomeIcon[] Icons =
     [
@@ -77,29 +76,46 @@ public sealed partial class SettingsWindow : Window
 
     public override void OnClose() => confirmDelete = confirmTab = false;
 
+    public override void OnOpen() => find = "";
+
     private void Check(string label, ref bool value, string help = "", Action? changed = null)
     {
+        Learn(label, help);
         if (ImGui.Checkbox(label, ref value))
         {
             changed?.Invoke();
             plugin.Save();
         }
+        PointAt(label);
         if (help.Length > 0 && ImGui.IsItemHovered())
             UI.Draw.Tip(help);
     }
 
-    private static void Label(string s)
+    private void Label(string s)
     {
+        Learn(s);
         ImGui.AlignTextToFramePadding();
         ImGui.TextUnformatted(s);
+        PointAt(s);
         ImGui.SameLine(UI.Draw.Px(130));
     }
 
-    private static void Section(string name)
+    private void Section(string name)
     {
+        section = name;
+        Learn(name);
         ImGui.Dummy(new Vector2(0, UI.Draw.Px(4)));
         ImGui.TextDisabled(name);
+        PointAt(name);
         ImGui.Separator();
+    }
+
+    private bool Button(string label)
+    {
+        Learn(label);
+        var hit = ImGui.Button(label);
+        PointAt(label);
+        return hit;
     }
 
     private void Slider(string label, ref int value, int min, int max, string format)
@@ -150,26 +166,22 @@ public sealed partial class SettingsWindow : Window
     {
         var c = plugin.Config;
         ImGui.Dummy(new Vector2(UI.Draw.Px(500), 0));
+        if (Searching(c))
+            return;
         using var tabs = ImRaii.TabBar("tabs");
         if (!tabs)
             return;
-        Page("Look", Look);
-        Page("Colours", ColourPage);
-        Page("Messages", Messages);
-        Page("Typing", Typing);
-        Page("Alerts", Alerts);
-        Page("Tabs", Tabs, showTabs);
-        Page("Players", Players);
-        Page("Integrations", Integrations);
-        Page("Performance", Performance);
-        Page("History", HistoryPage);
-        showTabs = false;
+        var to = open;
+        foreach (var (name, draw) in Pages)
+            Page(name, draw, name == to);
+        open = "";
 
-        void Page(string name, Action<Configuration> draw, bool select = false)
+        void Page(string name, Action<Configuration> draw, bool select)
         {
             using var t = ImRaii.TabItem(name, select ? ImGuiTabItemFlags.SetSelected : ImGuiTabItemFlags.None);
             if (!t)
                 return;
+            drawing = name;
             // A page taller than the screen scrolls below the tabs.
             var most = Tallest - ImGui.GetCursorPosY() - ImGui.GetStyle().WindowPadding.Y;
             var size = new Vector2(Math.Max(UI.Draw.Px(500), ImGui.GetContentRegionAvail().X), most);
@@ -239,12 +251,12 @@ public sealed partial class SettingsWindow : Window
         Number("Load at login", ref c.LoadLines, 10000, 100, "messages");
 
         ImGui.Spacing();
-        if (ImGui.Button("Open chat logs"))
+        if (Button("Open chat logs"))
             plugin.Logs.OpenLogs();
         ImGui.SameLine();
         if (!confirmDelete)
         {
-            if (ImGui.Button("Delete saved chat"))
+            if (Button("Delete saved chat"))
                 confirmDelete = true;
             return;
         }

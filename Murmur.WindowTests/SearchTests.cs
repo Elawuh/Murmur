@@ -1,0 +1,61 @@
+using Dalamud.Bindings.ImGui;
+using Murmur.UI;
+
+public sealed unsafe partial class WindowTests
+{
+    private void TestSettingsSearch()
+    {
+        var (config, before) = (plugin.Config, H);
+        H = 900;
+        var open = Newtonsoft.Json.JsonConvert.SerializeObject(config);
+        plugin.Settings.IsOpen = true;
+        Frames(4);
+        void Find(string s)
+        {
+            ClickOn(W - 3, 3);
+            typeof(SettingsWindow).GetField("find", Any)!.SetValue(plugin.Settings, "");
+            Frames(2);
+            var box = LineOf("Searchsettings");
+            ClickOn(box.X + 10, box.Y + 6);
+            foreach (var c in s)
+                ImGui.GetIO().AddInputCharacter(c);
+            Frames(4);
+        }
+
+        Find("flash");
+        var text = Paint.Letters();
+        Ok(
+            "search: finds options on pages you didn't open",
+            text.Contains("Flashtabontell") && text.Contains("Flashtaskbarontell") && text.Contains("Alerts,Tells"),
+            text
+        );
+        Ok("search: and nothing else", !text.Contains("Bigemoji") && !text.Contains("Theme"));
+        Shot("95-search");
+        var hit = LineOf("Flashtaskbarontell");
+        ClickOn(hit.X + 10, hit.Y + 6);
+        Frames(3);
+        text = Paint.Letters();
+        Ok("search: a click opens its page", text.Contains("Showmessagepreviews") && text.Contains("Searchsettings"), text);
+        Shot("96-search-there");
+        Find("spelling");
+        Ok("search: each option only once", Paint.Letters().Split("Checkspelling").Length == 2);
+        Find("lifestream travel");
+        Ok("search: looks in the explanations too", Paint.Letters().Contains("Clickableaddressesandcoordinates"), Paint.Letters());
+        Find("saved chat");
+        Ok("search: buttons as well", Paint.Letters().Contains("Deletesavedchat"));
+        Find("qqq");
+        Ok("search: says so when there is nothing", Paint.Letters().Contains("Nothingfound"));
+        Find("window");
+        Shot("97-search-many");
+        plugin.Settings.IsOpen = false;
+        Frames(3);
+        plugin.Settings.IsOpen = true;
+        plugin.Settings.OnOpen();
+        Frames(3);
+        Ok("search: empty again the next time", Paint.Letters().Contains("Searchsettings"));
+        Ok("search: looking changes no setting", Newtonsoft.Json.JsonConvert.SerializeObject(config) == open);
+        plugin.Settings.IsOpen = false;
+        H = before;
+        Frames(4);
+    }
+}
