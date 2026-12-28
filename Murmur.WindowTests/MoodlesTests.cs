@@ -1,9 +1,12 @@
+using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Game.Text;
 using Dalamud.Interface.Textures;
 using Dalamud.Interface.Textures.TextureWraps;
 using Dalamud.Plugin.Services;
 using Lumina.Data.Files;
 using Murmur;
+using Murmur.Core;
 using Murmur.Game;
 using Info = (
     int Version,
@@ -149,9 +152,66 @@ public sealed unsafe partial class WindowTests
         Shot("71-moodles-tip");
         Ok(
             "moodles: pointing at someone writes them out",
-            tip.Contains("Walk-upfriendly") && tip.Contains("Comeandsayhi!") && tip.Contains("And2more"),
+            tip.Contains("Walk-upfriendly")
+                && tip.Contains("Comeandsayhi!")
+                && tip.Contains("10Moodles,scrolltoseethemall")
+                && !tip.Contains("Tenth"),
             tip
         );
+        var (list, still) = (plugin.PersonTip.Moodles, DateTime.UtcNow);
+        list.Clock = () => still;
+        void Wheel(float turns)
+        {
+            ImGui.GetIO().AddMouseWheelEvent(0, turns);
+            Frames(2);
+        }
+        Over(0);
+        Over(1);
+        Wheel(-30);
+        Ok("moodles: the wheel passes by at first", !Paint.Letters().Contains("Tenth"), Paint.Letters());
+        still = still.AddSeconds(0.1);
+        Frames(1);
+        still = still.AddSeconds(0.1);
+        Frames(1);
+        still = still.AddSeconds(0.19);
+        Frames(2);
+        Wheel(-30);
+        Shot("71a-moodles-scrolled");
+        var end = Paint.Letters();
+        Ok("moodles: then it scrolls to the last one", end.Contains("Tenth") && !end.Contains("Walk-upfriendly"), end);
+        Wheel(30);
+        Ok("moodles: and back", Paint.Letters().Contains("Walk-upfriendly"), Paint.Letters());
+        for (var i = 0; i < 40; i++)
+            Say(XivChatType.Say, i % 2 == 0 ? Hale : Sela, $"line {i}");
+        plugin.Window.Open(Convs.Near);
+        Frames(30);
+        var name = Paint.Find("HaleWinterline38") ?? new Vector2(-1);
+        void Rests()
+        {
+            for (var i = 0; i < 4; i++)
+            {
+                still = still.AddSeconds(0.15);
+                Frames(1);
+            }
+        }
+        ImGui.GetIO().AddMousePosEvent(name.X + 6, name.Y + 6);
+        Frames(3);
+        Rests();
+        Shot("71a-moodles-chat");
+        Wheel(-30);
+        Ok("moodles: scroll from a name in chat too", Paint.Letters().Contains("Tenth"), Paint.Letters());
+        Wheel(3);
+        Frames(20);
+        Ok("moodles: and the chat stays where it is", Paint.Find("HaleWinterline38") == name, (name, Paint.Find("HaleWinterline38")));
+        ImGui.GetIO().AddMousePosEvent(name.X + 120, name.Y + 6);
+        Frames(3);
+        Wheel(3);
+        Frames(20);
+        Ok("moodles: which scrolls as ever beside the name", Paint.Find("HaleWinterline38") != name);
+        plugin.Store.Clear();
+        plugin.Window.Open(Convs.Home);
+        Frames(3);
+        list.Clock = () => DateTime.UtcNow;
         config.SideWidth = 150;
         Frames(3);
         Over(1);
