@@ -614,8 +614,12 @@ public sealed unsafe partial class WindowTests
         var press = typeof(Murmur.UI.DuelWindow).GetMethod("RollNow", Any)!;
         press.Invoke(plugin.Duel, [plugin.Duel.Duel]);
         Frames(3);
-        Ok("Roll sends /random", sent.Count == sentBefore + 1 && raw == "/random 999", raw);
-        Say(XivChatType.RandomNumber, "", "Random! You roll a 640 (out of 999).");
+        Ok("Roll sends /random", sent.Count == sentBefore + 1 && raw == "/random", raw);
+        Ok(
+            "a number is only given when it isn't 999",
+            Murmur.UI.DuelWindow.Command("", 640) == "/random 640" && Murmur.UI.DuelWindow.Command("party", 999) == "/dice party 999"
+        );
+        Say(XivChatType.RandomNumber, "", "Random! You roll a 640.");
         Say(XivChatType.RandomNumber, "", "Random! Corin Bly rolls a 12 (out of 640).");
         Say(XivChatType.Party, Hale, "Random! (1-640) 1");
         Ok(

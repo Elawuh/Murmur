@@ -219,7 +219,11 @@ public sealed class DuelWindow : Window
             Svc.Log.Warning("Could not roll: {Problem}", problem);
     }
 
-    public static string Command(string how, int limit) => how.Length == 0 ? $"/random {limit}" : $"/dice {how} {limit}";
+    // The game rolls out of 999 when no number is given.
+    public static string Command(string how, int limit) =>
+        how.Length > 0 ? $"/dice {how} {limit}"
+        : limit == Core.Duel.Highest ? "/random"
+        : $"/random {limit}";
 
     private IEnumerable<string> Ways() =>
         new[] { "", "party", "alliance", "freecompany", "pvpteam" }.Concat(
