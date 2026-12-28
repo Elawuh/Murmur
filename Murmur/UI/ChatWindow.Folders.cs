@@ -117,33 +117,8 @@ public sealed partial class ChatWindow
         using var menu = ImRaii.Menu("Icon");
         if (!menu)
             return;
-        var side = UI.Draw.Px(24);
-        for (var i = -1; i < SettingsWindow.Icons.Length; i++)
-        {
-            var icon = i < 0 ? FontAwesomeIcon.None : SettingsWindow.Icons[i];
-            if (i >= 0 && (i + 1) % 8 > 0)
-                ImGui.SameLine(0, UI.Draw.Px(2));
-            using var id = ImRaii.PushId(i);
-            var at = ImGui.GetCursorScreenPos();
-            var on = folder.Icon == (int)icon;
-            var picked = ImGui.InvisibleButton("icon", new Vector2(side));
-            if (on || ImGui.IsItemHovered())
-                ImGui
-                    .GetWindowDrawList()
-                    .AddRectFilled(at, at + new Vector2(side), on ? plugin.Theme.Accent : plugin.Theme.Raise, UI.Draw.Px(6));
-            if (i < 0 && ImGui.IsItemHovered())
-                UI.Draw.Tip("Its first letter");
-            UI.Draw.Icon(
-                i < 0 ? FontAwesomeIcon.Folder : icon,
-                at + new Vector2(side / 2),
-                on ? plugin.Theme.On : plugin.Theme.Ink,
-                UI.Draw.Px(12)
-            );
-            if (!picked)
-                continue;
-            folder.Icon = (int)icon;
+        if (IconGrid.Draw(plugin.Theme, ref folder.Icon, FontAwesomeIcon.Folder, "Its first letter"))
             plugin.Save();
-        }
     }
 
     private void ColourMenu(TabFolder folder)

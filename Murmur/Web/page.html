@@ -6,7 +6,11 @@
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#1b111f">
 <title>Murmur</title>
-<link rel="icon" href="data:,">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Murmur">
+<link rel="manifest" href="/page.json">
+<link rel="icon" type="image/png" href="/page.png">
+<link rel="apple-touch-icon" href="/page.full.png">
 <link rel="stylesheet" href="/page.css">
 <script src="/page.js" defer></script>
 </head>
@@ -17,22 +21,27 @@
   <input id="code" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="xxxx-xxxx" required>
   <button>Open the chat</button>
   <p id="door-note" role="alert"></p>
-  <p class="quiet">It's in Murmur's settings in the game, under Integrations.</p>
+  <p class="quiet">It's in Murmur's settings in the game, under Browser.</p>
 </form>
 
 <div id="app" hidden>
   <nav id="side" aria-label="Chats">
     <div id="tabs"></div>
     <div id="foot">
+      <button id="who" class="tab" type="button" title="People"><i class="fa">&#xf0c0;</i><span class="name">People</span></button>
+      <button id="set" class="tab" type="button" title="Settings"><i class="fa">&#xf013;</i><span class="name">Settings</span></button>
       <button id="names" class="tab" type="button" aria-expanded="false" title="Show names"><i class="fa">&#xf054;</i><span class="name">Hide names</span></button>
-      <button id="out" class="tab" type="button" title="Sign out"><i class="fa">&#xf2f5;</i><span class="name">Sign out</span></button>
     </div>
   </nav>
   <button id="shade" type="button" aria-label="Close the list" tabindex="-1"></button>
   <main>
     <header>
       <h1 id="title"></h1>
+      <form id="hunt" role="search" hidden>
+        <input id="words" type="search" placeholder="Search saved chat" aria-label="Search saved chat" autocomplete="off" enterkeyhint="search">
+      </form>
       <span id="link" role="status"></span>
+      <button id="seek" type="button" class="fa" title="Search" aria-expanded="false">&#xf002;</button>
     </header>
     <div id="view">
       <button id="older" class="small" type="button" hidden>Show earlier messages</button>
@@ -41,6 +50,7 @@
     </div>
     <button id="down" type="button" hidden>New messages</button>
     <form id="write">
+      <div id="offers" role="listbox" aria-label="Suggestions" hidden></div>
       <div id="picker" hidden>
         <input id="find" type="search" placeholder="Search emoji" aria-label="Search emoji" autocomplete="off">
         <div id="faces"></div>
@@ -53,7 +63,26 @@
         <button id="send" hidden>Send</button>
       </div>
     </form>
+    <section id="people" class="sheet" aria-label="People" hidden>
+      <div class="top"><h2>People</h2><button class="shut fa" type="button" title="Close">&#xf00d;</button></div>
+      <div id="crowd"></div>
+    </section>
+    <section id="own" class="sheet" aria-label="Settings" hidden>
+      <div class="top"><h2>Settings</h2><button class="shut fa" type="button" title="Close">&#xf00d;</button></div>
+      <p class="quiet">Only for this browser.</p>
+      <h3>Tells and mentions</h3>
+      <label><input id="own-sound" type="checkbox"> Sound</label>
+      <label id="own-bell-row"><input id="own-bell" type="checkbox"> Notifications</label>
+      <p id="own-note" class="quiet" role="status" hidden></p>
+      <h3>Look</h3>
+      <label>Text size <select id="own-size"><option value="">As in the game</option></select></label>
+      <label>Messages <select id="own-rows"><option value="">As in the game</option><option value="0">Blocks</option><option value="1">Rows</option></select></label>
+      <h3>Typing</h3>
+      <label><input id="own-suggest" type="checkbox"> Autocomplete</label>
+      <button id="out" type="button">Sign out</button>
+    </section>
   </main>
 </div>
+<div id="menu" role="menu" hidden></div>
 </body>
 </html>

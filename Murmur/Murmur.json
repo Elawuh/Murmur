@@ -2,7 +2,7 @@
   "Author": "elawuh",
   "Name": "Murmur",
   "Punchline": "A small chat window with tabs and popouts.",
-  "Description": "Chat window with tabs, popouts, name colours, emoji and chat logs.",
+  "Description": "Chat window with tabs, popouts, name colours, emoji, chat logs and your own actions and macros.\n\n/murmur shows or hides it\n/murmur config opens the settings\n/murmur actions opens your actions and macros\n/murmur help lists every command",
   "RepoUrl": "https://github.com/elawuh/Murmur",
   "IconUrl": "https://raw.githubusercontent.com/elawuh/Murmur/main/Murmur/images/icon.png",
   "ApplicableVersion": "any",

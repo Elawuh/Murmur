@@ -1,6 +1,5 @@
 using System.Text.RegularExpressions;
 using Dalamud.Game.Text;
-using Murmur.Core;
 
 namespace Murmur.Store;
 

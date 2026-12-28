@@ -194,6 +194,31 @@ public sealed unsafe partial class WindowTests
         Ok("Ctrl+2 takes the second", Text() == second || plugin.Window.Input.Target.Chan == Chan.Party, Text() + " / " + second);
         Clear();
 
+        Type("/pa");
+        Frames(2);
+        Type("2");
+        Frames(2);
+        Ok("so does a 2 by itself", Text() == second || plugin.Window.Input.Target.Chan == Chan.Party, Text() + " / " + second);
+        Clear();
+        Type("/cwl");
+        Frames(2);
+        Type("1");
+        Frames(2);
+        Ok("a number that belongs there is typed", Text().StartsWith("/cwl1"), Text());
+        Clear();
+        Type("see you at 9");
+        Frames(2);
+        Ok("and one without a list", Text() == "see you at 9", Text());
+        Clear();
+        plugin.Config.CtrlNumbers = true;
+        Type("/pa");
+        Frames(2);
+        Type("2");
+        Frames(2);
+        Ok("with the option, only with Ctrl", Text() == "/pa2", Text());
+        plugin.Config.CtrlNumbers = false;
+        Clear();
+
         plugin.Config.Suggests = false;
         Type("/pa");
         var alone = List();
@@ -718,7 +743,7 @@ public sealed unsafe partial class WindowTests
             plugin.Store.Close(c);
         }
         Ok("reading them clears them", plugin.Previews is { Up: 0, Waiting: 0 }, plugin.Previews.Waiting);
-        plugin.Previews.Now = () => DateTime.Now;
+        plugin.Previews.Now = () => DateTime.UtcNow;
         plugin.Window.Focus(null, "");
         Frames(3);
 

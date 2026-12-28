@@ -474,6 +474,29 @@ public sealed unsafe partial class WindowTests
         if (FindButton("stop") is { } b4)
             ClickOn(b4.X, b4.Y);
         Ok("it can be called off", !stream.Choosing && pictures.Count == 2);
+        var told = "";
+        plugin.Picture.Take([], false, 400, false, s => told = s);
+        Ok("messages that are gone make no picture", told == "Those messages are gone" && pictures.Count == 2, told);
+        plugin.HideNames(true);
+        plugin.Store.Add(
+            new ChatMessage
+            {
+                Time = DateTime.Now,
+                Type = XivChatType.Party,
+                Conv = Convs.Party,
+                Name = Hale,
+                World = here,
+                Body = "brokenone"u8.ToArray(),
+                Text = "brokenone",
+                Fighters = [default],
+            }
+        );
+        Say(XivChatType.Party, Juno, "aftertheother");
+        Frames(5);
+        Ok("a broken message shows as plain text", See().Contains("brokenone") && !See().Contains("Hale"), See());
+        Ok("and the next one as always", See().Split("aftertheother").Length == 2);
+        plugin.HideNames(false);
+        Frames(3);
         Choose("whobroughtthesnacks");
         w.Open(Convs.Near);
         Frames(3);

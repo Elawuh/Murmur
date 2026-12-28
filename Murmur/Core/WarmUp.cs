@@ -38,6 +38,18 @@ public sealed class WarmUp : IDisposable
             // Whoever needs it first tries again.
         }
 
+        try
+        {
+            CompileAll();
+        }
+        catch (Exception)
+        {
+            // Something missing on this PC. Out of here it would close the game.
+        }
+    }
+
+    private void CompileAll()
+    {
         foreach (var type in typeof(WarmUp).Assembly.GetTypes().Where(t => !t.ContainsGenericParameters))
         foreach (var method in type.GetMethods(Own).Cast<MethodBase>().Concat(type.GetConstructors(Own)))
         {

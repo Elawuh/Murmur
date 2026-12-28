@@ -67,18 +67,18 @@ public sealed unsafe class People
             var now = ReadFriends().ToHashSet();
             // While the game fetches the list again it is empty, and then grows. Wait until it stays like that.
             if (friends.IsProperSupersetOf(now) && shrunk is null)
-                shrunk = DateTime.Now;
+                shrunk = DateTime.UtcNow;
             else if (!friends.IsProperSupersetOf(now))
                 shrunk = null;
-            if (!now.SetEquals(friends) && !(DateTime.Now - shrunk < Settle))
+            if (!now.SetEquals(friends) && !(DateTime.UtcNow - shrunk < Settle))
             {
                 (friends, shrunk) = (now, null);
                 changed = true;
             }
 
-            if (DateTime.Now >= nextCompany)
+            if (DateTime.UtcNow >= nextCompany)
             {
-                nextCompany = DateTime.Now.AddSeconds(5);
+                nextCompany = DateTime.UtcNow.AddSeconds(5);
                 var members = ReadCompany().ToHashSet();
                 // The game drops its list now and then. Nobody left because of that.
                 if (members.Count > 0 && !members.SetEquals(company))
@@ -133,25 +133,21 @@ public sealed unsafe class People
 
     private static List<(string, string)> GameFriends()
     {
-        var found = new List<(string, string)>();
         var list = InfoProxyFriendList.Instance();
-        if (list == null)
-            return found;
-        var worlds = Svc.Data.GetExcelSheet<World>();
-        foreach (ref readonly var f in list->CharDataSpan)
-            if (f.NameString is { Length: > 0 } name && worlds.GetRowOrDefault(f.HomeWorld) is { } w)
-                found.Add((name, w.Name.ExtractText()));
-        return found;
+        return list == null ? [] : Listed(list->CharDataSpan);
     }
 
     private static List<(string, string)> GameCompany()
     {
-        var found = new List<(string, string)>();
         var list = InfoProxyFreeCompanyMember.Instance();
-        if (list == null)
-            return found;
+        return list == null ? [] : Listed(list->CharDataSpan);
+    }
+
+    private static List<(string, string)> Listed(ReadOnlySpan<InfoProxyCommonList.CharacterData> all)
+    {
+        var found = new List<(string, string)>();
         var worlds = Svc.Data.GetExcelSheet<World>();
-        foreach (ref readonly var f in list->CharDataSpan)
+        foreach (ref readonly var f in all)
             if (f.NameString is { Length: > 0 } name && worlds.GetRowOrDefault(f.HomeWorld) is { } w)
                 found.Add((name, w.Name.ExtractText()));
         return found;

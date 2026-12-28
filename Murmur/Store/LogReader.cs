@@ -44,6 +44,8 @@ public sealed class LogReader(History history) : IDisposable
         if (!work.IsCompleted)
             return Interlocked.Exchange(ref search.SoFar, null);
         now = null;
+        if (work.Exception is { } e)
+            history.Failed(e, "Could not search the chat history");
         return (work.IsCompletedSuccessfully ? work.Result : null) ?? new Result([], [], [], false);
     }
 
@@ -134,7 +136,8 @@ public sealed class LogReader(History history) : IDisposable
     {
         var name = m.World.Length > 0 ? $"{m.Name}@{m.World}" : m.Name;
         var to = Convs.IsTell(m.Conv) && m.Mine ? $"to {m.Conv[(m.Conv.IndexOf(':') + 1)..]}, " : "";
-        return $"[{m.Time:yyyy-MM-dd HH:mm}] [{channel}] {(m.HasSender ? $"{to}{name}: " : m.IsOwnEmote ? name + " " : "")}{m.Text.ReplaceLineEndings(" ")}";
+        var time = m.Time.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+        return $"[{time}] [{channel}] {(m.HasSender ? $"{to}{name}: " : m.IsOwnEmote ? name + " " : "")}{m.Text.ReplaceLineEndings(" ")}";
     }
 
     public void Dispose()

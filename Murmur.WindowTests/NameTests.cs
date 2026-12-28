@@ -199,7 +199,7 @@ public sealed unsafe partial class WindowTests
         Ok("list: closing it brings everyone back", Panel().Contains("31y"));
 
         var asked = new List<nint>();
-        plugin.Moodles.Clock = () => DateTime.Now;
+        plugin.Moodles.Clock = () => DateTime.UtcNow;
         plugin.Moodles.Running = () => true;
         plugin.Moodles.ReadNearby = () => near.Select((n, i) => ((nint)(i + 1), n.Name, here));
         plugin.Moodles.Ask = a =>

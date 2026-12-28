@@ -1,6 +1,3 @@
-using Dalamud.Interface.ImGuiSeStringRenderer;
-using Dalamud.Interface.Utility;
-using Dalamud.Interface.Utility.Raii;
 using Murmur.Core;
 
 namespace Murmur.UI;
@@ -152,11 +149,11 @@ public sealed partial class ChatInput
             || Target.Chan is not (Chan.Shout or Chan.Yell or Chan.FreeCompany)
         )
             return false;
-        if (spoke is not { } last || last.To.Prefix == Target.Prefix || DateTime.Now - last.At > TimeSpan.FromMinutes(10))
+        if (spoke is not { } last || last.To.Prefix == Target.Prefix || DateTime.UtcNow - last.At > TimeSpan.FromMinutes(10))
             return false;
         if (Asking)
-            return DateTime.Now - question.At < TimeSpan.FromSeconds(0.4);
-        question = (Target.Prefix, DateTime.Now);
+            return DateTime.UtcNow - question.At < TimeSpan.FromSeconds(0.4);
+        question = (Target.Prefix, DateTime.UtcNow);
         return true;
     }
 

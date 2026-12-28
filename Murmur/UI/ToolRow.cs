@@ -13,6 +13,12 @@ public sealed record Tool(string Id, FontAwesomeIcon Icon, string Tip, System.Ac
     public uint? Colour { get; init; }
 
     public float Px { get; init; } = 12;
+
+    // Instead of the icon, given its place, size and how much it shows.
+    public System.Action<Vector2, float, float>? Picture { get; init; }
+
+    // Behind a small arrow next to it.
+    public System.Action? More { get; init; }
 }
 
 // The buttons along the top. Their order and pins are the same for the main window and the popouts.
@@ -22,27 +28,31 @@ public sealed class ToolRow(Plugin plugin)
     private static readonly string[] Spare = ["through", "lock", "logs", "names", "afk", "duel", "fold", "pop", "only"];
 
     // Those that can be taken away.
-    public static readonly (string Id, string Name)[] Buttons =
+    public static readonly (string Id, string Name, FontAwesomeIcon Icon)[] Buttons =
     [
-        ("find", "Search"),
-        ("hide", "Minimise"),
-        ("only", "Show one player"),
-        ("pop", "Pop out"),
-        ("fold", "Collapse"),
-        ("duel", "Death roll"),
-        ("afk", "Away"),
-        ("logs", "Chat logs"),
-        ("names", "Hide names"),
-        ("lock", "Lock"),
-        ("through", "Click through"),
-        ("party", "Leave party"),
-        ("novice", "Novice Network"),
+        ("find", "Search", FontAwesomeIcon.Search),
+        ("hide", "Minimise", FontAwesomeIcon.Minus),
+        ("only", "Show one player", FontAwesomeIcon.Filter),
+        ("pop", "Pop out", FontAwesomeIcon.ExternalLinkAlt),
+        ("fold", "Collapse", FontAwesomeIcon.ChevronUp),
+        ("duel", "Death roll", FontAwesomeIcon.Dice),
+        ("afk", "Away", FontAwesomeIcon.Moon),
+        ("logs", "Chat logs", FontAwesomeIcon.Book),
+        ("names", "Hide names", FontAwesomeIcon.UserSecret),
+        ("lock", "Lock", FontAwesomeIcon.Lock),
+        ("through", "Click through", FontAwesomeIcon.MousePointer),
+        ("party", "Leave party", FontAwesomeIcon.SignOutAlt),
+        ("novice", "Novice Network", FontAwesomeIcon.SignInAlt),
     ];
 
     private const string More = "\nRight-click for options, drag to move";
 
     private string dragged = "",
-        chosen = "";
+        chosen = "",
+        folderName = "";
+    private BarButton? opened;
+    private Vector2 below;
+    private ChatInput? input;
 
     private List<string> Pinned => plugin.Config.PinnedTools ??= ["find", "hide"];
 
@@ -104,6 +114,9 @@ public sealed class ToolRow(Plugin plugin)
             Colour = locked ? t.Accent : t.Dim,
             Px = 11,
         };
+        this.input = input;
+        foreach (var b in plugin.Config.Bar)
+            yield return plugin.Buttons.Tool(b, input, Open);
         if (conv == Convs.Party && plugin.Standing.Now.InParty)
             yield return new("party", FontAwesomeIcon.SignOutAlt, "Leave the party…", () => plugin.Window.Ask("leaveparty"));
         if (conv != Convs.Novice)
@@ -124,23 +137,50 @@ public sealed class ToolRow(Plugin plugin)
         var step = side + UI.Draw.Px(2);
         var y = origin.Y + ((height - side) / 2);
         var x = origin.X + width - side - UI.Draw.Px(5);
-        var few = folded;
-        all = all.FindAll(o => !Removed(o));
+        var (thin, few) = (UI.Draw.Px(10), folded);
+        var every = all;
+        all = all.FindAll(o => !Removed(o, folds));
         var tools = folds ? Ordered(all).Where(o => !few || o.Lit || Pinned.Contains(o.Id)).ToList() : all;
         if (folds)
         {
-            var most = (int)((width - UI.Draw.Px(75)) / step) - 1;
+            var arrows = tools.Count(o => o.More is not null) * thin;
+            var most = (int)((width - UI.Draw.Px(75) - arrows) / step) - 1;
             if (tools.Count > most)
                 Spared(tools, most);
         }
 
-        var right = x + step;
+        var middles = new List<float>();
         foreach (var o in tools)
         {
+            if (o.More is { } more)
+            {
+                x -= thin;
+                ImGui.SetCursorPos(new Vector2(x + side, y));
+                if (Arrow(o.Id, new Vector2(thin, side), fade))
+                {
+                    below = ImGui.GetWindowPos() + new Vector2(x, y + side + UI.Draw.Px(4));
+                    more();
+                }
+            }
+
+            middles.Add(ImGui.GetWindowPos().X + x + (side / 2));
             ImGui.SetCursorPos(new Vector2(x, y));
             if (o.Id == "through")
                 Through = (ImGui.GetCursorScreenPos(), side);
-            var hit = UI.Draw.IconButton(o.Id, o.Icon, o.Tip, side, UI.Draw.Px(o.Px), o.Colour ?? t.Dim, t.Raise, fade, folds ? More : "");
+            var place = ImGui.GetCursorScreenPos();
+            var hit = UI.Draw.IconButton(
+                o.Id,
+                o.Icon,
+                o.Tip,
+                side,
+                UI.Draw.Px(o.Px),
+                o.Picture is null ? o.Colour ?? t.Dim : 0,
+                t.Raise,
+                fade,
+                folds ? More : ""
+            );
+            var size = UI.Draw.Px(16);
+            o.Picture?.Invoke(UI.Draw.Round(place + new Vector2((side - size) / 2)), size, fade);
             if (folds && ImGui.IsItemClicked(ImGuiMouseButton.Right))
             {
                 chosen = o.Id;
@@ -150,12 +190,17 @@ public sealed class ToolRow(Plugin plugin)
             if (folds && ImGui.IsItemActive() && ImGui.IsMouseDragging(ImGuiMouseButton.Left))
                 dragged = o.Id;
             if (hit && dragged.Length == 0)
+            {
+                below = place + new Vector2(0, side + UI.Draw.Px(4));
                 o.Do();
+            }
+
             x -= step;
         }
 
         Menu();
-        Drag(all, tools, ImGui.GetWindowPos().X + right, step);
+        FolderMenu(every);
+        Drag(all, tools, middles);
         if (folds)
         {
             ImGui.SetCursorPos(new Vector2(x, y));
@@ -173,22 +218,62 @@ public sealed class ToolRow(Plugin plugin)
         return x + step;
     }
 
+    private bool Arrow(string id, Vector2 size, float fade)
+    {
+        var (t, at) = (plugin.Theme, ImGui.GetCursorScreenPos());
+        var hit = ImGui.InvisibleButton("more" + id, size);
+        var hover = ImGui.IsItemHovered();
+        if (hover)
+        {
+            UI.Draw.List.AddRectFilled(at, at + size, Theme.Alpha(t.Raise, fade), UI.Draw.Px(4));
+            UI.Draw.Tip("More");
+        }
+
+        UI.Draw.Icon(FontAwesomeIcon.CaretDown, at + (size / 2), Theme.Alpha(hover ? t.Ink : t.Dim, fade), UI.Draw.Px(8));
+        return hit;
+    }
+
     private void Spared(List<Tool> tools, int most)
     {
         foreach (var kept in new[] { false, true })
         foreach (var id in Spare)
             if (tools.Count > most)
                 tools.RemoveAll(o => o.Id == id && !o.Lit && Pinned.Contains(id) == kept);
+        while (tools.Count > most && tools.FindLastIndex(o => o.Id.StartsWith(BarButtons.Own)) is >= 0 and var last)
+            tools.RemoveAt(last);
     }
 
     // While one of these is on, its button is the way back.
-    private bool Removed(Tool o) => plugin.Config.HiddenTools.Contains(o.Id) && !(o.Lit && o.Id is ("through" or "find" or "only"));
+    private bool Removed(Tool o, bool folders = true) =>
+        (plugin.Config.HiddenTools.Contains(o.Id) || (folders && BarButtons.HasTool(plugin.Config.Bar, o.Id) is not null))
+        && !(o.Lit && o.Id is ("through" or "find" or "only"));
+
+    private void Open(BarButton folder)
+    {
+        opened = folder;
+        ImGui.OpenPopup("folder");
+    }
+
+    private void FolderMenu(List<Tool> tools)
+    {
+        using var pad = Padding();
+        ImGui.SetNextWindowPos(below, ImGuiCond.Appearing);
+        OwnButtons.Limit();
+        using var menu = ImRaii.Popup("folder");
+        if (!menu || opened is null || input is null)
+            return;
+        plugin.Buttons.Inside(opened, tools, input);
+        Screens.KeepMenu();
+    }
+
+    private static IDisposable Padding() =>
+        ImRaii
+            .PushStyle(ImGuiStyleVar.WindowPadding, new Vector2(UI.Draw.Px(10), UI.Draw.Px(8)))
+            .Push(ImGuiStyleVar.ItemSpacing, new Vector2(UI.Draw.Px(6), UI.Draw.Px(5)));
 
     private void Menu()
     {
-        using var pad = ImRaii
-            .PushStyle(ImGuiStyleVar.WindowPadding, new Vector2(UI.Draw.Px(10), UI.Draw.Px(8)))
-            .Push(ImGuiStyleVar.ItemSpacing, new Vector2(UI.Draw.Px(6), UI.Draw.Px(5)));
+        using var pad = Padding();
         using var menu = ImRaii.Popup("tool");
         if (!menu)
             return;
@@ -202,7 +287,17 @@ public sealed class ToolRow(Plugin plugin)
             plugin.SaveQuietly();
         }
 
-        if (Buttons.Any(n => n.Id == chosen))
+        var bar = plugin.Config.Bar;
+        var own = BarButtons.All(bar).FirstOrDefault(b => b.Id == chosen);
+        if (own is not null && ImGui.Selectable("Edit…"))
+            plugin.ActionEditor.Open(own);
+        MoveMenu(own);
+        if (own is not null)
+        {
+            if (ImGui.Selectable(own.Folder ? "Remove with what's in it" : "Remove"))
+                Forget(own);
+        }
+        else if (Buttons.Any(n => n.Id == chosen))
         {
             if (ImGui.Selectable("Remove"))
             {
@@ -215,7 +310,7 @@ public sealed class ToolRow(Plugin plugin)
         {
             using var back = ImRaii.Menu("Add back");
             if (back)
-                foreach (var (id, name) in removed)
+                foreach (var (id, name, _) in removed)
                     if (ImGui.MenuItem(name))
                     {
                         plugin.Config.HiddenTools.Remove(id);
@@ -223,7 +318,56 @@ public sealed class ToolRow(Plugin plugin)
                     }
         }
 
+        ImGui.Separator();
+        if (ImGui.Selectable("New button…"))
+            plugin.ActionEditor.NewButton();
         Screens.KeepMenu();
+    }
+
+    // Into a folder, or a new one.
+    private void MoveMenu(BarButton? own)
+    {
+        using var menu = ImRaii.Menu("Folder");
+        if (!menu)
+            return;
+        var bar = plugin.Config.Bar;
+        foreach (var f in BarButtons.All(bar).Where(f => f.Folder && (own is null || BarButtons.Fits(own, f))).ToList())
+        {
+            using var id = ImRaii.PushId(f.Id);
+            if (ImGui.MenuItem(plugin.Buttons.Title(f)))
+                Into(f);
+        }
+
+        ImGui.SetNextItemWidth(UI.Draw.Px(130));
+        var done = ImGui.InputTextWithHint("##new", "New folder", ref folderName, 24, ImGuiInputTextFlags.EnterReturnsTrue);
+        ImGui.SameLine();
+        done |= ImGui.Button("Add");
+        if (!done || folderName.Trim() is not { Length: > 0 } name)
+            return;
+        folderName = "";
+        Into(BarButtons.Add(bar, new BarButton { Folder = true, Name = name }));
+        ImGui.CloseCurrentPopup();
+
+        void Into(BarButton folder)
+        {
+            if (own is null)
+                BarButtons.Add(bar, new BarButton { Tool = chosen }, folder);
+            else
+                BarButtons.Put(bar, own, folder);
+            plugin.SaveQuietly();
+        }
+    }
+
+    private void Forget(BarButton b)
+    {
+        BarButtons.Remove(plugin.Config.Bar, b);
+        foreach (var gone in BarButtons.All([b]))
+        {
+            Pinned.Remove(gone.Id);
+            plugin.Config.ToolOrder?.Remove(gone.Id);
+        }
+
+        plugin.SaveQuietly();
     }
 
     // The player's own order, once they have dragged one. New ones go where they are by default.
@@ -237,11 +381,12 @@ public sealed class ToolRow(Plugin plugin)
         return all.OrderBy(o => order.IndexOf(o.Id)).ToList();
     }
 
-    private void Drag(List<Tool> all, List<Tool> shown, float right, float step)
+    private void Drag(List<Tool> all, List<Tool> shown, List<float> middles)
     {
         if (dragged.Length == 0)
             return;
-        var at = Math.Clamp((int)MathF.Floor((right - ImGui.GetMousePos().X) / step), 0, Math.Max(0, shown.Count - 1));
+        var mouse = ImGui.GetMousePos().X;
+        var at = middles.Count == 0 ? 0 : middles.IndexOf(middles.MinBy(m => Math.Abs(m - mouse)));
         if (shown.Exists(o => o.Id == dragged) && shown[at].Id != dragged)
         {
             var order = plugin.Config.ToolOrder ??= all.ConvertAll(o => o.Id);

@@ -21,16 +21,16 @@ public sealed unsafe partial class WindowTests
         Frames(120);
         Ok("holding Enter doesn't send every part at once", parts > 3 && sent.Count == before + 1, $"{sent.Count - before} of {parts}");
         plugin.Config.HeldPause = 60;
-        last.SetValue(plugin.Outbox, DateTime.Now.AddSeconds(-30));
+        last.SetValue(plugin.Outbox, DateTime.UtcNow.AddSeconds(-30));
         Frames(60);
         Ok("the pause can be set", sent.Count == before + 1, sent.Count - before);
         plugin.Config.HeldPause = 1;
-        last.SetValue(plugin.Outbox, DateTime.Now.AddSeconds(-1));
+        last.SetValue(plugin.Outbox, DateTime.UtcNow.AddSeconds(-1));
         Frames(120);
         Ok("the next one goes after a second", sent.Count == before + 2, sent.Count - before);
         ImGui.GetIO().AddKeyEvent(ImGuiKey.Enter, false);
         Frames(4);
-        last.SetValue(plugin.Outbox, DateTime.Now.AddSeconds(-1));
+        last.SetValue(plugin.Outbox, DateTime.UtcNow.AddSeconds(-1));
         Frames(60);
         Ok("letting go stops it and keeps the rest", sent.Count == before + 2 && input.Parts().Count == parts - 2, sent.Count - before);
         Press(ImGuiKey.Enter);
@@ -49,7 +49,7 @@ public sealed unsafe partial class WindowTests
             io.AddKeyEvent(k, true);
         Frames(60);
         Ok("long post: holding Ctrl+Enter waits too", sent.Count == before + 1, sent.Count - before);
-        last.SetValue(plugin.Outbox, DateTime.Now.AddSeconds(-1));
+        last.SetValue(plugin.Outbox, DateTime.UtcNow.AddSeconds(-1));
         Frames(60);
         Ok("long post: and then sends the next one", sent.Count == before + 2, sent.Count - before);
         foreach (var k in new[] { ImGuiKey.Enter, ImGuiKey.ModCtrl, ImGuiKey.LeftCtrl })

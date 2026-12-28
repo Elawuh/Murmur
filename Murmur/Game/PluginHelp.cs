@@ -10,12 +10,13 @@ public static class PluginHelp
     private static (string Command, DateTime Read, CommandHelp? Help) last = ("", default, null);
 
     public static Func<string, IEnumerable<string>> Ask = AskPlugin;
+    public static Func<IEnumerable<string>> Layouts = () => [];
 
     public static CommandHelp? Of(string command)
     {
-        if (last.Command == command && DateTime.Now - last.Read < Fresh)
+        if (last.Command == command && DateTime.UtcNow - last.Read < Fresh)
             return last.Help;
-        last = (command, DateTime.Now, Read(command));
+        last = (command, DateTime.UtcNow, Read(command));
         return last.Help;
     }
 
@@ -49,7 +50,7 @@ public static class PluginHelp
 
     private static IReadOnlyList<string> Names(string kind)
     {
-        if (names.TryGetValue(kind, out var had) && DateTime.Now - had.Read < Fresh)
+        if (names.TryGetValue(kind, out var had) && DateTime.UtcNow - had.Read < Fresh)
             return had.Names;
         IReadOnlyList<string> now = [];
         try
@@ -61,7 +62,7 @@ public static class PluginHelp
             Svc.Log.Debug(e, "No list of this kind: {Kind}", kind);
         }
 
-        names[kind] = (DateTime.Now, now);
+        names[kind] = (DateTime.UtcNow, now);
         return now;
     }
 
@@ -77,6 +78,7 @@ public static class PluginHelp
                 )
                 .InvokeFunc()
                 .Select(p => p.Name),
+            "layout" => Layouts(),
             _ => [],
         };
 }

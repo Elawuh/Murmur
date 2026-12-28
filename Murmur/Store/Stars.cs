@@ -1,5 +1,3 @@
-using System.Text;
-
 namespace Murmur.Store;
 
 // Messages marked to keep, in a file of their own so that they stay when older chat is cleared.

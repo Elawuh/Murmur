@@ -45,7 +45,7 @@ public sealed partial class ChatWindow : Window
     // Duties only by name, full of people talking: Gold Saucer, the Diadem, Eureka, ocean fishing, Bozja, the island, Cosmic Exploration, the Occult Crescent.
     private static readonly uint[] Crowds = [23, 26, 41, 46, 47, 48, 49, 60, 61];
     private float fade = 1;
-    private DateTime lastHover = DateTime.Now;
+    private DateTime lastHover = DateTime.UtcNow;
     private int lastFrame = -10,
         tuckedFrame = -10;
     private ChatMessage? newFrom;
@@ -108,7 +108,7 @@ public sealed partial class ChatWindow : Window
 
     public bool InUse =>
         Input.Active
-        || (DateTime.Now - lastHover).TotalSeconds < 0.5
+        || (DateTime.UtcNow - lastHover).TotalSeconds < 0.5
         || ImGui.IsPopupOpen("", ImGuiPopupFlags.AnyPopupId | ImGuiPopupFlags.AnyPopupLevel);
 
     public ChatWindow(Plugin plugin)
@@ -128,7 +128,7 @@ public sealed partial class ChatWindow : Window
     // Inside another plugin's window the mouse belongs to that one.
     private bool LetsThrough => plugin.Config.ClickThrough && !docked;
 
-    public void Wake() => lastHover = DateTime.Now;
+    public void Wake() => lastHover = DateTime.UtcNow;
 
     // Hidden, or on its way to or from there.
     public bool Away => Tucked || shrink.Moving;
@@ -166,7 +166,7 @@ public sealed partial class ChatWindow : Window
     }
 
     // Bigger text can make the window grow past the edge of the screen. The new font takes a moment to load.
-    public void KeepOnScreen() => keepUntil = DateTime.Now.AddSeconds(3);
+    public void KeepOnScreen() => keepUntil = DateTime.UtcNow.AddSeconds(3);
 
     public override bool DrawConditions() => plugin.Config.Shown && GameReady && !Tucked;
 
@@ -177,7 +177,7 @@ public sealed partial class ChatWindow : Window
             && !Input.Active
             && !Input.HasText
             && !Search.Finding
-            && (DateTime.Now - lastHover).TotalSeconds > plugin.Config.IdleSeconds;
+            && (DateTime.UtcNow - lastHover).TotalSeconds > plugin.Config.IdleSeconds;
         fade += ((idle ? 0 : 1) - fade) * Math.Min(1, ImGui.GetIO().DeltaTime * (idle ? 4 : 14));
         if (fade < 0.01f)
             fade = 0;
@@ -583,14 +583,14 @@ public sealed partial class ChatWindow : Window
         height = ImGui.GetWindowHeight();
         docked = ImGui.IsWindowDocked();
         Key = ImGuiP.GetCurrentWindow().ID;
-        if (DateTime.Now < keepUntil && !ImGui.IsWindowDocked())
+        if (DateTime.UtcNow < keepUntil && !ImGui.IsWindowDocked())
         {
             var view = ImGui.GetWindowViewport();
             ImGui.SetWindowPos(Vector2.Clamp(At, view.Pos, Vector2.Max(view.Pos, view.Pos + view.Size - new Vector2(Width, height))));
         }
         var hovered = ImGui.IsWindowHovered(ImGuiHoveredFlags.RootAndChildWindows | ImGuiHoveredFlags.AllowWhenBlockedByActiveItem);
         if (hovered || Input.Active)
-            lastHover = DateTime.Now;
+            lastHover = DateTime.UtcNow;
 
         var t = plugin.Theme;
         var dl = ImGui.GetWindowDrawList();

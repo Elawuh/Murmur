@@ -1,8 +1,6 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
-using Lumina.Text.ReadOnly;
-using Murmur.Core;
 using Murmur.Store;
 
 namespace Murmur.UI;
@@ -113,12 +111,12 @@ public sealed partial class StreamView
             return;
         }
 
-        plugin.Picture.Take(list, mixed, size.X, cover, line => (said, saidUntil) = (line, DateTime.Now.AddSeconds(3)));
+        plugin.Picture.Take(list, mixed, size.X, cover, line => (said, saidUntil) = (line, DateTime.UtcNow.AddSeconds(3)));
     }
 
     private void Say(Vector2 local, Vector2 size)
     {
-        if (DateTime.Now > saidUntil)
+        if (DateTime.UtcNow > saidUntil)
         {
             said = "";
             return;
@@ -140,16 +138,19 @@ public sealed partial class StreamView
         UI.Draw.Centred(at, box, t.Ink, said);
     }
 
-    public unsafe (ImDrawListPtr List, Vector2 Size) Paint(IReadOnlyList<ChatMessage> messages, bool mixed, float width)
+    // Nothing when all of them were hidden or removed in the meantime.
+    public unsafe (ImDrawListPtr List, Vector2 Size)? Paint(IReadOnlyList<ChatMessage> messages, bool mixed, float width)
     {
         blocks.Clear();
         fresh = false;
         key = default;
         lookup = true;
         foreach (var m in messages)
-            Add(m, mixed);
+            AddSafely(m, mixed);
+        if (blocks.Count == 0)
+            return null;
         var pad = UI.Draw.Px(12);
-        var gap = UI.Draw.Px(plugin.Config.Layout == Layout.Rows ? 1 : 4);
+        var gap = UI.Draw.Px(InRows ? 1 : 4);
         var inner = new Vector2(UI.Draw.Px(9), UI.Draw.Px(3));
         (measuredWidth, dirty) = (0, true);
         timeSpace = TimeSpace;

@@ -48,18 +48,18 @@ public sealed unsafe class Online : IDisposable
         if (!plugin.People.IsFriend(name, world))
             return default;
         var (now, at) = heard.TryGetValue((name, world), out var h) ? h : (listed.GetValueOrDefault((name, world)), looked);
-        return (now, at, DateTime.Now - at < Good);
+        return (now, at == default ? default : at.ToLocalTime(), DateTime.UtcNow - at < Good);
     }
 
     public void Look(string name, string world)
     {
-        if (!plugin.Config.OnlineDots || !plugin.People.IsFriend(name, world) || DateTime.Now - asked < Between)
+        if (!plugin.Config.OnlineDots || !plugin.People.IsFriend(name, world) || DateTime.UtcNow - asked < Between)
             return;
         try
         {
             if (!Ask())
                 return;
-            (asked, waiting) = (DateTime.Now, true);
+            (asked, waiting) = (DateTime.UtcNow, true);
         }
         catch (Exception e)
         {
@@ -77,7 +77,7 @@ public sealed unsafe class Online : IDisposable
                 listed[(name, world)] = now;
                 any = true;
             }
-            if (!waiting || !any || DateTime.Now - asked < TimeSpan.FromSeconds(3))
+            if (!waiting || !any || DateTime.UtcNow - asked < TimeSpan.FromSeconds(3))
                 return;
             (waiting, looked) = (false, asked);
             foreach (var k in heard.Where(h => h.Value.At < asked).Select(h => h.Key).ToList())
@@ -100,17 +100,17 @@ public sealed unsafe class Online : IDisposable
     public void Wrote(Target t)
     {
         if (t.Chan == Chan.Tell)
-            wrote = (t.Name, t.World, DateTime.Now);
+            wrote = (t.Name, t.World, DateTime.UtcNow);
     }
 
     private void OnLog(ILogMessage e)
     {
-        if (e.LogMessageId is not (NotSent or NotSentAway) || DateTime.Now - wrote.At > TimeSpan.FromSeconds(5))
+        if (e.LogMessageId is not (NotSent or NotSentAway) || DateTime.UtcNow - wrote.At > TimeSpan.FromSeconds(5))
             return;
         Hear(wrote.Name, wrote.World, Presence.Offline);
     }
 
-    private void Hear(string name, string world, Presence now) => heard[(name, world)] = (now, DateTime.Now);
+    private void Hear(string name, string world, Presence now) => heard[(name, world)] = (now, DateTime.UtcNow);
 
     public void Clear()
     {

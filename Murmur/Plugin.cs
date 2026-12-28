@@ -12,9 +12,9 @@ using Murmur.UI;
 
 namespace Murmur;
 
-public sealed class Plugin : IDalamudPlugin
+public sealed partial class Plugin : IDalamudPlugin
 {
-    private const string Command = "/murmur";
+    public const string Command = "/murmur";
     private const string InPanel = "panel:";
 
     public Func<List<string>> ReadLinkshells = GameActions.Linkshells;
@@ -29,7 +29,8 @@ public sealed class Plugin : IDalamudPlugin
     private DateTime loadingUntil;
     private readonly LinkCatcher links;
     private DateTime nextCheck;
-    private int updateErrors;
+    private int updateErrors,
+        drawErrors;
     private bool summoned,
         hides;
     private int lastAsked = -10;
@@ -63,6 +64,7 @@ public sealed class Plugin : IDalamudPlugin
 
     public Outbox Outbox { get; }
     public TypingSound TypingSound { get; } = new();
+    public MenuSound MenuSound { get; } = new();
 
     public GameActions Actions { get; }
 
@@ -132,6 +134,14 @@ public sealed class Plugin : IDalamudPlugin
     public Absence Absence { get; } = new();
 
     public ComposeWindow Compose { get; }
+
+    public ActionsWindow ActionEditor { get; }
+
+    public CustomCommands Commands { get; }
+
+    public GameMacros Macros { get; }
+
+    public OwnButtons Buttons { get; }
 
     public Renames Renames { get; }
     public NameLengths NameLengths { get; }
@@ -214,7 +224,7 @@ public sealed class Plugin : IDalamudPlugin
         Config is { HideNative: true, Shown: true }
         && !OtherChatActive
         && Svc.ClientState.IsLoggedIn
-        && (Window.Ready || WaitsForEnter || DateTime.Now < loadingUntil);
+        && (Window.Ready || WaitsForEnter || DateTime.UtcNow < loadingUntil);
 
     public bool HidesTells => Config.HideNames && Config.HideTells;
 
@@ -242,8 +252,15 @@ public sealed class Plugin : IDalamudPlugin
             e =>
             {
                 var kept = pi.ConfigFile.FullName + ".damaged";
-                File.Copy(pi.ConfigFile.FullName, kept, true);
-                Svc.Log.Error(e, "The settings could not be read, so they start over. The old ones are in {File}", kept);
+                Svc.Log.Error(e, "The settings could not be read, so they start over. The old ones go to {File}", kept);
+                try
+                {
+                    File.Copy(pi.ConfigFile.FullName, kept, true);
+                }
+                catch (Exception copying) when (copying is IOException or UnauthorizedAccessException)
+                {
+                    Svc.Log.Error(copying, "They could not be kept");
+                }
             }
         );
         Config = file.Load();
@@ -305,6 +322,7 @@ public sealed class Plugin : IDalamudPlugin
         UseHome();
 
         ServerBar = new ServerBar(this);
+        (Commands, Macros, Buttons) = (new CustomCommands(this), new GameMacros(this), new OwnButtons(this));
         Window = new ChatWindow(this);
         Previews = new PreviewWindow(this);
         CatchUpWindow = new CatchUpWindow(this);
@@ -312,6 +330,7 @@ public sealed class Plugin : IDalamudPlugin
         Start = new StartWindow(this);
         Duel = new DuelWindow(this);
         Compose = new ComposeWindow(this);
+        ActionEditor = new ActionsWindow(this);
         Logs = new LogWindow(this);
         Picture = new Picture(this);
         Bubble = new Bubble(this);
@@ -332,6 +351,7 @@ public sealed class Plugin : IDalamudPlugin
         windows.AddWindow(Start);
         windows.AddWindow(Duel);
         windows.AddWindow(Compose);
+        windows.AddWindow(ActionEditor);
         windows.AddWindow(Logs);
         Panels = new Panels(this, windows);
         SyncPopouts();
@@ -363,14 +383,8 @@ public sealed class Plugin : IDalamudPlugin
         PartyWatch = new PartyWatch(this);
         Calls = new Calls(this);
 
-        Svc.Commands.AddHandler(
-            Command,
-            new CommandInfo((_, args) => OnCommand(args))
-            {
-                HelpMessage =
-                    "Show or hide Murmur. \"/murmur config\" opens the settings, \"/murmur logs\" your saved chat, \"/murmur names\" hides or shows player names, \"/murmur through\" lets the mouse through its windows or stops that, \"/murmur reset\" brings its windows back on screen, \"/murmur layout\" and a name switches your popouts, \"/murmur roll\" a death roll with your target.",
-            }
-        );
+        PluginHelp.Layouts = () => Config.Layouts.Select(l => l.Name);
+        Svc.Commands.AddHandler(Command, new CommandInfo((_, args) => OnCommand(args)) { HelpMessage = Help });
         Svc.Framework.Update += OnUpdate;
         pi.UiBuilder.Draw += Draw;
         pi.UiBuilder.OpenMainUi += ToggleShown;
@@ -433,40 +447,59 @@ public sealed class Plugin : IDalamudPlugin
     public void Dispose()
     {
         Svc.Framework.Update -= OnUpdate;
+        Svc.Interface.UiBuilder.Draw -= Draw;
+        Svc.Interface.UiBuilder.OpenMainUi -= ToggleShown;
+        Svc.Interface.UiBuilder.OpenConfigUi -= Settings.Toggle;
+        Svc.Commands.RemoveHandler(Command);
+        End(SaveEverything);
+        End(warmUp.Dispose);
+        End(Web.Dispose);
+        End(links.Dispose);
+        End(Older.Forget);
+        End(Openings.Dispose);
+        End(HoverFocus.Dispose);
+        End(Listener.Dispose);
+        End(EmoteBack.Dispose);
+        End(Unsent.Dispose);
+        End(Commands.Dispose);
+        End(Calls.Dispose);
+        End(Picture.Dispose);
+        End(Online.Dispose);
+        End(PairStats.Dispose);
+        End(Spelling.Dispose);
+        End(Updates.Dispose);
+        End(native.Dispose);
+        End(windows.RemoveAllWindows);
+        End(CloseSearches);
+        End(Logs.Dispose);
+        End(OldChat.Dispose);
+        End(History.Dispose);
+        End(PluginArt.Dispose);
+        End(EmojiArt.Dispose);
+        End(Fonts.Dispose);
+    }
+
+    // What is left running after one that fails would still be there when Murmur is loaded again.
+    private static void End(Action step)
+    {
+        try
+        {
+            step();
+        }
+        catch (Exception e)
+        {
+            Svc.Log.Error(e, "Could not stop {What}", step.Method.DeclaringType?.Name ?? "something");
+        }
+    }
+
+    private void SaveEverything()
+    {
         SaveDrafts(true);
         if (used)
             SaveQuietly();
         WriteFile();
         if (!file.Finish(TimeSpan.FromSeconds(10)))
             Svc.Log.Warning("The settings are still being saved");
-        warmUp.Dispose();
-        Svc.Interface.UiBuilder.Draw -= Draw;
-        Svc.Interface.UiBuilder.OpenMainUi -= ToggleShown;
-        Svc.Interface.UiBuilder.OpenConfigUi -= Settings.Toggle;
-        Svc.Commands.RemoveHandler(Command);
-        Web.Dispose();
-        links.Dispose();
-        Older.Forget();
-        Openings.Dispose();
-        HoverFocus.Dispose();
-        Listener.Dispose();
-        EmoteBack.Dispose();
-        Unsent.Dispose();
-        Calls.Dispose();
-        Picture.Dispose();
-        Online.Dispose();
-        PairStats.Dispose();
-        Spelling.Dispose();
-        Updates.Dispose();
-        native.Dispose();
-        windows.RemoveAllWindows();
-        CloseSearches();
-        Logs.Dispose();
-        OldChat.Dispose();
-        History.Dispose();
-        PluginArt.Dispose();
-        EmojiArt.Dispose();
-        Fonts.Dispose();
     }
 
     public void Summon()
@@ -474,7 +507,7 @@ public sealed class Plugin : IDalamudPlugin
         if (!Hides)
             return;
         summoned = true;
-        away = DateTime.Now;
+        away = DateTime.UtcNow;
     }
 
     public bool ShouldDraw()
@@ -495,63 +528,10 @@ public sealed class Plugin : IDalamudPlugin
         if (!summoned)
             return false;
         if (Window.InUse || IsTyping)
-            away = DateTime.Now;
-        else if (DateTime.Now - away > TimeSpan.FromSeconds(2))
+            away = DateTime.UtcNow;
+        else if (DateTime.UtcNow - away > TimeSpan.FromSeconds(2))
             summoned = false;
         return summoned;
-    }
-
-    public bool IsMuted(ChatMessage m) => IsMutedPlugin(m) || IsMutedPerson(m);
-
-    private bool IsMutedPlugin(ChatMessage m) =>
-        Config.MutedPlugins.Count > 0 && PluginTags.Of(m) is { } from && Config.MutedPlugins.Contains(from.Id);
-
-    public void MutePlugin(string id, bool on)
-    {
-        Config.MutedPlugins.RemoveAll(p => p == id);
-        if (on)
-            Config.MutedPlugins.Add(id);
-        Previews.Drop(IsMuted);
-        Save();
-    }
-
-    private bool IsMutedPerson(ChatMessage m) =>
-        Mutes.All.Count > 0
-        && m.Conv != Convs.Battle
-        && (
-            (m.Translation is { } t && Mutes.Has(t.Name, t.World))
-            || (!m.Mine && m.Name.Length > 0 && Mutes.Has(m.Name, m.World))
-            || IsMuted(m.Conv)
-        );
-
-    public bool IsMuted(string conv) =>
-        Mutes.All.Count > 0 && Convs.IsTell(conv) && Convs.ReplyTarget(conv) is { } t && Mutes.Has(t.Name, t.World);
-
-    public void Mute(string name, string world, TimeSpan? time)
-    {
-        foreach (var (n, w) in Alts.Everyone(name, world))
-        {
-            Mutes.Add(n, w, time is { } t ? DateTime.Now + t : null);
-            var tell = Convs.Tell(n, w);
-            Store.MarkRead(tell);
-            Unnoticed.Opened(tell);
-            if (Window.View == tell)
-                Window.Open(Convs.Home);
-            if (TellWindow && Config.Popouts.Remove(tell))
-                Svc.Framework.RunOnTick(SyncPopouts);
-        }
-
-        Previews.Drop(IsMuted);
-        Save();
-    }
-
-    public void Unmute(string name, string world)
-    {
-        var any = false;
-        foreach (var (n, w) in Alts.Everyone(name, world))
-            any |= Mutes.Remove(n, w);
-        if (any)
-            Save();
     }
 
     private void OnSending(string line)
@@ -601,73 +581,6 @@ public sealed class Plugin : IDalamudPlugin
         unsaved = false;
         file.SaveLater(Config, e => Svc.Log.Error(e, "The settings could not be saved"));
         Cost.Note("settings written");
-    }
-
-    public IReadOnlyList<Moodle> MoodlesOf(string name, string world) =>
-        Config.Moodles && !Mutes.Has(name, world) ? Moodles.Want(name, world) : [];
-
-    public Acquaintance About(string name, string world)
-    {
-        var syncs = PairStats.Of(name, world)?.Syncs ?? [];
-        var was = Config.HideNames ? [] : Renames.Before(Core.Alts.Key(name, world)).Select(Core.Alts.Split);
-        return new Acquaintance
-        {
-            Name = name,
-            Away = world.Length > 0 && world != HomeWorld,
-            Friend = People.IsFriend(name, world),
-            Company = People.IsCompany(name, world),
-            Tag = Config.HideNames ? "" : People.TagOf(name, world),
-            Finder = PairStats.IsFinder(name, world),
-            PairedIn = syncs.Count == 0 ? People.SyncedBy(name, world) : "",
-            Also = string.Join(", ", Alts.Others(name, world).Select(o => UI.Names.Mask.Name(o.Name))),
-            Before = string.Join(
-                ", ",
-                was.Select(w =>
-                    w.Name == name ? w.World
-                    : w.World == world ? w.Name
-                    : $"{w.Name} on {w.World}"
-                )
-            ),
-            Syncs = syncs,
-        };
-    }
-
-    public void HideNames(bool on)
-    {
-        Config.HideNames = on;
-        Save();
-    }
-
-    private IEnumerable<string> GameWords() =>
-        Phrases
-            .All.Select(p => p.Text)
-            .Concat(Svc.Data.GetExcelSheet<Lumina.Excel.Sheets.World>().Where(w => w.IsPublic).Select(w => w.Name.ExtractText()))
-            .Concat(Svc.Data.GetExcelSheet<Lumina.Excel.Sheets.PlaceName>().Select(p => p.Name.ExtractText()))
-            .Concat(Svc.Data.GetExcelSheet<Lumina.Excel.Sheets.Item>().Select(i => i.Name.ExtractText()))
-            .Concat(Svc.Data.GetExcelSheet<Lumina.Excel.Sheets.Mount>().Select(m => m.Singular.ExtractText()))
-            .Concat(Svc.Data.GetExcelSheet<Lumina.Excel.Sheets.Companion>().Select(m => m.Singular.ExtractText()));
-
-    private IEnumerable<string> KnownWords() =>
-        Config.OwnWords.Append(PlayerName).Concat(Store.People.Select(p => p.Name)).Concat(People.Friends).Concat(Jobs.Names.All);
-
-    public bool LearnNames()
-    {
-        var mask = Names.Mask;
-        mask.Learn(PlayerName, true);
-        var news = false;
-        foreach (var p in Store.People)
-            news |= mask.Learn(p.Name, true);
-        foreach (var c in Store.Tells)
-            if (Convs.ReplyTarget(c) is { } t)
-                news |= mask.Learn(t.Name, true);
-        foreach (var n in People.Friends)
-            news |= mask.Learn(n, true);
-        foreach (var p in Svc.Party)
-            mask.Learn(p.Name.TextValue, true);
-        // Everyone around: only in full, or half the words in a busy city would be covered.
-        foreach (var n in Jobs.Names.All)
-            mask.Learn(n, false);
-        return news;
     }
 
     public void Save()
@@ -733,7 +646,7 @@ public sealed class Plugin : IDalamudPlugin
 
     private void SaveDrafts(bool now = false)
     {
-        if (Character.Length == 0 || (!now && IsTyping && DateTime.Now - draftsSaved < TimeSpan.FromSeconds(10)))
+        if (Character.Length == 0 || (!now && IsTyping && DateTime.UtcNow - draftsSaved < TimeSpan.FromSeconds(10)))
             return;
         var all = Config.SaveHistory ? Window.Input.Export() : [];
         if (Config.SaveHistory)
@@ -743,7 +656,7 @@ public sealed class Plugin : IDalamudPlugin
         var had = Config.Drafts.GetValueOrDefault(Character) ?? [];
         if (all.Count == had.Count && all.All(d => had.TryGetValue(d.Key, out var v) && v == d.Value))
             return;
-        draftsSaved = DateTime.Now;
+        draftsSaved = DateTime.UtcNow;
         if (all.Count > 0)
             Config.Drafts[Character] = all;
         else
@@ -751,10 +664,35 @@ public sealed class Plugin : IDalamudPlugin
         Write();
     }
 
+    // One on each line, which is how the suggestions read it as well.
+    public const string Help = """
+        Show or hide Murmur
+        /murmur config → Settings
+        /murmur help → All commands and a few tips
+        /murmur actions → Actions, macros and buttons
+        /murmur logs → Your saved chat
+        /murmur names → Hide or show player names
+        /murmur through → Click through its windows, or stop that
+        /murmur roll → Death roll with your target
+        /murmur reset → Bring its windows back on screen
+        /murmur start → The welcome window
+        With a layout's name, "/murmur layout Raid" switches to it.
+        """;
+
     private void OnCommand(string args)
     {
         if (args.Trim() is "config" or "settings")
             Settings.Toggle();
+        else
+            Run(args);
+    }
+
+    public void Run(string args)
+    {
+        if (args.Trim() is "config" or "settings")
+            Settings.OpenPages();
+        else if (args.Trim() is "help" or "about")
+            Settings.OpenHelp();
         else if (args.Trim() is "names")
             HideNames(!Config.HideNames);
         else if (args.Trim() is "through")
@@ -768,6 +706,8 @@ public sealed class Plugin : IDalamudPlugin
             ResetPlaces();
         else if (args.Trim() is "log" or "logs")
             Logs.OpenLogs();
+        else if (args.Trim() is "actions" or "commands")
+            ActionEditor.Open();
         else if (args.Trim() is "roll" or "deathroll")
             Duel.Open();
         else if (args.Trim().StartsWith("layout ", StringComparison.OrdinalIgnoreCase))
@@ -815,469 +755,6 @@ public sealed class Plugin : IDalamudPlugin
         HighlightWords = words;
     }
 
-    public Panel? PanelFor(Target t) => Panels.For(t.Conv) is { Typing: true } p ? p : null;
-
-    public void SyncPopouts() => Panels.Sync();
-
-    public bool IsPopped(string conv) => Panels.All.ContainsKey(conv);
-
-    // Whether it flashes when something is said there.
-    public bool CanFlash(string conv) => Convs.IsTell(conv) ? Config.FlashTells : Config.FlashFor.Contains(conv);
-
-    public bool Flashes(string conv) => Waits(conv) && !(Config.CalmFlash && Busy());
-
-    public Func<bool> Busy = () =>
-        Svc.Condition[ConditionFlag.InCombat]
-        || Svc.Condition[ConditionFlag.OccupiedInCutSceneEvent]
-        || Svc.Condition[ConditionFlag.WatchingCutscene]
-        || Svc.Condition[ConditionFlag.WatchingCutscene78];
-
-    // Something there would flash, if not right now.
-    public bool Waits(string conv)
-    {
-        if ((CanFlash(conv) && New(conv)) || Unnoticed.Starred(conv))
-            return true;
-        // A tab of your own flashes for what is in it.
-        if (Convs.IsTab(conv))
-        {
-            foreach (var c in Config.FlashFor)
-                if (New(c))
-                    foreach (var kind in Sources.In(c))
-                        if (Store.Covers(conv, c, kind))
-                            return true;
-            foreach (var (c, kind) in Unnoticed.Stars)
-                if (Store.Covers(conv, c, kind))
-                    return true;
-        }
-
-        if (conv == Convs.Home && TellsAtHome && !HidesTells && Config.FlashTells && Store.Tells.Any(New))
-            return true;
-        // For a favourite in a chat without a tab.
-        if (conv == Convs.Home)
-            foreach (var (c, kind) in Unnoticed.Stars)
-                if (Config.HiddenTabs.Contains(c) && Store.InHome(kind))
-                    return true;
-        return false;
-
-        bool New(string c) => Store.Unread(c) > 0 || Unnoticed.Has(c);
-    }
-
-    // Whether anything flashes in the main window, for while it is minimised.
-    public bool AnyFlashes() =>
-        Store
-            .Tells.Where(_ => !HidesTells)
-            .Concat(Config.FlashFor)
-            .Concat(Unnoticed.Stars.Select(s => s.Conv))
-            .Any(c => !IsPopped(c) && Flashes(c));
-
-    // The last word in that tell is theirs, and it isn't long ago.
-    public bool Unanswered(string conv)
-    {
-        if (!Config.MarkUnanswered || !Convs.IsTell(conv) || Unseen(conv) > 0)
-            return false;
-        var all = Store.Get(conv);
-        for (var i = all.Count - 1; i >= 0; i--)
-            if (all[i].Mine || all[i].Type == Dalamud.Game.Text.XivChatType.TellIncoming)
-                return !all[i].Mine
-                    && DateTime.Now - all[i].Time < TimeSpan.FromDays(1)
-                    && !(Config.NoAnswer.TryGetValue(conv, out var until) && all[i].Time <= until)
-                    && !IsMuted(conv);
-        return false;
-    }
-
-    public void NeedsNoAnswer(string conv)
-    {
-        foreach (var old in Config.NoAnswer.Where(n => DateTime.Now - n.Value > TimeSpan.FromDays(1)).Select(n => n.Key).ToList())
-            Config.NoAnswer.Remove(old);
-        Config.NoAnswer[conv] = DateTime.Now;
-        Save();
-    }
-
-    public void SetFavourite(string name, string world, bool on)
-    {
-        Favourites.Set(name, world, on);
-        Save();
-    }
-
-    // Where to read it: alerts of a plugin with a tab of its own are only there.
-    public string PlaceOf(ChatMessage m) => m.Own.Length > 0 && Config.Tabs.Find(t => t.Has(m.Own)) is { } tab ? tab.Id : m.Conv;
-
-    public void KnowPlugin(Text.PluginIcon from) => Config.PluginNames[from.Id] = from.Name;
-
-    public void OwnTab(Text.PluginIcon from)
-    {
-        KnowPlugin(from);
-        var tab = CustomTab.New(Config.Tabs);
-        (tab.Name, tab.Icon, tab.From) = (from.Name, 0xf0f3, [Kind.FromPlugin + from.Id]);
-        Config.Tabs.Add(tab);
-        TabsChanged();
-        Window.Open(tab.Id);
-    }
-
-    public void SaveLayout(string name)
-    {
-        var now = Panels.Layout(name);
-        var at = Config.Layouts.FindIndex(l => l.Name == name);
-        if (at < 0)
-            Config.Layouts.Add(now);
-        else
-            Config.Layouts[at] = now;
-        Save();
-    }
-
-    public bool UseLayout(string name)
-    {
-        if (Config.Layouts.Find(l => l.Name.Equals(name.Trim(), StringComparison.OrdinalIgnoreCase)) is not { } layout)
-            return false;
-        // Not now: the windows may be being drawn.
-        Svc.Framework.RunOnTick(() => Panels.Use(layout));
-        return true;
-    }
-
-    // Unread, or in an open tab you haven't looked at yet.
-    public int Unseen(string conv) =>
-        conv == Convs.Home && TellsAtHome
-            ? (HidesTells ? 0 : Store.Tells.Sum(Unseen))
-            : Math.Max(Store.Unread(conv), CanFlash(conv) || Unnoticed.Starred(conv) ? Unnoticed.Count(conv) : 0);
-
-    public void Looking(string view, bool typing)
-    {
-        // Turning the camera across it is not looking at it.
-        if (typing || !(ImGui.IsMouseDown(ImGuiMouseButton.Left) || ImGui.IsMouseDown(ImGuiMouseButton.Right)))
-            Unnoticed.Looking((conv, kind) => Store.Covers(view, conv, kind), typing, DateTime.Now);
-    }
-
-    private void OnTell(ChatMessage m)
-    {
-        var favourite =
-            !m.Mine && m.Name.Length > 0 && m.Type != Dalamud.Game.Text.XivChatType.StandardEmote && Favourites.Has(m.Name, m.World);
-        if (Convs.IsTell(m.Conv) || CanFlash(m.Conv) || favourite || m.Mine)
-            Unnoticed.Add(m, DateTime.Now, favourite);
-        if (m.Mine)
-        {
-            CatchUp.Answered(m.Conv);
-            Reminders.Forget(m.Conv);
-        }
-        else if (!m.Quiet && (favourite || m.Mention || Convs.IsTell(m.Conv)))
-            CatchUp.Add(m, DateTime.Now);
-        if (!Convs.IsTell(m.Conv))
-            return;
-        if (Config.FlashTaskbar && !m.Mine && !m.Quiet)
-            FlashGame();
-    }
-
-    public bool IsPopped(ChatMessage m)
-    {
-        foreach (var (id, p) in Panels.All)
-            if ((p.Showing || Panels.Faded(id)) && Store.Covers(id, m.Conv, m.Kind))
-                return true;
-        return false;
-    }
-
-    public void ShowInHome(string what, bool on)
-    {
-        Config.HomeFrom = Kind.Switch(Config.HomeFrom!, what, on);
-        UseHome();
-        Older.Forget();
-        Previews.Seen(Window.View);
-        Save();
-    }
-
-    private void UseHome() => Store.SetHome(TellsAtHome ? Config.HomeFrom!.Append(Sources.Tells) : Config.HomeFrom!);
-
-    public void TellTabs(bool on)
-    {
-        Config.HiddenTabs.RemoveAll(t => t == Sources.Tells);
-        if (!on)
-        {
-            Config.HiddenTabs.Add(Sources.Tells);
-            Config.Popouts.RemoveAll(Convs.IsTell);
-            if (Convs.IsTell(Window.View))
-                Window.Open(Convs.Home);
-        }
-
-        UseHome();
-        Older.Forget();
-        if (TellWindow)
-            Panels.Gather();
-        Previews.Seen(Window.View);
-        Save();
-        // Not now: the windows are being drawn.
-        Svc.Framework.RunOnTick(SyncPopouts);
-    }
-
-    public void ShellsChanged()
-    {
-        Restyle();
-        UseHome();
-        TabsChanged();
-    }
-
-    public void TabsChanged()
-    {
-        Store.SetTabs(Config.Tabs);
-        Older.Forget();
-        Config.Popouts.RemoveAll(id => Convs.IsTab(id) && Names.Tab(id) is null);
-        Config.NoTextBox.RemoveAll(id => Convs.IsTab(id) && Names.Tab(id) is null);
-        Config.TabOrder.RemoveAll(id => Convs.IsTab(id) && Names.Tab(id) is null);
-        foreach (var f in Config.Folders)
-            f.Tabs.RemoveAll(id => Convs.IsTab(id) && Names.Tab(id) is null);
-        TabFolders.Tidy(Config.Folders);
-        if (Convs.IsTab(Window.View) && Names.Tab(Window.View) is null)
-            Window.Open(Convs.Home);
-        Save();
-        // Not now: the window list may be being drawn.
-        Svc.Framework.RunOnTick(SyncPopouts);
-    }
-
-    // For a log someone else sends: the version, and what they have switched off.
-    private string Setup()
-    {
-        var c = Config;
-        var off = new[]
-        {
-            (c.PairTab, "sync pairs"),
-            (c.PairEffects, "animations"),
-            (c.Broadcasts, "broadcasts"),
-            (c.SyncIcon, "sync icons"),
-            (c.Watchers, "targeting"),
-            (c.ZoneTab, "nearby"),
-            (c.Moodles, "moodles"),
-            (c.OnlineDots, "online"),
-            (c.BarInChat, "server bar"),
-            (c.JobIcons, "job icons"),
-            (c.Spelling, "spelling"),
-        }.Where(s => !s.Item1);
-        return $"Murmur {GetType().Assembly.GetName().Version}, {c.Layout}, {Environment.ProcessorCount} threads, off: {string.Join(", ", off.Select(s => s.Item2))}";
-    }
-
-    private string Circumstances() =>
-        $"{ImGui.GetIO().Framerate:0} fps, {Panels.All.Count} popouts, chat {(Window.Tucked ? "minimised" : "open")}{(Busy() ? ", busy" : "")}";
-
-    private static string Around() => $"{UI.Screens.Windows} windows{(GameActions.OverGameUi() ? ", over the game's UI" : "")}";
-
-    private void OnUpdate(Dalamud.Plugin.Services.IFramework game)
-    {
-        // Of the frame before, so what was going on is asked before anything changes.
-        var doing =
-            HoverFocus.Holds ? Doing.Focus
-            : HoverFocus.Pointing ? Doing.Pointing
-            : Doing.Nothing;
-        using (Cost.Of(Part.Rest))
-            Update();
-        Cost.Always = Profiling;
-        var second = Cost.Frame();
-        if (Cost.Always && Cost.On)
-            costLog.Frame(second, game.UpdateDelta.TotalMilliseconds, doing, Around);
-    }
-
-    private void Update()
-    {
-        try
-        {
-            if (DateTime.Now >= nextCheck)
-                CheckAll();
-
-            Absence.Update();
-            Reminders.Update();
-            using (Cost.Of(Part.Browser))
-                Web.Update();
-            Openings.Update();
-            using (Cost.Of(Part.Keys))
-                keys.Update();
-            TypingSound.Update(IsTyping, Config.TypingSounds, DateTime.Now);
-            HoverFocus.Update();
-            using (Cost.Of(Part.Watchers))
-                Watchers.Update();
-            var sides = Side.DrawConditions();
-            using (Cost.Of(Part.Moodles))
-                Moodles.Update(
-                    Config.Moodles && ((sides && Side.Tab.Length > 0) || Panels.Showing(Convs.Around) || Panels.Showing(Convs.Looking))
-                );
-            using (Cost.Of(Part.Pairs))
-                PairStats.Update(
-                    Character.Length > 0 && Side.HasPairs,
-                    Side.HasPairs && (sides || Panels.Showing(Convs.Pairs)),
-                    Side.Shows(SidePanel.Pairs)
-                );
-            Standing.Update();
-            Unsent.Update();
-            CatchUp.Update(Config.CatchUp && Standing.Now.Away, Absence.Seen);
-            EmoteBack.Update();
-            Calls.Update();
-            if (!ChatWindow.GameReady)
-                loadingUntil = DateTime.Now.AddSeconds(1);
-            using (Cost.Of(Part.GameChat))
-            {
-                GameActions.PlaceGameMenu();
-                native.Update(HidesNative);
-            }
-        }
-        catch (Exception e)
-        {
-            // This runs every frame: say it a few times, not sixty times a second.
-            if (updateErrors++ < 3)
-                Svc.Log.Error(e, "Update failed");
-        }
-    }
-
-    private void CheckAll()
-    {
-        using var _ = Cost.Of(Part.Checks);
-        nextCheck = DateTime.Now.AddSeconds(1);
-        using (Cost.Slow("character"))
-        {
-            OtherChatActive = OtherPlugins.IsOn(OtherPlugins.ChatTwo);
-            CheckCharacter();
-        }
-
-        using (Cost.Of(Part.Saving))
-        {
-            SaveDrafts();
-            if (used && DateTime.Now >= nextQuiet)
-            {
-                nextQuiet = DateTime.Now.AddMinutes(1);
-                SaveQuietly();
-            }
-
-            WriteFile();
-        }
-        if (UI.Theme.Assigned.Changes != coloured)
-        {
-            coloured = UI.Theme.Assigned.Changes;
-            StyleStamp++;
-            used = Config.SaveHistory;
-        }
-        if (Mutes.Expire(DateTime.Now))
-            Save();
-        using (Cost.Slow("plugin icons"))
-            PluginArt.Update();
-        if (Config.UpdateNotice)
-            using (Cost.Slow("updates"))
-                Updates.Update(DateTime.Now);
-        if (Character.Length > 0)
-            UpdatePeople();
-        if (Config.Spelling && (Window.Input.HasText || Panels.All.Values.Any(p => p.Input.HasText)))
-            using (Cost.Slow("spelling"))
-                Spelling.Refresh();
-        using var shellsTook = Cost.Slow("linkshells");
-        var shells = Character.Length > 0 ? ReadLinkshells() : [];
-        if (!shells.SequenceEqual(joined))
-        {
-            joined = shells;
-            StyleStamp++;
-            Svc.Log.Information(
-                "Linkshells found: {Local}, cross-world: {Cross}",
-                shells.Count(c => c[0] == 'l'),
-                shells.Count(c => c[0] == 'c')
-            );
-        }
-
-        if (Character.Length > 0)
-            Shells.Update(shells);
-    }
-
-    private void UpdatePeople()
-    {
-        using var _ = Cost.Of(Part.People);
-        using (Cost.Slow("name changes"))
-            NameChanges.Update();
-        if (Config.OnlineDots)
-            using (Cost.Slow("online"))
-                Online.Update();
-        People.ReadsSync = Config.PairTab || Config.SyncIcon || PreferredSync.Works;
-        using (Cost.Slow("friends"))
-            if (People.Refresh())
-                StyleStamp++;
-        if (NameLengths.Refresh())
-            StyleStamp++;
-        var allJobs = (Config.JobIcons && Config.JobIconsAll) || (Config.JobColours && Config.NameColours);
-        if (Config.JobIcons || Config.HideNames || allJobs)
-            using (Cost.Slow("jobs"))
-                Jobs.Refresh(allJobs);
-        if (Config.HideNames && LearnNames())
-            StyleStamp++;
-        PartyWatch.Update();
-    }
-
-    private void CheckCharacter()
-    {
-        var name = Svc.ClientState.IsLoggedIn && Svc.Player.IsLoaded ? Svc.Player.CharacterName : "";
-        var world = name.Length > 0 ? Svc.Player.HomeWorld.ValueNullable?.Name.ExtractText() ?? "" : "";
-        var now = name.Length > 0 && world.Length > 0 ? $"{name}@{world}" : "";
-        if (now == Character)
-            return;
-        Shells.LoggedOut();
-        Character = now;
-        if (now.Length == 0)
-        {
-            if (Mutes.LoggedOut())
-                Save();
-            return;
-        }
-
-        (PlayerName, HomeWorld) = (name, world);
-        // Before there were lists for each character, whoever logs in first keeps what is there.
-        if (Config.TellPopouts.Count > 0)
-        {
-            (Config.TellPopouts.GetValueOrDefault(now) ?? new OwnTells { Shells = Config.ShellsBefore is null ? null : [] }).Use(
-                Config.Popouts,
-                Config.Docks,
-                Renames.Conv
-            );
-            SyncPopouts();
-        }
-        else
-            used = true;
-        RefreshHighlights();
-        People.Clear();
-        Moodles.Clear();
-        PairStats.Clear();
-        Online.Clear();
-        Unsent.Clear();
-        CatchUp.Clear();
-        Jobs.Clear();
-        Names.Mask.Clear();
-        Watchers.Reset();
-        PartyWatch.Clear();
-        Store.Clear();
-        Stars.Open(now);
-        NameChanges.LoggedIn();
-        UI.Theme.Assigned.Forget();
-        Window.Reset();
-        foreach (var p in Panels.All.Values)
-        {
-            p.Input.Reset();
-            p.Search.Close();
-        }
-
-        if (Config.SaveHistory && Config.Drafts.TryGetValue(now, out var unsent))
-        {
-            Window.Input.Import(unsent);
-            foreach (var (id, p) in Panels.All)
-            {
-                p.Input.Settled();
-                foreach (var (k, s) in unsent)
-                    if (k.StartsWith(InPanel + id + "/", StringComparison.Ordinal))
-                        p.Input.Give(k[(InPanel + id).Length..], s);
-            }
-        }
-
-        if (Config.SaveHistory)
-        {
-            foreach (var m in History.Load(now, Config.LoadLines))
-            {
-                m.Conv = Renames.Conv(m.Conv);
-                Store.Add(m);
-            }
-
-            Panels.Forget();
-        }
-
-        Web.StartOver();
-        SayWhatsNew();
-    }
-
     // Once for each version, and not to someone who only just started using it.
     private void SayWhatsNew()
     {
@@ -1319,7 +796,7 @@ public sealed class Plugin : IDalamudPlugin
             Config.BubbleAt = null;
             Window.PutBack();
             Panels.PutBack();
-            astray.UnionWith([Settings, Duel, Compose, Logs]);
+            astray.UnionWith([Settings, Duel, Compose, Logs, ActionEditor]);
             resetPlaces = false;
             SaveQuietly();
         }
@@ -1334,14 +811,34 @@ public sealed class Plugin : IDalamudPlugin
         astray.ExceptWith(moved);
     }
 
+    public int OpenWindows
+    {
+        get
+        {
+            static int One(Window w) => w.IsOpen ? 1 : 0;
+            return One(Settings) + One(Start) + One(Duel) + One(Compose) + One(ActionEditor) + One(Logs);
+        }
+    }
+
     private void Draw()
     {
         if (!ShouldDraw())
             return;
         using var _ = Cost.Of(Part.Rest);
-        using (Cost.Of(Part.Layout))
-            PrepareDraw();
+        try
+        {
+            using (Cost.Of(Part.Layout))
+                PrepareDraw();
+        }
+        catch (Exception e)
+        {
+            // Dalamud stops drawing a plugin that lets one out, and then the chat is gone.
+            if (drawErrors++ < 3)
+                Svc.Log.Error(e, "Could not prepare the windows");
+        }
+
         using (Fonts.Main.Available ? Fonts.Main.Push() : null)
             windows.Draw();
+        MenuSound.Update(Config.MenuSounds, OpenWindows);
     }
 }

@@ -36,7 +36,7 @@ public sealed partial class StreamView
         }
 
         for (var i = Math.Max(0, from); i < messages.Count; i++)
-            Add(messages[i], mixed);
+            AddSafely(messages[i], mixed);
         last = messages.Count > 0 ? messages[^1] : null;
 
         var held = blocks.Sum(b => b.Messages);
@@ -51,6 +51,20 @@ public sealed partial class StreamView
 
     private bool Hidden(ChatMessage m) => (plugin.HidesTells && Convs.IsTell(m.Conv)) || (!lookup && plugin.IsMuted(m));
 
+    // One broken message must not stop the rest from showing, now and in every frame after this.
+    private void AddSafely(ChatMessage m, bool mixed)
+    {
+        try
+        {
+            Add(m, mixed);
+        }
+        catch (Exception e)
+        {
+            Svc.Log.Warning(e, "A message can't be shown");
+            blocks.RemoveAll(b => b.Lines.Count == 0);
+        }
+    }
+
     private void Add(ChatMessage m, bool mixed)
     {
         if (Hidden(m))
@@ -62,7 +76,7 @@ public sealed partial class StreamView
             return;
         var c = plugin.Config;
         var first = ReferenceEquals(m, NewFrom);
-        var rows = c.Layout == Layout.Rows;
+        var rows = InRows;
         if (c.CollapseRepeats && m.Type == XivChatType.StandardEmote && !first && Fold(m))
             return;
         if (c.TidyLog && tidy && !first && Gather(m))
@@ -434,7 +448,9 @@ public sealed partial class StreamView
         };
     }
 
-    private static bool Named(ChatMessage m, Block b) => (m.HasSender && !b.Right) || m.IsOwnEmote;
+    // Your own tells already say who they are to.
+    private static bool Named(ChatMessage m, Block b) =>
+        (m.HasSender && !b.Right && !(m.Mine && b.Tag.Length > 0 && Convs.IsTell(m.Conv))) || m.IsOwnEmote;
 
     // The channel and the name in front of a message.
     private void Header(SeStringBuilder sb, ChatMessage m, Block b)
@@ -497,6 +513,23 @@ public sealed partial class StreamView
     }
 
     private byte[] Compose(ChatMessage m, Block b, bool first, List<string> urls, List<Place> places, int count)
+    {
+        try
+        {
+            return ComposeAll(m, b, first, urls, places, count);
+        }
+        catch (Exception e)
+        {
+            Svc.Log.Warning(e, "A message can't be written with its formatting, so it is shown as plain text");
+            urls.Clear();
+            places.Clear();
+            return Bare(m);
+        }
+    }
+
+    private static byte[] Bare(ChatMessage m) => System.Text.Encoding.UTF8.GetBytes($"{Names.Mask.Name(m.Name)}  {TextOf(m)}".Trim());
+
+    private byte[] ComposeAll(ChatMessage m, Block b, bool first, List<string> urls, List<Place> places, int count)
     {
         var t = plugin.Theme;
         var sb = new SeStringBuilder();
@@ -592,6 +625,11 @@ public sealed partial class StreamView
     }
 
     // One message by itself, for somewhere else than a window.
+    // Instead of what is picked in the settings, for a page with a layout of its own.
+    public bool? Rows;
+
+    private bool InRows => Rows ?? plugin.Config.Layout == Layout.Rows;
+
     public Written Write(ChatMessage m)
     {
         var b = Alone(m);
@@ -619,7 +657,7 @@ public sealed partial class StreamView
 
     private Block Alone(ChatMessage m)
     {
-        var rows = plugin.Config.Layout == Layout.Rows;
+        var rows = InRows;
         var b = new Block
         {
             First = m,
@@ -693,7 +731,7 @@ public sealed partial class StreamView
     private bool PlainText(ChatMessage m) =>
         m.HasSender
         && m.Type is not (XivChatType.Yell or XivChatType.Shout)
-        && !(plugin.Config.Layout == Layout.Rows ? plugin.Config.RowColours : plugin.Config.BlockColours);
+        && !(InRows ? plugin.Config.RowColours : plugin.Config.BlockColours);
 
     private void Measure(float width, Vector2 inner)
     {
@@ -748,7 +786,7 @@ public sealed partial class StreamView
                     {
                         // One broken message must not stop the rest from showing.
                         Svc.Log.Warning(e, "A message can't be drawn with its formatting, so it is shown as plain text");
-                        l.Bytes = System.Text.Encoding.UTF8.GetBytes($"{Names.Mask.Name(l.Message.Name)}  {TextOf(l.Message)}".Trim());
+                        l.Bytes = Bare(l.Message);
                         l.Size = ImGuiHelpers.SeStringWrapped(l.Bytes, p).Size;
                     }
                 }

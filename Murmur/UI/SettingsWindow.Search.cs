@@ -38,8 +38,15 @@ public sealed partial class SettingsWindow
         ImGui.SetNextItemWidth(UI.Draw.Px(180));
         var was = find.Length;
         ImGui.InputTextWithHint("##find", "Search settings", ref find, 40);
+        ImGui.SameLine();
+        if (ImGui.Button("Actions and macros"))
+            plugin.ActionEditor.Open();
+        ImGui.SameLine();
+        if (Choice("Help", helping))
+            (helping, find) = (!helping, "");
         if (find.Trim().Length == 0)
             return false;
+        helping = false;
         if (was == 0 || entries.Count == 0)
             Learn(c);
         Results();
@@ -97,6 +104,9 @@ public sealed partial class SettingsWindow
             .Take(16)
             .ToList();
         ImGui.Spacing();
+        using var scroll = Scrolling("found");
+        if (!scroll)
+            return;
         if (found.Count == 0)
             ImGui.TextDisabled("Nothing found");
         foreach (var e in found)

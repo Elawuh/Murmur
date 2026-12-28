@@ -101,6 +101,71 @@ public sealed partial class StreamView(Plugin plugin, string id, bool written = 
 
     private void List(Vector2 size, string conv, IReadOnlyList<ChatMessage> messages, int newVersion, bool mixed, string empty)
     {
+        Turn(conv, messages, newVersion, mixed);
+        var corner = ImGui.GetCursorPos();
+        ScrollBar(size);
+        ImGui.SetCursorPos(corner);
+        using var child = Dalamud.Interface.Utility.Raii.ImRaii.Child(
+            id,
+            size - new Vector2(BarRoom, 0),
+            false,
+            ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoScrollbar
+        );
+        if (!child)
+            return;
+        (scrolled, most, seen) = (ImGui.GetScrollY(), ImGui.GetScrollMaxY(), ImGui.GetWindowHeight());
+        StartSelecting();
+        var rows = InRows;
+        var pad = UI.Draw.Px(8);
+        var width = ImGui.GetWindowWidth() - pad - UI.Draw.Px(2);
+        var inner = new Vector2(UI.Draw.Px(9), UI.Draw.Px(3));
+        timeSpace = TimeSpace;
+        StartDrawing();
+        Measure(width - timeSpace, inner);
+
+        if (blocks.Count == 0)
+        {
+            (atEnd, behind, pull) = (true, 0, -1);
+            UI.Draw.Text(ImGui.GetCursorScreenPos() + new Vector2(pad, UI.Draw.Px(4)), plugin.Theme.Dim, empty);
+            if (Above.Length == 0)
+                Earlier(conv, false, new Vector2(pad, UI.Draw.Px(8) + ImGui.GetTextLineHeight()));
+            return;
+        }
+
+        var gap = UI.Draw.Px(rows ? 1 : 4);
+        // Before everything it lies on, so that a click goes to it and not through it.
+        var newest = NewestButton();
+        var leftOff = LeftOffButton();
+        var y = UI.Draw.Px(2);
+        var before = glide;
+        Glide(gap);
+        if (Earlier(conv, blocks.Sum(b => b.Messages) + skipped < messages.Count, new Vector2(pad, y)))
+            y += ImGui.GetTextLineHeight() + UI.Draw.Px(8);
+
+        y = DrawBlocks(y, gap, width, inner);
+        // Tells ImGui how tall everything is, drawn or not.
+        var end = y + UI.Draw.Px(4);
+        ImGui.SetCursorPos(new Vector2(0, end));
+        ImGui.Dummy(new Vector2(1, 0));
+        StopSelecting();
+
+        KeepPlace(y, end, before);
+        WatchLine();
+        lastEnd = y;
+        toBottom = false;
+        pull = -1;
+        overButton = newest?.Size.Y + UI.Draw.Px(4) ?? 0;
+        if (newest is { } button)
+            DrawNewest(button.At, button.Size, button.Text);
+        if (leftOff is { } back)
+            DrawLeftOff(back.At, back.Size);
+        if (onButton && ImGui.IsMouseReleased(ImGuiMouseButton.Left))
+            toBottom = true;
+    }
+
+    // Another conversation, more of it, or new messages in it.
+    private void Turn(string conv, IReadOnlyList<ChatMessage> messages, int newVersion, bool mixed)
+    {
         if (conv != key.Conv)
         {
             (page, asked) = (1, false);
@@ -156,55 +221,24 @@ public sealed partial class StreamView(Plugin plugin, string id, bool written = 
             Sync(messages, mixed);
             version = newVersion;
         }
+    }
 
-        var corner = ImGui.GetCursorPos();
-        ScrollBar(size);
-        ImGui.SetCursorPos(corner);
-        using var child = Dalamud.Interface.Utility.Raii.ImRaii.Child(
-            id,
-            size - new Vector2(BarRoom, 0),
-            false,
-            ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoScrollbar
-        );
-        if (!child)
-            return;
-        (scrolled, most, seen) = (ImGui.GetScrollY(), ImGui.GetScrollMaxY(), ImGui.GetWindowHeight());
-        StartSelecting();
-        var rows = plugin.Config.Layout == Layout.Rows;
-        var pad = UI.Draw.Px(8);
-        var width = ImGui.GetWindowWidth() - pad - UI.Draw.Px(2);
-        var inner = new Vector2(UI.Draw.Px(9), UI.Draw.Px(3));
-        timeSpace = TimeSpace;
-        StartDrawing();
-        Measure(width - timeSpace, inner);
-
-        if (blocks.Count == 0)
-        {
-            (atEnd, behind, pull) = (true, 0, -1);
-            UI.Draw.Text(ImGui.GetCursorScreenPos() + new Vector2(pad, UI.Draw.Px(4)), plugin.Theme.Dim, empty);
-            if (Above.Length == 0)
-                Earlier(conv, false, new Vector2(pad, UI.Draw.Px(8) + ImGui.GetTextLineHeight()));
-            return;
-        }
-
-        var gap = UI.Draw.Px(rows ? 1 : 4);
-        // Before everything it lies on, so that a click goes to it and not through it.
-        var newest = NewestButton();
-        var leftOff = LeftOffButton();
-        var top = ImGui.GetScrollY() - UI.Draw.Px(40);
-        var bottom = top + ImGui.GetWindowHeight() + UI.Draw.Px(80);
-        var y = UI.Draw.Px(2);
-        var before = glide;
+    // New messages push the others up over a moment.
+    private void Glide(float gap)
+    {
         foreach (var (b, l) in arrived)
             glide += b.Lines[0] == l ? b.Size.Y - b.Lines.Skip(1).Sum(o => o.Size.Y) + gap : l.Size.Y;
         glide = Math.Min(glide, ImGui.GetWindowHeight() / 2);
         glide *= MathF.Exp(-Math.Min(ImGui.GetIO().DeltaTime, 0.1f) * 16);
         if (glide < 0.75f)
             glide = 0;
+    }
 
-        if (Earlier(conv, blocks.Sum(b => b.Messages) + skipped < messages.Count, new Vector2(pad, y)))
-            y += ImGui.GetTextLineHeight() + UI.Draw.Px(8);
-
+    private float DrawBlocks(float y, float gap, float width, Vector2 inner)
+    {
+        var pad = UI.Draw.Px(8);
+        var top = ImGui.GetScrollY() - UI.Draw.Px(40);
+        var bottom = top + ImGui.GetWindowHeight() + UI.Draw.Px(80);
         (newAt, TopDay) = (null, null);
         for (var i = 0; i < blocks.Count; i++)
         {
@@ -242,12 +276,11 @@ public sealed partial class StreamView(Plugin plugin, string id, bool written = 
             y += b.Size.Y + gap;
         }
 
-        // Tells ImGui how tall everything is, drawn or not.
-        var end = y + UI.Draw.Px(4);
-        ImGui.SetCursorPos(new Vector2(0, end));
-        ImGui.Dummy(new Vector2(1, 0));
-        StopSelecting();
+        return y;
+    }
 
+    private void KeepPlace(float y, float end, float before)
+    {
         if (pull >= 0)
         {
             ImGui.SetScrollY(pull);
@@ -278,18 +311,6 @@ public sealed partial class StreamView(Plugin plugin, string id, bool written = 
         }
         else
             (glide, atEnd) = (0, false);
-
-        WatchLine();
-        lastEnd = y;
-        toBottom = false;
-        pull = -1;
-        overButton = newest?.Size.Y + UI.Draw.Px(4) ?? 0;
-        if (newest is { } button)
-            DrawNewest(button.At, button.Size, button.Text);
-        if (leftOff is { } back)
-            DrawLeftOff(back.At, back.Size);
-        if (onButton && ImGui.IsMouseReleased(ImGuiMouseButton.Left))
-            toBottom = true;
     }
 
     // Our own, next to the messages. ImGui's sits on the very edge of the window, where the handle for resizing
@@ -500,17 +521,7 @@ public sealed partial class StreamView(Plugin plugin, string id, bool written = 
         var y = pad.Y;
         // Behind all of the text, the name included.
         if (chosen is not null && !picture)
-        {
-            var (from, low) = (0f, y + (b is { Head: { } above, Below: true } ? above.Size.Y : 0));
-            for (var i = 0; i < b.Lines.Count; i++)
-            {
-                low = i == b.Lines.Count - 1 ? b.Size.Y : low + b.Lines[i].Size.Y;
-                ImGui.PushID(i);
-                ChooseLine(b.Lines[i], new Vector2(UI.Draw.Px(3), local.Y + from), new Vector2(width + UI.Draw.Px(8), low - from));
-                ImGui.PopID();
-                from = low;
-            }
-        }
+            DrawChosen(b, local.Y, width, y);
 
         if (b.Head is { } head)
         {
@@ -579,14 +590,37 @@ public sealed partial class StreamView(Plugin plugin, string id, bool written = 
         if (!picture)
             Glow(b, at);
         if (looking)
-        {
-            var mid = b.Flat ? at + new Vector2(b.Size.X + UI.Draw.Px(8), b.Size.Y / 2) : at + new Vector2(b.Size.X, UI.Draw.Px(7));
-            if (!b.Flat)
-                dl.AddCircleFilled(mid, UI.Draw.Px(7), t.Accent);
-            UI.Draw.Icon(FontAwesomeIcon.Eye, mid, b.Flat ? t.Accent : t.On, UI.Draw.Px(b.Flat ? 10 : 9));
-        }
+            DrawEye(b, at);
+        DrawBeside(b, at, local, width, y, picture, looking, reply is not null || go);
+    }
 
-        var back2 =
+    private void DrawChosen(Block b, float top, float width, float y)
+    {
+        var (from, low) = (0f, y + (b is { Head: { } above, Below: true } ? above.Size.Y : 0));
+        for (var i = 0; i < b.Lines.Count; i++)
+        {
+            low = i == b.Lines.Count - 1 ? b.Size.Y : low + b.Lines[i].Size.Y;
+            ImGui.PushID(i);
+            ChooseLine(b.Lines[i], new Vector2(UI.Draw.Px(3), top + from), new Vector2(width + UI.Draw.Px(8), low - from));
+            ImGui.PopID();
+            from = low;
+        }
+    }
+
+    private void DrawEye(Block b, Vector2 at)
+    {
+        var t = plugin.Theme;
+        var mid = b.Flat ? at + new Vector2(b.Size.X + UI.Draw.Px(8), b.Size.Y / 2) : at + new Vector2(b.Size.X, UI.Draw.Px(7));
+        if (!b.Flat)
+            UI.Draw.List.AddCircleFilled(mid, UI.Draw.Px(7), t.Accent);
+        UI.Draw.Icon(FontAwesomeIcon.Eye, mid, b.Flat ? t.Accent : t.On, UI.Draw.Px(b.Flat ? 10 : 9));
+    }
+
+    // What stands next to a block: a button, the star and the time.
+    private void DrawBeside(Block b, Vector2 at, Vector2 local, float width, float y, bool picture, bool looking, bool cornerTaken)
+    {
+        var (t, seen) = (plugin.Theme, Shown(b.Lines[0]));
+        var emoteAtMe =
             picture || chosen is not null || b.First.Type != XivChatType.StandardEmote
                 ? null
                 : b.Lines[0].All.LastOrDefault(m => m.EmoteAtMe > 0);
@@ -598,7 +632,7 @@ public sealed partial class StreamView(Plugin plugin, string id, bool written = 
             return;
         }
 
-        if (back2 is not null && plugin.EmoteBack.For(back2) is { } emote)
+        if (emoteAtMe is not null && plugin.EmoteBack.For(emoteAtMe) is { } emote)
         {
             var side = UI.Draw.Px(20);
             var room = b.Time.Length > 0 ? UI.Draw.Size(b.Time, true).X + UI.Draw.Px(looking ? 16 : 6) : 0;
@@ -606,7 +640,7 @@ public sealed partial class StreamView(Plugin plugin, string id, bool written = 
             var fits = beside + side <= width + UI.Draw.Px(3);
             if (!fits)
                 beside = b.Size.X + UI.Draw.Px(4);
-            BackButton(back2, emote, local + new Vector2(beside, b.Size.Y - ((UI.Draw.Px(18) + side) / 2)), side);
+            BackButton(emoteAtMe, emote, local + new Vector2(beside, b.Size.Y - ((UI.Draw.Px(18) + side) / 2)), side);
             if (!fits)
                 return;
         }
@@ -615,10 +649,10 @@ public sealed partial class StreamView(Plugin plugin, string id, bool written = 
         if (star)
         {
             // On the corner the eye doesn't use, or behind a line without one.
-            var beside = looking || reply is not null || go;
+            var beside = looking || cornerTaken;
             var mid = b.Flat ? at + new Vector2(b.Size.X + UI.Draw.Px(beside ? 20 : 8), b.Size.Y / 2) : at + new Vector2(0, UI.Draw.Px(7));
             if (!b.Flat)
-                dl.AddCircleFilled(mid, UI.Draw.Px(7), t.Bg);
+                UI.Draw.List.AddCircleFilled(mid, UI.Draw.Px(7), t.Bg);
             UI.Draw.Icon(FontAwesomeIcon.Star, mid, Theme.Alpha(t.Accent, seen), UI.Draw.Px(9));
         }
 
@@ -627,9 +661,7 @@ public sealed partial class StreamView(Plugin plugin, string id, bool written = 
         var size = UI.Draw.Size(b.Time, true);
         var x = b.Right
             ? at.X - size.X - UI.Draw.Px(6)
-            : at.X
-                + b.Size.X
-                + UI.Draw.Px(6 + (b.Flat && looking ? 10 : 0) + (b.Flat && (reply is not null || go) ? 12 : 0) + (b.Flat && star ? 12 : 0));
+            : at.X + b.Size.X + UI.Draw.Px(6 + (b.Flat && looking ? 10 : 0) + (b.Flat && cornerTaken ? 12 : 0) + (b.Flat && star ? 12 : 0));
         var last = b.Lines[^1];
         // On the same line as the last words.
         var top =
@@ -679,126 +711,16 @@ public sealed partial class StreamView(Plugin plugin, string id, bool written = 
     private void Interact(Line l, SeStringDrawResult r)
     {
         var right = r.Clicked && ImGui.GetIO().MouseReleased[1];
-        var linkType = -1;
-        uint arg = 0;
-        if (r.InteractedPayloadOffset >= 0)
-        {
-            foreach (var p in new ReadOnlySeStringSpan(r.InteractedPayloadEnvelope))
-            {
-                if (p.TryGetExpression(out var a, out var b2) && a.TryGetUInt(out var ty))
-                {
-                    linkType = (int)ty;
-                    b2.TryGetUInt(out arg);
-                }
-                break;
-            }
-        }
-
-        if (linkType >= 0)
+        var (link, arg) = LinkOf(r);
+        if (link is not null)
             ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
-        switch ((LinkMacroPayloadType)linkType)
+        if (link == MessageText.TranslatedLink)
+            UI.Draw.Tip("Translated by Babel");
+        else if (link is { } kind)
         {
-            case MessageText.SenderLink:
-                if (l.Message.Mine)
-                    return;
-                plugin.HoverFocus.Over(l.Message.Name, l.Message.World);
-                plugin.PersonTip.Show(l.Message.Name, l.Message.World);
-                if (right)
-                    plugin.Window.OpenGameMenu(l.Message.Name, l.Message.World);
-                else if (r.Clicked)
-                    plugin.Window.OpenPlayer(l.Message.Name, l.Message.World);
-                return;
-            case MessageText.TargetLink when l.Emotes is { } g && arg < g.Targets.Count:
-                var parts = g.Targets[(int)arg].Split('@');
-                var from = parts.Length > 1 ? parts[1] : plugin.HomeWorld;
-                plugin.HoverFocus.Over(parts[0], from);
-                plugin.PersonTip.Show(parts[0], from);
-                if (right)
-                    plugin.Window.OpenGameMenu(parts[0], from);
-                else if (r.Clicked)
-                    plugin.Window.OpenPlayer(parts[0], from);
-                return;
-            case MessageText.OthersLink when l.Emotes is { } g:
-                var hidden = g.Targets.Skip(g.Shown(false)).ToList();
-                UI.Draw.Tip(
-                    string.Join("\n", hidden.Take(20).Select(Shown)) + (hidden.Count > 20 ? $"\nand {hidden.Count - 20} more" : "")
-                );
-                if (!r.Clicked || right)
-                    return;
-                opened.Add(l.Message);
-                Recompose(l);
-                return;
-            case MessageText.HaulLink:
-                if (!r.Clicked || right)
-                    break;
-                if (!opened.Remove(l.Message))
-                    opened.Add(l.Message);
-                Recompose(l);
-                return;
-            case MessageText.ChannelLink:
-                if (r.Clicked && Convs.ReplyTarget(l.Message.Conv, l.Message.Type) is { } target)
-                    plugin.Window.Focus(target, "");
-                return;
-            case MessageText.TranslatedLink:
-                UI.Draw.Tip("Translated by Babel");
-                linkType = -1;
-                break;
-            case MessageText.UrlLink when arg < l.Urls.Count:
-                UI.Draw.Tip(l.Urls[(int)arg]);
-                if (right)
-                    UI.Draw.Copy(l.Urls[(int)arg]);
-                else if (r.Clicked)
-                    OpenLink(l.Urls[(int)arg]);
-                return;
-            case MessageText.PlaceLink when arg < l.Places.Count:
-                var place = l.Places[(int)arg];
-                UI.Draw.Tip(
-                    place.IsMap ? $"Open the map: {Game.Travel.Zone(l.Message.Text).Name} ({place.Label})" : Game.Travel.Full(place)
-                );
-                if (right)
-                    UI.Draw.Copy(Game.Travel.Full(place));
-                else if (r.Clicked && place.IsMap)
-                    Game.Travel.OpenMap(place, l.Message.Text);
-                else if (r.Clicked)
-                    plugin.Window.OpenPlace(place);
-                return;
-        }
-
-        switch ((LinkMacroPayloadType)linkType)
-        {
-            case LinkMacroPayloadType.Achievement or LinkMacroPayloadType.HowTo or LinkMacroPayloadType.PartyFinderNotification:
-                if (r.Clicked && !right)
-                    OpenPage((LinkMacroPayloadType)linkType, arg);
-                return;
-            case LinkMacroPayloadType.Status:
-                if (Game.GameActions.StatusOf(arg) is { } status)
-                    UI.Draw.Tip(status);
-                return;
-        }
-
-        if (linkType >= 0)
-        {
-            var payload = r.InteractedPayload;
-            switch (payload)
-            {
-                case ItemPayload item:
-                    if (ImGui.IsWindowHovered())
-                        plugin.Window.ItemTip(item);
-                    if (r.Clicked)
-                        plugin.Window.OpenItem(item);
-                    return;
-                case PlayerPayload player:
-                    var home = player.World.ValueNullable?.Name.ExtractText() ?? "";
-                    if (right)
-                        plugin.Window.OpenGameMenu(player.PlayerName, home);
-                    else if (r.Clicked)
-                        plugin.Window.OpenPlayer(player.PlayerName, home);
-                    return;
-                default:
-                    if (r.Clicked && !right)
-                        Game.GameActions.Open(payload, l.Bytes.AsSpan(r.InteractedPayloadOffset));
-                    return;
-            }
+            if (!OwnLink(l, kind, arg, r.Clicked, right))
+                GameLink(l, r, kind, arg, right);
+            return;
         }
 
         if (right)
@@ -821,6 +743,127 @@ public sealed partial class StreamView(Plugin plugin, string id, bool written = 
                 key.Conv == Convs.Pinned ? null : () => Choose(l, true),
                 [.. l.All]
             );
+    }
+
+    private static (LinkMacroPayloadType? Kind, uint Arg) LinkOf(SeStringDrawResult r)
+    {
+        if (r.InteractedPayloadOffset < 0)
+            return default;
+        foreach (var p in new ReadOnlySeStringSpan(r.InteractedPayloadEnvelope))
+        {
+            if (!p.TryGetExpression(out var kind, out var what) || !kind.TryGetUInt(out var n))
+                break;
+            what.TryGetUInt(out var arg);
+            return ((LinkMacroPayloadType)n, arg);
+        }
+
+        return default;
+    }
+
+    // The ones Murmur makes itself.
+    private bool OwnLink(Line l, LinkMacroPayloadType kind, uint arg, bool clicked, bool right)
+    {
+        switch (kind)
+        {
+            case MessageText.SenderLink:
+                if (l.Message.Mine)
+                    return true;
+                plugin.HoverFocus.Over(l.Message.Name, l.Message.World);
+                plugin.PersonTip.Show(l.Message.Name, l.Message.World);
+                if (right)
+                    plugin.Window.OpenGameMenu(l.Message.Name, l.Message.World);
+                else if (clicked)
+                    plugin.Window.OpenPlayer(l.Message.Name, l.Message.World);
+                return true;
+            case MessageText.TargetLink when l.Emotes is { } g && arg < g.Targets.Count:
+                var parts = g.Targets[(int)arg].Split('@');
+                var from = parts.Length > 1 ? parts[1] : plugin.HomeWorld;
+                plugin.HoverFocus.Over(parts[0], from);
+                plugin.PersonTip.Show(parts[0], from);
+                if (right)
+                    plugin.Window.OpenGameMenu(parts[0], from);
+                else if (clicked)
+                    plugin.Window.OpenPlayer(parts[0], from);
+                return true;
+            case MessageText.OthersLink when l.Emotes is { } g:
+                var hidden = g.Targets.Skip(g.Shown(false)).ToList();
+                UI.Draw.Tip(
+                    string.Join("\n", hidden.Take(20).Select(Shown)) + (hidden.Count > 20 ? $"\nand {hidden.Count - 20} more" : "")
+                );
+                if (!clicked || right)
+                    return true;
+                opened.Add(l.Message);
+                Recompose(l);
+                return true;
+            case MessageText.HaulLink:
+                if (!clicked || right)
+                    return true;
+                if (!opened.Remove(l.Message))
+                    opened.Add(l.Message);
+                Recompose(l);
+                return true;
+            case MessageText.ChannelLink:
+                if (clicked && Convs.ReplyTarget(l.Message.Conv, l.Message.Type) is { } target)
+                    plugin.Window.Focus(target, "");
+                return true;
+            case MessageText.UrlLink when arg < l.Urls.Count:
+                UI.Draw.Tip(l.Urls[(int)arg]);
+                if (right)
+                    UI.Draw.Copy(l.Urls[(int)arg]);
+                else if (clicked)
+                    OpenLink(l.Urls[(int)arg]);
+                return true;
+            case MessageText.PlaceLink when arg < l.Places.Count:
+                var place = l.Places[(int)arg];
+                UI.Draw.Tip(
+                    place.IsMap ? $"Open the map: {Game.Travel.Zone(l.Message.Text).Name} ({place.Label})" : Game.Travel.Full(place)
+                );
+                if (right)
+                    UI.Draw.Copy(Game.Travel.Full(place));
+                else if (clicked && place.IsMap)
+                    Game.Travel.OpenMap(place, l.Message.Text);
+                else if (clicked)
+                    plugin.Window.OpenPlace(place);
+                return true;
+        }
+
+        return false;
+    }
+
+    private void GameLink(Line l, SeStringDrawResult r, LinkMacroPayloadType kind, uint arg, bool right)
+    {
+        switch (kind)
+        {
+            case LinkMacroPayloadType.Achievement or LinkMacroPayloadType.HowTo or LinkMacroPayloadType.PartyFinderNotification:
+                if (r.Clicked && !right)
+                    OpenPage(kind, arg);
+                return;
+            case LinkMacroPayloadType.Status:
+                if (Game.GameActions.StatusOf(arg) is { } status)
+                    UI.Draw.Tip(status);
+                return;
+        }
+
+        switch (r.InteractedPayload)
+        {
+            case ItemPayload item:
+                if (ImGui.IsWindowHovered())
+                    plugin.Window.ItemTip(item);
+                if (r.Clicked)
+                    plugin.Window.OpenItem(item);
+                break;
+            case PlayerPayload player:
+                var home = player.World.ValueNullable?.Name.ExtractText() ?? "";
+                if (right)
+                    plugin.Window.OpenGameMenu(player.PlayerName, home);
+                else if (r.Clicked)
+                    plugin.Window.OpenPlayer(player.PlayerName, home);
+                break;
+            case var payload:
+                if (r.Clicked && !right)
+                    Game.GameActions.Open(payload, l.Bytes.AsSpan(r.InteractedPayloadOffset));
+                break;
+        }
     }
 
     private void UnsentButton(ChatMessage m, Vector2 local, float side)
@@ -880,7 +923,7 @@ public sealed partial class StreamView(Plugin plugin, string id, bool written = 
             plugin.EmoteBack.Do(m, e);
     }
 
-    public void Mention(string line) => (said, saidUntil) = (line, DateTime.Now.AddSeconds(4));
+    public void Mention(string line) => (said, saidUntil) = (line, DateTime.UtcNow.AddSeconds(4));
 
     private sealed class Line
     {

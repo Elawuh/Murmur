@@ -27,6 +27,7 @@ public sealed class Picker(Plugin plugin, ChatInput input)
     private List<Phrase> phrases = [];
     private List<MacroInfo> macros = [];
     private List<CommandEntry> commands = [];
+    private List<CustomCommand> custom = [];
 
     public void Open()
     {
@@ -142,6 +143,7 @@ public sealed class Picker(Plugin plugin, ChatInput input)
                 break;
             case 3:
                 macros = plugin.Actions.Macros(false).Concat(plugin.Actions.Macros(true)).Where(m => Has(m.Name)).ToList();
+                custom = plugin.Commands.Actions.Where(c => Has(c.Name)).ToList();
                 break;
             default:
                 commands = GameActions
@@ -285,9 +287,21 @@ public sealed class Picker(Plugin plugin, ChatInput input)
         ImGui.Dummy(new Vector2(0, UI.Draw.Px(2)));
     }
 
-    private bool Row(int i, uint icon, string name, string detail, PluginIcon? from = null, PluginIcon? by = null)
+    private bool Row(int i, uint icon, string name, string detail, PluginIcon? from = null, PluginIcon? by = null) =>
+        Row(plugin, i, icon, name, detail, from, icon > 0 || from is not null ? 28 : 23, by);
+
+    public static bool Row(
+        Plugin plugin,
+        int i,
+        uint icon,
+        string name,
+        string detail,
+        PluginIcon? from,
+        float height,
+        PluginIcon? by = null
+    )
     {
-        var h = UI.Draw.Px(icon > 0 || from is not null ? 28 : 23);
+        var h = UI.Draw.Px(height);
         var w = ImGui.GetContentRegionAvail().X;
         var at = ImGui.GetCursorScreenPos();
         ImGui.PushID(i);
@@ -380,6 +394,37 @@ public sealed class Picker(Plugin plugin, ChatInput input)
     private void DrawMacros()
     {
         using var gap = ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, Vector2.Zero);
+        heads.Clear();
+        (heads[0], heads[-1]) = ("Your actions", "Game macros");
+        Head(0);
+        for (var i = 0; i < custom.Count; i++)
+        {
+            var hit = Row(1000 + i, 0, "/" + custom[i].Name, custom[i].IsShortcut ? custom[i].Lines()[0] : "");
+            var hover = ImGui.IsItemHovered();
+            if (hover)
+                UI.Draw.Tip("Right-click to edit it");
+            // On letting go: before that, the chat underneath would still get the rest of the click.
+            if (hover && ImGui.IsMouseReleased(ImGuiMouseButton.Right))
+            {
+                plugin.ActionEditor.Open(custom[i]);
+                ImGui.CloseCurrentPopup();
+            }
+
+            if (!hit)
+                continue;
+            if (plugin.Commands.Run(custom[i], input.Target) is { } problem)
+                input.Fail(problem);
+            ImGui.CloseCurrentPopup();
+        }
+
+        if (Row(999, 0, "New action…", ""))
+        {
+            plugin.ActionEditor.New();
+            ImGui.CloseCurrentPopup();
+        }
+
+        ImGui.Dummy(new Vector2(0, UI.Draw.Px(5)));
+        Head(-1);
         for (var i = 0; i < macros.Count; i++)
         {
             if (!Row(i, macros[i].Icon, macros[i].Name, macros[i].Shared ? "Shared" : ""))

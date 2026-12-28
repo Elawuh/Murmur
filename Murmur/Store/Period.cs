@@ -153,7 +153,19 @@ public readonly partial record struct Period(DateTime? From, DateTime? Until)
     }
 
     private static bool TryRead(string text, CultureInfo culture, out DateTime t) =>
-        DateTime.TryParse(text, culture, DateTimeStyles.AllowWhiteSpaces | DateTimeStyles.NoCurrentDateDefault, out t);
+        DateTime.TryParse(text, Counted(culture), DateTimeStyles.AllowWhiteSpaces | DateTimeStyles.NoCurrentDateDefault, out t);
+
+    // Thailand and others write their years in a calendar of their own, but here they are the usual ones.
+    private static CultureInfo Counted(CultureInfo culture)
+    {
+        if (culture.Calendar is GregorianCalendar)
+            return culture;
+        if (culture.OptionalCalendars.OfType<GregorianCalendar>().FirstOrDefault() is not { } usual)
+            return CultureInfo.InvariantCulture;
+        var same = (CultureInfo)culture.Clone();
+        same.DateTimeFormat.Calendar = usual;
+        return same;
+    }
 
     [GeneratedRegex(@"\btoday\b", RegexOptions.IgnoreCase)]
     private static partial Regex Today();

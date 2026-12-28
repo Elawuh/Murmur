@@ -84,7 +84,7 @@ public sealed partial class ChatInput
 
     public bool HasText => text.Length > 0;
 
-    public bool Asking => question.To == Target.Prefix && text.Length > 0 && DateTime.Now - question.At < TimeSpan.FromSeconds(15);
+    public bool Asking => question.To == Target.Prefix && text.Length > 0 && DateTime.UtcNow - question.At < TimeSpan.FromSeconds(15);
 
     // Replaced in tests.
     public static Func<string, string> NameFor = GameActions.NameFor;
@@ -94,8 +94,8 @@ public sealed partial class ChatInput
     {
         if (!plugin.Config.ShowMeant || !text.Contains('<') || (list.Items.Count > 0 && active))
             return [];
-        if (meantFor != text || (DateTime.Now - meantAt).TotalSeconds > 0.2)
-            (meantFor, meantAt, stands) = (text, DateTime.Now, Placeholders.In(text).Select(s => (s, NameFor(s))).ToList());
+        if (meantFor != text || (DateTime.UtcNow - meantAt).TotalSeconds > 0.2)
+            (meantFor, meantAt, stands) = (text, DateTime.UtcNow, Placeholders.In(text).Select(s => (s, NameFor(s))).ToList());
         return stands;
     }
 
@@ -104,12 +104,12 @@ public sealed partial class ChatInput
     private List<(string Sign, string Name)> stands = [];
 
     private string Notice =>
-        DateTime.Now < errorUntil ? error
+        DateTime.UtcNow < errorUntil ? error
         : Asking ? $"This goes to {Names.Of(Target)}. Enter again to send it"
         : plugin.Unsent.WaitingIn(this) is > 0 and var n ? $"{n} waiting. Click to take back"
         : "";
 
-    private bool ShowsWaiting => DateTime.Now >= errorUntil && !Asking && plugin.Unsent.WaitingIn(this) > 0;
+    private bool ShowsWaiting => DateTime.UtcNow >= errorUntil && !Asking && plugin.Unsent.WaitingIn(this) > 0;
 
     private static float BarHeight => UI.Draw.Fit(UI.Draw.Px(32));
 
@@ -129,7 +129,8 @@ public sealed partial class ChatInput
             plugin.Actions.Commands,
             People,
             () => Travel.Trips(plugin.People.FriendList),
-            PluginHelp.Of
+            PluginHelp.Of,
+            Abilities.After
         );
         picker = new Picker(plugin, this);
         marks = new SpellMarks(plugin);
@@ -140,7 +141,7 @@ public sealed partial class ChatInput
 
     public List<string> Parts() => text.Trim().Length > 0 ? plugin.Outbox.Parts(text, Target, partsSent) : [];
 
-    private IReadOnlyList<(string, string)> People() =>
+    public IReadOnlyList<(string, string)> People() =>
         plugin
             .Store.People.Concat(Svc.Party.Select(p => (p.Name.TextValue, p.World.ValueNullable?.Name.ExtractText() ?? "")))
             .Where(p => p.Item1.Length > 0 && p.Item1 != plugin.PlayerName)
@@ -178,7 +179,7 @@ public sealed partial class ChatInput
     {
         if (!HasText)
             SetText(s, s.Length);
-        (slashAt, slashFrame) = (DateTime.Now, ImGui.GetFrameCount());
+        (slashAt, slashFrame) = (DateTime.UtcNow, ImGui.GetFrameCount());
         Focus();
     }
 
@@ -249,14 +250,14 @@ public sealed partial class ChatInput
             Focus();
     }
 
-    public void Fail(string message) => (error, errorUntil) = (message, DateTime.Now.AddSeconds(5));
+    public void Fail(string message) => (error, errorUntil) = (message, DateTime.UtcNow.AddSeconds(5));
 
     private bool Outbox() => plugin.Outbox.MeansCommand(text, partsSent);
 
     public (string Text, int Caret)? Correct(string before, string now, int at) =>
-        plugin.Config is { Spelling: true, AutoCorrect: true } ? fixer.Step(before, now, at, DateTime.Now) : null;
+        plugin.Config is { Spelling: true, AutoCorrect: true } ? fixer.Step(before, now, at, DateTime.UtcNow) : null;
 
-    public void Note() => undo.Note(text, caret, DateTime.Now);
+    public void Note() => undo.Note(text, caret, DateTime.UtcNow);
 
     public bool Undo()
     {
@@ -313,6 +314,8 @@ public sealed partial class ChatInput
             {
                 if (r.Rest.Length == 0)
                     Fail("Nobody has sent you a tell yet.");
+                if (entered)
+                    Focus();
                 return entered;
             }
 
@@ -320,18 +323,40 @@ public sealed partial class ChatInput
         }
 
         if (!Takes(target!))
-            return false;
+        {
+            if (entered)
+                WriteElsewhere(target!);
+            return entered;
+        }
+
         CloseList();
         SetTarget(target!, r.Rest);
         Meant();
+        if (entered)
+            Focus();
         return true;
+    }
+
+    // A channel this popout isn't for. The game would switch its own chat to it, and typing would stop here.
+    private void WriteElsewhere(Target t)
+    {
+        SetText("", 0);
+        undo.Clear("");
+        CloseList();
+        if (plugin.PanelFor(t) is { } panel && panel.Input.Takes(t))
+        {
+            plugin.Panels.Raise(t.Conv);
+            panel.Input.ReplyTo(t);
+        }
+        else
+            plugin.Window.Focus(t, "");
     }
 
     public const float LeastPause = 0.5f;
 
     // While Enter is held, the rest of a long message follows with a pause in between.
     public bool NextIsDue =>
-        partsSent > 0 && (DateTime.Now - plugin.Outbox.LastSent).TotalSeconds >= Math.Max(LeastPause, plugin.Config.HeldPause);
+        partsSent > 0 && (DateTime.UtcNow - plugin.Outbox.LastSent).TotalSeconds >= Math.Max(LeastPause, plugin.Config.HeldPause);
 
     // The other way round: sends and stops typing, or keeps on when it would have stopped.
     private bool OtherWay =>
@@ -346,8 +371,11 @@ public sealed partial class ChatInput
     public void Send(bool otherWay = false)
     {
         if (SwitchChannel(true))
+            return;
+
+        if (Outbox() && !text.Contains(SoftWrap.Break) && plugin.Commands.Find(text, out var after) is { } custom)
         {
-            Focus();
+            RunCustom(custom, after);
             return;
         }
 
@@ -383,7 +411,7 @@ public sealed partial class ChatInput
         }
 
         if (to is not null && to.Chan != Chan.Echo)
-            spoke = (to, DateTime.Now);
+            spoke = (to, DateTime.UtcNow);
         if (to is not null)
         {
             plugin.Online.Wrote(to);
@@ -409,6 +437,25 @@ public sealed partial class ChatInput
             Focus();
     }
 
+    private void RunCustom(CustomCommand c, string after)
+    {
+        CloseList();
+        if (plugin.Commands.Run(c, Target, after) is { } problem)
+        {
+            Fail(problem);
+            Focus();
+            return;
+        }
+
+        sentLines.Remove(text.Trim());
+        sentLines.Add(text.Trim());
+        (historyAt, partsSent) = (-1, 0);
+        SetText("", 0);
+        undo.Clear("");
+        if (plugin.Config.KeepFocus)
+            Focus();
+    }
+
     // Ctrl+Z brings the text back.
     private void ClearText()
     {
@@ -424,6 +471,8 @@ public sealed partial class ChatInput
     {
         try
         {
+            if (data.EventFlag == ImGuiInputTextFlags.CallbackCharFilter)
+                return PicksOne((char)data.EventChar) ? 1 : 0;
             var now = Encoding.UTF8.GetString(data.BufTextSpan);
             var at = Encoding.UTF8.GetCharCount(data.BufTextSpan[..Math.Clamp(data.CursorPos, 0, data.BufTextLen)]);
             var newLine =

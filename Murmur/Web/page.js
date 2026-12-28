@@ -16,6 +16,12 @@ let tail = null, newFrom = 0, look = "";
 const folded = new Map(JSON.parse(localStorage.folded || "[]"));
 // What is typed goes with its chat.
 const drafts = new Map(), chosen = new Map();
+// What is set here is only for this browser. Without an answer it's as in the game.
+const own = JSON.parse(localStorage.own || "{}");
+const keepOwn = () => { localStorage.own = JSON.stringify(own); };
+const inRows = () => own.rows ?? state.look.rows;
+// While looking for something, the messages are what was found.
+let hunt = null;
 
 async function api(path, body) {
   const r = await fetch("/api/" + path, body === undefined ? {} : { method: "POST", body: JSON.stringify(body) });
@@ -31,7 +37,7 @@ function lock(note = "") {
   state = null; chat = ""; lines = [];
   drafts.clear(); chosen.clear();
   $("said").replaceChildren(); $("tabs").replaceChildren();
-  picker(false); names(false);
+  picker(false); names(false); sheet(""); menu(null); unoffer(); endHunt();
   $("text").value = "";
   document.title = "Murmur";
   $("app").hidden = true;
@@ -74,8 +80,11 @@ function listen() {
   mine.addEventListener("state", e => show(JSON.parse(e.data)));
   mine.addEventListener("again", refresh);
   mine.addEventListener("said", e => {
-    const m = JSON.parse(e.data);
-    if (!m.in.includes(chat)) return;
+    let m = JSON.parse(e.data);
+    if (inRows() !== state.look.rows && m.other) m = { ...m.other, in: m.in, alert: m.alert };
+    notify(m);
+    ring(m);
+    if (hunt || !m.in.includes(chat)) return;
     if (lines.length && m.n <= lines[lines.length - 1].n) return;
     const low = atEnd();
     lines.push(m);
@@ -88,6 +97,7 @@ function listen() {
 }
 
 async function refresh() {
+  endHunt();
   lines = [];
   try { show(await api("state")); await open(chat); } catch { }
 }
@@ -125,9 +135,9 @@ function dress(l) {
   const root = document.documentElement;
   for (const [k, v] of Object.entries(l.colours)) root.style.setProperty("--" + k, v);
   root.style.setProperty("--blocks", l.blocks * 100 + "%");
-  root.style.fontSize = Math.max(l.size, matchMedia("(pointer: coarse)").matches ? 16 : 10) + "px";
+  root.style.fontSize = (own.size || Math.max(l.size, matchMedia("(pointer: coarse)").matches ? 16 : 10)) + "px";
   root.style.colorScheme = l.light ? "light" : "dark";
-  document.body.classList.toggle("rows", l.rows);
+  document.body.classList.toggle("rows", inRows());
   document.body.classList.toggle("lined", l.lineUp);
   document.body.classList.toggle("still", !l.animate);
   document.querySelector("meta[name=theme-color]").content = l.colours.side;
@@ -155,10 +165,10 @@ function rail() {
 }
 
 // Without losing where the keyboard is.
-function keep(box, now) {
+function keep(box, now, what = ".tab") {
   const at = document.activeElement, id = box.contains(at) ? at.dataset.id : undefined;
   box.replaceChildren(...now);
-  if (id !== undefined) [...box.querySelectorAll(".tab")].find(b => b.dataset.id === id)?.focus({ preventScroll: true });
+  if (id !== undefined) [...box.querySelectorAll(what)].find(b => b.dataset.id === id)?.focus({ preventScroll: true });
 }
 
 function folder(box, f, chats) {
@@ -266,6 +276,8 @@ const typed = () => {
 
 let fresh = 0;
 async function open(id) {
+  endHunt();
+  unoffer();
   if (id !== chat) {
     if (chat) drafts.set(chat, [$("text").value, sent]);
     chat = id;
@@ -283,7 +295,7 @@ async function open(id) {
   ways();
   if (!id) { lines = []; more = false; draw(); return; }
   const turn = ++loading;
-  const got = await api("messages?chat=" + encodeURIComponent(id));
+  const got = await api(`messages?chat=${encodeURIComponent(id)}&rows=${+inRows()}`);
   if (turn !== loading) return;
   // And what came in while waiting for them.
   const newest = got.messages.at(-1)?.n || 0;
@@ -296,11 +308,12 @@ async function open(id) {
 }
 
 async function older() {
+  if (hunt) return search(true);
   const turn = ++loading, first = lines[0];
   if (!first) return;
   $("older").disabled = true;
   try {
-    const got = await api(`messages?chat=${encodeURIComponent(chat)}&before=${first.n}`);
+    const got = await api(`messages?chat=${encodeURIComponent(chat)}&before=${first.n}&rows=${+inRows()}`);
     if (turn !== loading) return;
     const v = $("view"), from = v.scrollHeight - v.scrollTop;
     lines = got.messages.concat(lines); more = got.more;
@@ -312,7 +325,7 @@ async function older() {
 
 let telling = 0;
 function seen() {
-  if (document.hidden || !atEnd() || !here()) return;
+  if (document.hidden || hunt || !atEnd() || !here()) return;
   clearTimeout(telling);
   telling = setTimeout(() => api("read", { chat }).catch(() => { }), 300);
 }
@@ -321,20 +334,25 @@ function draw() {
   $("said").replaceChildren();
   tail = null;
   $("older").hidden = !more;
-  $("empty").hidden = lines.length > 0;
+  $("empty").hidden = lines.length > 0 || hunt?.busy;
+  $("empty").textContent = hunt ? hunt.note : "Nothing here yet";
+  $("older").textContent = hunt ? "Show more" : "Show earlier messages";
   for (const m of lines) add(m);
 }
 
-const day = t => new Date(t).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+const day = t => {
+  const d = new Date(t), year = d.getFullYear() === new Date().getFullYear() ? undefined : "numeric";
+  return d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year });
+};
 const time = t => {
   const d = new Date(t), h = d.getHours(), m = String(d.getMinutes()).padStart(2, "0");
   return state.look.clock24 ? `${String(h).padStart(2, "0")}:${m}` : `${h % 12 || 12}:${m}`;
 };
 
 function add(m, now) {
-  const { rows, collapse } = state.look, was = tail?.last;
+  const { collapse } = state.look, rows = inRows(), was = tail?.last;
   const other = !was ? new Date(m.at).toDateString() !== new Date().toDateString() : new Date(was.at).toDateString() !== new Date(m.at).toDateString();
-  const isNew = m.n === newFrom;
+  const isNew = !hunt && m.n === newFrom;
   const same = was && !other && !isNew && was.kind === m.kind && was.who === m.who && was.chat === m.chat;
   if (same && collapse && !m.once && JSON.stringify(was.body) === JSON.stringify(m.body)) {
     if (!tail.times) tail.line.append(tail.times = make("span", "times"));
@@ -347,7 +365,7 @@ function add(m, now) {
   const said = make("bdi", "body");
   runs(said, m.body);
   line.dataset.n = m.n;
-  let above = m.of && $("said").querySelector(`p[data-n="${m.of}"]`);
+  let above = m.of && !hunt && $("said").querySelector(`p[data-n="${m.of}"]`);
   if (above) {
     while (above.nextElementSibling?.dataset.of) above = above.nextElementSibling;
     line.dataset.of = m.of;
@@ -371,9 +389,9 @@ function add(m, now) {
   const block = make("div", "block");
   block.style.setProperty("--back", m.back);
   block.style.color = m.ink;
-  const head = make("span", "head"), tag = here()?.mixed ? m.mixedTag : m.tag;
+  const head = make("span", "head"), tag = hunt || here()?.mixed ? m.mixedTag : m.tag;
   if (tag) { const t = make("span", "tag", tag); t.style.color = m.tagInk; head.append(t); }
-  if (m.head) runs(head, m.head, m.paint);
+  if (m.head) runs(head, m.head, m.paint, !m.mine && m.who);
   if (head.firstChild) line.append(head);
   line.append(said);
   block.append(line);
@@ -395,7 +413,7 @@ const picture = (kind, what, className, alt) => {
 };
 const letters = file => String.fromCodePoint(...file.split("-").map(c => parseInt(c, 16)));
 
-function runs(to, list, art) {
+function runs(to, list, art, who) {
   for (let i = 0; i < list.length; i++) {
     const r = list[i];
     if (r.emoji) to.append(picture("emoji", r.emoji, "emoji", letters(r.emoji)));
@@ -419,6 +437,7 @@ function runs(to, list, art) {
         }
         art = null;
       }
+      if (who && r.named && r.text.trim()) { e.dataset.who = who; e.role = "button"; e.tabIndex = 0; }
       to.append(e);
     }
   }
@@ -427,7 +446,7 @@ function runs(to, list, art) {
 const atEnd = () => { const v = $("view"); return v.scrollHeight - v.scrollTop - v.clientHeight < 60; };
 const end = () => { $("view").scrollTop = $("view").scrollHeight; unseen = false; $("down").hidden = true; };
 const say = note => { $("note").textContent = note; $("note").hidden = !note; };
-const grow = () => { const t = $("text"); t.style.height = "auto"; t.style.height = t.scrollHeight + "px"; typed(); };
+const grow = () => { const t = $("text"); unoffer(); t.style.height = "auto"; t.style.height = t.scrollHeight + "px"; typed(); };
 
 let faces = null;
 async function picker(on) {
@@ -469,7 +488,7 @@ function put(text) {
 async function send() {
   const text = $("text").value, at = chat;
   if (!text.trim() || busy) return;
-  busy = true; $("send").disabled = true; say("");
+  busy = true; $("send").disabled = true; say(""); unoffer();
   try {
     const got = await api("send", { to: $("to").value, text, sent });
     if (got.error) { if (at === chat) say(got.error); return; }
@@ -481,6 +500,276 @@ async function send() {
     grow(); end();
   } catch (e) { if (at === chat) say(e.message); }
   finally { busy = false; ways(); $("text").focus(); }
+}
+
+// Browsers only have these on a safe address: this PC itself, or one with https.
+const canNotify = () => isSecureContext && "Notification" in window && "serviceWorker" in navigator;
+const notifies = () => canNotify() && Notification.permission === "granted" && !!own.bell;
+const inFront = () => !document.hidden && document.hasFocus();
+
+async function bell(on) {
+  const note = text => { $("own-note").textContent = text; $("own-note").hidden = !text; };
+  note("");
+  if (on && await Notification.requestPermission() !== "granted") {
+    on = false;
+    note("Blocked for this page in your browser's settings.");
+  }
+  own.bell = on;
+  keepOwn();
+  $("own-bell").checked = notifies();
+}
+
+// Two soft notes. Browsers allow sound only after something was clicked.
+let audio = null, rang = 0;
+function wake() {
+  if (!own.sound) return;
+  audio ??= new AudioContext();
+  if (audio.state !== "running") audio.resume();
+}
+
+function chime() {
+  if (!audio) return;
+  [[659, 0], [988, .11]].forEach(([pitch, after]) => {
+    const tone = audio.createOscillator(), loud = audio.createGain(), at = audio.currentTime + after;
+    tone.frequency.value = pitch;
+    loud.gain.setValueAtTime(0, at);
+    loud.gain.linearRampToValueAtTime(.16, at + .015);
+    loud.gain.exponentialRampToValueAtTime(.001, at + .4);
+    tone.connect(loud).connect(audio.destination);
+    tone.start(at);
+    tone.stop(at + .42);
+  });
+}
+
+// Not for what is being read already.
+function ring(m) {
+  if (!m.alert || !own.sound || (inFront() && !hunt && m.chat === chat && atEnd()) || Date.now() - rang < 1000) return;
+  rang = Date.now();
+  chime();
+}
+
+// Only while the page isn't in front.
+async function notify(m) {
+  if (!m.alert || !notifies() || inFront()) return;
+  const words = list => (list || []).map(r => r.emoji ? letters(r.emoji) : r.text || "").join("").trim();
+  const from = state?.chats.find(c => c.id === m.chat), who = words(m.head).replace(/:$/, "");
+  const title = !from || from.id.startsWith("tell:") ? from?.name || who || "Murmur" : who ? `${who} (${from.name})` : from.name;
+  try {
+    const worker = await navigator.serviceWorker.ready;
+    await worker.showNotification(title, { body: words(m.body), icon: "/page.png", tag: m.chat, renotify: true, data: from ? m.chat : m.in[0] });
+  } catch { }
+}
+
+// What can be done with someone, where they were clicked.
+function menu(who, x = 0, y = 0) {
+  const box = $("menu");
+  box.hidden = !who;
+  if (!who) return;
+  const [name, world] = who.split("@"), first = name.split(" ")[0];
+  const item = (text, act) => { const b = make("button", "", text); b.type = "button"; b.role = "menuitem"; b.onclick = () => { menu(null); act(); }; return b; };
+  box.replaceChildren(...[
+    world && state?.sends && item("Message " + first, () => tell(who)),
+    item("Find their messages", () => startHunt(who)),
+    item("Copy name", () => copy(world ? who : name)),
+  ].filter(Boolean));
+  box.style.left = Math.max(8, Math.min(x, innerWidth - box.offsetWidth - 8)) + "px";
+  box.style.top = Math.max(8, y + box.offsetHeight + 8 > innerHeight ? y - box.offsetHeight : y) + "px";
+  box.firstChild.focus({ preventScroll: true });
+}
+
+async function tell(who) {
+  const id = "tell:" + who;
+  sheet("");
+  if (state.chats.some(c => c.id === id)) await open(id);
+  else {
+    if (hunt) await open(chat);
+    chosen.set(chat, id);
+    sent = 0;
+    ways();
+  }
+  $("text").focus();
+}
+
+// Browsers only have the clipboard on a safe address, and this older way everywhere.
+async function copy(text) {
+  try { await navigator.clipboard.writeText(text); return; } catch { }
+  const t = make("textarea");
+  t.value = text;
+  t.style.position = "fixed";
+  document.body.append(t);
+  t.select();
+  document.execCommand("copy");
+  t.remove();
+}
+
+// Suggestions for what is before the cursor.
+let offers = { start: 0, items: [] }, picked = -1, offering = 0, offerSoon = 0;
+function unoffer() {
+  offering++;
+  clearTimeout(offerSoon);
+  offers = { start: 0, items: [] };
+  $("offers").hidden = true;
+}
+
+const typedSoFar = () => $("text").value.slice(0, $("text").selectionStart);
+function offer(asked = false) {
+  unoffer();
+  const head = typedSoFar(), turn = offering;
+  if (!head.trim() || (own.suggest === false && !asked)) return;
+  offerSoon = setTimeout(async () => {
+    try {
+      const got = await api("suggest", { head, asked });
+      if (turn !== offering || typedSoFar() !== head) return;
+      if (!got.items.length || (!asked && got.items.length === 1 && got.items[0].insert.trim() === head.slice(got.start))) return;
+      offers = got;
+      $("offers").replaceChildren(...got.items.map((o, i) => {
+        const b = make("button");
+        b.type = "button";
+        b.role = "option";
+        b.tabIndex = -1;
+        if (o.emoji) b.append(picture("emoji", o.emoji, "", ""));
+        b.append(o.label);
+        if (o.detail) b.append(make("span", "", o.detail));
+        b.onclick = () => take(i);
+        return b;
+      }));
+      $("offers").hidden = false;
+      $("offers").scrollTop = 0;
+      pick(asked ? 0 : -1);
+    } catch { }
+  }, asked ? 0 : 80);
+}
+
+function pick(i) {
+  picked = i;
+  [...$("offers").children].forEach((b, n) => { b.setAttribute("aria-selected", n === i); if (n === i) b.scrollIntoView({ block: "nearest" }); });
+}
+
+function take(i) {
+  const t = $("text"), one = offers.items[i], at = t.selectionStart;
+  if (!one) return;
+  const words = one.insert.endsWith(" ") && t.value[at] === " " ? one.insert.slice(0, -1) : one.insert;
+  t.setRangeText(words, offers.start, at, "end");
+  grow();
+  t.focus();
+  // What can come next, as for /tell.
+  if (t.value.startsWith("/")) offer();
+}
+
+// Looking through everything that was saved.
+function startHunt(who = "") {
+  sheet(""); menu(null); unoffer();
+  hunt = { who, turn: 0, note: who ? "" : "Every chat, as far back as it was saved", busy: false };
+  loading++;
+  lines = []; more = false;
+  document.body.classList.add("hunting");
+  $("hunt").hidden = false;
+  $("seek").textContent = "\uf00d";
+  $("seek").title = "Close";
+  $("seek").setAttribute("aria-expanded", true);
+  $("words").value = "";
+  $("words").placeholder = who ? "From " + who.split("@")[0] : "Search saved chat";
+  $("down").hidden = true;
+  draw();
+  if (who) search();
+  if (!who || !narrow()) $("words").focus();
+}
+
+function endHunt() {
+  if (!hunt) return;
+  hunt = null;
+  lines = [];
+  clearTimeout(huntSoon);
+  document.body.classList.remove("hunting");
+  $("hunt").hidden = true;
+  $("seek").textContent = "\uf002";
+  $("seek").title = "Search";
+  $("seek").setAttribute("aria-expanded", false);
+}
+
+let huntSoon = 0;
+async function search(further = false) {
+  clearTimeout(huntSoon);
+  const mine = hunt, turn = ++mine.turn, words = $("words").value.trim();
+  if (!words && !mine.who) { lines = []; more = false; mine.busy = false; mine.note = "Every chat, as far back as it was saved"; draw(); return; }
+  mine.busy = true;
+  if (!further) { lines = []; more = false; draw(); }
+  $("older").disabled = true;
+  try {
+    const got = await api("search", { words, who: mine.who, skip: further ? lines.length : 0, rows: inRows() });
+    if (hunt !== mine || turn !== mine.turn || got.stale) return;
+    const v = $("view"), from = v.scrollHeight - v.scrollTop;
+    lines = got.messages.concat(lines); more = got.more;
+    mine.busy = false;
+    mine.note = got.saves ? "Nothing found" : "Chat isn't being saved. It can be turned on in Murmur's settings in the game.";
+    draw();
+    if (further) v.scrollTop = v.scrollHeight - from; else end();
+  } catch (e) {
+    if (hunt !== mine || turn !== mine.turn) return;
+    mine.busy = false; mine.note = e.message;
+    if (!further) draw();
+  } finally { $("older").disabled = false; }
+}
+
+// One of the two at the side, or none.
+let looking = 0;
+function sheet(id) {
+  clearTimeout(looking);
+  for (const s of ["people", "own"]) $(s).hidden = s !== id;
+  if (id === "people") { $("crowd").replaceChildren(); crowd(true); }
+  if (id && narrow()) names(false);
+}
+
+async function crowd(first) {
+  try {
+    const got = await api("people" + (first ? "?ask=1" : ""));
+    if ($("people").hidden) return;
+    // Not under a finger that is about to press one.
+    if ($("menu").hidden) keep($("crowd"), [
+      ...group("Around you", got.around, "Nobody around"),
+      ...group("Friends online", got.friends, "Nobody online"),
+    ], ".one");
+  } catch { }
+  if (!$("people").hidden) looking = setTimeout(() => document.hidden ? again() : crowd(), first ? 3500 : 5000);
+}
+const again = () => { looking = setTimeout(() => document.hidden ? again() : crowd(), 1000); };
+
+function group(title, list, none) {
+  return [make("h3", "", list.length ? `${title} · ${list.length}` : title), ...(list.length ? list.map(p => {
+    const b = make("button", "one"), name = make("span", "who", p.name);
+    b.type = "button";
+    b.dataset.who = p.who;
+    b.dataset.id = title + p.who;
+    if (p.online) b.append(make("span", `dot ${p.online}${p.old ? " old" : ""}`));
+    name.style.color = p.paint.to ? "" : p.paint.ink;
+    paint(name, p.paint, "art");
+    if (!p.paint.to && p.paint.glow) name.classList.add("text-glow");
+    b.append(name);
+    for (const k of p.marks || []) { const i = make("i", "fa mark " + k, MARKS[k]); i.dataset.icon = MARKS[k]; b.append(i); }
+    const last = [p.world, p.far].filter(Boolean).join(" · ");
+    if (last) b.append(make("span", "end", last));
+    return b;
+  }) : [make("p", "quiet", none)])];
+}
+
+function setUp() {
+  for (let n = 12; n <= 28; n += 2) $("own-size").append(new Option(n + " px", n));
+  $("own-size").value = own.size || "";
+  $("own-rows").value = own.rows === undefined ? "" : +own.rows;
+  $("own-sound").checked = !!own.sound;
+  $("own-bell").checked = notifies();
+  $("own-suggest").checked = own.suggest !== false;
+  if (!canNotify()) {
+    $("own-bell").disabled = true;
+    $("own-note").textContent = "Browsers only allow notifications on the PC the game runs on.";
+    $("own-note").hidden = false;
+  }
+  const redo = () => { keepOwn(); dress(state.look); refresh(); };
+  $("own-size").onchange = () => { own.size = +$("own-size").value || undefined; redo(); };
+  $("own-rows").onchange = () => { const v = $("own-rows").value; own.rows = v === "" ? undefined : v === "1"; redo(); };
+  $("own-suggest").onchange = () => { own.suggest = $("own-suggest").checked; keepOwn(); };
+  $("own-sound").onchange = () => { own.sound = $("own-sound").checked; keepOwn(); if (own.sound) { wake(); chime(); } };
+  $("own-bell").onchange = () => bell($("own-bell").checked);
 }
 
 const names = on => {
@@ -501,8 +790,22 @@ $("door").onsubmit = async e => {
   } catch { $("door-note").textContent = "The game doesn't answer"; }
 };
 $("write").onsubmit = e => { e.preventDefault(); send(); };
-$("text").oninput = grow;
-$("text").onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } };
+$("text").oninput = e => { grow(); if (!e.isComposing) offer(); };
+$("text").onkeydown = e => {
+  if (e.isComposing) return;
+  const all = offers.items.length;
+  if (all && (e.key === "ArrowDown" || e.key === "ArrowUp")) { e.preventDefault(); pick(e.key === "ArrowDown" ? (picked + 1) % all : (Math.max(picked, 0) - 1 + all) % all); return; }
+  if (all && (e.key === "Tab" || (e.key === "Enter" && !e.shiftKey && picked >= 0))) { e.preventDefault(); take(Math.max(picked, 0)); return; }
+  if (e.key === "Tab" && !e.shiftKey && typedSoFar().trim()) { e.preventDefault(); offer(true); return; }
+  if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); }
+};
+$("offers").onpointerdown = e => { if (e.pointerType === "mouse") e.preventDefault(); };
+$("seek").onclick = () => hunt ? open(chat) : startHunt();
+$("hunt").onsubmit = e => { e.preventDefault(); search(); if (narrow()) $("words").blur(); };
+$("words").oninput = () => { clearTimeout(huntSoon); huntSoon = setTimeout(() => hunt && search(), 350); };
+$("who").onclick = () => sheet($("people").hidden ? "people" : "");
+$("set").onclick = () => sheet($("own").hidden ? "own" : "");
+document.querySelectorAll(".shut").forEach(b => b.onclick = () => sheet(""));
 $("to").onchange = () => { chosen.set(chat, $("to").value); if (!here()?.to) chosen.set("", $("to").value); sent = 0; ways(); };
 $("older").onclick = older;
 $("down").onclick = () => { end(); seen(); };
@@ -513,7 +816,30 @@ $("smile").onclick = () => picker($("picker").hidden);
 $("find").oninput = () => faces && find();
 $("find").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); const b = $("faces").querySelector("button"); if (!b) return; b.click(); picker(false); $("text").focus(); } };
 $("out").onclick = async () => { try { await api("out", {}); } catch { } lock(); };
-document.addEventListener("keydown", e => { if (e.key !== "Escape") return; if (!$("picker").hidden) { picker(false); $("text").focus(); } else if (narrow()) names(false); });
-document.addEventListener("pointerdown", e => { if (!$("picker").hidden && !e.target.closest("#picker, #smile")) picker(false); });
+document.addEventListener("click", e => {
+  const one = e.target.closest?.("[data-who]");
+  if (one && !getSelection().toString()) menu(one.dataset.who, e.clientX, e.clientY);
+});
+document.addEventListener("pointerup", wake);
+document.addEventListener("keydown", e => {
+  wake();
+  if (e.key === "Enter" && e.target.matches?.("span[data-who]")) { const at = e.target.getBoundingClientRect(); e.preventDefault(); menu(e.target.dataset.who, at.left, at.bottom); return; }
+  if (e.key !== "Escape") return;
+  if (!$("menu").hidden) menu(null);
+  else if (!$("offers").hidden) unoffer();
+  else if (!$("people").hidden || !$("own").hidden) sheet("");
+  else if (hunt) open(chat);
+  else if (!$("picker").hidden) { picker(false); $("text").focus(); } else if (narrow()) names(false);
+});
+document.addEventListener("pointerdown", e => {
+  if (!$("menu").hidden && !e.target.closest("#menu")) menu(null);
+  if (!$("offers").hidden && !e.target.closest("#offers, #text")) unoffer();
+  if (!$("picker").hidden && !e.target.closest("#picker, #smile")) picker(false);
+});
 document.addEventListener("visibilitychange", () => { if (!document.hidden && state) seen(); });
+if (canNotify()) {
+  navigator.serviceWorker.register("/worker.js").catch(() => { });
+  navigator.serviceWorker.onmessage = e => { if (state && typeof e.data?.open === "string") open(e.data.open); };
+}
+setUp();
 start();

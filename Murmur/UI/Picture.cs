@@ -30,7 +30,12 @@ public sealed class Picture : IDisposable
             mask.On = cover;
             if (cover)
                 plugin.LearnNames();
-            var drawn = view.Paint(messages, mixed, width);
+            if (view.Paint(messages, mixed, width) is not { } drawn)
+            {
+                say("Those messages are gone");
+                return;
+            }
+
             Free();
             (last, size) = drawn;
         }

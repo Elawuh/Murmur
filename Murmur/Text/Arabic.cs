@@ -1,5 +1,3 @@
-using System.Text;
-
 namespace Murmur.Text;
 
 // Arabic letters change with their neighbours, which fonts here don't do by themselves.

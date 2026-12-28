@@ -73,11 +73,108 @@ public sealed unsafe partial class WindowTests
         plugin.TellTabs(true);
         Frames(4);
         Ok("tells at home: and the tabs are back", w.Every().Count(Convs.IsTell) == 2);
+        TestTellsApart(sela, hale);
         w.Open(Convs.Home);
         plugin.Store.Clear();
         plugin.Previews.DropTells();
         c.HiddenTabs.Clear();
         plugin.Save();
+        Frames(3);
+    }
+
+    private void TestTellsApart(string sela, string hale)
+    {
+        var (w, c) = (plugin.Window, plugin.Config);
+        var tab = CustomTab.New(c.Tabs);
+        tab.From = [Sources.Tells, Convs.Party];
+        c.Tabs.Add(tab);
+        plugin.TabsChanged();
+        plugin.ShowInHome(Sources.Tells, true);
+        w.Open(Convs.Home);
+        bool In(string view, string tell) => plugin.Store.Get(view).Any(m => m.Conv == tell);
+        c.Popouts.Add(sela);
+        plugin.SyncPopouts();
+        Frames(3);
+        Ok("tells apart: off, popped out ones are in Home as well", In(Convs.Home, sela) && In(tab.Id, sela));
+        c.PoppedTellsApart = true;
+        plugin.KeepTellsApart();
+        Ok("tells apart: on, only in their popout", !In(Convs.Home, sela) && !In(tab.Id, sela) && plugin.Store.Get(sela).Count > 0);
+        Ok("tells apart: the others stay", In(Convs.Home, hale) && In(tab.Id, hale));
+        Say(XivChatType.TellIncoming, "Sela Marsh", "just between us");
+        Say(XivChatType.TellIncoming, "Hale Winter", "and for Home");
+        Frames(3);
+        Ok("tells apart: new ones too", !In(Convs.Home, sela) && plugin.Store.Get(Convs.Home)[^1].Conv == hale);
+
+        c.TellFolder = true;
+        plugin.Save();
+        Frames(3);
+        Ok("tells apart: a folder in the main window doesn't count", In(Convs.Home, hale));
+        c.Popouts.Add(c.Tells.Key());
+        plugin.SyncPopouts();
+        Ok("tells apart: a folder that is popped out does", !In(Convs.Home, hale) && !In(tab.Id, hale));
+        c.Popouts.Remove(c.Tells.Key());
+        c.TellFolder = false;
+        plugin.SyncPopouts();
+        plugin.Save();
+        Ok("tells apart: and they come back", In(Convs.Home, hale) && !In(Convs.Home, sela));
+
+        // A channel the popout isn't for.
+        var (box, before) = (plugin.Panels.All[sela].Input, sent.Count);
+        foreach (var asTyped in new[] { true, false })
+        {
+            c.SwitchAsTyped = asTyped;
+            box.Focus();
+            Frames(8);
+            var there = box.Active;
+            Type("/p");
+            Press(ImGuiKey.Enter);
+            Frames(12);
+            Ok(
+                "popout: /p goes on in the main window, and still types",
+                there && w.Input is { Active: true, Target.Chan: Chan.Party } && box.Target.Chan == Chan.Tell && !box.HasText,
+                $"{there} {w.Input.Active} {w.Input.Target} {box.Active}"
+            );
+            Ok("popout: and the game hears nothing of it", sent.Count == before, sent[^1]);
+            foreach (var (line, chan) in new[] { ("/s", Chan.Say), ("/fc", Chan.FreeCompany), ("/p", Chan.Party), ("/p", Chan.Party) })
+            {
+                Type(line);
+                Press(ImGuiKey.Enter);
+                Frames(12);
+                Ok($"{line} and Enter keeps typing", w.Input.Active && w.Input.Target.Chan == chan && !w.Input.HasText, w.Input.Target);
+            }
+        }
+
+        c.SwitchAsTyped = true;
+        Type("/s ");
+        Frames(12);
+        Ok("/s and a space keeps typing", w.Input.Active && w.Input.Target.Chan == Chan.Say);
+        Press(ImGuiKey.Escape);
+
+        // As a list, your own name isn't needed next to who it is to.
+        var had = c.Layout;
+        c.Layout = Murmur.Layout.Rows;
+        plugin.Restyle();
+        Say(XivChatType.TellOutgoing, "Hale Winter", "on my way");
+        Frames(5);
+        Shot("9n-tells-in-rows");
+        Ok("rows: your own tells go without your name", Paint.Letters().Contains("ToHaleonmyway"), Paint.Letters());
+        Ok("rows: theirs keep it", Paint.Letters().Contains("HaleWinterandforHome"), Paint.Letters());
+        w.Open(hale);
+        Frames(5);
+        Shot("9o-tell-in-rows");
+        Ok(
+            "rows: in the tell itself both are named",
+            Paint.Letters().Contains(plugin.PlayerName.Replace(" ", "") + "onmyway"),
+            Paint.Letters()
+        );
+        c.Layout = had;
+        plugin.Restyle();
+        c.PoppedTellsApart = false;
+        c.Popouts.Clear();
+        c.Tabs.Remove(tab);
+        plugin.TabsChanged();
+        plugin.ShowInHome(Sources.Tells, false);
+        w.Open(Convs.Home);
         Frames(3);
     }
 }

@@ -92,7 +92,7 @@ public sealed class PairStats(Plugin plugin) : IDisposable
 
     public Pair? Want(string name, string world)
     {
-        wants[(name, world)] = DateTime.Now + Linger;
+        wants[(name, world)] = DateTime.UtcNow + Linger;
         return Of(name, world);
     }
 
@@ -177,7 +177,7 @@ public sealed class PairStats(Plugin plugin) : IDisposable
     {
         inside.Effects = plugin.Config is { PairEffects: true, PairTab: true };
         Mods.Update(on && inside.Effects);
-        var now = DateTime.Now;
+        var now = DateTime.UtcNow;
         if (!on)
         {
             if (!off)

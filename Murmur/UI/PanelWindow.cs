@@ -34,7 +34,7 @@ public sealed partial class PanelWindow : Window
     // The other plugin's window it is docked with decides the size, so there is nothing to fold then.
     private bool Folded => Dock.Folded && !Joined;
     private bool Slim => Folded && Dock.Beside is DockSide.Left or DockSide.Right;
-    private DateTime stirred = DateTime.Now;
+    private DateTime stirred = DateTime.UtcNow;
     private (Vector2 At, float Side) through;
 
     private bool LetsThrough => Dock.ClickThrough && !Joined && !Folded && !Dock.Small;
@@ -122,7 +122,7 @@ public sealed partial class PanelWindow : Window
         plugin.SavePlaces();
     }
 
-    public void Stir() => stirred = DateTime.Now;
+    public void Stir() => stirred = DateTime.UtcNow;
 
     // Whether it can be seen, for one that goes away while nothing happens in it.
     public unsafe void Tick()
@@ -151,7 +151,7 @@ public sealed partial class PanelWindow : Window
             over = false;
         if (over || panels.Moving.Length > 0 || Busy())
             Stir();
-        var quiet = (DateTime.Now - stirred).TotalSeconds > c.PopoutFade;
+        var quiet = (DateTime.UtcNow - stirred).TotalSeconds > c.PopoutFade;
         Shown = Math.Clamp(Shown + (ImGui.GetIO().DeltaTime * (quiet ? -1.7f : 7)), 0, 1);
     }
 

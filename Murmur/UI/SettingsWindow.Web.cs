@@ -40,8 +40,8 @@ public sealed partial class SettingsWindow
         if (!plugin.Web.Running)
             return;
         Label("Address");
-        if (DateTime.Now > addressesAt)
-            (addresses, addressesAt) = (plugin.Web.Addresses(), DateTime.Now.AddSeconds(5));
+        if (DateTime.UtcNow > addressesAt)
+            (addresses, addressesAt) = (plugin.Web.Addresses(), DateTime.UtcNow.AddSeconds(5));
         if (addresses.Count == 0)
             ImGui.TextDisabled("Not on a network");
         foreach (var (i, address) in addresses.Index())
@@ -54,6 +54,8 @@ public sealed partial class SettingsWindow
                 UI.Draw.Copy(address);
         }
 
+        if (c.WebAtHome)
+            ImGui.TextDisabled("On a phone, add it to the home screen from the browser's menu.");
         Label("Passcode");
         ImGui.TextUnformatted(codeShown ? c.WebCode : "••••-••••");
         ImGui.SameLine();

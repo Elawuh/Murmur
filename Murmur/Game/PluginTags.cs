@@ -16,9 +16,9 @@ public sealed class PluginTags
     {
         if (m.PluginTag.Length == 0)
             return null;
-        if (found.TryGetValue(m.PluginTag, out var p) && (p is not null || DateTime.Now - read < Again))
+        if (found.TryGetValue(m.PluginTag, out var p) && (p is not null || DateTime.UtcNow - read < Again))
             return p;
-        if (DateTime.Now - read >= Again)
+        if (DateTime.UtcNow - read >= Again)
             Look();
         return found[m.PluginTag] = known.GetValueOrDefault(PluginTag.Key(m.PluginTag));
     }
@@ -59,7 +59,7 @@ public sealed class PluginTags
 
     private void Look()
     {
-        read = DateTime.Now;
+        read = DateTime.UtcNow;
         found.Clear();
         foreach (var p in Svc.Interface.InstalledPlugins)
         {

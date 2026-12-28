@@ -420,7 +420,7 @@ public sealed unsafe partial class WindowTests
         w.Open(Convs.Home);
         w.Open(Convs.Tell("Corin Bly", here));
         Ok("nor for strangers", asks == 1, asks);
-        Set(plugin.Online, "asked", DateTime.Now.AddSeconds(-4));
+        Set(plugin.Online, "asked", DateTime.UtcNow.AddSeconds(-4));
         Tick();
         Ok("then it is fresh", plugin.Online.Of(Hale, here).Fresh);
         Frames(4);

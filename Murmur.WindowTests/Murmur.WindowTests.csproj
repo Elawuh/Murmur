@@ -11,6 +11,9 @@
     <Lib Condition="'$(Lib)' == ''">$(AppData)\XIVLauncher\addon\Hooks\dev\</Lib>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="..\Murmur.Tests\Elsewhere.cs" />
+  </ItemGroup>
+  <ItemGroup>
     <Reference Include="Murmur">
       <HintPath>..\Murmur\bin\Debug\Murmur.dll</HintPath>
     </Reference>

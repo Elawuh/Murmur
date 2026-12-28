@@ -23,9 +23,9 @@ public sealed unsafe class Standing
 
     public void Update()
     {
-        if (DateTime.Now < next)
+        if (DateTime.UtcNow < next)
             return;
-        next = DateTime.Now.AddSeconds(0.5);
+        next = DateTime.UtcNow.AddSeconds(0.5);
         try
         {
             Now = Svc.ClientState.IsLoggedIn ? Read() : default;

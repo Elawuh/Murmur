@@ -141,7 +141,7 @@ public sealed class LogWindow : Window, IDisposable
         who = null;
     }
 
-    private void Read(double wait = 0) => readAt = DateTime.Now.AddSeconds(wait);
+    private void Read(double wait = 0) => readAt = DateTime.UtcNow.AddSeconds(wait);
 
     public override bool DrawConditions() => ChatWindow.GameReady && plugin.Config.Shown;
 
@@ -174,7 +174,7 @@ public sealed class LogWindow : Window, IDisposable
         using var _ = plugin.Cost.Of(Part.OtherWindows);
         if (character != plugin.Character)
             Reload();
-        if (DateTime.Now >= readAt)
+        if (DateTime.UtcNow >= readAt)
         {
             readAt = DateTime.MaxValue;
             mistake = "";

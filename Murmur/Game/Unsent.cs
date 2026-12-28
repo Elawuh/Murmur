@@ -43,7 +43,7 @@ public sealed class Unsent : IDisposable
         public readonly bool Part = part;
         public readonly ChatInput From = from;
         public readonly int Order = order;
-        public DateTime When = DateTime.Now;
+        public DateTime When = DateTime.UtcNow;
         public int Number,
             Tries;
         public bool Arrived;
@@ -80,7 +80,7 @@ public sealed class Unsent : IDisposable
 
     // Whether something entered now has to wait behind others.
     public bool Holds(Target to) =>
-        (waiting.Count > 0 || DateTime.Now < due)
+        (waiting.Count > 0 || DateTime.UtcNow < due)
         && (IsLimited(to.Chan) || to.Prefix == lastTo || waiting.Exists(m => m.To.Prefix == to.Prefix));
 
     // These share one limit.
@@ -114,7 +114,7 @@ public sealed class Unsent : IDisposable
 
     public void Update()
     {
-        if (waiting.Count == 0 || DateTime.Now < due || !ChatWindow.GameReady)
+        if (waiting.Count == 0 || DateTime.UtcNow < due || !ChatWindow.GameReady)
             return;
         if (!plugin.Config.TakeBack)
         {
@@ -131,7 +131,7 @@ public sealed class Unsent : IDisposable
             return;
         }
 
-        (m.When, m.Number, m.Arrived) = (DateTime.Now, plugin.Outbox.Last, false);
+        (m.When, m.Number, m.Arrived) = (DateTime.UtcNow, plugin.Outbox.Last, false);
         sent.Add(m);
         WaitAfter(m);
     }
@@ -140,7 +140,7 @@ public sealed class Unsent : IDisposable
     private void WaitAfter(Message m)
     {
         lastTo = m.To.Prefix;
-        due = DateTime.Now + TimeSpan.FromSeconds(Math.Max(Least, plugin.Config.HeldPause) * (m.Tries + 1));
+        due = DateTime.UtcNow + TimeSpan.FromSeconds(Math.Max(Least, plugin.Config.HeldPause) * (m.Tries + 1));
     }
 
     private void GiveUp()
@@ -162,7 +162,7 @@ public sealed class Unsent : IDisposable
             there.Arrived = true;
     }
 
-    private void Forget() => sent.RemoveAll(s => DateTime.Now - s.When > (s.Arrived ? Answered : Waiting));
+    private void Forget() => sent.RemoveAll(s => DateTime.UtcNow - s.When > (s.Arrived ? Answered : Waiting));
 
     private void OnLog(ILogMessage e)
     {

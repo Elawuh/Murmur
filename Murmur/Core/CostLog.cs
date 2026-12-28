@@ -26,9 +26,7 @@ public sealed class CostLog(FrameCost cost, string file, Func<string> about, Fun
     public void Frame(bool second, double whole = 0, Doing doing = Doing.Nothing, Func<string>? around = null)
     {
         if (game.Add(whole, doing) && waits++ < MostSlow)
-            lines.Add(
-                $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} long {Number(whole)}: Murmur {Number(cost.LastTotal)} | {doing}{(around is null ? "" : ", " + around())}"
-            );
+            lines.Add($"{Now} long {Number(whole)}: Murmur {Number(cost.LastTotal)} | {doing}{(around is null ? "" : ", " + around())}");
         if (cost.LastTotal > Slow && slow++ < MostSlow)
             lines.Add(
                 Line("slow", cost.LastTotal, p => cost.Last(p), _ => "") + $" | cleaning {Number(cost.LastCleaning)} | {cost.LastNotes}"
@@ -50,7 +48,7 @@ public sealed class CostLog(FrameCost cost, string file, Func<string> about, Fun
                 + $" | {about()}"
         );
         if (setup() is var now && now != started)
-            lines.Insert(0, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} setup {started = now}");
+            lines.Insert(0, $"{Now} setup {started = now}");
         (seconds, slow, waits) = (0, 0, 0);
         Array.Clear(sum);
         Array.Clear(bytes);
@@ -61,8 +59,11 @@ public sealed class CostLog(FrameCost cost, string file, Func<string> about, Fun
     private static string Line(string what, double total, Func<Part, double> of, Func<Part, string> more)
     {
         var parts = Parts.Where(p => of(p) >= 0.0005).OrderByDescending(of).Select(p => $"{p} {Number(of(p))}{more(p)}");
-        return $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {what} {Number(total)}: {string.Join(", ", parts)}";
+        return $"{Now} {what} {Number(total)}: {string.Join(", ", parts)}";
     }
+
+    // The same everywhere: some countries count their years from another one.
+    private static string Now => DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
 
     private static string Number(double ms) => ms.ToString("0.000", CultureInfo.InvariantCulture);
 

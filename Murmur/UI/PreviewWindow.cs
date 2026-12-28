@@ -18,7 +18,7 @@ public sealed class PreviewWindow : Window
     private readonly List<Note> notes = [],
         spoken = [];
     private DateTime lastDraw;
-    public Func<DateTime> Now = () => DateTime.Now;
+    public Func<DateTime> Now = () => DateTime.UtcNow;
     private IDisposable? style;
     private readonly List<Call> calls = [];
 

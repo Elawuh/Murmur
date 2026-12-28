@@ -109,7 +109,7 @@ public sealed partial class SettingsWindow
     {
         foreach (var g in plugin.Alts.All.ToList())
         {
-            using var id = ImRaii.PushId(g.Who[0]);
+            using var id = ImRaii.PushId(g.Who.FirstOrDefault() ?? "");
             UI.Draw.Words(string.Join(", ", g.Who.Select(w => Names.Mask.Name(Alts.Split(w).Name))));
             ImGui.SameLine();
             if (ImGui.SmallButton("Unlink"))

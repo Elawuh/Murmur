@@ -127,9 +127,9 @@ public sealed unsafe class Calls : IDisposable
 
     public void Update()
     {
-        if ((!popped && !checking) || DateTime.Now < next)
+        if ((!popped && !checking) || DateTime.UtcNow < next)
             return;
-        next = DateTime.Now.AddSeconds(0.25);
+        next = DateTime.UtcNow.AddSeconds(0.25);
         if (checking)
         {
             Look();

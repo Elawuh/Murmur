@@ -76,7 +76,7 @@ public sealed unsafe partial class WindowTests
             Frames(1);
         }
         Ok("speech: goes by itself", plugin.Previews.Spoken(dock.Id).Count == 0);
-        plugin.Previews.Now = () => DateTime.Now;
+        plugin.Previews.Now = () => DateTime.UtcNow;
         dock.BubbleAt = null;
         pane.Place(spot, Murmur.UI.Bubble.Room);
         Frames(3);

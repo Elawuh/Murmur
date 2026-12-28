@@ -162,13 +162,30 @@ public sealed unsafe class GameActions(Plugin plugin)
     public IReadOnlyList<CommandEntry> Commands()
     {
         gameCommands ??= TextCommands();
-        return gameCommands.Concat(PluginCommands()).DistinctBy(c => c.Name).ToList();
+        return gameCommands.Concat(PluginCommands()).Concat(plugin.Commands.Entries).DistinctBy(c => c.Name).ToList();
+    }
+
+    // Looked through once, not on the first frame that needs them.
+    public bool Ready => gameCommands is not null;
+
+    public static bool RunsInMacros(string command) => !Svc.Commands.Commands.TryGetValue(command, out var c) || c.AllowedInMacros;
+
+    public bool Taken(string command)
+    {
+        gameCommands ??= TextCommands();
+        return gameCommands.Exists(c => c.Name.Equals(command, StringComparison.OrdinalIgnoreCase))
+            || Svc.Commands.Commands.Keys.Any(c => c.Equals(command, StringComparison.OrdinalIgnoreCase));
     }
 
     public static IEnumerable<CommandEntry> PluginCommands() =>
         Svc
             .Commands.Commands.Where(c => c.Value.ShowInHelp)
-            .Select(c => new CommandEntry(c.Key, c.Value.HelpMessage.Split('\n')[0], false, Safe(() => PluginIcons.Of(c.Value), null)));
+            .Select(c => new CommandEntry(
+                c.Key,
+                c.Value.HelpMessage.Split('\n')[0].Trim(),
+                false,
+                Safe(() => PluginIcons.Of(c.Value), null)
+            ));
 
     private List<CommandEntry> TextCommands()
     {

@@ -38,7 +38,7 @@ public sealed unsafe partial class WindowTests
         sent.Clear();
         Press(ImGuiKey.Enter);
         Frames(3);
-        plugin.Outbox.GetType().GetProperty("LastSent")!.SetValue(plugin.Outbox, DateTime.Now.AddMinutes(-1));
+        plugin.Outbox.GetType().GetProperty("LastSent")!.SetValue(plugin.Outbox, DateTime.UtcNow.AddMinutes(-1));
         Press(ImGuiKey.Enter);
         Frames(3);
         Ok(

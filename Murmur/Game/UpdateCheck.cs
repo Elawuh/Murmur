@@ -1,4 +1,3 @@
-using System.Net.Http;
 using System.Reflection;
 using Newtonsoft.Json.Linq;
 
@@ -16,7 +15,7 @@ public sealed class UpdateCheck(string from, Version own) : IDisposable
     private readonly CancellationTokenSource stop = new();
     private readonly string list = Uri.TryCreate(from, UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps ? from : Home;
     private Task<string>? asking;
-    private DateTime next = DateTime.Now.AddMinutes(1);
+    private DateTime next = DateTime.UtcNow.AddMinutes(1);
 
     public Version? Newer { get; private set; }
 

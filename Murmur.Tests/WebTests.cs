@@ -120,6 +120,19 @@ internal static class WebTests
             page[..Math.Min(80, page.Length)]
         );
         ok("web: with its style and script", Is(Get("/page.css"), 200) && Is(Get("/page.js"), 200), null);
+        var app = Get("/page.json");
+        ok(
+            "web: can be saved as an app",
+            Is(app, 200) && app.Contains("application/manifest+json") && app.Contains("standalone") && page.Contains("/page.json"),
+            app[..Math.Min(80, app.Length)]
+        );
+        ok(
+            "web: every icon it names is there",
+            System.Text.RegularExpressions.Regex.Matches(app, "\"src\": \"(.+?)\"") is { Count: 3 } icons
+                && icons.All(i => Is(Get(i.Groups[1].Value), 200) && Get(i.Groups[1].Value).Contains("image/png"))
+                && Is(Get("/worker.js"), 200),
+            null
+        );
         ok(
             "web: nothing in it before the passcode",
             Is(Get("/api/state"), 401) && Is(Get("/api/events"), 401) && asked.Count == 0,

@@ -34,7 +34,7 @@ public sealed unsafe class EmoteBack : IDisposable
     private readonly Dictionary<(string, uint), DateTime> shown = [];
     private bool any;
     private readonly Hook<EmoteController.Delegates.PlayEmote>? hook;
-    public Func<DateTime> Now = () => DateTime.Now;
+    public Func<DateTime> Now = () => DateTime.UtcNow;
 
     public Func<string, string, bool> IsNear = (name, world) => GameActions.Nearby(name, world) is not null;
     public Action<string, string> Target = (name, world) =>
@@ -139,7 +139,7 @@ public sealed unsafe class EmoteBack : IDisposable
         plugin.Listener.Put(
             new ChatMessage
             {
-                Time = Now(),
+                Time = DateTime.Now,
                 Type = XivChatType.StandardEmote,
                 Conv = Convs.Near,
                 Name = name,
@@ -177,7 +177,7 @@ public sealed unsafe class EmoteBack : IDisposable
             var at = lines.FindIndex(l => l.Message.Name == name);
             if (at < 0)
             {
-                reports.Add((name, emote, atMe, DateTime.Now));
+                reports.Add((name, emote, atMe, DateTime.UtcNow));
                 return;
             }
             if (atMe)
@@ -199,7 +199,7 @@ public sealed unsafe class EmoteBack : IDisposable
         var at = reports.FindIndex(r => r.Name == m.Name);
         if (at < 0)
         {
-            lines.Add((m, DateTime.Now));
+            lines.Add((m, DateTime.UtcNow));
             return;
         }
         if (reports[at].AtMe)
@@ -209,7 +209,7 @@ public sealed unsafe class EmoteBack : IDisposable
 
     private void Forget()
     {
-        var old = DateTime.Now - Together;
+        var old = DateTime.UtcNow - Together;
         reports.RemoveAll(r => r.When < old);
         lines.RemoveAll(l => l.When < old);
     }
@@ -218,12 +218,12 @@ public sealed unsafe class EmoteBack : IDisposable
     {
         if (m.EmoteAtMe == 0 || !plugin.Config.EmoteBack || DateTime.Now - m.Time > Fresh)
             return null;
-        if (!near.TryGetValue((m.Name, m.World), out var n) || DateTime.Now > n.Until)
+        if (!near.TryGetValue((m.Name, m.World), out var n) || DateTime.UtcNow > n.Until)
         {
             if (near.Count > 50)
                 near.Clear();
             any = GameActions.AnyEmote;
-            near[(m.Name, m.World)] = n = (IsNear(m.Name, m.World), DateTime.Now.AddSeconds(0.5));
+            near[(m.Name, m.World)] = n = (IsNear(m.Name, m.World), DateTime.UtcNow.AddSeconds(0.5));
         }
 
         return n.Near && plugin.Actions.Emotes().FirstOrDefault(e => e.Id == m.EmoteAtMe) is { } e2 && (GameActions.Unlocked(e2) || any)

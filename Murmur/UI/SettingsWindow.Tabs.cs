@@ -10,7 +10,7 @@ public sealed partial class SettingsWindow
 {
     public void EditTab(string id)
     {
-        (editing, confirmTab, open, find, IsOpen) = (id, false, "Tabs", "", true);
+        (editing, confirmTab, open, find, helping, IsOpen) = (id, false, "Tabs", "", false, true);
         BringToFront();
     }
 
@@ -67,6 +67,7 @@ public sealed partial class SettingsWindow
         SourceBoxes("home", c.HomeFrom!, plugin.ShowInHome);
         ImGui.TextDisabled("Channels left out don't show previews.");
         StayHome(c);
+        PoppedTells(c);
 
         Section("Built-in tabs");
         Label("Battle");
@@ -126,12 +127,19 @@ public sealed partial class SettingsWindow
 
         ImGui.NewLine();
         Check("Keep popouts in main window", ref c.KeepPopped);
+        PoppedTells(c);
         PopoutInput(c);
         ImGui.TextDisabled("Drag a tab out to pop it out.");
         ImGui.TextDisabled("Drop it on a window's edge to dock. Hold Shift not to.");
         Slider("Fade after", ref c.PopoutFade, 3, 60, "%d seconds");
         ImGui.TextDisabled("Right-click a popout's name to make it fade.");
         Layouts(c);
+    }
+
+    private void PoppedTells(Configuration c)
+    {
+        using (ImRaii.Disabled(plugin.TellsAtHome))
+            Check("Popped out tells only in their popout", ref c.PoppedTellsApart, "Not in Home or your own tabs.", plugin.KeepTellsApart);
     }
 
     private void StayHome(Configuration c)

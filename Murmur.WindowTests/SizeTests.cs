@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.InteropServices;
 using Dalamud.Bindings.ImGui;
 using Murmur.Core;
 using Murmur.Game;
@@ -57,20 +58,72 @@ public sealed unsafe partial class WindowTests
         plugin.Duel.IsOpen = plugin.Logs.IsOpen = plugin.Compose.IsOpen = false;
         Frames(3);
 
-        plugin.Settings.IsOpen = true;
+        plugin.Config.Commands.Add(new CustomCommand { Name = "sayhey", Text = "hello there\n/wave" });
+        plugin.ActionEditor.Open();
+        Frames(6);
+        Shot("4b-actions");
+        Fits("the actions fit", "x###MurmurActions");
+        plugin.ActionEditor.New(true);
         Frames(4);
+        Shot("4c-macros");
+        plugin.ActionEditor.NewButton("/wave");
+        Frames(4);
+        Shot("4d-buttons");
+        plugin.ActionEditor.IsOpen = false;
+        plugin.Config.Commands.Clear();
+        plugin.Config.Bar.Clear();
+        Frames(3);
+
+        plugin.Settings.IsOpen = true;
+        List<(string, float)> over = [];
+        Frames(4);
+        Fits("settings first open on the screen", "x###MurmurSettings");
         foreach (var page in new[] { "Look", "Colours", "Messages", "Alerts", "Tabs", "Players", "Integrations", "Browser", "Performance" })
         {
             SettingsPage(page);
+            ImGui.SetWindowPos("x###MurmurSettings", new Vector2(10, 10));
+            Frames(2);
             Shot("5-" + page);
             Fits("settings fit: " + page, "x###MurmurSettings");
+            var was = ImGuiP.FindWindowByName("x###MurmurSettings").Size;
+            ImGui.SetWindowSize("x###MurmurSettings", Vector2.One);
+            Frames(4);
+            over.Add((page, Inside(page).ScrollMax.X));
+            Shot("5-small-" + page);
+            ImGui.SetWindowSize("x###MurmurSettings", was);
+            Frames(4);
         }
+        Ok("sizes: wide pages scroll sideways when small", over.Exists(p => p.Item2 > 0), string.Join(" ", over));
+        ImGui.SetWindowSize("x###MurmurSettings", Vector2.One);
+        Frames(4);
+        Fits("settings fit when small", "x###MurmurSettings");
+        Shot("5-small");
+        var inside = Inside("Performance");
+        Ok("sizes: small settings scroll", inside.ScrollMax.Y > 0, inside.ScrollMax);
+        ImGui.SetWindowSize("x###MurmurSettings", new Vector2(9999));
+        Frames(4);
+        Fits("settings fit when as big as they go", "x###MurmurSettings");
+        Ok(
+            "sizes: and the page fills them",
+            Inside("Performance").Size.Y > ImGuiP.FindWindowByName("x###MurmurSettings").Size.Y * 0.6f,
+            Inside("Performance").Size
+        );
+        Shot("5-big");
         plugin.Settings.IsOpen = false;
         w.InDuty = () => true;
         Frames(8);
         Shot("6-duty");
         Ok("sizes: the small chat has its own size", Math.Abs(w.Height - Murmur.UI.Draw.Px(150)) < 2, (w.Height, Murmur.UI.Draw.Px(150)));
         Fits("the small chat is on the screen", Main);
+
+        ImGuiWindowPtr Inside(string page)
+        {
+            var windows = ImGui.GetCurrentContext().Windows;
+            for (var i = 0; i < windows.Size; i++)
+                if (windows[i].WasActive && Marshal.PtrToStringUTF8((nint)windows[i].Name) is { } n && n.Contains("MurmurSettings/" + page))
+                    return windows[i];
+            throw new InvalidOperationException("no page");
+        }
 
         void Fits(string what, string name)
         {

@@ -4,7 +4,6 @@ using Dalamud.Interface;
 using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Windowing;
 using Murmur.Core;
-using Murmur.Game;
 
 namespace Murmur.UI;
 

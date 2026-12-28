@@ -62,11 +62,11 @@ public sealed unsafe class Outbox(AutoTranslate phrases)
     // Keeps a space in front of what would be a command otherwise.
     private static string AsText(string line) => IsCommand(line) ? " " + line : line;
 
-    public byte[] Ready(string line, Target t, out string? problem)
+    public byte[] Ready(string line, Target? t, out string? problem)
     {
         line = Spaced(Emoji.ToShortcodes(line));
         var typed = phrases.Encode(line.TrimStart(), Clean);
-        byte[] bytes = IsCommand(line) ? typed : [.. Encoding.UTF8.GetBytes(t.Prefix), .. typed];
+        byte[] bytes = IsCommand(line) ? typed : [.. Encoding.UTF8.GetBytes(t?.Prefix ?? ""), .. typed];
         problem =
             typed.Length == 0 ? "The game doesn't allow any of those characters in chat."
             : bytes.Length > Splitter.Limit ? $"Too long: {bytes.Length} of {Splitter.Limit}."
@@ -84,7 +84,7 @@ public sealed unsafe class Outbox(AutoTranslate phrases)
         if (problem is not null)
             return problem;
 
-        LastSent = DateTime.Now;
+        LastSent = DateTime.UtcNow;
         Sending?.Invoke(line);
         var number = ++Last;
         Svc.Framework.RunOnTick(() =>

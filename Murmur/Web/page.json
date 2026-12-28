@@ -1,0 +1,29 @@
+{
+  "name": "Murmur",
+  "short_name": "Murmur",
+  "description": "Your FFXIV chat, in the browser",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#271a2c",
+  "theme_color": "#1b111f",
+  "icons": [
+    {
+      "src": "/page.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/page.big.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/page.full.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

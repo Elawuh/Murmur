@@ -92,6 +92,7 @@ public sealed partial class SettingsWindow
             ImGui.TextDisabled("Enter opens the hidden chat. Turn on chat keys in Typing.");
 
         Check("Small animations", ref c.Animate);
+        Check("Menu and button sounds", ref c.MenuSounds);
 
         Section("Hide");
         Check("In cutscenes", ref c.HideInCutscenes);
@@ -210,7 +211,7 @@ public sealed partial class SettingsWindow
     {
         if (!ImGui.BeginTable("tools", 3))
             return;
-        foreach (var (id, name) in ToolRow.Buttons)
+        foreach (var (id, name, _) in ToolRow.Buttons)
         {
             ImGui.TableNextColumn();
             var on = !c.HiddenTools.Contains(id);
@@ -223,6 +224,8 @@ public sealed partial class SettingsWindow
         }
 
         ImGui.EndTable();
+        if (ImGui.Button("Your own buttons…"))
+            plugin.ActionEditor.OpenButtons();
     }
 
     private void DutyPart(Configuration c)
@@ -299,32 +302,7 @@ public sealed partial class SettingsWindow
     {
         Themes(c);
         if (c.Theme == Theme.OwnName)
-        {
-            var m = c.MyTheme;
-            if (ImGui.BeginTable("mine", 3))
-            {
-                Own("Background", ref m.Bg);
-                Own("Side bar", ref m.Side);
-                Own("Messages", ref m.Raise);
-                Own("Text", ref m.Ink);
-                Own("Faint text", ref m.Dim);
-                Own("Accent", ref m.Accent);
-                ImGui.EndTable();
-            }
-
-            ImGui.AlignTextToFramePadding();
-            ImGui.TextDisabled("Reset to");
-            foreach (var t in Theme.All)
-            {
-                ImGui.SameLine();
-                if (ImGui.Button(t.Name))
-                {
-                    c.MyTheme = t.Copy();
-                    plugin.Restyle();
-                    plugin.Save();
-                }
-            }
-        }
+            MyTheme(c);
 
         Section("Names and alerts");
         ColouredNames(c);
@@ -349,6 +327,59 @@ public sealed partial class SettingsWindow
 
         Section("Channels");
         TextByChannel(c);
+        ChannelColours();
+
+        if (plugin.AllLinkshells.ToList() is { Count: > 0 } shells)
+        {
+            Section("Your linkshells");
+            using var table = ImRaii.Table("shells", 2);
+            if (table)
+                foreach (var conv in shells)
+                    Picked(Names.Of(conv), conv, plugin.Theme.Colour(conv));
+        }
+
+        if (c.Colours.Count > 0 && ImGui.Button("Reset to theme colours"))
+        {
+            c.Colours.Clear();
+            plugin.Restyle();
+            plugin.Save();
+        }
+        Section("Players");
+        if (c.PeopleColours.Count == 0 && c.PeopleLooks.Count == 0)
+            ImGui.TextDisabled("Click a name in chat to set its colour.");
+        LongList("people", () => PeopleColours(c));
+    }
+
+    private void MyTheme(Configuration c)
+    {
+        var m = c.MyTheme;
+        if (ImGui.BeginTable("mine", 3))
+        {
+            Own("Background", ref m.Bg);
+            Own("Side bar", ref m.Side);
+            Own("Messages", ref m.Raise);
+            Own("Text", ref m.Ink);
+            Own("Faint text", ref m.Dim);
+            Own("Accent", ref m.Accent);
+            ImGui.EndTable();
+        }
+
+        ImGui.AlignTextToFramePadding();
+        ImGui.TextDisabled("Reset to");
+        foreach (var t in Theme.All)
+        {
+            ImGui.SameLine();
+            if (ImGui.Button(t.Name))
+            {
+                c.MyTheme = t.Copy();
+                plugin.Restyle();
+                plugin.Save();
+            }
+        }
+    }
+
+    private void ChannelColours()
+    {
         if (ImGui.BeginTable("channels", 3))
         {
             foreach (
@@ -382,79 +413,59 @@ public sealed partial class SettingsWindow
             Picked("Emotes", "emote", plugin.Theme.Colour("", Dalamud.Game.Text.XivChatType.StandardEmote));
             ImGui.EndTable();
         }
+    }
 
-        if (plugin.AllLinkshells.ToList() is { Count: > 0 } shells)
+    private void PeopleColours(Configuration c)
+    {
+        foreach (var who in c.PeopleColours.Keys.Union(c.PeopleLooks.Keys).ToList())
         {
-            Section("Your linkshells");
-            using var table = ImRaii.Table("shells", 2);
-            if (table)
-                foreach (var conv in shells)
-                    Picked(Names.Of(conv), conv, plugin.Theme.Colour(conv));
+            using var id = ImRaii.PushId(who);
+            var (name, world) = (who.Split('@')[0], who.Split('@')[^1]);
+            var t = plugin.Theme;
+            var at = ImGui.GetCursorScreenPos() + new Vector2(UI.Draw.Px(2), ImGui.GetStyle().FramePadding.Y);
+            var shown = Names.Mask.Name(name);
+            NameArt.Text(at, t.NamePaint(name), shown);
+            var wide = UI.Draw.Size(shown).X;
+            if (!Names.Mask.On)
+            {
+                UI.Draw.Text(at + new Vector2(wide + UI.Draw.Px(6), 0), t.Dim, world);
+                wide += UI.Draw.Px(6) + UI.Draw.Size(world).X;
+            }
+
+            ImGui.Dummy(new Vector2(Math.Max(wide + UI.Draw.Px(8), UI.Draw.Px(210)), ImGui.GetFrameHeight()));
+            ImGui.SameLine();
+            if (ImGui.Button("Change…"))
+                ImGui.OpenPopup("look");
+            ImGui.SameLine();
+            if (ImGui.Button("Remove"))
+                Looks.Forget(plugin, who);
+            using var menu = ImRaii.Popup("look");
+            if (!menu)
+                continue;
+            Looks.Person(plugin, who, name);
+            // It gets longer when more is switched on.
+            Screens.KeepMenu();
         }
+    }
 
-        if (c.Colours.Count > 0 && ImGui.Button("Reset to theme colours"))
-        {
-            c.Colours.Clear();
+    private void Own(string label, ref uint colour)
+    {
+        ImGui.TableNextColumn();
+        if (Colours.Edit(label, ref colour, out var done))
             plugin.Restyle();
+        if (done)
             plugin.Save();
-        }
-        Section("Players");
-        if (c.PeopleColours.Count == 0 && c.PeopleLooks.Count == 0)
-            ImGui.TextDisabled("Click a name in chat to set its colour.");
-        LongList("people", People);
+    }
 
-        void People()
+    private void Picked(string label, string key, uint shown)
+    {
+        ImGui.TableNextColumn();
+        if (Colours.Edit(label + "##" + key, ref shown, out var done))
         {
-            foreach (var who in c.PeopleColours.Keys.Union(c.PeopleLooks.Keys).ToList())
-            {
-                using var id = ImRaii.PushId(who);
-                var (name, world) = (who.Split('@')[0], who.Split('@')[^1]);
-                var t = plugin.Theme;
-                var at = ImGui.GetCursorScreenPos() + new Vector2(UI.Draw.Px(2), ImGui.GetStyle().FramePadding.Y);
-                var shown = Names.Mask.Name(name);
-                NameArt.Text(at, t.NamePaint(name), shown);
-                var wide = UI.Draw.Size(shown).X;
-                if (!Names.Mask.On)
-                {
-                    UI.Draw.Text(at + new Vector2(wide + UI.Draw.Px(6), 0), t.Dim, world);
-                    wide += UI.Draw.Px(6) + UI.Draw.Size(world).X;
-                }
-
-                ImGui.Dummy(new Vector2(Math.Max(wide + UI.Draw.Px(8), UI.Draw.Px(210)), ImGui.GetFrameHeight()));
-                ImGui.SameLine();
-                if (ImGui.Button("Change…"))
-                    ImGui.OpenPopup("look");
-                ImGui.SameLine();
-                if (ImGui.Button("Remove"))
-                    Looks.Forget(plugin, who);
-                using var menu = ImRaii.Popup("look");
-                if (!menu)
-                    continue;
-                Looks.Person(plugin, who, name);
-                // It gets longer when more is switched on.
-                Screens.KeepMenu();
-            }
+            plugin.Config.Colours[key] = shown;
+            plugin.Restyle();
         }
-
-        void Own(string label, ref uint colour)
-        {
-            ImGui.TableNextColumn();
-            if (Colours.Edit(label, ref colour, out var done))
-                plugin.Restyle();
-            if (done)
-                plugin.Save();
-        }
-
-        void Picked(string label, string key, uint shown)
-        {
-            ImGui.TableNextColumn();
-            if (Colours.Edit(label + "##" + key, ref shown, out var done))
-            {
-                c.Colours[key] = shown;
-                plugin.Restyle();
-            }
-            if (done)
-                plugin.Save();
-        }
+        if (done)
+            plugin.Save();
     }
 }

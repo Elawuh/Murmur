@@ -139,6 +139,7 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
             if (parts.TryGetValue(d, out var had) && d.Root.Leaves().Count() < had)
                 Shrink(d);
         Windows();
+        plugin.KeepTellsApart();
     }
 
     public SavedLayout Layout(string name)
@@ -254,7 +255,8 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
             press = new Press(dock.Id, conv, ImGui.GetMousePos(), null, InFolders());
     }
 
-    private Dictionary<string, List<string>> InFolders() => plugin.Config.Folders.ToDictionary(f => f.Id, f => f.Tabs.ToList());
+    private Dictionary<string, List<string>> InFolders() =>
+        plugin.Config.Folders.DistinctBy(f => f.Id).ToDictionary(f => f.Id, f => f.Tabs.ToList());
 
     // It may have passed through some on its way out.
     private void PutBackInFolders(Press p)

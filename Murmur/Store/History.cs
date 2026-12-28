@@ -14,7 +14,7 @@ public sealed class History : IDisposable
 
     private readonly string root;
     private readonly Action<Exception, string> fail;
-    private readonly BlockingCollection<(string File, string Json)> queue = new(4096);
+    private readonly BlockingCollection<(string File, string Json, int Round)> queue = new(4096);
     private readonly Thread writer;
     private readonly Lock gate = new(),
         stars = new();
@@ -24,6 +24,9 @@ public sealed class History : IDisposable
 
     private readonly Dictionary<string, int> failed = [];
     private volatile bool paused;
+
+    // Goes up when everything is deleted. A line from before that isn't written any more.
+    private volatile int round;
     private DateTime tidied;
 
     // Everything before these goes, for tells and for the rest.
@@ -38,6 +41,7 @@ public sealed class History : IDisposable
         this.root = root;
         this.fail = fail;
         DeleteText();
+        CorrectYears();
         writer = new Thread(Run)
         {
             IsBackground = true,
@@ -47,6 +51,8 @@ public sealed class History : IDisposable
         writer.Start();
     }
 
+    public void Failed(Exception e, string what) => fail(e, what);
+
     private string Folder(string character) =>
         Path.Combine(root, string.Concat(character.Select(c => char.IsLetterOrDigit(c) || c is '@' or '-' or '\'' ? c : '_')));
 
@@ -55,7 +61,7 @@ public sealed class History : IDisposable
         if (character.Length == 0 || paused)
             return;
         // If the disk can't keep up, drop the line rather than block the game.
-        queue.TryAdd((Path.Combine(Folder(character), m.Time.ToString("yyyy-MM-dd") + SavedDay.Plain), SavedLine.Write(m)));
+        queue.TryAdd((SavedDay.Path(Folder(character), m.Time, SavedDay.Plain), SavedLine.Write(m), round));
     }
 
     private void Run()
@@ -64,14 +70,23 @@ public sealed class History : IDisposable
         var next = Environment.TickCount64 + 20_000;
         while (!queue.IsCompleted)
         {
-            if (queue.TryTake(out var line, (int)Math.Max(0, next - Environment.TickCount64)))
-                Write(line.File, line.Json);
-            else if (!queue.IsAddingCompleted)
-                next = Environment.TickCount64 + (TidyOne() ? 250 : 600_000);
+            try
+            {
+                if (queue.TryTake(out var line, (int)Math.Max(0, next - Environment.TickCount64)))
+                    Write(line.File, line.Json, line.Round);
+                else if (!queue.IsAddingCompleted)
+                    next = Environment.TickCount64 + (TidyOne() ? 250 : 600_000);
+            }
+            catch (Exception e)
+            {
+                // Out of here it would close the game.
+                next = Environment.TickCount64 + 600_000;
+                fail(e, "Could not tidy chat history");
+            }
         }
     }
 
-    private void Write(string file, string json)
+    private void Write(string file, string json, int from)
     {
         for (var i = 1; ; i++)
         {
@@ -79,6 +94,8 @@ public sealed class History : IDisposable
             {
                 lock (gate)
                 {
+                    if (from != round)
+                        return;
                     Directory.CreateDirectory(Path.GetDirectoryName(file)!);
                     File.AppendAllText(file, json + "\n");
                 }
@@ -486,6 +503,42 @@ public sealed class History : IDisposable
         }
     }
 
+    // Where Windows counts the years from another one, days used to be saved under a year like 2569.
+    private void CorrectYears()
+    {
+        try
+        {
+            if (!Directory.Exists(root))
+                return;
+            foreach (var file in Saved())
+            {
+                var name = Path.GetFileName(file);
+                if (!int.TryParse(name.AsSpan(0, 4), out var year) || (year >= 2010 && year <= DateTime.Today.Year + 1))
+                    continue;
+                if (FirstTime(file) is not { } day)
+                    continue;
+                var right = SavedDay.Path(Path.GetDirectoryName(file)!, day, name[10..]);
+                if (!File.Exists(right))
+                    File.Move(file, right);
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            fail(e, "Could not correct the dates of the chat history");
+        }
+    }
+
+    private static DateTime? FirstTime(string file)
+    {
+        using var saved = File.OpenRead(file);
+        using var from = file.EndsWith(SavedDay.Packed, StringComparison.Ordinal)
+            ? (Stream)new System.IO.Compression.GZipStream(saved, System.IO.Compression.CompressionMode.Decompress)
+            : saved;
+        using var lines = new StreamReader(from);
+        var line = new SavedLine();
+        return lines.ReadLine() is { } first && line.Read(System.Text.Encoding.UTF8.GetBytes(first)) ? line.Time : null;
+    }
+
     // 0 is forever. Days of which only a part goes are done later, along with the rest of the tidying.
     public void Prune(int days, int tellDays)
     {
@@ -531,6 +584,7 @@ public sealed class History : IDisposable
             while (queue.TryTake(out _)) { }
             lock (gate)
             {
+                round++;
                 DeleteText();
                 if (!Directory.Exists(root))
                     return;
@@ -558,7 +612,8 @@ public sealed class History : IDisposable
     public void Dispose()
     {
         queue.CompleteAdding();
-        writer.Join(1500);
-        queue.Dispose();
+        // While it is still busy it needs these.
+        if (writer.Join(1500))
+            queue.Dispose();
     }
 }

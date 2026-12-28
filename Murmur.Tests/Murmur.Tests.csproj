@@ -20,6 +20,7 @@
       Include="..\Murmur\Web\page.*"
       LogicalName="Murmur.web.%(Filename)%(Extension)"
     />
+    <EmbeddedResource Include="..\Murmur\images\icon.png" LogicalName="Murmur.web.page.big.png" />
     <Reference Include="Dalamud">
       <HintPath>$(Lib)Dalamud.dll</HintPath>
     </Reference>

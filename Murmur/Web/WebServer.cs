@@ -42,6 +42,11 @@ public sealed class WebServer : IDisposable
         ["/"] = ("text/html; charset=utf-8", Load("page.html")),
         ["/page.css"] = ("text/css; charset=utf-8", Load("page.css")),
         ["/page.js"] = ("text/javascript; charset=utf-8", Load("page.js")),
+        ["/worker.js"] = ("text/javascript; charset=utf-8", Load("page.worker.js")),
+        ["/page.json"] = ("application/manifest+json; charset=utf-8", Load("page.json")),
+        ["/page.png"] = ("image/png", Load("page.png")),
+        ["/page.big.png"] = ("image/png", Load("page.big.png")),
+        ["/page.full.png"] = ("image/png", Load("page.full.png")),
     };
 
     private readonly Gate gate;
@@ -81,6 +86,7 @@ public sealed class WebServer : IDisposable
         catch (SocketException)
         {
             // Turned off on this PC, or taken. It works without, only slower.
+            beside?.Dispose();
             beside = null;
         }
 
@@ -307,7 +313,7 @@ public sealed class WebServer : IDisposable
     private const string Always =
         "Connection: close\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\n"
         + "Referrer-Policy: no-referrer\r\nCross-Origin-Resource-Policy: same-origin\r\n"
-        + "Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; font-src 'self'; img-src 'self' data:; "
+        + "Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; font-src 'self'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; "
         + "base-uri 'none'; form-action 'none'; frame-ancestors 'none'\r\n";
 
     private static async Task Write(NetworkStream s, Reply r, CancellationToken stop)

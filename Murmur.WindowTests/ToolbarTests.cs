@@ -181,7 +181,7 @@ public sealed unsafe partial class WindowTests
         {
             var row = w.GetType().GetField("row", Any)!.GetValue(w)!;
             var tools = (IEnumerable<Murmur.UI.Tool>)w.GetType().GetMethod("Tools", Any)!.Invoke(w, null)!;
-            return tools.Any(o => o.Id == id && !(bool)row.GetType().GetMethod("Removed", Any)!.Invoke(row, [o])!);
+            return tools.Any(o => o.Id == id && !(bool)row.GetType().GetMethod("Removed", Any)!.Invoke(row, [o, true])!);
         }
 
         void DragTo(Vector2 from, Vector2 to)
@@ -226,7 +226,7 @@ public sealed unsafe partial class WindowTests
         ImGui.SetWindowSize("Murmur###MurmurMain", new Vector2(10, 10));
         Frames(4);
         var narrow = Row();
-        Ok("toolbar: a narrow chat goes without the logs", narrow.ContainsKey("names") && !narrow.ContainsKey("logs"), Ids(narrow));
+        Ok("toolbar: a narrow chat goes without the logs", narrow.ContainsKey("duel") && !narrow.ContainsKey("logs"), Ids(narrow));
         Shot("74c-toolbar-narrow");
         ImGui.SetWindowSize("Murmur###MurmurMain", new Vector2(400, 285));
         Frames(4);

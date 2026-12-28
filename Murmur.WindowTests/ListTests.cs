@@ -10,6 +10,8 @@ public sealed unsafe partial class WindowTests
         H = 1200;
         plugin.Settings.IsOpen = true;
         Frames(4);
+        var size = ImGuiP.FindWindowByName("x###MurmurSettings").Size;
+        ImGui.SetWindowSize("x###MurmurSettings", size with { Y = 1050 });
         config.HighlightWords.Clear();
         config.HighlightWords.AddRange(["one", "two"]);
         SettingsPage("Messages");
@@ -38,6 +40,7 @@ public sealed unsafe partial class WindowTests
         Ok("settings: the last one can be removed", config.HighlightWords.Count == 39 && !config.HighlightWords.Contains("word40"));
         config.HighlightWords.Clear();
         config.HighlightWords.AddRange(words);
+        ImGui.SetWindowSize("x###MurmurSettings", size);
         Frames(4);
         plugin.Settings.IsOpen = false;
         H = before;

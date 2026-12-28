@@ -38,7 +38,7 @@ public sealed class Moodles
     public Func<IEnumerable<(nint Address, string Name, string World)>> ReadNearby = GameNearby;
     public Func<nint, List<Info>?> Ask = address =>
         Svc.Interface.GetIpcSubscriber<nint, List<Info>>("Moodles.GetStatusManagerInfoByPtrV2").InvokeFunc(address);
-    public Func<DateTime> Clock = () => DateTime.Now;
+    public Func<DateTime> Clock = () => DateTime.UtcNow;
 
     public IReadOnlyList<Moodle> Of(string name, string world) => known.TryGetValue((name, world), out var k) ? k.List : [];
 

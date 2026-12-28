@@ -102,7 +102,6 @@ public sealed class Configuration : IPluginConfiguration
     public bool ZoneTab = true;
     public bool PairTab = true;
 
-    // Only for whoever works on Murmur.
     // Unless chosen, only for whoever works on Murmur.
     public bool? Profiling;
     public bool PairEffects = true;
@@ -183,6 +182,10 @@ public sealed class Configuration : IPluginConfiguration
     public bool ShowMeant = true;
     public bool SpaceIsText = true;
     public bool TypingSounds = true;
+    public bool MenuSounds = true;
+
+    // Picking a suggestion by its number.
+    public bool CtrlNumbers;
     public Dictionary<string, Dictionary<string, string>> Drafts = [];
     public List<Reminder> Reminders = [];
     public bool Places = true;
@@ -215,6 +218,9 @@ public sealed class Configuration : IPluginConfiguration
     public Dictionary<string, int> NamePlaces = [];
     public OwnTheme MyTheme = new();
     public List<CustomTab> Tabs = [];
+    public List<CustomCommand> Commands = [];
+    public List<BarButton> Bar = [];
+    public bool ActionsAsText;
 
     // What the plugins in those tabs are called, by their internal name.
     public Dictionary<string, string> PluginNames = [];
@@ -272,6 +278,9 @@ public sealed class Configuration : IPluginConfiguration
     public Dictionary<string, OwnShell>? ShellsBefore;
     public List<string> ShellCharacters = [];
     public bool KeepPopped;
+
+    // Tells that are popped out are only there, not in Home and the tabs as well.
+    public bool PoppedTellsApart;
 
     // Only those that aren't the same as in the game.
     public Dictionary<Core.Relation, Core.NameStyle> NameStyles = [];

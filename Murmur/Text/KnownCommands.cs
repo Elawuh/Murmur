@@ -8,6 +8,7 @@ public static class KnownCommands
 {
     private static readonly (string[] Commands, (string Line, string Detail)[] Lines)[] All =
     [
+        (["/murmur"], [("layout {layout}", "Switch to a saved layout")]),
         (
             ["/glamour"],
             [

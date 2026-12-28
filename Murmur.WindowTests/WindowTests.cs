@@ -105,6 +105,7 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
         };
         plugin.Outbox.Clean = Encoding.UTF8.GetBytes;
         plugin.TypingSound.Play = heard.Add;
+        plugin.MenuSound.Play = menuHeard.Add;
         plugin.Outbox.Submit = b =>
         {
             raw = Encoding.UTF8.GetString(b);
@@ -112,6 +113,7 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
         };
         ReplaceGameCalls();
         plugin.Absence.InFront = () => true;
+        plugin.Commands.Locked = () => false;
         windows = (WindowSystem)typeof(Plugin).GetField("windows", Any)!.GetValue(plugin)!;
         Frames(3);
         At("first frames drawn");
@@ -130,6 +132,7 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             TestClearButton();
             TestSpaceBefore();
             TestTypingSound();
+            TestMenuSound();
             TestScale();
         }
         if (part is "" or "panels")
@@ -148,6 +151,8 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
         {
             TestToolbar();
             TestPlaces();
+            TestCommands();
+            TestActions();
             TestReplyButton();
             TestUnsent();
             TestOlder();
@@ -232,6 +237,8 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
         }
         At("script done");
         plugin.Save();
+        // One from before could still be on its way to the disk.
+        ((SettingsFile)plugin.GetType().GetField("file", Any)!.GetValue(plugin)!).Finish(TimeSpan.FromSeconds(10));
         written = 0;
         plugin.Dispose();
         Ok("settings changed at the very end are still saved", written == 1, written);
@@ -383,6 +390,7 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
                 foreach (var w in windows.Windows.OfType<Window>().ToList())
                     DrawWindow(w);
             cost.Dispose();
+            plugin.MenuSound.Update(plugin.Config.MenuSounds, plugin.OpenWindows);
             step = "render";
             alsoDraw?.Invoke();
             ImGui.Render();
@@ -630,7 +638,12 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
                     return Task.CompletedTask;
                 })));
         Set<ISeStringEvaluator>(new EvaluatorFake(game));
-        Set(Fake.Of<ITextureProvider>(("GetFromGameIcon", _ => Fake.Of<Dalamud.Interface.Textures.ISharedImmediateTexture>())));
+        Set(
+            Fake.Of<ITextureProvider>(
+                ("GetFromGameIcon", _ => Fake.Of<Dalamud.Interface.Textures.ISharedImmediateTexture>()),
+                ("GetFromFile", _ => Fake.Of<Dalamud.Interface.Textures.ISharedImmediateTexture>())
+            )
+        );
         var icons2 = new Font(icon);
         var ui = Fake.Of<Dalamud.Interface.IUiBuilder>(
             ("get_IconFontFixedWidthHandle", _ => icons2),

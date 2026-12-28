@@ -28,7 +28,8 @@ public sealed class Completer(
     Func<IReadOnlyList<CommandEntry>> commands,
     Func<IReadOnlyList<(string Name, string World)>> players,
     Func<Trips?>? trips = null,
-    Func<string, CommandHelp?>? help = null
+    Func<string, CommandHelp?>? help = null,
+    Func<string, Completer.Result?>? abilities = null
 )
 {
     private const int Max = 60;
@@ -40,6 +41,9 @@ public sealed class Completer(
 
         if (Trips.After(before) > 0 && trips?.Invoke() is { } known)
             return known.Find(before);
+
+        if (before.StartsWith('/') && abilities?.Invoke(before) is { Items.Count: > 0 } used)
+            return used;
 
         if (before.StartsWith('/') && help?.Invoke(before[..before.IndexOf(' ')])?.Find(before) is { Items.Count: > 0 } options)
             return options;

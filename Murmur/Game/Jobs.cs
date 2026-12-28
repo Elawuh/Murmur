@@ -21,9 +21,9 @@ public sealed unsafe class Jobs
         try
         {
             Names.Set(Read());
-            if (!everyone || DateTime.Now < nextFar)
+            if (!everyone || DateTime.UtcNow < nextFar)
                 return;
-            nextFar = DateTime.Now.AddSeconds(10);
+            nextFar = DateTime.UtcNow.AddSeconds(10);
             Names.SetFar(ReadFar());
         }
         catch (Exception e)

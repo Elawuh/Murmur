@@ -11,6 +11,7 @@ public sealed partial class SettingsWindow
         NeedsChat2Off();
         Check("Keep typing after sending", ref c.KeepFocus, "Escape stops.");
         Check("Typing sounds", ref c.TypingSounds, "When you start and stop.");
+        Check("Menu and button sounds", ref c.MenuSounds);
         Label(c.KeepFocus ? "Send and stop" : "Send and keep on");
         foreach (var (key, name) in new[] { (SendKey.Ctrl, "Ctrl+Enter"), (SendKey.Shift, "Shift+Enter"), (SendKey.Off, "Off") })
         {
@@ -33,6 +34,7 @@ public sealed partial class SettingsWindow
 
         ImGui.NewLine();
         Check("Autocomplete", ref c.Suggests, "Tab still opens it.");
+        Check("Hold Ctrl to pick by number", ref c.CtrlNumbers);
         Check("Switch channel with /p, /fc", ref c.SwitchAsTyped);
         Check("Space before / sends as text", ref c.SpaceIsText, "For lines like /shrug.");
         Check("Confirm Shout, Yell and FC", ref c.AskFirst, "When you last talked elsewhere.");

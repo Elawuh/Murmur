@@ -10,6 +10,9 @@ namespace Murmur.Store;
 // Reads one saved line after another into the same buffers, so that looking through years of them leaves no garbage.
 public sealed class SavedLine
 {
+    // The year 9999. Anything after can't be a time.
+    private const long LastTime = 253_370_764_800;
+
     private readonly HashSet<string> strings = [];
     private readonly HashSet<string>.AlternateLookup<ReadOnlySpan<char>> known;
     private byte[] body = new byte[2048];
@@ -104,7 +107,7 @@ public sealed class SavedLine
                 }
             }
 
-            return bodyLength >= 0 && r.TokenType == JsonTokenType.EndObject;
+            return bodyLength >= 0 && r.TokenType == JsonTokenType.EndObject && time is >= 0 and < LastTime;
         }
         catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException)
         {

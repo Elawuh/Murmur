@@ -16,6 +16,8 @@ using Murmur.UI;
 Console.OutputEncoding = Encoding.UTF8;
 int fails = 0,
     passes = 0;
+Ok("the tests run in another time zone", Elsewhere.Go());
+
 void Ok(string what, bool good, object? got = null)
 {
     if (good)
@@ -2546,12 +2548,13 @@ Ok("counts read well", (ModCost.Count(950), ModCost.Count(240_400), ModCost.Coun
 }
 
 PackedTests.Run(Ok);
+SturdyTests.Run(Ok);
 
 {
     var today = new DateTime(2026, 12, 29, 21, 30, 0);
     string Typed(string text, bool until = false) =>
-        Period.Read(text, until, today, out var at) ? at?.ToString("yyyy-MM-dd HH:mm") ?? "open" : "no";
-    foreach (var culture in new[] { "en-GB", "en-US", "de-DE", "ja-JP" })
+        Period.Read(text, until, today, out var at) ? at?.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) ?? "open" : "no";
+    foreach (var culture in new[] { "en-GB", "en-US", "de-DE", "ja-JP", "th-TH", "fa-IR", "ar-SA" })
     {
         var was = System.Globalization.CultureInfo.CurrentCulture;
         System.Globalization.CultureInfo.CurrentCulture = new(culture);
@@ -2568,7 +2571,8 @@ PackedTests.Run(Ok);
         foreach (var clock24 in new[] { true, false })
             Ok(
                 $"period: what the box shows reads back ({culture})",
-                Typed(Period.Text(moment, until, today, clock24), until) == moment.ToString("yyyy-MM-dd HH:mm")
+                Typed(Period.Text(moment, until, today, clock24), until)
+                    == moment.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)
             );
         System.Globalization.CultureInfo.CurrentCulture = was;
     }

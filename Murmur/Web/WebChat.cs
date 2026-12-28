@@ -1,8 +1,6 @@
 using System.Collections.Concurrent;
-using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
-using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
@@ -31,7 +29,7 @@ public sealed partial class WebChat(Plugin plugin) : IDisposable
     };
 
     private readonly ConcurrentQueue<System.Action> asked = [];
-    private readonly Gate gate = new(() => DateTime.Now);
+    private readonly Gate gate = new(() => DateTime.UtcNow);
     private WebServer? server;
     private (int Port, bool OnlyHere) running;
     private int saved;
@@ -102,7 +100,9 @@ public sealed partial class WebChat(Plugin plugin) : IDisposable
         List<Run>? Head,
         List<Run> Body,
         List<string>? In,
-        int? Of = null
+        int? Of = null,
+        bool? Alert = null,
+        Said? Other = null
     );
 
     // Why it isn't running although it should be.
@@ -128,9 +128,9 @@ public sealed partial class WebChat(Plugin plugin) : IDisposable
             Start();
         while (asked.TryDequeue(out var one))
             one();
-        if (DateTime.Now < nextLook)
+        if (DateTime.UtcNow < nextLook)
             return;
-        nextLook = DateTime.Now.AddSeconds(0.5);
+        nextLook = DateTime.UtcNow.AddSeconds(0.5);
         if (saved != gate.Changes)
         {
             saved = gate.Changes;
@@ -141,6 +141,7 @@ public sealed partial class WebChat(Plugin plugin) : IDisposable
         if (Pages == 0)
         {
             last = "";
+            found = null;
             return;
         }
 
@@ -244,8 +245,21 @@ public sealed partial class WebChat(Plugin plugin) : IDisposable
             return;
         var there = Chats().Concat(InFolders()).Where(c => Shows(c, m)).ToList();
         if (there.Count > 0)
-            server?.Push("said", JsonSerializer.Serialize(Whole(() => View(m)) with { In = there }, Style));
+            server?.Push(
+                "said",
+                JsonSerializer.Serialize(
+                    Whole(() => View(m) with { Other = View(m, plugin.Config.Layout != Layout.Rows) }) with
+                    {
+                        In = there,
+                        Alert = Alerts(m) ? true : null,
+                    },
+                    Style
+                )
+            );
     }
+
+    // Tells, mentions, and the chats that flash in the game.
+    private bool Alerts(ChatMessage m) => !m.Mine && m.Of is null && (m.Mention || Convs.IsTell(m.Conv) || plugin.CanFlash(m.Conv));
 
     // Everything is numbered anew, as after logging in with someone else.
     public void StartOver() => server?.Push("again", "{}");
@@ -261,10 +275,16 @@ public sealed partial class WebChat(Plugin plugin) : IDisposable
                     await Ask(() =>
                         Messages(
                             r.Query.GetValueOrDefault("chat", ""),
-                            int.TryParse(r.Query.GetValueOrDefault("before"), out var n) ? n : null
+                            int.TryParse(r.Query.GetValueOrDefault("before"), out var n) ? n : null,
+                            r.Query.GetValueOrDefault("rows") is { } rows ? rows == "1" : null
                         )
                     )
                 ),
+                ("GET", "/api/people") => WebServer.Json(await Ask(() => Whole(() => PeopleNow(r.Query.ContainsKey("ask"))))),
+                ("POST", "/api/suggest") => WebServer.Json(
+                    await Ask(() => Whole(() => Suggest(Text(r.Body, "head"), Flag(r.Body, "asked"))))
+                ),
+                ("POST", "/api/search") => await Search(r.Body),
                 ("GET", "/api/icons") => pictures.IconFont(),
                 ("GET", "/api/letters") => pictures.TextFont(),
                 ("GET", "/api/emoji") => Pictures.AllEmoji,
@@ -321,6 +341,12 @@ public sealed partial class WebChat(Plugin plugin) : IDisposable
     {
         using var json = JsonDocument.Parse(body);
         return json.RootElement.TryGetProperty(name, out var n) && n.TryGetInt32(out var i) ? Math.Clamp(i, 0, 99) : 0;
+    }
+
+    private static bool Flag(byte[] body, string name)
+    {
+        using var json = JsonDocument.Parse(body);
+        return json.RootElement.TryGetProperty(name, out var given) && given.ValueKind == JsonValueKind.True;
     }
 
     private IEnumerable<string> Chats()
@@ -520,9 +546,9 @@ public sealed partial class WebChat(Plugin plugin) : IDisposable
             _ => null,
         };
 
-    private string Messages(string chat, int? before) => Whole(() => Page(chat, before));
+    private string Messages(string chat, int? before, bool? rows) => Whole(() => Page(chat, before, rows));
 
-    private string Page(string chat, int? before)
+    private string Page(string chat, int? before, bool? rows)
     {
         if (!Has(chat))
             return JsonSerializer.Serialize(new { messages = Array.Empty<Said>(), more = false }, Style);
@@ -535,9 +561,23 @@ public sealed partial class WebChat(Plugin plugin) : IDisposable
         var at = end - 1;
         for (; at >= 0 && found.Count < AtOnce; at--)
             if (!plugin.IsMuted(all[at]))
-                found.Add(View(all[at]));
+                found.Add(View(all[at], rows));
         found.Reverse();
         return JsonSerializer.Serialize(new { messages = found, more = at >= 0 }, Style);
+    }
+
+    // In the layout of the game window, or in the one that a page has picked.
+    private Said View(ChatMessage m, bool? rows)
+    {
+        written.Rows = rows;
+        try
+        {
+            return View(m);
+        }
+        finally
+        {
+            written.Rows = null;
+        }
     }
 
     private Said View(ChatMessage m)
@@ -598,6 +638,8 @@ public sealed partial class WebChat(Plugin plugin) : IDisposable
     [GeneratedRegex(@"^/(em|me|emote) +\S")]
     private static partial Regex Emote();
 
+    private const string OnlyThese = "Only channels and emotes work from here";
+
     // To is where it goes from now on, and rest what is still to be sent of a long one.
     private string Send(string to, string text, int sent)
     {
@@ -627,7 +669,7 @@ public sealed partial class WebChat(Plugin plugin) : IDisposable
             return Error("That's too long");
 
         var target = TargetOf(to);
-        var emote = Emote().IsMatch(line);
+        var emote = Emote().IsMatch(line) || IsEmote(line);
         if (line[0] == '/' && !emote)
         {
             var r = CommandParser.Parse(line + " ");
@@ -636,7 +678,7 @@ public sealed partial class WebChat(Plugin plugin) : IDisposable
                     ? new Target(Chan.Tell, 0, who.Name, who.World)
                     : r.Target;
             if (other is null || TargetOf(IdOf(other)) is not { } known)
-                return Error("Only channels and /em work from here");
+                return Error(OnlyThese);
             (target, to, line, sent) = (known, IdOf(known), r.Rest.Trim(), 0);
             if (line.Length == 0)
                 return JsonSerializer.Serialize(
@@ -648,12 +690,12 @@ public sealed partial class WebChat(Plugin plugin) : IDisposable
                     }
                 );
             if (line[0] == '/')
-                return Error("Only channels and /em work from here");
+                return Error(OnlyThese);
         }
 
         if (target is null)
             return Error("Pick a channel first");
-        if (DateTime.Now - plugin.Outbox.LastSent < BetweenSends)
+        if (DateTime.UtcNow - plugin.Outbox.LastSent < BetweenSends)
             return Error("Wait a second");
         var parts = plugin.Outbox.Parts(line, target, sent);
         var first = plugin.Config.NumberParts && !emote ? Splitter.Number(parts[0], sent + 1, sent + parts.Count) : parts[0];
@@ -670,5 +712,9 @@ public sealed partial class WebChat(Plugin plugin) : IDisposable
         );
     }
 
-    public void Dispose() => Stop();
+    public void Dispose()
+    {
+        logs.Dispose();
+        Stop();
+    }
 }

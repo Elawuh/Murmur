@@ -30,6 +30,11 @@ public sealed unsafe partial class WindowTests
         Frames(4);
         Shot("104-start");
         Ok("start: shows", Shows());
+        Press("Commandsandtips");
+        Frames(3);
+        Shot("104-start-help");
+        Ok("start: has the commands", Paint.Letters().Contains("/murmurconfig"));
+        Press("Back");
         Press("Rows");
         Ok("start: rows", c.Layout == Layout.Rows);
         Press("Hide");

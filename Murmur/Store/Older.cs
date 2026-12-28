@@ -159,9 +159,9 @@ public sealed class Older(MessageStore store, History history, Renames renames, 
     }
 
     private Func<ChatMessage, bool> Belongs(string view) =>
-        view == Convs.Home ? m => store.InHome(m.Kind)
+        view == Convs.Home ? m => store.InHome(m.Kind) && !store.Apart(m.Conv)
         : view == Convs.Mentions ? MessageStore.IsMention
-        : tab(view)?.From.ToHashSet() is { } sources ? m => Kind.Has(sources, m.Kind)
+        : tab(view)?.From.ToHashSet() is { } sources ? m => Kind.Has(sources, m.Kind) && !store.Apart(m.Conv)
         : Convs.IsEvents(view) ? m => m.Own.Length == 0
         : _ => true;
 

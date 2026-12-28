@@ -3,7 +3,6 @@ using System.Text;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.ClientState.Keys;
 using Dalamud.Interface.ImGuiSeStringRenderer;
-using Dalamud.Interface.Utility;
 using Murmur.Store;
 
 namespace Murmur.UI;
@@ -70,7 +69,7 @@ public sealed partial class StreamView
     {
         UI.Draw.Copy(text);
         taken = true;
-        (said, saidUntil) = ("Copied", DateTime.Now.AddSeconds(1.5));
+        (said, saidUntil) = ("Copied", DateTime.UtcNow.AddSeconds(1.5));
     }
 
     // Whether to stay here instead of following the newest message.

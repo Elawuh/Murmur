@@ -37,7 +37,7 @@ public sealed unsafe partial class WindowTests
             return Task.FromResult(answer());
         };
         var check = new UpdateCheck("https://example.com/list.json", own);
-        var now = DateTime.Now;
+        var now = DateTime.UtcNow;
         void At(double minutes)
         {
             check.Update(now.AddMinutes(minutes));

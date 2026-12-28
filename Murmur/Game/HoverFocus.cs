@@ -12,7 +12,7 @@ public sealed class HoverFocus(Func<bool> enabled) : IDisposable
     public Func<ulong> Get = () => Svc.Targets.FocusTarget?.GameObjectId ?? 0;
     public Action<ulong> Set = id => Svc.Targets.FocusTarget = id == 0 ? null : Svc.Objects.SearchById(id);
     public Func<bool> Busy = () => Svc.Condition[ConditionFlag.InCombat];
-    public Func<DateTime> Now = () => DateTime.Now;
+    public Func<DateTime> Now = () => DateTime.UtcNow;
 
     private (string Name, string World) over;
     private DateTime since,

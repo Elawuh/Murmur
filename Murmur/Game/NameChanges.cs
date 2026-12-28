@@ -30,7 +30,7 @@ public sealed class NameChanges(Plugin plugin)
         alerted.Clear();
         slow = 0;
         everyone = DateTime.Now - plugin.Config.NamesAsked > Again;
-        next = everyone ? DateTime.Now + AfterLogin : DateTime.MaxValue;
+        next = everyone ? DateTime.UtcNow + AfterLogin : DateTime.MaxValue;
     }
 
     // "[PlayerTrack] Old Name World 》 New Name World". Only tells whom to ask about: anyone could type such a line.
@@ -41,13 +41,13 @@ public sealed class NameChanges(Plugin plugin)
         foreach (var key in Kept().Where(k => text.Contains(Alts.Split(k).Name, StringComparison.Ordinal)))
             alerted.Add(key);
         if (alerted.Count > 0 && next == DateTime.MaxValue)
-            next = DateTime.Now + AfterAlert;
+            next = DateTime.UtcNow + AfterAlert;
     }
 
     // One a second, so it is never felt.
     public void Update()
     {
-        if (waiting.Count == 0 && DateTime.Now < next)
+        if (waiting.Count == 0 && DateTime.UtcNow < next)
             return;
         if (!plugin.Config.FollowNames || !OtherPlugins.IsOn(PlayerTrack))
         {

@@ -83,6 +83,9 @@ public sealed partial class ChatWindow
                 GameActions.Target(near);
         }
 
+        if (who.Name != plugin.PlayerName && plugin.Commands.Actions.Any(c => c.OnNames) && plugin.Commands.Near(who.Name, who.World))
+            ActionsWith();
+
         if (pair is { Syncs: [var only] })
         {
             if (only.HasProfile && ImGui.Selectable($"{only.Plugin} profile"))
@@ -163,6 +166,16 @@ public sealed partial class ChatWindow
             plugin.Mute(who.Name, who.World, time);
             stream.Mention("Muted. The filter button can undo it");
         }
+    }
+
+    private void ActionsWith()
+    {
+        using var menu = ImRaii.Menu("Actions");
+        if (!menu)
+            return;
+        foreach (var c in plugin.Commands.Actions.Where(c => c.OnNames).ToList())
+            if (ImGui.Selectable("/" + c.Name))
+                plugin.Commands.RunOn(c, who.Name, who.World, Input.Target, Input.Fail);
     }
 
     private void AltMenu()

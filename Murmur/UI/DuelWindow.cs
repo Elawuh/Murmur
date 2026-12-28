@@ -46,13 +46,13 @@ public sealed class DuelWindow : Window
 
     private void CatchUp()
     {
-        if (Duel is { } d && log.With(d.Name, DateTime.Now) is { Count: > 0 } game)
+        if (Duel is { } d && log.With(d.Name, DateTime.UtcNow) is { Count: > 0 } game)
             d.Resume(game);
     }
 
     public bool OnRoll(Roll r)
     {
-        log.Add(r, DateTime.Now);
+        log.Add(r, DateTime.UtcNow);
         if (!IsOpen || Duel is null || !Duel.Add(r))
             return false;
         if (r.Mine)
@@ -170,7 +170,7 @@ public sealed class DuelWindow : Window
             )
         );
 
-        var waiting = DateTime.Now - rolledAt < TimeSpan.FromSeconds(3);
+        var waiting = DateTime.UtcNow - rolledAt < TimeSpan.FromSeconds(3);
         var (say, colour) = d switch
         {
             { Note.Length: > 0 } => (Names.Mask.Text(d.Note, Mask.Kind.Talk), t.Colour(Convs.Alerts)),
@@ -235,7 +235,7 @@ public sealed class DuelWindow : Window
 
     private void RollNow(Duel d)
     {
-        rolledAt = DateTime.Now;
+        rolledAt = DateTime.UtcNow;
         if (plugin.Outbox.Send(Command(plugin.Config.DuelWith, d.Next), Target.Say) is { } problem)
             Svc.Log.Warning("Could not roll: {Problem}", problem);
     }

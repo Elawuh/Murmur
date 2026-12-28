@@ -172,7 +172,7 @@ public sealed partial class WindowTests
 
         var before = sent.Count;
         void SentAt(int seconds) =>
-            typeof(Murmur.Game.Outbox).GetProperty("LastSent")!.SetValue(plugin.Outbox, DateTime.Now.AddSeconds(seconds));
+            typeof(Murmur.Game.Outbox).GetProperty("LastSent")!.SetValue(plugin.Outbox, DateTime.UtcNow.AddSeconds(seconds));
         JsonElement Send(string to, string text, int parts = 0)
         {
             SentAt(-5);
@@ -197,7 +197,8 @@ public sealed partial class WindowTests
             raw
         );
         Ok("web: an emote", Error(Send("party", "/em waves.")) == "" && raw == "/em waves.", raw);
-        Ok("web: only once", sent.Count == before + 4, sent.Count - before);
+        Ok("web: one from the list of emotes", Error(Send("party", "/wave motion")) == "" && raw == "/wave motion", raw);
+        Ok("web: only once", sent.Count == before + 5, sent.Count - before);
         before = sent.Count;
         SentAt(5);
         Ok("web: too soon after another", Error(Post("/api/send", new { to = "say", text = "again" })) == "Wait a second");
@@ -212,7 +213,8 @@ public sealed partial class WindowTests
                 "/murmur config",
                 "/emotelist",
                 "/e hello",
-                "/wave",
+                "/wave /logout",
+                "/wavee",
                 "/",
                 "//logout",
             }
@@ -266,6 +268,14 @@ public sealed partial class WindowTests
         Came(_ => plugin.Web.Pages > 0);
         Say(XivChatType.Party, "Corin Bly", "pulling");
         Ok("web: comes by itself", Came(l => l.Contains("\"pulling\"") && l.Contains("\"in\":[\"home\"") && l.Contains("\"party\"")));
+        Say(XivChatType.TellIncoming, "Corin Bly", "psst");
+        Say(XivChatType.TellOutgoing, "Corin Bly", "yes?");
+        Ok(
+            "web: tells can notify, but not my own or just anything",
+            Came(l => l.Contains("\"yes?\""))
+                && lines.Any(l => l.Contains("\"psst\"") && l.Contains("\"alert\":true"))
+                && !lines.Any(l => (l.Contains("\"yes?\"") || l.Contains("\"pulling\"")) && l.Contains("\"alert\""))
+        );
         plugin.Mute("Corin Bly", plugin.HomeWorld, null);
         Say(XivChatType.Party, "Corin Bly", "muted words");
         Say(XivChatType.Party, "Tam Reed", "heard words");
@@ -275,6 +285,7 @@ public sealed partial class WindowTests
         );
         plugin.Unmute("Corin Bly", plugin.HomeWorld);
 
+        TestWebFinding(Get, (path, what) => Post(path, what), l => Came(l));
         TestWebLook(Get, http);
 
         SettingsPage("Browser", true);
@@ -334,6 +345,123 @@ public sealed partial class WindowTests
         plugin.Store.Clear();
         plugin.Window.Open(Convs.Home);
         Frames(2);
+    }
+
+    private void TestWebFinding(Func<string, JsonElement> get, Func<string, object, JsonElement> post, Func<Func<string, bool>, bool> came)
+    {
+        var (c, here) = (plugin.Config, plugin.HomeWorld);
+        List<string> Offers(string head, bool asked = false) =>
+            [
+                .. post("/api/suggest", new { head, asked })
+                    .GetProperty("items")
+                    .EnumerateArray()
+                    .Select(x => x.GetProperty("insert").GetString()!),
+            ];
+        var offers = Offers("/");
+        Ok(
+            "web: suggests channels",
+            Offers("/par").Contains("/party ") && Offers("/te").Contains("/tell "),
+            string.Join(" ", Offers("/par"))
+        );
+        Ok("web: and emotes", Offers("/wav").Contains("/wave "), string.Join(" ", Offers("/wav")));
+        Ok(
+            "web: but nothing it can't send",
+            offers.Count > 0 && Offers("/logou").Count == 0 && Offers("/murm").Count == 0 && Offers("/ec").All(o => !o.StartsWith("/echo")),
+            string.Join(" ", Offers("/ec"))
+        );
+        Ok("web: emoji", Offers("so nice :piz").Contains(":pizza: "), string.Join(" ", Offers("so nice :piz")));
+        Ok("web: names", Offers("/tell Jun").Contains($"Juno Farrow@{here} "), string.Join(" ", Offers("/tell Jun")));
+        Ok(
+            "web: nothing unasked in the middle of a line",
+            Offers("hello Jun").Count == 0 && Offers("hello Jun", true).Contains("Juno Farrow ")
+        );
+        Ok("web: nothing for a very long line", Offers(":" + new string('p', 600)).Count == 0);
+
+        var has = Murmur.Game.GameActions.Unlocked;
+        Murmur.Game.GameActions.Unlocked = e => e.Command != "/wave" && has(e);
+        Ok("web: no emotes the character hasn't got", post("/api/send", new { to = "say", text = "/wave" }).TryGetProperty("error", out _));
+        Murmur.Game.GameActions.Unlocked = has;
+
+        var saves = c.SaveHistory;
+        c.SaveHistory = true;
+        for (var i = 0; i < 90; i++)
+            Say(XivChatType.Party, "Rook Tanner", $"lantern number {i}");
+        Say(XivChatType.Say, "Ivy Lockhart", "a lantern of my own");
+        Frames(5);
+        JsonElement Found(string words, string who = "", int skip = 0, bool rows = false) =>
+            post(
+                "/api/search",
+                new
+                {
+                    words,
+                    who,
+                    skip,
+                    rows,
+                }
+            );
+        List<string> Texts(JsonElement r) =>
+            [
+                .. r.GetProperty("messages")
+                    .EnumerateArray()
+                    .Select(m =>
+                        string.Concat(
+                            m.GetProperty("body").EnumerateArray().Select(b => b.TryGetProperty("text", out var t) ? t.GetString() : "")
+                        )
+                    ),
+            ];
+        var first = Found("lantern number");
+        var texts = Texts(first);
+        Ok(
+            "web: finds saved messages, the newest last",
+            texts.Count == 80
+                && texts[0] == "lantern number 10"
+                && texts[^1] == "lantern number 89"
+                && first.GetProperty("more").GetBoolean(),
+            $"{texts.Count} {texts[0]} {texts[^1]}"
+        );
+        var rest = Texts(Found("lantern number", skip: 80));
+        Ok("web: and those before", rest.Count == 10 && rest[0] == "lantern number 0" && rest[^1] == "lantern number 9", $"{rest.Count}");
+        Say(XivChatType.Party, "Rook Tanner", "lantern number 90");
+        Frames(5);
+        Ok("web: the same again has what came since", Texts(Found("lantern number"))[^1] == "lantern number 90");
+        var ivy = Texts(Found("", "Ivy Lockhart@" + here));
+        Ok("web: by one person", ivy.Contains("a lantern of my own") && !ivy.Exists(t => t.Contains("number")), string.Join("|", ivy));
+        plugin.Mute("Ivy Lockhart", here, null);
+        Ok("web: not from someone muted", Texts(Found("a lantern of")).Count == 0);
+        plugin.Unmute("Ivy Lockhart", here);
+        Ok("web: nothing found", Texts(Found("xyzzyplugh")).Count == 0 && Found("xyzzyplugh").GetProperty("saves").GetBoolean());
+        c.SaveHistory = saves;
+
+        var (readNear, readOnline, readFriends) = (plugin.Neighbours.Read, plugin.Online.Read, plugin.People.ReadFriends);
+        plugin.Neighbours.Read = () => [new("Hale Winter", here, 3), new("Nell Ashby", "Kujata", 21)];
+        plugin.People.ReadFriends = () => [("Miri Ashdown", here), ("Tam Reed", here)];
+        plugin.People.Refresh();
+        plugin.Online.Read = () => [("Miri Ashdown", here, Murmur.Game.Presence.Online), ("Tam Reed", here, Murmur.Game.Presence.Offline)];
+        plugin.Online.Update();
+        Wait(Task.Delay(1100).ContinueWith(_ => 0));
+        var people = get("/api/people");
+        var around = people.GetProperty("around").EnumerateArray().ToList();
+        Ok(
+            "web: who is around, nearest first",
+            around.Count == 2
+                && around[0].GetProperty("who").GetString() == "Hale Winter@" + here
+                && around[0].GetProperty("far").GetString() == "3 y"
+                && !around[0].TryGetProperty("world", out _)
+                && around[1].GetProperty("world").GetString() == "Kujata",
+            people
+        );
+        var friends = people.GetProperty("friends").EnumerateArray().Select(f => f.GetProperty("name").GetString()).ToList();
+        Ok("web: and which friends are online", friends is ["Miri Ashdown"], people);
+        (plugin.Neighbours.Read, plugin.Online.Read, plugin.People.ReadFriends) = (readNear, readOnline, readFriends);
+        plugin.Online.Clear();
+        plugin.People.Refresh();
+
+        var rowed = get("/api/messages?chat=party&rows=1").GetProperty("messages").EnumerateArray().Last();
+        var blocked = get("/api/messages?chat=party&rows=0").GetProperty("messages").EnumerateArray().Last();
+        Ok("web: a page can have rows of its own", rowed.TryGetProperty("flat", out _) && !blocked.TryGetProperty("flat", out _), rowed);
+        Say(XivChatType.Party, "Rook Tanner", "both ways");
+        Ok("web: new ones come for both", came(l => l.Contains("both ways") && l.Contains("\"other\":{") && l.Contains("\"flat\":true")));
+        Ok("web: and the game keeps its own", c.Layout == Murmur.Layout.Blocks);
     }
 
     private void TestWebLook(Func<string, JsonElement> get, HttpClient http)

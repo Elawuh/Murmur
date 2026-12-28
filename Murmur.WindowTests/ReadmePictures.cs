@@ -32,6 +32,8 @@ public sealed unsafe partial class WindowTests
         Say(XivChatType.Ls1, "Hale Winter", "new glams tonight");
         ListTells(TabStyle.Side);
         Teahouse("we leave from the docks!");
+        plugin.Restyle();
+        Look();
         HoverMessage("givemefive");
         Shot("look-1", Night(0x140d33, 0x8a4bc4, 0xff9ed6, 0x150b2b));
 

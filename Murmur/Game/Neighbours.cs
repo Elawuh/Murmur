@@ -14,9 +14,9 @@ public sealed class Neighbours
 
     private List<Person> Fresh(double seconds)
     {
-        if (DateTime.Now - at < TimeSpan.FromSeconds(seconds))
+        if (DateTime.UtcNow - at < TimeSpan.FromSeconds(seconds))
             return all;
-        at = DateTime.Now;
+        at = DateTime.UtcNow;
         try
         {
             all = Read().OrderBy(p => p.Distance).ToList();

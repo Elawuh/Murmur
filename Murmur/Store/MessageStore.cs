@@ -76,11 +76,42 @@ public sealed class MessageStore
 
     public IReadOnlyCollection<string> HomeFrom => homeFrom;
 
+    // Popouts whose tells aren't in Home and the tabs as well.
+    private HashSet<string> apart = [];
+
+    // False when they are the same as before.
+    public bool SetApart(IEnumerable<string> popouts)
+    {
+        var now = popouts.ToHashSet();
+        if (apart.SetEquals(now))
+            return false;
+        apart = now;
+        SetTabs(tabs);
+        SetHome(homeFrom);
+        return true;
+    }
+
+    public bool Apart(string conv)
+    {
+        if (apart.Count == 0 || !Convs.IsTell(conv))
+            return false;
+        foreach (var p in apart)
+        {
+            if (p == conv)
+                return true;
+            foreach (var c in InFolder(p))
+                if (c == conv || c == Convs.AnyTell)
+                    return true;
+        }
+
+        return false;
+    }
+
     public void SetHome(IEnumerable<string> sources)
     {
         homeFrom = sources.ToHashSet();
         home.Clear();
-        home.AddRange(InOrder(convs.SelectMany(c => c.Value).Where(m => InHome(m.Kind))).TakeLast(MaxPerConv));
+        home.AddRange(InOrder(convs.SelectMany(c => c.Value).Where(m => InHome(m.Kind) && !Apart(m.Conv))).TakeLast(MaxPerConv));
         versions[Convs.Home] = Version(Convs.Home) + 1;
     }
 
@@ -152,14 +183,14 @@ public sealed class MessageStore
         if (view == conv && !(Kind.IsPlugin(kind) && Convs.IsEvents(conv)))
             return true;
         if (view == Convs.Home)
-            return InHome(kind);
+            return InHome(kind) && !Apart(conv);
         if (view == Convs.AnyTell)
             return Convs.IsTell(conv);
         if (Convs.IsTab(view))
         {
             foreach (var t in tabs)
                 if (t.Id == view)
-                    return t.Has(kind);
+                    return t.Has(kind) && !Apart(conv);
             return false;
         }
 
@@ -224,7 +255,7 @@ public sealed class MessageStore
         ClaimAll();
         foreach (var t in tabs)
         {
-            mixed[t.Id] = InOrder(convs.SelectMany(c => c.Value).Where(m => t.Has(m.Kind))).TakeLast(MaxPerConv).ToList();
+            mixed[t.Id] = InOrder(convs.SelectMany(c => c.Value).Where(m => t.Has(m.Kind) && !Apart(m.Conv))).TakeLast(MaxPerConv).ToList();
             versions[t.Id] = Version(t.Id) + 1;
         }
 
@@ -274,7 +305,8 @@ public sealed class MessageStore
         if (m.Own.Length == 0 && mixed.TryGetValue(m.Conv, out var rest))
             Push(rest, m);
         versions[m.Conv] = Version(m.Conv) + 1;
-        if (InHome(m.Kind))
+        var aside = Apart(m.Conv);
+        if (InHome(m.Kind) && !aside)
         {
             Push(home, m);
             versions[Convs.Home] = Version(Convs.Home) + 1;
@@ -288,7 +320,7 @@ public sealed class MessageStore
 
         foreach (var tab in tabs)
         {
-            if (!tab.Has(m.Kind))
+            if (aside || !tab.Has(m.Kind))
                 continue;
             Push(mixed[tab.Id], m);
             versions[tab.Id] = Version(tab.Id) + 1;

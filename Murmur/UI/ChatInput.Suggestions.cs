@@ -65,19 +65,46 @@ public sealed partial class ChatInput
             return;
         }
 
-        if (closed || list.Items.Count == 0 || !ImGui.GetIO().KeyCtrl)
+        var pick = numbered;
+        numbered = -1;
+        if (closed || list.Items.Count == 0)
             return;
-        for (var i = 0; i < 10 && i < list.Items.Count; i++)
-            if (ImGui.IsKeyPressed(ImGuiKey.Key0 + ((i + 1) % 10), false))
-            {
-                Accept(i);
-                return;
-            }
+        if (ImGui.GetIO().KeyCtrl)
+            for (var i = 0; i < 10; i++)
+                if (ImGui.IsKeyPressed(ImGuiKey.Key0 + i, false) || ImGui.IsKeyPressed(ImGuiKey.Keypad0 + i, false))
+                    pick = (i + 9) % 10;
+        Accept(pick);
+    }
+
+    // A number picks what has it in the list, instead of being typed. Not one that belongs there, as in /ls1.
+    private int numbered = -1;
+
+    private bool PicksOne(char c)
+    {
+        if (c is < '0' or > '9' || plugin.Config.CtrlNumbers || closed || numbered >= 0)
+            return false;
+        var (i, head) = ((c - '0' + 9) % 10, text[..Math.Clamp(caret, 0, text.Length)]);
+        if (i >= list.Items.Count || head != listFor || Continues(head + c))
+            return false;
+        numbered = i;
+        return true;
+    }
+
+    private bool Continues(string head)
+    {
+        var next = Find(head);
+        var typed = head[Math.Clamp(next.Start, 0, head.Length)..];
+        return typed.Length > 1
+            && next.Items.Any(s =>
+                s.Insert.StartsWith(typed, StringComparison.OrdinalIgnoreCase)
+                || s.Label.StartsWith(typed, StringComparison.OrdinalIgnoreCase)
+            );
     }
 
     // Emotes you don't have say which plugin plays them, and <t> who it is now.
     private Completer.Result Find(string head)
     {
+        Abilities.Ahead(head);
         var found = completer.Find(head, asked);
         if (found.Items is [{ Kind: SuggestKind.Placeholder }, ..])
             return found with
@@ -112,6 +139,9 @@ public sealed partial class ChatInput
         };
     }
 
+    // For boxes elsewhere.
+    public Completer.Result Offer(string head) => Find(head);
+
     private void Accept(int i)
     {
         if (i < 0 || i >= list.Items.Count)
@@ -120,10 +150,25 @@ public sealed partial class ChatInput
         var at = Math.Clamp(caret, 0, text.Length);
         var start = Math.Clamp(list.Start, 0, at);
         var tail = text[at..];
+        if (s.Insert.EndsWith("\" ") && tail.StartsWith('"'))
+            tail = tail[1..];
         var insert = s.Insert.EndsWith(' ') && tail.StartsWith(' ') ? s.Insert[..^1] : s.Insert;
         SetText(text[..start] + insert + tail, start + insert.Length);
+        var wanted = asked;
         CloseList();
-        SwitchChannel();
+        if (!SwitchChannel())
+            GoOn(wanted);
+    }
+
+    // A command that takes more shows what can come next, as it does when it is typed.
+    private void GoOn(bool wanted)
+    {
+        var head = text[..Math.Clamp(caret, 0, text.Length)];
+        if (!text.StartsWith('/') || !head.EndsWith(' ') || !(wanted || plugin.Config.Suggests))
+            return;
+        var next = Find(head);
+        if (next.Items.Count > 0 && next.Start == head.Length)
+            (list, asked, closed) = (next, wanted, false);
     }
 
     private void Recall(int dir)
@@ -177,11 +222,13 @@ public sealed partial class ChatInput
                         break;
                     }
 
+                    if (hover && i < 10)
+                        UI.Draw.Tip((plugin.Config.CtrlNumbers ? "Ctrl+" : "Press ") + ((i + 1) % 10));
                     var y = at.Y + ((rh - ImGui.GetTextLineHeight()) / 2);
                     if (i < 10)
                         UI.Draw.Text(
                             new Vector2(at.X + UI.Draw.Px(6), y + UI.Draw.Px(1)),
-                            Theme.Alpha(t.Dim, 0.8f),
+                            !plugin.Config.CtrlNumbers || ImGui.GetIO().KeyCtrl ? t.Accent : Theme.Alpha(t.Dim, 0.8f),
                             ((i + 1) % 10).ToString(),
                             true
                         );

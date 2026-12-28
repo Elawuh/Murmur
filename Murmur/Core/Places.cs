@@ -9,17 +9,17 @@ public static partial class Places
     public static readonly string[] Districts = ["Mist", "Lavender Beds", "Goblet", "Shirogane", "Empyreum"];
 
     [GeneratedRegex(
-        @"\bw(?:ard)?\.?\s{0,2}#?(?<w>\d{1,2})(?!\d)"
+        @"\bw(?:ard)?\.?\s{0,2}#?(?<w>[0-9]{1,2})(?!\d)"
             + Gap
             + @"(?:(?<s>sub(?:division)?)\b"
             + Gap
-            + @")?(?:(?<p>p(?:lot)?)|a(?:pt|partment)?)\.?\s{0,2}#?(?<n>\d{1,3})(?!\d)(?:\s?\(?(?<s2>sub(?:division)?)\b\)?)?",
+            + @")?(?:(?<p>p(?:lot)?)|a(?:pt|partment)?)\.?\s{0,2}#?(?<n>[0-9]{1,3})(?!\d)(?:\s?\(?(?<s2>sub(?:division)?)\b\)?)?",
         RegexOptions.IgnoreCase
     )]
     private static partial Regex WardFirst();
 
     [GeneratedRegex(
-        @"\b(?<p>p(?:lot)?)\.?\s{0,2}#?(?<n>\d{1,2})(?!\d)" + Gap + @"w(?:ard)?\.?\s{0,2}#?(?<w>\d{1,2})(?!\d)",
+        @"\b(?<p>p(?:lot)?)\.?\s{0,2}#?(?<n>[0-9]{1,2})(?!\d)" + Gap + @"w(?:ard)?\.?\s{0,2}#?(?<w>[0-9]{1,2})(?!\d)",
         RegexOptions.IgnoreCase
     )]
     private static partial Regex PlotFirst();
@@ -31,7 +31,7 @@ public static partial class Places
     private static partial Regex District();
 
     [GeneratedRegex(
-        @"\(?\bx\s?[:=]?\s?(?<x>\d{1,2}(?:\.\d{1,2})?)\s?[,;/|\s]\s?y\s?[:=]?\s?(?<y>\d{1,2}(?:\.\d{1,2})?)(?!\d|\.\d)(?:\s?\))?|\(\s?(?<x>\d{1,2}\.\d)\s?,\s?(?<y>\d{1,2}\.\d)\s?\)",
+        @"\(?\bx\s?[:=]?\s?(?<x>[0-9]{1,2}(?:\.[0-9]{1,2})?)\s?[,;/|\s]\s?y\s?[:=]?\s?(?<y>[0-9]{1,2}(?:\.[0-9]{1,2})?)(?!\d|\.\d)(?:\s?\))?|\(\s?(?<x>[0-9]{1,2}\.[0-9])\s?,\s?(?<y>[0-9]{1,2}\.[0-9])\s?\)",
         RegexOptions.IgnoreCase
     )]
     private static partial Regex Spot();

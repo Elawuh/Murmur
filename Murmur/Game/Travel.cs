@@ -38,8 +38,8 @@ public static class Travel
     {
         if (!Try(HasLifestream, false))
             return null;
-        if (trips is null || DateTime.Now - tripsRead > TimeSpan.FromSeconds(20))
-            (trips, tripsRead) = (Try(Read, new([], [], [], [])), DateTime.Now);
+        if (trips is null || DateTime.UtcNow - tripsRead > TimeSpan.FromSeconds(20))
+            (trips, tripsRead) = (Try(Read, new([], [], [], [])), DateTime.UtcNow);
         return trips with
         {
             Friends = friends.OrderBy(f => f.Name).Select(f => new Suggestion(SuggestKind.Player, f.Name, "", f.Name)).ToList(),
