@@ -196,7 +196,7 @@ public sealed partial class ChatInput
         ImGui.SetCursorPosY(ImGui.GetCursorPosY() + UI.Draw.Px(2));
     }
 
-    private void DrawIcon(PluginIcon from, Vector2 at, float size)
+    public void DrawIcon(PluginIcon from, Vector2 at, float size)
     {
         var dl = ImGui.GetWindowDrawList();
         var round = UI.Draw.Px(4);

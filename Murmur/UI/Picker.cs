@@ -13,7 +13,7 @@ public sealed class Picker(Plugin plugin, ChatInput input)
     private const string Kept = "Favourites",
         Often = "Often used";
 
-    private static readonly string[] Tabs = ["Emoji", "Emotes", "Phrases", "Macros"];
+    private static readonly string[] Tabs = ["Emoji", "Emotes", "Phrases", "Macros", "Plugins"];
     private int tab;
     private string query = "";
     private bool open,
@@ -24,6 +24,7 @@ public sealed class Picker(Plugin plugin, ChatInput input)
     private readonly Dictionary<int, string> heads = [];
     private List<Phrase> phrases = [];
     private List<MacroInfo> macros = [];
+    private List<CommandEntry> commands = [];
 
     public void Open()
     {
@@ -91,8 +92,11 @@ public sealed class Picker(Plugin plugin, ChatInput input)
             case 2:
                 DrawPhrases();
                 break;
-            default:
+            case 3:
                 DrawMacros();
+                break;
+            default:
+                DrawCommands();
                 break;
         }
     }
@@ -118,8 +122,19 @@ public sealed class Picker(Plugin plugin, ChatInput input)
             case 2:
                 phrases = plugin.Phrases.Search(q).DistinctBy(p => (p.Text, p.GroupId)).Take(q.Length == 0 ? int.MaxValue : 300).ToList();
                 break;
-            default:
+            case 3:
                 macros = plugin.Actions.Macros(false).Concat(plugin.Actions.Macros(true)).Where(m => Has(m.Name)).ToList();
+                break;
+            default:
+                commands = GameActions
+                    .PluginCommands()
+                    .Where(c => Has(c.Name) || Has(c.Detail) || Has(c.From?.Name ?? ""))
+                    .OrderBy(c => c.From?.Name ?? "~", StringComparer.OrdinalIgnoreCase)
+                    .ThenBy(c => c.Name, StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+                heads.Clear();
+                if (q.Length == 0)
+                    FrontCommands();
                 break;
         }
     }
@@ -156,6 +171,16 @@ public sealed class Picker(Plugin plugin, ChatInput input)
             heads[kept.Count] = Often;
         heads[kept.Count + often.Count] = "All emotes";
         emotes = [.. kept, .. often, .. emotes];
+    }
+
+    private void FrontCommands()
+    {
+        var kept = plugin.Config.CommandKept.Select(x => commands.Find(c => c.Name == x)).OfType<CommandEntry>().ToList();
+        if (kept.Count == 0)
+            return;
+        heads[0] = Kept;
+        heads[kept.Count] = "All commands";
+        commands = [.. kept, .. commands];
     }
 
     private void Keep(List<string> kept, string what)
@@ -233,9 +258,18 @@ public sealed class Picker(Plugin plugin, ChatInput input)
         ImGui.Dummy(Vector2.Zero);
     }
 
-    private bool Row(int i, uint icon, string name, string detail)
+    private void Head(int i)
     {
-        var h = UI.Draw.Px(icon > 0 ? 28 : 23);
+        if (!heads.TryGetValue(i, out var head))
+            return;
+        ImGui.Dummy(new Vector2(0, UI.Draw.Px(i > 0 ? 6 : 1)));
+        ImGui.TextDisabled(head);
+        ImGui.Dummy(new Vector2(0, UI.Draw.Px(2)));
+    }
+
+    private bool Row(int i, uint icon, string name, string detail, PluginIcon? from = null)
+    {
+        var h = UI.Draw.Px(icon > 0 || from is not null ? 28 : 23);
         var w = ImGui.GetContentRegionAvail().X;
         var at = ImGui.GetCursorScreenPos();
         ImGui.PushID(i);
@@ -256,7 +290,15 @@ public sealed class Picker(Plugin plugin, ChatInput input)
             x += s + UI.Draw.Px(8);
         }
 
+        if (from is not null)
+        {
+            var s = UI.Draw.Px(20);
+            input.DrawIcon(from, new Vector2(x, MathF.Round(at.Y + ((h - s) / 2))), s);
+            x += s + UI.Draw.Px(8);
+        }
+
         var y = at.Y + ((h - ImGui.GetTextLineHeight()) / 2);
+        detail = UI.Draw.Fit(detail, w * 0.5f, true);
         var dw = detail.Length > 0 ? UI.Draw.Size(detail, true).X + UI.Draw.Px(12) : 0;
         UI.Draw.Text(new Vector2(x, y), plugin.Theme.Ink, UI.Draw.Fit(name, at.X + w - dw - x));
         if (detail.Length > 0)
@@ -269,13 +311,7 @@ public sealed class Picker(Plugin plugin, ChatInput input)
         using var gap = ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, Vector2.Zero);
         for (var i = 0; i < emotes.Count; i++)
         {
-            if (heads.TryGetValue(i, out var head))
-            {
-                ImGui.Dummy(new Vector2(0, UI.Draw.Px(i > 0 ? 6 : 1)));
-                ImGui.TextDisabled(head);
-                ImGui.Dummy(new Vector2(0, UI.Draw.Px(2)));
-            }
-
+            Head(i);
             var hit = Row(i, emotes[i].Icon, emotes[i].Name, emotes[i].Command);
             if (ImGui.IsItemHovered())
                 UI.Draw.Tip(KeepTip(plugin.Config.EmoteKept, emotes[i].Command));
@@ -326,5 +362,30 @@ public sealed class Picker(Plugin plugin, ChatInput input)
 
         if (macros.Count == 0)
             ImGui.TextDisabled(query.Length > 0 ? "No macros match" : "You have no macros yet");
+    }
+
+    private void DrawCommands()
+    {
+        using var gap = ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, Vector2.Zero);
+        for (var i = 0; i < commands.Count; i++)
+        {
+            Head(i);
+            var c = commands[i];
+            var hit = Row(i, 0, c.Name, c.From?.Name ?? "", c.From);
+            if (ImGui.IsItemHovered())
+                UI.Draw.Tip($"{c.Detail}\n{KeepTip(plugin.Config.CommandKept, c.Name)}".Trim());
+            Keep(plugin.Config.CommandKept, c.Name);
+            if (!hit)
+                continue;
+            // Many need something typed after them, so it waits for Enter. Ctrl+Z brings back what was there.
+            input.Note();
+            input.SetText(c.Name + " ", c.Name.Length + 1);
+            input.Note();
+            ImGui.CloseCurrentPopup();
+            input.Focus();
+        }
+
+        if (commands.Count == 0)
+            ImGui.TextDisabled("No plugin commands match");
     }
 }

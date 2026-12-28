@@ -76,23 +76,26 @@ public sealed unsafe partial class WindowTests
         Frames(8);
         Shot("1-home");
         var link = LineOf("example.com");
-        foreach (var button in new[] { 0, 1 })
-        {
-            ImGui.GetIO().AddMousePosEvent(link.X + 20, link.Y + 8);
-            Frames(2);
-            ImGui.GetIO().AddMouseButtonEvent(button, true);
-            Frames(2);
-            ImGui.GetIO().AddMouseButtonEvent(button, false);
-            Frames(2);
-        }
-
+        ClickOn(link.X + 20, link.Y + 8, 1);
+        Ok("right-click copies a link", links.Count == 0 && copied is ["https://example.com/venue"], links.Count + " " + copied.Count);
+        ClickOn(link.X + 20, link.Y + 8);
+        Frames(3);
+        Ok("a link asks before it opens", links.Count == 0 && Paint.Letters().Contains("Openthissite"), links.Count);
+        Shot("1b-link");
+        var beside = LineOf("Copylink");
+        ClickOn(beside.X - 25, beside.Y + 6);
+        Ok("and opens once when told to", links is ["https://example.com/venue"], links.Count);
+        ClickOn(link.X + 20, link.Y + 8);
+        Frames(3);
+        beside = LineOf("Cancel");
+        ClickOn(beside.X + 6, beside.Y + 6);
+        Ok("Cancel doesn't", links.Count == 1 && !Paint.Letters().Contains("Openthissite"), links.Count);
+        plugin.Config.AskLinks = false;
+        ClickOn(link.X + 20, link.Y + 8);
+        Ok("with the setting off it opens at once", links.Count == 2, links.Count);
+        plugin.Config.AskLinks = true;
         ImGui.GetIO().AddMousePosEvent(700, 60);
         Frames(2);
-        Ok(
-            "clicking a link asks to open it once, right-click copies it",
-            links is ["https://example.com/venue"] && copied is ["https://example.com/venue"],
-            links.Count + " " + copied.Count
-        );
         var home = plugin.Store.Get(Convs.Home);
         Ok("home has 10 messages", home.Count == 10, home.Count);
         Ok("tells and alerts stay out of home", home.All(m => m.Conv is not Convs.Alerts && !Convs.IsTell(m.Conv)));
@@ -211,6 +214,25 @@ public sealed unsafe partial class WindowTests
         );
         Press(ImGuiKey.Enter);
         Ok("tell sent with name and world", sent[^1].StartsWith("/tell Miri Ashdown@") && sent[^1].EndsWith(" on my way"), sent[^1]);
+        var soFar = sent.Count;
+        Type("/p");
+        Press(ImGuiKey.Enter);
+        Ok(
+            "/p and Enter switches to party and sends nothing",
+            plugin.Window.Input is { Target.Chan: Chan.Party, Active: true } && Text() == "" && sent.Count == soFar,
+            plugin.Window.Input.Target + " " + Text()
+        );
+        plugin.Config.SwitchAsTyped = false;
+        Type("/s");
+        Press(ImGuiKey.Enter);
+        Ok("also when it doesn't switch while typing", plugin.Window.Input.Target.Chan == Chan.Say && sent.Count == soFar);
+        Type("/p hi");
+        Press(ImGuiKey.Enter);
+        Ok("one line to the party stays one line", plugin.Window.Input.Target.Chan == Chan.Say && sent[^1] == "/p hi", sent[^1]);
+        plugin.Config.SwitchAsTyped = true;
+        Type("/r");
+        Press(ImGuiKey.Enter);
+        Ok("/r and Enter goes to the last tell", plugin.Window.Input.Target is { Chan: Chan.Tell, Name: Miri });
         Type("/s ");
         Type("/dance motion");
         Press(ImGuiKey.Enter);
@@ -648,6 +670,24 @@ public sealed unsafe partial class WindowTests
         Shot("5i-duel-won");
         Ok("a win is counted", plugin.Duel.Duel.Won == 1 && plugin.Duel.Duel.Over);
         Ok("nothing was rolled without a press", sent.Count == sentBefore + 2, sent.Count - sentBefore);
+        var chain = plugin.Store.Get(Convs.Alerts).Last(m => m.Rolls is not null).Rolls!;
+        Ok("the chain has both kinds of roll", chain is [640, 211, 48, 17, 5, 1], string.Join(' ', chain));
+        plugin.Duel.IsOpen = false;
+        Say(XivChatType.Party, Hale, Dice(999, 875));
+        Ok("a roll while it's closed isn't swallowed", !plugin.Store.Get(Convs.Party)[^1].Quiet);
+        plugin.Duel.Open();
+        Ok("open again: their roll is there", plugin.Duel.Duel is { MyTurn: true, Next: 875, Won: 1 }, plugin.Duel.Duel?.Next);
+        plugin.Duel.IsOpen = false;
+        Say(XivChatType.RandomNumber, "", "Random! Corin Bly rolls a 412.");
+        plugin.Duel.Targeted = () => ("Corin Bly", here);
+        plugin.Duel.Open();
+        Ok(
+            "a new target's earlier roll is there",
+            plugin.Duel.Duel is { Name: "Corin Bly", MyTurn: true, Next: 412 },
+            plugin.Duel.Duel?.Next
+        );
+        Frames(4);
+        Shot("5j-duel-late");
         plugin.Duel.IsOpen = false;
         plugin.Config.DuelWith = "";
         plugin.Previews.Seen(Convs.Alerts);

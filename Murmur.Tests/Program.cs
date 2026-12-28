@@ -114,6 +114,54 @@ Ok("reads roll and range", DeathRoll.Read("Random! Hale Winter rolls a 17 (out o
 Ok("reads plain roll", DeathRoll.Read("Random! Hale Winter rolls a 23.", "Hale Winter") == (23, 999));
 Ok("chain ends at 1", dr.Add(17, 18, now) is null && dr.Add(5, 17, now) is null && dr.Add(1, 5, now) is [17, 5, 1]);
 Ok("unrelated rolls don't chain", dr.Add(50, 100, now) is null && dr.Add(1, 100, now) is null);
+Ok(
+    "two games at once",
+    dr.Add(600, 999, now) is null
+        && dr.Add(300, 999, now) is null
+        && dr.Add(40, 600, now) is null
+        && dr.Add(20, 300, now) is null
+        && dr.Add(1, 40, now) is [600, 40, 1]
+        && dr.Add(1, 20, now) is [300, 20, 1]
+);
+Ok(
+    "a stranger's answer doesn't end it",
+    dr.Add(640, 999, now) is null && dr.Add(12, 640, now) is null && dr.Add(211, 640, now) is null && dr.Add(1, 211, now) is [640, 211, 1]
+);
+Ok("an old game is over", dr.Add(80, 999, now) is null && dr.Add(9, 80, now) is null && dr.Add(1, 9, now.AddMinutes(6)) is null);
+
+Ok("a link's site", WebLink.Read("https://www.example.com/venue?x=1") == new WebLink("example.com", ""));
+Ok("a disguised one", WebLink.Read("https://example.com@bad.test/a") is { Site: "bad.test", Warning.Length: > 0 });
+Ok("foreign letters", WebLink.Read("https://ex\u0430mple.com/") is { Warning.Length: > 0 } odd && odd.Site.StartsWith("xn--"));
+Ok("not an address", WebLink.Read("https://:::") is { Site: "" });
+
+{
+    const string Hale = "Hale Winter";
+    var start = DateTime.Now;
+    Roll Me(int v, int max) => new(true, "", "Random! You roll a " + v, v, max);
+    Roll Random(int v, int max, string who = Hale) => new(false, "", $"Random! {who} rolls a {v} (out of {max}).", v, max);
+    Roll Dice(int v, int max, string who = Hale) => new(false, who, $"Random! (1-{max}) {v}", v, max);
+    string Found(double minutesLater, params Roll[] rolls)
+    {
+        var log = new RollLog();
+        for (var i = 0; i < rolls.Length; i++)
+            log.Add(rolls[i], start.AddSeconds(i * 5));
+        return string.Join(' ', log.With(Hale, start.AddMinutes(minutesLater)).Select(r => (r.Mine ? "me" : "them") + r.Value));
+    }
+
+    Ok("their first roll is picked up", Found(1, Dice(875, 999)) == "them875", Found(1, Dice(875, 999)));
+    var mixed = Found(1, Dice(875, 999), Me(114, 875), Dice(36, 114), Random(109, 114), Me(6, 36));
+    Ok("a mixed game with a stray roll in it", mixed == "them875 me114 them36 me6", mixed);
+    Ok("the one I started, once they answer", Found(1, Me(744, 999), Random(698, 744)) == "me744 them698");
+    Ok("my roll alone could be for anyone", Found(1, Me(744, 999)) == "");
+    Ok("somebody else's isn't theirs", Found(1, Dice(875, 999, "Corin Bly"), Random(20, 999, "Corin Bly")) == "");
+    Ok("a roll in a game with someone else isn't for me", Found(1, Random(700, 999), Random(61, 700, "Corin Bly"), Random(9, 61)) == "");
+    Ok("nor one that someone else answered", Found(1, Dice(700, 999), Dice(61, 700, "Corin Bly")) == "");
+    Ok("a finished game stays finished", Found(1, Dice(50, 999), Me(1, 50)) == "");
+    Ok("the next one after it counts", Found(1, Dice(50, 999), Me(1, 50), Dice(400, 999)) == "them400");
+    Ok("their newest first roll counts", Found(1, Dice(50, 100), Dice(400, 999)) == "them400");
+    Ok("an old one doesn't", Found(8, Dice(875, 999)) == "");
+    Ok("rolling against someone else in between", Found(1, Dice(875, 999), Me(30, 200), Me(114, 875)) == "them875 me114");
+}
 
 int M(string s, out string g) => Emoji.Match(Encoding.UTF8.GetBytes(s), out g);
 Ok("shortcode", M(":smile: hi", out var g1) == 7 && g1 == "1f604");

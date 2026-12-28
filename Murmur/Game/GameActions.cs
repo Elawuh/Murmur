@@ -144,19 +144,13 @@ public sealed unsafe class GameActions(Plugin plugin)
     public IReadOnlyList<CommandEntry> Commands()
     {
         gameCommands ??= TextCommands();
-        return gameCommands
-            .Concat(
-                Svc.Commands.Commands.Where(c => c.Value.ShowInHelp)
-                    .Select(c => new CommandEntry(
-                        c.Key,
-                        c.Value.HelpMessage.Split('\n')[0],
-                        false,
-                        Safe(() => PluginIcons.Of(c.Value), null)
-                    ))
-            )
-            .DistinctBy(c => c.Name)
-            .ToList();
+        return gameCommands.Concat(PluginCommands()).DistinctBy(c => c.Name).ToList();
     }
+
+    public static IEnumerable<CommandEntry> PluginCommands() =>
+        Svc
+            .Commands.Commands.Where(c => c.Value.ShowInHelp)
+            .Select(c => new CommandEntry(c.Key, c.Value.HelpMessage.Split('\n')[0], false, Safe(() => PluginIcons.Of(c.Value), null)));
 
     private List<CommandEntry> TextCommands()
     {

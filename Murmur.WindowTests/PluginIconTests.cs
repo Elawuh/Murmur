@@ -3,6 +3,7 @@ using System.Collections.ObjectModel;
 using System.Reflection;
 using System.Reflection.Emit;
 using System.Runtime.CompilerServices;
+using Dalamud.Bindings.ImGui;
 using Dalamud.Game.Command;
 using Dalamud.Interface.Textures.TextureWraps;
 using Dalamud.Plugin;
@@ -84,11 +85,44 @@ public sealed unsafe partial class WindowTests
         Shot("71-emote-icons");
         Clear();
         Type("/zzt");
-        Press(Dalamud.Bindings.ImGui.ImGuiKey.Tab);
+        Press(ImGuiKey.Tab);
         Ok("plugin icons: only the command is filled in", Text().Trim() == "/zztea", Text());
+        TestPluginPicker();
         Clear();
         property.SetValue(null, before);
         hideIcons();
+    }
+
+    private void TestPluginPicker()
+    {
+        var input = plugin.Window.Input;
+        Clear();
+        Type("half a thought");
+        var picker = (Murmur.UI.Picker)input.GetType().GetField("picker", Any)!.GetValue(input)!;
+        picker.GetType().GetField("tab", Any)!.SetValue(picker, 4);
+        picker.Open();
+        Frames(8);
+        Ok(
+            "plugin commands: listed by plugin",
+            Paint.Letters() is var all && all.Contains("/zzhour") && all.Contains("/zztea") && all.Contains("TeacupTimer"),
+            Paint.Letters()
+        );
+        Shot("73-plugin-commands");
+        var before = sent.Count;
+        var tea = LineOf("/zztea");
+        ClickOn(tea.X + 6, tea.Y + 6, 1);
+        Frames(4);
+        Ok("plugin commands: a right-click keeps one", plugin.Config.CommandKept is ["/zztea"] && Paint.Letters().Contains("Favourites"));
+        Shot("73b-plugin-favourites");
+        tea = LineOf("/zztea");
+        ClickOn(tea.X + 6, tea.Y + 6);
+        Frames(4);
+        Ok("plugin commands: a click writes it, and sends nothing", Text() == "/zztea " && sent.Count == before && input.Active, Text());
+        Hold(ImGuiKey.LeftCtrl, ImGuiKey.ModCtrl, ImGuiKey.Z);
+        Frames(3);
+        Ok("plugin commands: Ctrl+Z brings the words back", Text() == "half a thought", Text());
+        plugin.Config.CommandKept.Clear();
+        picker.GetType().GetField("tab", Any)!.SetValue(picker, 0);
     }
 
     // Reads Dalamud's own icon store, so this fails when a Dalamud update changes it.
