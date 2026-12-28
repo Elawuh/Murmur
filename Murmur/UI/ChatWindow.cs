@@ -151,12 +151,13 @@ public sealed partial class ChatWindow : Window
             fade = 0;
         BgAlpha = 0;
         (Size, SizeCondition) = (UI.Draw.WindowSize(400, 285), ImGuiCond.FirstUseEver);
+        var switched = SwitchLayout();
+        // Not before that, or the small chat would get the smallest size of the big one.
         SizeConstraints = new WindowSizeConstraints
         {
             MinimumSize = Small ? UI.Draw.WindowSize(220, 100) : UI.Draw.WindowSize(290, 190),
             MaximumSize = new Vector2(3000, 2400),
         };
-        var switched = SwitchLayout();
         if (putBack is { } p)
         {
             ImGui.SetNextWindowPos(p.At, ImGuiCond.Always);

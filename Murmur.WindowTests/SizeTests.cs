@@ -69,6 +69,7 @@ public sealed unsafe partial class WindowTests
         w.InDuty = () => true;
         Frames(8);
         Shot("6-duty");
+        Ok("sizes: the small chat has its own size", Math.Abs(w.Height - Murmur.UI.Draw.Px(150)) < 2, (w.Height, Murmur.UI.Draw.Px(150)));
         Fits("the small chat is on the screen", Main);
 
         void Fits(string what, string name)
