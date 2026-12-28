@@ -34,6 +34,14 @@ public sealed class EmojiRenderer : IDisposable
         made;
     public uint OnColour;
     private readonly List<(Vector2 At, float Font, uint Colour)> bars = [];
+    private readonly HashSet<ImTextureID> own = [];
+
+    // Goes up when a picture could not be drawn because it isn't loaded yet.
+    public int Misses { get; private set; }
+
+    // Emoji stay loaded until the plugin stops.
+    public bool Owns(ImTextureID texture) => own.Contains(texture);
+
     public Func<IDalamudTextureWrap?> Sheet = () => Svc.Textures.GetFromGame("common/font/fonticon_ps5.tex").GetWrapOrDefault();
     private Vector2? corner;
 
@@ -88,6 +96,8 @@ public sealed class EmojiRenderer : IDisposable
         {
             Svc.Log.Warning(e, "Could not load picture {File}", file);
         }
+        if (t is not null)
+            own.Add(t.Handle);
         return cache[(file, px)] = t;
     }
 
@@ -132,7 +142,10 @@ public sealed class EmojiRenderer : IDisposable
             (scoped in SeStringDrawState s, int _, Vector2 offset) =>
             {
                 if (Get(file, size) is not { } tex)
+                {
+                    Misses++;
                     return;
+                }
                 var y = MathF.Round(big ? (s.LineHeight - size) / 2 : s.LineHeight - size);
                 var alpha = (uint)(Math.Clamp(s.Opacity, 0, 1) * 255) << 24;
                 s.Draw(tex.Handle, offset + new Vector2(0, y), new Vector2(size), Vector2.Zero, Vector2.One, alpha | 0xFFFFFF);
@@ -193,8 +206,13 @@ public sealed class EmojiRenderer : IDisposable
             new Vector2(MathF.Ceiling(size.X) + 2, state.LineHeight),
             (scoped in SeStringDrawState s, int _, Vector2 offset) =>
             {
-                if (s.DrawList.IsNull || Sheet() is not { } tex)
+                if (s.DrawList.IsNull)
                     return;
+                if (Sheet() is not { } tex)
+                {
+                    Misses++;
+                    return;
+                }
                 var c = corner ??= FlowerCorner();
                 var from = c + new Vector2(2, 1);
                 var to = from + new Vector2(17, 15);

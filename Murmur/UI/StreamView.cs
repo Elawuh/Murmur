@@ -146,6 +146,7 @@ public sealed partial class StreamView(Plugin plugin, string id)
         var width = ImGui.GetWindowWidth() - pad - UI.Draw.Px(2);
         var inner = new Vector2(UI.Draw.Px(9), UI.Draw.Px(3));
         timeSpace = TimeSpace;
+        StartDrawing();
         Measure(width - timeSpace, inner);
 
         if (blocks.Count == 0)
@@ -203,6 +204,8 @@ public sealed partial class StreamView(Plugin plugin, string id)
                 DrawBlock(b, new Vector2(pad, y + rise), width, inner);
                 ImGui.PopID();
             }
+            else if (b.Kept)
+                b.Forget();
 
             y += b.Size.Y + gap;
         }
@@ -424,16 +427,11 @@ public sealed partial class StreamView(Plugin plugin, string id)
             if (chosen is not null)
                 ChooseLine(l, new Vector2(UI.Draw.Px(3), local.Y + y - over), new Vector2(width + UI.Draw.Px(8), l.Size.Y + over + under));
             ImGui.SetCursorPos(local + new Vector2(pad.X, y));
-            var r = ImGuiHelpers.SeStringWrapped(
-                l.Bytes,
-                Params(b, l, width - timeSpace - (pad.X * 2), Shown(l)),
-                new ImGuiId("m"),
-                ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight
-            );
+            var anew = DrawText(b, l, dl, Params(b, l, width - timeSpace - (pad.X * 2), Shown(l)), out var r);
             if (!paint.Plain)
                 NameArt.Shade(dl, before, paint, Shown(l) * ImGui.GetStyle().Alpha);
             plugin.EmojiArt.DrawBars();
-            if (chosen is null && !onButton && !onLeftOff)
+            if (anew && chosen is null && !onButton && !onLeftOff)
                 Interact(l, r);
             ImGui.PopID();
             y += l.Size.Y;
@@ -679,11 +677,20 @@ public sealed partial class StreamView(Plugin plugin, string id)
         public required byte[] Bytes
         {
             get;
-            set => (field, Pictures) = (value, EmojiRenderer.Any(value));
+            set => (field, Pictures, Icons, Kept) = (value, EmojiRenderer.Any(value), value.AsSpan().IndexOf(IconStart) >= 0, null);
         }
 
         // Without any, the drawer need not ask about every letter.
         public bool Pictures { get; private set; }
+
+        // The start of an icon of the game inside the text.
+        private static ReadOnlySpan<byte> IconStart => [0x02, 0x12];
+
+        public bool Icons { get; private set; }
+
+        public Drawn? Kept;
+        public int KeptAt,
+            TouchedAt;
 
         public required List<string> Urls;
         public required List<Place> Places;
@@ -705,6 +712,15 @@ public sealed partial class StreamView(Plugin plugin, string id)
         public required bool Right;
         public required string Time;
         public required string Tag;
+        public bool Kept;
+
+        public void Forget()
+        {
+            Kept = false;
+            foreach (var l in Lines)
+                l.Kept = null;
+        }
+
         public uint Back,
             Ink;
         public readonly List<Line> Lines = [];

@@ -70,6 +70,7 @@ public sealed unsafe partial class WindowTests
         SettingsWindowShows("Colourtextbychannel");
         TestOtherPlugins();
         TestPairs();
+        TestKeptDrawing();
     }
 
     private void Arrange()

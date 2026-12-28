@@ -10,6 +10,11 @@ public sealed class Fonts : IDisposable
     public static readonly float[] GameSizes = [9.6f, 12, 14, 18, 36];
     private readonly Dictionary<int, IFontHandle> icons = [];
 
+    private static int changes;
+
+    // Goes up when letters may have moved to another place in their texture.
+    public static int Changes => Volatile.Read(ref changes);
+
     public IFontHandle Main { get; }
 
     public IFontHandle Small { get; }
@@ -28,6 +33,7 @@ public sealed class Fonts : IDisposable
 
         Main = Make(c, pt);
         Small = Make(c, small);
+        Main.ImFontChanged += (_, _) => Interlocked.Increment(ref changes);
     }
 
     public static bool Fixed(Configuration c) =>
@@ -64,9 +70,11 @@ public sealed class Fonts : IDisposable
     {
         if (icons.TryGetValue(px, out var h))
             return h;
-        return icons[px] = Svc.Interface.UiBuilder.FontAtlas.NewDelegateFontHandle(e =>
+        h = icons[px] = Svc.Interface.UiBuilder.FontAtlas.NewDelegateFontHandle(e =>
             e.OnPreBuild(tk => tk.AddFontAwesomeIconFont(new SafeFontConfig { SizePx = px }))
         );
+        h.ImFontChanged += (_, _) => Interlocked.Increment(ref changes);
+        return h;
     }
 
     public void Dispose()

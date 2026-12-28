@@ -230,5 +230,6 @@ public static class Draw
         List.AddImage(tex.Handle, from, from + size, Vector2.Zero, Vector2.One, Theme.Alpha(0xFFFFFFFF, alpha));
     }
 
-    public static Vector2 Round(Vector2 v) => new(MathF.Round(v.X), MathF.Round(v.Y));
+    // Always up from the middle. The usual way goes to the even number, so things would shift when a window moves by one.
+    public static Vector2 Round(Vector2 v) => new(MathF.Floor(v.X + 0.5f), MathF.Floor(v.Y + 0.5f));
 }
