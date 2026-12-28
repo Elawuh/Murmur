@@ -333,7 +333,10 @@ public sealed partial class ChatInput
         if (to is not null && to.Chan != Chan.Echo)
             spoke = (to, DateTime.Now);
         if (to is not null)
+        {
             plugin.Online.Wrote(to);
+            plugin.Unsent.Sent(to, parts[0]);
+        }
         (question, meant) = (("", default), false);
         sentLines.Remove(parts[0]);
         sentLines.Add(parts[0]);

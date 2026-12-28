@@ -46,6 +46,18 @@ public sealed partial class ChatInput
         Focus();
     }
 
+    // A message that wasn't sent goes in front of what has been typed since.
+    public void PutBack(Target t, string unsent)
+    {
+        SetTarget(t);
+        Meant();
+        partsSent = Math.Max(0, partsSent - 1);
+        Note();
+        SetText(text.Length > 0 ? unsent + " " + text : unsent, unsent.Length);
+        Note();
+        Focus();
+    }
+
     public bool Takes(Target t) =>
         own is null
         || Own().Any(o => o.Prefix == t.Prefix)

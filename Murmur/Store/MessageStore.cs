@@ -5,8 +5,8 @@ namespace Murmur.Store;
 // All loaded messages plus unread counts. Main thread only.
 public sealed class MessageStore
 {
-    private const int MaxPerConv = 2000,
-        MostClosed = 200;
+    public const int MaxPerConv = 2000;
+    private const int MostClosed = 200;
 
     private readonly Dictionary<string, List<ChatMessage>> convs = [];
     private readonly Dictionary<(string Conv, string Source), int> unread = [];

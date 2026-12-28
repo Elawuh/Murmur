@@ -54,7 +54,7 @@ public sealed class Panel
         ImGui.SetCursorPos(new Vector2(0, head));
         var area = new Vector2(size.X, Math.Max(UI.Draw.Px(20), size.Y - head - below));
         if (!Search.DrawFound(stream, area))
-            stream.Draw(area, Conv, plugin.Store.Get(Conv), plugin.Store.Version(Conv), Convs.IsTab(Conv), "Nothing here yet");
+            stream.Draw(area, Conv, plugin.Older.With(Conv), plugin.Store.Version(Conv), Convs.IsTab(Conv), "Nothing here yet");
         if (!typing)
             return;
         ImGui.SetCursorPos(new Vector2(0, Math.Max(head + UI.Draw.Px(20), size.Y - below)));

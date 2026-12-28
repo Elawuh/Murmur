@@ -19,7 +19,7 @@ public sealed partial class StreamView(Plugin plugin, string id)
     private const double FadeTime = 0.2;
 
     private readonly List<Block> blocks = [];
-    private (string Conv, int Epoch, int Stamp, bool Mixed, int Page, ChatMessage? New) key;
+    private (string Conv, int Epoch, int Stamp, bool Mixed, int Page, ChatMessage? New, int Older) key;
     private int version = -1;
     private ChatMessage? last;
     private int page = 1;
@@ -95,8 +95,20 @@ public sealed partial class StreamView(Plugin plugin, string id)
     private void List(Vector2 size, string conv, IReadOnlyList<ChatMessage> messages, int newVersion, bool mixed, string empty)
     {
         if (conv != key.Conv)
-            page = 1;
-        var now = (conv, plugin.Store.Epoch, plugin.StyleStamp, mixed, page, NewFrom);
+        {
+            (page, asked) = (1, false);
+            plugin.Older.Opened(conv);
+        }
+        var older = plugin.Older.Version(conv);
+        if (asked && older != key.Older)
+        {
+            asked = false;
+            page++;
+            keepFromBottom = most - scrolled;
+            if (plugin.Older.Done(conv))
+                Mention("That's everything Murmur has saved");
+        }
+        var now = (conv, plugin.Store.Epoch, plugin.StyleStamp, mixed, page, NewFrom, older);
         if (now != key)
         {
             if (conv != key.Conv)
@@ -153,6 +165,7 @@ public sealed partial class StreamView(Plugin plugin, string id)
         {
             (atEnd, behind, pull) = (true, 0, -1);
             UI.Draw.Text(ImGui.GetCursorScreenPos() + new Vector2(pad, UI.Draw.Px(4)), plugin.Theme.Dim, empty);
+            Earlier(conv, false, new Vector2(pad, UI.Draw.Px(8) + ImGui.GetTextLineHeight()));
             return;
         }
 
@@ -171,22 +184,20 @@ public sealed partial class StreamView(Plugin plugin, string id)
         if (glide < 0.75f)
             glide = 0;
 
-        if (blocks.Sum(b => b.Messages) + skipped < messages.Count)
-        {
-            ImGui.SetCursorPos(new Vector2(pad, y));
-            if (ImGui.SmallButton("Show earlier messages"))
-            {
-                page++;
-                keepFromBottom = ImGui.GetScrollMaxY() - ImGui.GetScrollY();
-            }
-
+        if (Earlier(conv, blocks.Sum(b => b.Messages) + skipped < messages.Count, new Vector2(pad, y)))
             y += ImGui.GetTextLineHeight() + UI.Draw.Px(8);
-        }
 
         newAt = null;
         for (var i = 0; i < blocks.Count; i++)
         {
             var b = blocks[i];
+            if (b.Day)
+            {
+                if (y >= top && y <= bottom)
+                    DrawDay(b.First.Time.Date, new Vector2(pad, y), width);
+                y += NewLine;
+            }
+
             if (b.New && i > 0)
             {
                 newAt = y;
@@ -332,6 +343,47 @@ public sealed partial class StreamView(Plugin plugin, string id)
         UI.Draw.Icon(icon, at + new Vector2(size.X - UI.Draw.Px(12), size.Y / 2), t.On, UI.Draw.Px(10));
     }
 
+    private bool asked;
+
+    // First what is loaded already, then what was saved before that.
+    private bool Earlier(string conv, bool loaded, Vector2 local)
+    {
+        if (!loaded && !plugin.Older.Can(conv))
+            return false;
+        ImGui.SetCursorPos(local);
+        if (!loaded && plugin.Older.Reading(conv))
+            ImGui.TextDisabled("Looking for earlier messages...");
+        else if (ImGui.SmallButton("Show earlier messages"))
+        {
+            if (loaded)
+            {
+                page++;
+                keepFromBottom = ImGui.GetScrollMaxY() - ImGui.GetScrollY();
+            }
+            else
+            {
+                plugin.Older.Ask(conv);
+                asked = true;
+            }
+        }
+
+        return true;
+    }
+
+    private void DrawDay(DateTime day, Vector2 local, float width)
+    {
+        ImGui.SetCursorPos(local);
+        var at = ImGui.GetCursorScreenPos();
+        var text = LogWindow.DayName(day, DateTime.Today);
+        var (colour, size) = (plugin.Theme.Dim, UI.Draw.Size(text, true));
+        var mid = MathF.Round(at.Y + (NewLine / 2));
+        var from = MathF.Round(at.X + ((width - size.X) / 2));
+        var (dl, gap, line) = (ImGui.GetWindowDrawList(), UI.Draw.Px(8), Theme.Alpha(colour, 0.35f));
+        dl.AddRectFilled(new Vector2(at.X, mid), new Vector2(from - gap, mid + 1), line);
+        dl.AddRectFilled(new Vector2(from + size.X + gap, mid), new Vector2(at.X + width, mid + 1), line);
+        UI.Draw.Text(new Vector2(from, mid - (size.Y / 2)), colour, text, true);
+    }
+
     private void DrawNew(Vector2 local, float width)
     {
         ImGui.SetCursorPos(local);
@@ -454,6 +506,14 @@ public sealed partial class StreamView(Plugin plugin, string id)
             picture || chosen is not null || b.First.Type != XivChatType.StandardEmote
                 ? null
                 : b.Lines[0].All.LastOrDefault(m => m.EmoteAtMe > 0);
+        if (!picture && chosen is null && b.Lines[^1].All.LastOrDefault(m => m.Unsent is not null) is { } failed)
+        {
+            var side = UI.Draw.Px(20);
+            var x2 = Math.Min(b.Size.X + UI.Draw.Px(6), width - side);
+            UnsentButton(failed, local + new Vector2(x2, b.Size.Y - ((UI.Draw.Px(18) + side) / 2)), side);
+            return;
+        }
+
         if (back2 is not null && plugin.EmoteBack.For(back2) is { } emote)
         {
             var side = UI.Draw.Px(20);
@@ -636,6 +696,30 @@ public sealed partial class StreamView(Plugin plugin, string id)
             );
     }
 
+    private void UnsentButton(ChatMessage m, Vector2 local, float side)
+    {
+        var (to, text) = m.Unsent!.Value;
+        ImGui.SetCursorPos(local);
+        if (
+            UI.Draw.IconButton(
+                "unsent",
+                FontAwesomeIcon.Undo,
+                "Put it back in the text box: " + (text.Length > 60 ? text[..60] + "..." : text),
+                side,
+                UI.Draw.Px(11),
+                plugin.Theme.Ink,
+                plugin.Theme.Raise
+            )
+        )
+        {
+            m.Unsent = null;
+            var box = Box?.Takes(to) == true ? Box : plugin.Window.Input;
+            if (box == plugin.Window.Input)
+                plugin.Window.Focus(null, "");
+            box.PutBack(to, text);
+        }
+    }
+
     private void BackButton(ChatMessage m, Game.EmoteInfo e, Vector2 local, float side)
     {
         var t = plugin.Theme;
@@ -725,7 +809,8 @@ public sealed partial class StreamView(Plugin plugin, string id)
             Ink;
         public readonly List<Line> Lines = [];
         public Vector2 Size;
-        public bool New;
+        public bool New,
+            Day;
         public int Messages;
     }
 }

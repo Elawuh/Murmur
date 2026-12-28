@@ -75,6 +75,7 @@ public sealed partial class StreamView
             && l.Message.Text == m.Text
             && l.Message.Name == m.Name
             && l.Message.Type == m.Type
+            && l.Message.Time.Date == m.Time.Date
             && m.Rolls is null
         )
         {
@@ -102,15 +103,17 @@ public sealed partial class StreamView
         {
             var time = m.Time.ToString(c.Clock24 ? "HH:mm" : "h:mm");
             var shown = blocks.FindLast(b => b.Time.Length > 0)?.Time;
+            var day = prev is null ? m.Time.Date != DateTime.Today : m.Time.Date > prev.Lines[^1].Message.Time.Date;
             blocks.Add(
                 prev = new Block
                 {
                     First = m,
                     Flat = rows || !m.HasSender,
                     Right = m.Mine && !rows && m.HasSender,
-                    Time = time == shown ? "" : time,
+                    Time = time == shown && !day ? "" : time,
                     Tag = TagOf(m, mixed),
                     New = first,
+                    Day = day,
                 }
             );
             prev.Back = prev.Right ? plugin.Theme.Mine(m.Conv, m.Type) : plugin.Theme.Bubble(m.Conv);

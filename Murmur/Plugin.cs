@@ -44,6 +44,8 @@ public sealed class Plugin : IDalamudPlugin
 
     public History History { get; }
 
+    public Older Older { get; }
+
     public AutoTranslate Phrases { get; }
 
     public Outbox Outbox { get; }
@@ -147,6 +149,8 @@ public sealed class Plugin : IDalamudPlugin
 
     public Panels Panels { get; }
 
+    public Unsent Unsent { get; }
+
     public bool TakesInput =>
         Config.TakeKeys && Config.Shown && !OtherChatActive && Svc.ClientState.IsLoggedIn && (Window.Ready || WaitsInPose);
 
@@ -199,6 +203,7 @@ public sealed class Plugin : IDalamudPlugin
         Renames = new Renames(Config.Renames);
         NameChanges = new NameChanges(this);
         Alts = new Alts(Config.Alts, Renames);
+        Older = new Older(Store, History, Renames, () => Config.SaveHistory ? Character : "", id => Config.Tabs.Find(t => t.Id == id));
         UI.Theme.Main = Alts.Main;
         UI.Theme.Use(Config);
         UI.Theme.Assigned = new NameColours(Config.NamePlaces);
@@ -254,6 +259,8 @@ public sealed class Plugin : IDalamudPlugin
         Listener.Received += Previews.OnReceived;
         EmoteBack = new EmoteBack(this);
         Listener.Received += EmoteBack.OnReceived;
+        Unsent = new Unsent(this);
+        Listener.Received += Unsent.OnReceived;
         Listener.Received += Online.OnReceived;
         PartyWatch = new PartyWatch(this);
         Calls = new Calls(this);
@@ -286,10 +293,12 @@ public sealed class Plugin : IDalamudPlugin
         Svc.Interface.UiBuilder.OpenConfigUi -= Settings.Toggle;
         Svc.Commands.RemoveHandler(Command);
         links.Dispose();
+        Older.Forget();
         Tells.Dispose();
         HoverFocus.Dispose();
         Listener.Dispose();
         EmoteBack.Dispose();
+        Unsent.Dispose();
         Calls.Dispose();
         Picture.Dispose();
         Online.Dispose();
@@ -578,6 +587,7 @@ public sealed class Plugin : IDalamudPlugin
     public void TabsChanged()
     {
         Store.SetTabs(Config.Tabs);
+        Older.Forget();
         Config.Popouts.RemoveAll(id => Convs.IsTab(id) && Names.Tab(id) is null);
         if (Convs.IsTab(Window.View) && Names.Tab(Window.View) is null)
             Window.Open(Convs.Home);
@@ -686,6 +696,7 @@ public sealed class Plugin : IDalamudPlugin
         Moodles.Clear();
         PairStats.Clear();
         Online.Clear();
+        Unsent.Clear();
         Jobs.Names.Clear();
         Names.Mask.Clear();
         Watchers.Reset();

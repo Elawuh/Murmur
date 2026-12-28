@@ -484,7 +484,7 @@ public sealed partial class ChatWindow : Window
                 stream.Draw(
                     area,
                     View,
-                    plugin.Store.Get(View),
+                    plugin.Older.With(View),
                     plugin.Store.Version(View),
                     View == Convs.Home || Convs.IsTab(View),
                     Names.Tab(View) is { From.Count: 0 } ? "Right-click the tab to pick its channels"

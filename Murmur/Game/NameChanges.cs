@@ -128,6 +128,7 @@ public sealed class NameChanges(Plugin plugin)
             written = $"{written} {panel.Input.Take(from)}".Trim();
         Move(c.ClosedTells, was, now);
         plugin.Store.Rename(was, now);
+        plugin.Older.Forget();
         if (plugin.Window.View == was)
             plugin.Window.Open(now);
         if (main.Target.Prefix == from.Prefix)

@@ -68,8 +68,14 @@ public sealed class History : IDisposable
         }
     }
 
+    // Since when everything was loaded, and whether that is all there is.
+    public DateTime LoadedFrom { get; private set; }
+
+    public bool LoadedAll { get; private set; }
+
     public List<ChatMessage> Load(string character, int max)
     {
+        (LoadedFrom, LoadedAll) = (DateTime.Now, Days(character).Count == 0);
         if (max <= 0)
             return [];
         var days = new List<List<ChatMessage>>();
@@ -102,6 +108,8 @@ public sealed class History : IDisposable
         days.Reverse();
         var all = days.SelectMany(d => d).ToList();
         var from = Math.Max(0, all.Count - max);
+        if (from < all.Count)
+            (LoadedFrom, LoadedAll) = (all[from].Time, from == 0 && files == Days(character).Count);
         var known = all.Skip(from).Select(m => m.Conv).ToHashSet();
         var had = new Dictionary<string, int>();
         var kept = new List<ChatMessage>();
@@ -115,6 +123,51 @@ public sealed class History : IDisposable
 
         kept.Reverse();
         return kept;
+    }
+
+    // The last messages before a moment, oldest first, and whether there may be more. Several can have been said in
+    // the same second: "skip" is how many of those are there already.
+    public (List<ChatMessage> Found, bool More) Before(
+        string character,
+        DateTime from,
+        int skip,
+        IReadOnlyList<string>? convs,
+        Func<ChatMessage, bool> wanted,
+        int max,
+        CancellationToken stop
+    )
+    {
+        var marks = convs?.Select(c => "\"C\":" + JsonSerializer.Serialize(c)).ToList();
+        var found = new List<List<ChatMessage>>();
+        var count = 0;
+        try
+        {
+            foreach (var d in Days(character).Where(d => d <= from.Date))
+            {
+                stop.ThrowIfCancellationRequested();
+                var day = Lines(Path.Combine(Folder(character), d.ToString("yyyy-MM-dd") + ".jsonl"))
+                    .Where(l => marks is null || marks.Exists(m => l.Contains(m, StringComparison.Ordinal)))
+                    .Select(Read)
+                    .OfType<ChatMessage>()
+                    .Where(m => m.Time <= from && wanted(m))
+                    .OrderBy(m => m.Time)
+                    .ToList();
+                var same = day.Count(m => m.Time == from);
+                if (same > 0)
+                    day = day.Where(m => m.Time < from || same-- > skip).ToList();
+                found.Add(day);
+                count += day.Count;
+                if (count > max)
+                    break;
+            }
+        }
+        catch (IOException e)
+        {
+            fail(e, "Could not read chat history");
+        }
+
+        found.Reverse();
+        return (found.SelectMany(d => d).TakeLast(max).ToList(), count > max);
     }
 
     private static IEnumerable<string> Lines(string file)
