@@ -202,6 +202,16 @@ public sealed class Theme
             _ => Ink,
         };
 
+    // Say, Yell and Shout share a tab, so its colour alone can't tell them apart.
+    public uint Colour(Target to) =>
+        to.Chan switch
+        {
+            Chan.Yell => Colour(to.Conv, XivChatType.Yell),
+            Chan.Shout => Colour(to.Conv, XivChatType.Shout),
+            Chan.Alliance => Colour(to.Conv, XivChatType.Alliance),
+            _ => Colour(to.Conv),
+        };
+
     public uint Mine(string conv, XivChatType type) =>
         conv == Convs.Near && type is not (XivChatType.Yell or XivChatType.Shout) ? Accent : Colour(conv, type);
 

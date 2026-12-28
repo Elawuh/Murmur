@@ -501,7 +501,7 @@ public sealed class Plugin : IDalamudPlugin
 
     public void ToggleShown()
     {
-        if (Config.Shown && Window.Tucked)
+        if (Config.Shown && Window.Away)
         {
             Window.Untuck();
             return;

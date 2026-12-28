@@ -99,20 +99,6 @@ public sealed partial class ChatWindow : Window
 
     public void Wake() => lastHover = DateTime.Now;
 
-    private void Tuck()
-    {
-        Tucked = true;
-        tuckedFrame = ImGui.GetFrameCount();
-        CloseFind();
-        Input.Rest();
-    }
-
-    public void Untuck()
-    {
-        Tucked = false;
-        Wake();
-    }
-
     public void WhileTucked()
     {
         tuckedFrame = ImGui.GetFrameCount();
@@ -155,6 +141,8 @@ public sealed partial class ChatWindow : Window
             | ImGuiWindowFlags.NoFocusOnAppearing;
         if (plugin.Config.Locked)
             Flags |= ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoResize;
+        if (leaving)
+            Flags |= ImGuiWindowFlags.NoInputs;
         style = new Stack2(plugin.Theme.Push(UI.Draw.Scale), ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, Vector2.Zero));
     }
 
@@ -200,6 +188,7 @@ public sealed partial class ChatWindow : Window
 
     public override void PostDraw()
     {
+        Shrink();
         style?.Dispose();
         style = null;
     }
@@ -388,6 +377,7 @@ public sealed partial class ChatWindow : Window
         At = ImGui.GetWindowPos();
         Width = ImGui.GetWindowWidth();
         height = ImGui.GetWindowHeight();
+        docked = ImGui.IsWindowDocked();
         if (DateTime.Now < keepUntil && !ImGui.IsWindowDocked())
         {
             var view = ImGui.GetWindowViewport();

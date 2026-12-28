@@ -20,6 +20,49 @@ public sealed unsafe partial class WindowTests
         ("unfold", "Showeverybutton"),
     ];
 
+    private void TestShrinking(Action hide)
+    {
+        var w = plugin.Window;
+        plugin.Config.Animate = true;
+        w.Open(Convs.Home);
+        w.Focus(null, "");
+        Frames(3);
+        Clear();
+        var full = Paint.Find("Home")!.Value;
+        hide();
+        var (small, halfway) = (Vector2.Zero, false);
+        for (var i = 0; i < 40 && !w.Tucked; i++)
+        {
+            if (Paint.Find("Home") is { } now)
+                small = now;
+            if (!halfway && small.Y > full.Y + 40)
+            {
+                halfway = true;
+                Shot("76-shrinking");
+            }
+            Frames(1);
+        }
+        Ok("shrink: the chat goes down towards the bubble", w.Tucked && small.Y > full.Y + 40, (full, small));
+        Frames(2);
+        w.Focus(null, "");
+        Frames(3);
+        Ok("shrink: typing works before it is back", w.Away && w.Input.Active);
+        Type("quick");
+        for (var i = 0; i < 40 && w.Away; i++)
+            Frames(1);
+        Frames(1);
+        Ok("shrink: comes back as it was", !w.Away && Paint.Find("Home") == full, Paint.Find("Home"));
+        Ok("shrink: nothing typed is lost", Text() == "quick", Text());
+        hide();
+        w.Focus(null, "");
+        Frames(1);
+        for (var i = 0; i < 40; i++)
+            Frames(1);
+        Ok("shrink: Enter turns it round halfway", w is { Tucked: false, Away: false } && w.Input.Active);
+        plugin.Config.Animate = false;
+        Clear();
+    }
+
     private void TestToolbar()
     {
         var (w, config) = (plugin.Window, plugin.Config);
@@ -73,6 +116,45 @@ public sealed unsafe partial class WindowTests
         Click(few["unfold"]);
         all = Row();
         Ok("toolbar: and all are back", Ids(all) == "find hide only duel afk logs names fold", Ids(all));
+
+        void DragTo(Vector2 from, Vector2 to)
+        {
+            var io = ImGui.GetIO();
+            io.AddMousePosEvent(from.X, from.Y);
+            Frames(2);
+            io.AddMouseButtonEvent(0, true);
+            Frames(2);
+            for (var i = 1; i <= 10; i++)
+            {
+                io.AddMousePosEvent(from.X + ((to.X - from.X) * i / 10), from.Y);
+                Frames(1);
+            }
+            Frames(2);
+            io.AddMouseButtonEvent(0, false);
+            Frames(3);
+        }
+        var place = w.At;
+        DragTo(all["names"], all["only"]);
+        var moved = Row();
+        Ok("toolbar: dragging one moves it", Ids(moved) == "find hide names only duel afk logs fold", Ids(moved));
+        Ok("toolbar: without pressing it or moving the window", !config.HideNames && w.At == place, w.At);
+        DragTo(moved["hide"], moved["afk"]);
+        moved = Row();
+        Ok("toolbar: the other way as well", Ids(moved) == "find names only duel afk hide logs fold" && !w.Tucked, Ids(moved));
+        Shot("74d-toolbar-order");
+        Click(moved["fold"]);
+        few = Row();
+        Ok("toolbar: folded, the order stays", Ids(few) == "find hide unfold", Ids(few));
+        DragTo(few["find"], few["hide"]);
+        Click(Row()["unfold"]);
+        moved = Row();
+        Ok("toolbar: dragging among the pinned ones works", Ids(moved) == "names only duel afk hide find logs fold", Ids(moved));
+        config.ToolOrder!.Remove("duel");
+        Frames(2);
+        moved = Row();
+        Ok("toolbar: a new one goes where it would be", config.ToolOrder.Contains("duel") && moved.ContainsKey("duel"), Ids(moved));
+        config.ToolOrder = null;
+        Frames(2);
 
         ImGui.SetWindowSize("Murmur###MurmurMain", new Vector2(10, 10));
         Frames(4);
@@ -128,6 +210,8 @@ public sealed unsafe partial class WindowTests
         w.Answer(Convs.Tell("Hale Winter", "Gilgamesh"));
         Frames(4);
         Ok("hide: and answering a tell", !w.Tucked && w.Input.Target.Name == "Hale Winter" && w.Input.Active);
+
+        TestShrinking(() => Click(Row()["hide"]));
         config.HideNative = false;
         config.PinnedTools = null;
         w.Open(Convs.Home);

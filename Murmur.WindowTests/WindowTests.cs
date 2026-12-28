@@ -121,9 +121,12 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             TestPanels();
             TestServerBar();
             TestLoading();
-            TestToolbar();
             TestKeys();
             TestPluginIcons();
+        }
+        if (part is "" or "tools")
+        {
+            TestToolbar();
         }
         if (part is "" or "docking")
             TestDocking();

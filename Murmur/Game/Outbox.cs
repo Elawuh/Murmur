@@ -27,19 +27,27 @@ public sealed unsafe class Outbox(AutoTranslate phrases)
 
     public static bool IsCommand(string text) => text.TrimStart().StartsWith('/');
 
+    public byte[] Ready(string line, Target t, out string? problem)
+    {
+        line = Emoji.ToShortcodes(line);
+        var typed = phrases.Encode(line, Clean);
+        byte[] bytes = IsCommand(line) ? typed : [.. Encoding.UTF8.GetBytes(t.Prefix), .. typed];
+        problem =
+            typed.Length == 0 ? "The game doesn't allow any of those characters in chat."
+            : bytes.Length > Splitter.Limit ? $"Too long: {bytes.Length} of {Splitter.Limit}."
+            : bytes.Contains((byte)0) ? "That message can't be sent."
+            : null;
+        return bytes;
+    }
+
     public string? Send(string line, Target t)
     {
         line = Emoji.ToShortcodes(line).ReplaceLineEndings(" ").Trim();
         if (line.Length == 0)
             return null;
-        var typed = phrases.Encode(line, Clean);
-        if (typed.Length == 0)
-            return "The game doesn't allow any of those characters in chat.";
-        byte[] bytes = IsCommand(line) ? typed : [.. Encoding.UTF8.GetBytes(t.Prefix), .. typed];
-        if (bytes.Length > Splitter.Limit)
-            return $"Too long: {bytes.Length} of {Splitter.Limit}.";
-        if (bytes.Contains((byte)0))
-            return "That message can't be sent.";
+        var bytes = Ready(line, t, out var problem);
+        if (problem is not null)
+            return problem;
 
         LastSent = DateTime.Now;
         Sending?.Invoke(line);

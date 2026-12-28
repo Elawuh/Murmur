@@ -101,7 +101,7 @@ public sealed class ComposeWindow : Window
 
         UI.Draw.Text(
             ImGui.GetCursorScreenPos() + new Vector2(0, UI.Draw.Px(2)),
-            t.Colour(input.Target.Conv),
+            t.Colour(input.Target),
             UI.Draw.Fit(Names.Hint(input.Target), full - side - UI.Draw.Px(8))
         );
         ImGui.SetCursorPosX(ImGui.GetCursorPosX() + full - side);

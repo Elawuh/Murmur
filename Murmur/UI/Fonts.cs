@@ -43,14 +43,19 @@ public sealed class Fonts : IDisposable
         return Svc.Interface.UiBuilder.FontAtlas.NewDelegateFontHandle(e =>
             e.OnPreBuild(tk =>
             {
-                if (smooth)
-                    new SingleFontSpec
-                    {
-                        FontId = new DalamudAssetFontAndFamilyId(DalamudAsset.NotoSansCjkMedium),
-                        SizePx = px,
-                    }.AddToBuildToolkit(tk);
-                else
+                if (!smooth)
+                {
                     tk.AddDalamudDefaultFont(px);
+                    return;
+                }
+
+                var font = new SingleFontSpec
+                {
+                    FontId = new DalamudAssetFontAndFamilyId(DalamudAsset.NotoSansCjkMedium),
+                    SizePx = px,
+                }.AddToBuildToolkit(tk);
+                // Dalamud's default font already has the game's symbols.
+                tk.AddGameSymbol(new SafeFontConfig { SizePx = px, MergeFont = font });
             })
         );
     }

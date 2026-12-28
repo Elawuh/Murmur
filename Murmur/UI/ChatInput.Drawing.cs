@@ -233,11 +233,7 @@ public sealed partial class ChatInput
                 ImGui.OpenPopup("channels");
             if (ImGui.IsItemHovered())
                 UI.Draw.Tip(command ? "This runs as a command" : "Sends to " + Names.Of(Target));
-            var colour =
-                command ? t.Dim
-                : Target.Chan is Chan.Yell ? t.Colour(Convs.Near, Dalamud.Game.Text.XivChatType.Yell)
-                : Target.Chan is Chan.Shout ? t.Colour(Convs.Near, Dalamud.Game.Text.XivChatType.Shout)
-                : t.Colour(Target.Conv);
+            var colour = command ? t.Dim : t.Colour(Target);
             dl.AddRectFilled(at + new Vector2(in3), at + new Vector2(in3 + lw, in3 + bh), Theme.Alpha(colour, alpha), UI.Draw.Px(7));
             UI.Draw.Text(at + new Vector2(in3 + UI.Draw.Px(8), (h - ImGui.GetTextLineHeight()) / 2), Theme.Alpha(t.Bg, alpha), label);
         }
@@ -396,7 +392,7 @@ public sealed partial class ChatInput
         var t = plugin.Theme;
         foreach (var c in own is null ? Available() : Own())
         {
-            using (ImRaii.PushColor(ImGuiCol.Text, t.Colour(c.Conv)))
+            using (ImRaii.PushColor(ImGuiCol.Text, t.Colour(c)))
                 if (
                     UI.Draw.Option(
                         Names.Of(c),

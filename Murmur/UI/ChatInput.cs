@@ -171,10 +171,10 @@ public sealed partial class ChatInput
             SetText(carry!, carry!.Length);
     }
 
-    public void Insert(string s)
+    public void Insert(string s, bool apart = true)
     {
         var at = Math.Clamp(caret, 0, text.Length);
-        var space = at > 0 && text[at - 1] != ' ' && !s.StartsWith(' ') ? " " : "";
+        var space = apart && at > 0 && text[at - 1] != ' ' && !s.StartsWith(' ') ? " " : "";
         SetText(text[..at] + space + s + text[at..], at + space.Length + s.Length);
     }
 

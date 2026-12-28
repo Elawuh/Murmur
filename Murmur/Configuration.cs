@@ -38,6 +38,7 @@ public sealed class Configuration : IPluginConfiguration
     public bool Shown = true;
     public bool ToolsFolded;
     public List<string>? PinnedTools;
+    public List<string>? ToolOrder;
     public Layout Layout = Layout.Blocks;
     public bool RowColours = true;
     public bool BlockColours;

@@ -220,6 +220,7 @@ public sealed unsafe partial class WindowTests
         );
         TestPerformancePage();
         plugin.Settings.IsOpen = false;
+        Look();
         plugin.HideChatTwoWarning = true;
         Look();
         Ok("chat 2: the warning can be hidden", !Paint.Letters().Contains("Chat2isontoo"));

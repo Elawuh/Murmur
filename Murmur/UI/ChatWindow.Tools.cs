@@ -12,6 +12,39 @@ public sealed partial class ChatWindow
 
     private List<string> Pinned => plugin.Config.PinnedTools ??= ["find", "hide"];
 
+    private string dragged = "";
+
+    // The player's own order, once they have dragged one. New ones go where they are by default.
+    private List<Tool> Ordered()
+    {
+        var all = Tools().ToList();
+        if (plugin.Config.ToolOrder is not { } order)
+            return all;
+        for (var i = 0; i < all.Count; i++)
+            if (!order.Contains(all[i].Id))
+                order.Insert(i == 0 ? 0 : order.IndexOf(all[i - 1].Id) + 1, all[i].Id);
+        return all.OrderBy(o => order.IndexOf(o.Id)).ToList();
+    }
+
+    private void Drag(List<Tool> shown, float right, float step)
+    {
+        if (dragged.Length == 0)
+            return;
+        var at = Math.Clamp((int)MathF.Floor((right - ImGui.GetMousePos().X) / step), 0, shown.Count - 1);
+        if (shown.Exists(o => o.Id == dragged) && shown[at].Id != dragged)
+        {
+            var order = plugin.Config.ToolOrder ??= Tools().Select(o => o.Id).ToList();
+            var to = order.IndexOf(shown[at].Id);
+            order.Remove(dragged);
+            order.Insert(to, dragged);
+        }
+
+        if (ImGui.IsMouseDown(ImGuiMouseButton.Left))
+            return;
+        dragged = "";
+        plugin.SaveQuietly();
+    }
+
     // From right to left. A lit one is switched on, so it stays in reach while the row is folded.
     private IEnumerable<Tool> Tools()
     {
@@ -96,7 +129,7 @@ public sealed partial class ChatWindow
         var y = origin.Y + ((height - side) / 2);
         var x = origin.X + width - side - UI.Draw.Px(5);
         var folds = !finding && !Small && only is null;
-        var tools = Tools().Where(o => !folds || !c.ToolsFolded || o.Lit || Pinned.Contains(o.Id)).ToList();
+        var tools = (folds ? Ordered() : Tools()).Where(o => !folds || !c.ToolsFolded || o.Lit || Pinned.Contains(o.Id)).ToList();
         if (folds)
         {
             var most = (int)((width - UI.Draw.Px(75)) / step) - 1;
@@ -106,11 +139,12 @@ public sealed partial class ChatWindow
                     tools.RemoveAll(o => o.Id == id && !o.Lit && Pinned.Contains(id) == kept);
         }
 
+        var right = x + step;
         foreach (var o in tools)
         {
             ImGui.SetCursorPos(new Vector2(x, y));
             var pinned = Pinned.Contains(o.Id);
-            var tip = folds ? $"{o.Tip}\nRight-click to {(pinned ? "unpin" : "pin")}" : o.Tip;
+            var tip = folds ? $"{o.Tip}\nRight-click to {(pinned ? "unpin" : "pin")}, drag to move" : o.Tip;
             var hit = UI.Draw.IconButton(o.Id, o.Icon, tip, side, UI.Draw.Px(o.Px), o.Colour ?? t.Dim, t.Raise, fade);
             if (folds && ImGui.IsItemClicked(ImGuiMouseButton.Right))
             {
@@ -121,11 +155,14 @@ public sealed partial class ChatWindow
                 plugin.SaveQuietly();
             }
 
-            if (hit)
+            if (folds && ImGui.IsItemActive() && ImGui.IsMouseDragging(ImGuiMouseButton.Left))
+                dragged = o.Id;
+            if (hit && dragged.Length == 0)
                 o.Do();
             x -= step;
         }
 
+        Drag(tools, ImGui.GetWindowPos().X + right, step);
         if (folds)
         {
             ImGui.SetCursorPos(new Vector2(x, y));

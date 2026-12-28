@@ -13,7 +13,7 @@ public sealed class Picker(Plugin plugin, ChatInput input)
     private const string Kept = "Favourites",
         Often = "Often used";
 
-    private static readonly string[] Tabs = ["Emoji", "Emotes", "Phrases", "Macros", "Plugins"];
+    private static readonly string[] Tabs = ["Emoji", "Emotes", "Phrases", "Macros", "Plugins", "Symbols"];
     private int tab;
     private string query = "";
     private bool open,
@@ -101,6 +101,9 @@ public sealed class Picker(Plugin plugin, ChatInput input)
                 break;
             case 3:
                 DrawMacros();
+                break;
+            case 5:
+                Symbols.Draw(plugin, query, s => input.Insert(s, false));
                 break;
             default:
                 DrawCommands();
