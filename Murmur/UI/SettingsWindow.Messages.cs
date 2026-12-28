@@ -38,6 +38,7 @@ public sealed partial class SettingsWindow
         Check("Combine repeated messages", ref c.CollapseRepeats);
         Check("Combine loot, gil and EXP", ref c.TidyLog, "In the game log. Click one to expand it.");
         Check("Clickable addresses and coordinates", ref c.Places, "Lifestream is needed to travel to an address.");
+        Check("Ask before opening links", ref c.AskLinks, "Shows which site it goes to first.");
         Check("Return emote button", ref c.EmoteBack, "Targets the player and does the same emote.");
 
         Section("Highlighted words");

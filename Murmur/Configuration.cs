@@ -100,13 +100,15 @@ public sealed class Configuration : IPluginConfiguration
     public int HistoryDays = 60;
     public int LoadLines = 1000;
     public bool AskFirst = true;
+    public bool AskLinks = true;
     public bool BigEmoji = true;
     public bool OnlineDots = true;
     public List<Mute> Muted = [];
     public Dictionary<string, Habit> EmojiUse = [],
         EmoteUse = [];
     public List<string> EmojiKept = [],
-        EmoteKept = [];
+        EmoteKept = [],
+        CommandKept = [];
     public bool NumberParts = true;
     public RoomLeft RoomLeft = RoomLeft.Number;
     public Dictionary<string, Dictionary<string, string>> Drafts = [];

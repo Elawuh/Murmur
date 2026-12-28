@@ -77,6 +77,7 @@ public sealed partial class StreamView(Plugin plugin, string id)
             ChooseBar(at + new Vector2(0, size.Y - bar), new Vector2(size.X, bar), messages, mixed);
         if (said.Length > 0)
             Say(at, size);
+        AskLink();
     }
 
     private void List(Vector2 size, string conv, IReadOnlyList<ChatMessage> messages, int newVersion, bool mixed, string empty)
@@ -552,7 +553,7 @@ public sealed partial class StreamView(Plugin plugin, string id)
                 if (right)
                     UI.Draw.Copy(l.Urls[(int)arg]);
                 else if (r.Clicked)
-                    UI.Draw.OpenLink(l.Urls[(int)arg]);
+                    OpenLink(l.Urls[(int)arg]);
                 return;
             case MessageText.PlaceLink when arg < l.Places.Count:
                 var place = l.Places[(int)arg];
