@@ -113,9 +113,33 @@ public sealed partial class SidePanel
     private float PairListHeight()
     {
         var (finders, shells) = (Finders().Count, plugin.PairStats.Nearby.Shells.Count);
-        return ((Math.Max(1, plugin.PairStats.All.Count) + finders + shells + plugin.PairStats.Notes.Count) * LineHeight)
+        return (((plugin.PairStats.All.Count == 0 ? 1 : 0) + finders + shells + plugin.PairStats.Notes.Count) * LineHeight)
+            + plugin.PairStats.All.Sum(PairHeight)
             + (finders > 0 ? Divider : 0)
             + (shells > 0 ? Divider : 0);
+    }
+
+    private bool ShowsIds(PairStats.Pair p) => plugin.Config.PairIds && !Names.Mask.On && p.Syncs.Count > 0;
+
+    private float PairHeight(PairStats.Pair p) => LineHeight + (ShowsIds(p) ? UI.Draw.Size("0", true).Y : 0);
+
+    // Each ID in the colour of its plugin, then what you wrote about them.
+    private void Ids(PairStats.Pair p, Vector2 at, float width, float faded)
+    {
+        var t = plugin.Theme;
+        var parts = p
+            .Syncs.Select(s => (Text: s.Id, Colour: s.Plugin == SyncInside.Lightless ? t.Lightless : t.Link))
+            .Concat(p.Syncs.Select(s => s.NoteOn(p.Name)).Where(n => n.Length > 0).Distinct().Select(n => (n, t.Dim)));
+        foreach (var (text, colour) in parts)
+        {
+            var fits = UI.Draw.Fit(text, width, true);
+            UI.Draw.Text(at, C(colour, faded), fits, true);
+            var used = UI.Draw.Size(fits, true).X + UI.Draw.Px(7);
+            at.X += used;
+            width -= used;
+            if (width < UI.Draw.Px(16))
+                return;
+        }
     }
 
     private void FinderRow(int i, Finder f, float width)
@@ -123,7 +147,7 @@ public sealed partial class SidePanel
         var (t, h, side) = (plugin.Theme, LineHeight, UI.Draw.Px(20));
         var top = ImGui.GetCursorPos();
         var hover = false;
-        var over = Pointed(width);
+        var over = Pointed(width, h);
         if (over)
         {
             ImGui.SetCursorPos(top + new Vector2(width - side, 0));
@@ -183,19 +207,19 @@ public sealed partial class SidePanel
 
     private void PairRow(int i, PairStats.Pair p, float width, float share)
     {
-        var (t, h, faded) = (plugin.Theme, LineHeight, p.Paused ? 0.5f : 1);
+        var (t, h, tall, faded) = (plugin.Theme, LineHeight, PairHeight(p), p.Paused ? 0.5f : 1);
         var top = ImGui.GetCursorPos();
         // The buttons come first, or the row would take their clicks.
-        var buttons = Pointed(width) ? PairButtons(i, p, top, width) : [];
+        var buttons = Pointed(width, tall) ? PairButtons(i, p, top, width) : [];
         ImGui.SetCursorPos(top);
-        if (!Row(i, p.Name, p.World, width, h, "", out var from, buttons.Exists(b => b.Hover)))
+        if (!Row(i, p.Name, p.World, width, tall, "", out var from, buttons.Exists(b => b.Hover)))
             return;
         if (share > 0.01f)
             ImGui
                 .GetWindowDrawList()
                 .AddRectFilled(
                     from + new Vector2(0, UI.Draw.Px(1)),
-                    from + new Vector2(width * share, h - UI.Draw.Px(1)),
+                    from + new Vector2(width * share, tall - UI.Draw.Px(1)),
                     C(t.Accent, 0.2f),
                     UI.Draw.Px(4)
                 );
@@ -241,13 +265,15 @@ public sealed partial class SidePanel
             UI.Draw.Fit(Names.Mask.Name(p.Name), x - start - UI.Draw.Px(4)),
             faded * plugin.Window.Fade
         );
+        if (ShowsIds(p))
+            Ids(p, from + new Vector2(start, h - UI.Draw.Px(2)), width - start - UI.Draw.Px(6), faded);
     }
 
-    private static bool Pointed(float width)
+    private static bool Pointed(float width, float height)
     {
         var at = ImGui.GetCursorScreenPos();
         return ImGui.IsWindowHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem)
-            && ImGui.IsMouseHoveringRect(at, at + new Vector2(width, LineHeight));
+            && ImGui.IsMouseHoveringRect(at, at + new Vector2(width, height));
     }
 
     // From right to left. They are drawn later, on top of the row.

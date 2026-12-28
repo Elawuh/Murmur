@@ -100,6 +100,9 @@ public sealed partial class ChatWindow
         MuteMenu();
         if (ImGui.Selectable("Copy name"))
             UI.Draw.Copy(who.World.Length > 0 ? $"{who.Name}@{who.World}" : who.Name);
+        foreach (var s in pair?.Syncs ?? [])
+            if (ImGui.Selectable($"Copy {s.Plugin} ID"))
+                UI.Draw.Copy(s.Id);
         ImGui.Separator();
         if (GameActions.HasGameMenu(who.Name, who.World))
         {

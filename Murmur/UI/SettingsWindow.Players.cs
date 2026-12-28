@@ -38,6 +38,7 @@ public sealed partial class SettingsWindow
         if (People.SyncOn && c.PairTab)
         {
             using var indent = ImRaii.PushIndent();
+            Check("IDs and notes", ref c.PairIds, "Below each name. Notes are the ones you wrote in Lightless or PlayerSync.");
             PairParts(c);
         }
 

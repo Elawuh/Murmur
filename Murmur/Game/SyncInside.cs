@@ -37,10 +37,11 @@ public sealed unsafe partial class SyncInside
         {
             told = true;
             Svc.Log.Info(
-                "Sync pairs read: {Pairs}, with a size: {Sized}, sounds: {Sounds}",
+                "Sync pairs read: {Pairs}, with a size: {Sized}, sounds: {Sounds}, notes: {Notes}",
                 all.Count,
                 all.Count(p => p.Cost is not null),
-                all.Count(p => p.Sound is not null)
+                all.Count(p => p.Sound is not null),
+                all.Count(p => p.Note.Length > 0)
             );
         }
         return all;
@@ -61,13 +62,15 @@ public sealed unsafe partial class SyncInside
             if (!visible && !remembered(uid))
                 continue;
             var shells = Items(Get(pair, "UserPair.Groups"))
-                .Select(gid => ShellName(OutOf(manager, "TryGetGroupByGid", gid)) is { Length: > 0 } s ? s : gid.ToString()!)
+                .Select(gid => ShellName(f, Lightless, OutOf(manager, "TryGetGroupByGid", gid)) is { Length: > 0 } s ? s : gid.ToString()!)
                 .ToList();
             var state = paused ? null : Call(pair, "GetDisplayRuntimeState", true, true);
             var sound = state is null ? null : Get(state, "RecentSoundActivity");
             all.Add(
                 new SyncPair(Lightless, uid, SyncPair.KindOf(Get(pair, "IsDirectlyPaired") is true, shells.ConvertAll(_ => false)), shells)
                 {
+                    Alias = Get(pair, "UserData.Alias") as string ?? "",
+                    Note = Note(f, Lightless, "GetNoteForUid", uid),
                     Address = Get(pair, "PlayerCharacter") as nint? ?? 0,
                     Off = Off(pair),
                     Animations = Animations("l" + uid, pair, () =>
@@ -123,9 +126,15 @@ public sealed unsafe partial class SyncInside
                     PlayerSync,
                     uid,
                     SyncPair.KindOf(Get(pair, "IsDirectlyPaired") is true, shells.ConvertAll(s => Get(s, "PublicData.IsZoneSync") is true)),
-                    shells.Where(s => Get(s, "PublicData.IsZoneSync") is not true).Select(ShellName).Where(s => s.Length > 0).ToList()
+                    shells
+                        .Where(s => Get(s, "PublicData.IsZoneSync") is not true)
+                        .Select(s => ShellName(f, PlayerSync, s))
+                        .Where(s => s.Length > 0)
+                        .ToList()
                 )
                 {
+                    Alias = Get(pair, "UserData.Alias") as string ?? "",
+                    Note = Note(f, PlayerSync, "GetNoteForUid", uid),
                     Address = Get(pair, "Address") as nint? ?? 0,
                     Off = Off(pair),
                     Animations = Animations(key, pair, () =>
@@ -175,7 +184,7 @@ public sealed unsafe partial class SyncInside
                 if (Get(p, "Name") is string { Length: > 0 } name)
                     finders.Add(new Finder(name, Get(p, "World") as string ?? ""));
             foreach (var s in Items(Call(f.Service(LightFinder + "LightFinderSyncshellService"), "GetNearbySyncshells")))
-                if (Get(s, "IsOwnBroadcast") is not true && ShellName(Get(s, "Shell")) is { Length: > 0 } shell)
+                if (Get(s, "IsOwnBroadcast") is not true && ShellName(f, Lightless, Get(s, "Shell")) is { Length: > 0 } shell)
                     shells.Add(
                         new OpenShell(Lightless, shell, Get(s, "BroadcasterName") as string ?? "", 0, Get(s, "AlreadyJoined") is true)
                     );
@@ -189,7 +198,7 @@ public sealed unsafe partial class SyncInside
             var joined = Items(mine).Select(g => Get(g, "GID") as string).ToHashSet();
             var own = Get(manager, "BroadcastingGroupId") as string;
             foreach (var s in Items(Get(manager, "AvailableBroadcastGroups")))
-                if (Get(s, "Group.GID") is string id && id != own && ShellName(s) is { Length: > 0 } shell)
+                if (Get(s, "Group.GID") is string id && id != own && ShellName(f, PlayerSync, s) is { Length: > 0 } shell)
                     shells.Add(new OpenShell(PlayerSync, shell, "", (int)Math.Clamp(Members(s), 0, 99999), joined.Contains(id)));
         });
         return new Broadcasts(finders, shells);
@@ -223,7 +232,20 @@ public sealed unsafe partial class SyncInside
 
     private static string Uid(object pair) => Get(pair, "UserData.UID") as string ?? "";
 
-    private static string ShellName(object? shell) => Get(shell, "Group.AliasOrGID") as string ?? "";
+    // As the plugins do it: your own note first, then its name, then its code.
+    private string ShellName(Found f, string plugin, object? shell) =>
+        Get(shell, "Group.GID") is string id && Note(f, plugin, "GetNoteForGid", id) is { Length: > 0 } note
+            ? note
+            : Get(shell, "Group.AliasOrGID") as string ?? "";
+
+    private string Note(Found f, string plugin, string method, string id)
+    {
+        var note = "";
+        Try(plugin, "read your notes", () =>
+            note = Call(f.Service(Root(plugin) + ".Services.ServerConfiguration.ServerConfigurationManager"), method, id) as string ?? ""
+        );
+        return note.Trim();
+    }
 
     private static string Clean(string path) => path.Replace('\\', '/').ToLowerInvariant();
 

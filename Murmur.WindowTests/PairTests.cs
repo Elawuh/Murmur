@@ -15,6 +15,7 @@ public sealed unsafe partial class WindowTests
         var (stats, config) = (plugin.PairStats, plugin.Config);
         config.Popouts.Clear();
         config.TellWindow = false;
+        config.PairIds = false;
         plugin.SyncPopouts();
         Frames(3);
         (stats.Read, stats.ReadModel) = (PairTestData.Files, PairTestData.Model);
@@ -339,6 +340,36 @@ public sealed unsafe partial class WindowTests
         Shot("card-menu");
         Ok("card: and which ones when you point at it", Paint.Letters().Contains("MoonlitGarden"), Paint.Letters());
         ImGui.GetIO().AddMousePosEvent(5, 5);
+        Frames(4);
+
+        config.PairIds = true;
+        stats.ReadSyncs = r =>
+            few(r)
+                .ConvertAll(s =>
+                    s with
+                    {
+                        Alias = s.Plugin == SyncInside.Lightless ? "MOON" + s.Uid[1..] : "",
+                        Note = s.Address == 500 ? "tank from raids" : "Juno Farrow",
+                    }
+                );
+        Later();
+        ClickOn(5, 5);
+        Later();
+        Shot("ids");
+        var ids = Paint.Letters();
+        Ok("ids: under the names, with your note", ids.Contains("MOON500tankfromraids") && ids.Contains("U400"), ids);
+        Ok("ids: both plugins' for someone in both", ids.Contains("MOON300U300"), ids);
+        Ok("ids: a note that is only their name is left out", !ids.Contains("MOON200JunoFarrow"), ids);
+        plugin.HideNames(true);
+        Frames(3);
+        Ok("ids: not while names are hidden", !Paint.Letters().Contains("MOON"), Paint.Letters());
+        plugin.HideNames(false);
+        Point(80, 1);
+        Shot("ids-card");
+        plugin.Window.OpenPlayer("Juno Farrow", plugin.HomeWorld);
+        Frames(4);
+        Ok("ids: can be copied from the menu", Paint.Letters().Contains("CopyLightlessID"), Paint.Letters());
+        config.PairIds = false;
         (stats.ReadSyncs, plugin.People.ReadFriends) = (few, friends);
         plugin.People.Refresh();
         Later();

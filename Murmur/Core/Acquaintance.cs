@@ -3,6 +3,7 @@ namespace Murmur.Core;
 // What Murmur knows about someone besides their name.
 public sealed record Acquaintance
 {
+    public required string Name { get; init; }
     public bool Away { get; init; }
     public bool Friend { get; init; }
     public bool Finder { get; init; }

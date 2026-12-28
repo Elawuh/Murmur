@@ -74,6 +74,7 @@ public sealed class Configuration : IPluginConfiguration
     public bool PairTab = true;
     public bool PairEffects = true;
     public PairSort PairSort;
+    public bool PairIds = true;
     public bool Broadcasts = true;
     public bool Moodles = true;
     public bool FriendsFirst = true;

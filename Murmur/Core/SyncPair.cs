@@ -22,6 +22,8 @@ public sealed partial record SyncPair(string Plugin, string Uid, PairKind Kind, 
 {
     public static readonly PairParts[] Parts = [PairParts.Animations, PairParts.Vfx, PairParts.Sounds];
 
+    public string Alias { get; init; } = "";
+    public string Note { get; init; } = "";
     public nint Address { get; init; }
     public bool Paused { get; init; }
     public bool HasProfile { get; init; }
@@ -30,6 +32,9 @@ public sealed partial record SyncPair(string Plugin, string Uid, PairKind Kind, 
     public PairParts Off { get; init; }
     public IReadOnlyList<string> Animations { get; init; } = [];
 
+    // What they are added by.
+    public string Id => Alias.Length > 0 ? Alias : Uid;
+
     public string KindText =>
         Kind switch
         {
@@ -37,6 +42,9 @@ public sealed partial record SyncPair(string Plugin, string Uid, PairKind Kind, 
             PairKind.Zone => "ZoneSync",
             _ => Shells.Count > 1 ? $"{Shells.Count} syncshells" : "Syncshell",
         };
+
+    // Some fill empty notes with the character's name, which is there already.
+    public string NoteOn(string name) => Note == name ? "" : Note;
 
     public string OffText => Off == PairParts.None ? "" : string.Join(", ", Parts.Where(p => Off.HasFlag(p)).Select(NameOf)) + " off";
 

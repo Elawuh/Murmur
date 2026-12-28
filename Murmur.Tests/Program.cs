@@ -1339,6 +1339,8 @@ Ok(
     "parts: off is told",
     (new SyncPair("Lightless", "u", PairKind.Direct, []) { Off = PairParts.Vfx | PairParts.Sounds }).OffText == "VFX, sounds off"
 );
+Ok("sync id: the chosen one, or the code", (new SyncPair("Lightless", "AB12", PairKind.Direct, []) { Alias = "MOON" }) is { Id: "MOON" });
+Ok("sync id: without a chosen one", new SyncPair("Lightless", "AB12", PairKind.Direct, []) is { Id: "AB12" });
 Ok(
     "pair kinds",
     SyncPair.KindOf(true, [true]) == PairKind.Direct

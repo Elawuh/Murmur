@@ -430,6 +430,7 @@ public sealed class Plugin : IDalamudPlugin
         var was = Config.HideNames ? [] : Renames.Before(Core.Alts.Key(name, world)).Select(Core.Alts.Split);
         return new Acquaintance
         {
+            Name = name,
             Away = world.Length > 0 && world != HomeWorld,
             Friend = People.IsFriend(name, world),
             Finder = PairStats.IsFinder(name, world),
