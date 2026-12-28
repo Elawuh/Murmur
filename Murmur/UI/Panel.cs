@@ -43,7 +43,8 @@ public sealed class Panel
     public void Draw(Vector2 size, float head)
     {
         drawn = Environment.TickCount64;
-        plugin.Store.MarkRead(Conv);
+        if (plugin.Store.MarkRead(Conv) is { } first)
+            stream.NewFrom = first;
         if (size.X < UI.Draw.Px(70))
             return;
         var typing = Typing;

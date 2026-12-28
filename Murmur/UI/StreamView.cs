@@ -106,6 +106,9 @@ public sealed partial class StreamView(Plugin plugin, string id)
                 opened.Clear();
             }
 
+            if (NewFrom != key.New || conv != key.Conv)
+                (newSeen, newInView) = (false, 0);
+            newAt = null;
             tidy = !conv.StartsWith("find:", StringComparison.Ordinal);
             lookup = conv.StartsWith("only:", StringComparison.Ordinal) || conv.StartsWith("find:log:", StringComparison.Ordinal);
             key = now;
@@ -155,6 +158,7 @@ public sealed partial class StreamView(Plugin plugin, string id)
         var gap = UI.Draw.Px(rows ? 1 : 4);
         // Before everything it lies on, so that a click goes to it and not through it.
         var newest = NewestButton();
+        var leftOff = LeftOffButton();
         var top = ImGui.GetScrollY() - UI.Draw.Px(40);
         var bottom = top + ImGui.GetWindowHeight() + UI.Draw.Px(80);
         var y = UI.Draw.Px(2);
@@ -178,11 +182,13 @@ public sealed partial class StreamView(Plugin plugin, string id)
             y += ImGui.GetTextLineHeight() + UI.Draw.Px(8);
         }
 
+        newAt = null;
         for (var i = 0; i < blocks.Count; i++)
         {
             var b = blocks[i];
             if (b.New && i > 0)
             {
+                newAt = y;
                 if (y >= top && y <= bottom)
                     DrawNew(new Vector2(pad, y), width);
                 y += NewLine;
@@ -233,11 +239,14 @@ public sealed partial class StreamView(Plugin plugin, string id)
         else
             (glide, atEnd) = (0, false);
 
+        WatchLine();
         lastEnd = y;
         toBottom = false;
         pull = -1;
         if (newest is { } button)
             DrawNewest(button.At, button.Size, button.Text);
+        if (leftOff is { } back)
+            DrawLeftOff(back.At, back.Size);
         if (onButton && ImGui.IsMouseReleased(ImGuiMouseButton.Left))
             toBottom = true;
     }
@@ -307,12 +316,17 @@ public sealed partial class StreamView(Plugin plugin, string id)
 
     private void DrawNewest(Vector2 at, Vector2 size, string text)
     {
-        var t = plugin.Theme;
-        ImGui.GetWindowDrawList().AddRectFilled(at, at + size, onButton ? Theme.Mix(t.Accent, t.On, 0.12f) : t.Accent, size.Y / 2);
-        UI.Draw.Text(at + new Vector2(UI.Draw.Px(10), (size.Y - ImGui.GetTextLineHeight()) / 2), t.On, text);
-        UI.Draw.Icon(FontAwesomeIcon.ArrowDown, at + new Vector2(size.X - UI.Draw.Px(12), size.Y / 2), t.On, UI.Draw.Px(10));
+        Pill(at, size, text, FontAwesomeIcon.ArrowDown, onButton);
         if (onButton && text.Length == 0)
             UI.Draw.Tip("Back to the newest");
+    }
+
+    private void Pill(Vector2 at, Vector2 size, string text, FontAwesomeIcon icon, bool hover)
+    {
+        var t = plugin.Theme;
+        ImGui.GetWindowDrawList().AddRectFilled(at, at + size, hover ? Theme.Mix(t.Accent, t.On, 0.12f) : t.Accent, size.Y / 2);
+        UI.Draw.Text(at + new Vector2(UI.Draw.Px(10), (size.Y - ImGui.GetTextLineHeight()) / 2), t.On, text);
+        UI.Draw.Icon(icon, at + new Vector2(size.X - UI.Draw.Px(12), size.Y / 2), t.On, UI.Draw.Px(10));
     }
 
     private void DrawNew(Vector2 local, float width)
@@ -419,7 +433,7 @@ public sealed partial class StreamView(Plugin plugin, string id)
             if (!paint.Plain)
                 NameArt.Shade(dl, before, paint, Shown(l) * ImGui.GetStyle().Alpha);
             plugin.EmojiArt.DrawBars();
-            if (chosen is null && !onButton)
+            if (chosen is null && !onButton && !onLeftOff)
                 Interact(l, r);
             ImGui.PopID();
             y += l.Size.Y;

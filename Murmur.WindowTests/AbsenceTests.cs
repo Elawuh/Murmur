@@ -52,8 +52,73 @@ public sealed unsafe partial class WindowTests
         Say(XivChatType.Party, Hale, "missed in the popout");
         Leave(false);
         Ok("tabbed out: popouts have their own", pop.NewFrom?.Text == "missed in the popout" && stream.NewFrom is null, pop.NewFrom?.Text);
+        Thread.Sleep(520);
+        plugin.Config.Docks.First(d => d.Find(Convs.Party) is not null).Small = true;
+        Frames(3);
+        Thread.Sleep(520);
+        Say(XivChatType.Party, Hale, "while it was a bubble");
+        Frames(2);
+        plugin.Panels.Raise(Convs.Party);
+        Frames(4);
+        Ok("tabbed out: a popout you come back to shows what's new", pop.NewFrom?.Text == "while it was a bubble", pop.NewFrom?.Text);
         w.TogglePop(Convs.Party);
         w.Open(Convs.Company);
         Frames(3);
+        TestLeftOff(stream);
+    }
+
+    private void TestLeftOff(StreamView stream)
+    {
+        const string Hale = "Hale Winter";
+        const string Button = "Whereyouleftoff";
+        var w = plugin.Window;
+        bool Shows() => Paint.Letters().Contains(Button);
+        void Park()
+        {
+            ImGui.GetIO().AddMousePosEvent(890, 20);
+            Frames(2);
+        }
+
+        Ok("left off: no button without a line", !Shows());
+        w.Open(Convs.Near);
+        Frames(3);
+        for (var i = 0; i < 25; i++)
+            Say(XivChatType.FreeCompany, i % 2 == 0 ? Hale : "Juno Farrow", "a long evening, part " + i);
+        w.Open(Convs.Company);
+        Park();
+        Frames(30);
+        Ok("left off: a button when the line is further up", Shows() && !Paint.Letters().Contains("part0"));
+        Shot("38-left-off");
+        var at = LineOf(Button);
+        ClickOn(at.X + 6, at.Y + 8);
+        Park();
+        Ok("left off: it goes to the line", Paint.Letters() is var up && up.Contains("part0") && up.Contains("New"));
+        Shot("39-left-off-there");
+        Frames(30);
+        Ok("left off: once seen, the button is gone", !Shows());
+        stream.ScrollToEnd();
+        Frames(6);
+        Ok("left off: also back at the end", !Shows());
+
+        w.Open(Convs.Near);
+        Say(XivChatType.FreeCompany, Hale, "only one");
+        w.Open(Convs.Company);
+        Park();
+        Frames(4);
+        Ok("left off: not when the line is already there", !Shows() && Paint.Letters().Contains("New"));
+        plugin.Absence.InFront = () => false;
+        Frames(40);
+        for (var i = 0; i < 20; i++)
+        {
+            Say(XivChatType.FreeCompany, Hale, "tabbed out, part " + i);
+            Frames(2);
+        }
+        Frames(30);
+        plugin.Absence.InFront = () => true;
+        Frames(3);
+        Ok("left off: after a while tabbed out too", Shows());
+        Say(XivChatType.FreeCompany, plugin.PlayerName, "caught up");
+        Frames(4);
+        Ok("left off: answering takes the button away", !Shows());
     }
 }
