@@ -147,6 +147,7 @@ public sealed class ServerBar(Plugin plugin)
                 known.Bytes,
                 new SeStringDrawParams
                 {
+                    EdgeColor = 0,
                     TargetDrawList = on,
                     Font = ImGui.GetFont(),
                     FontSize = ImGui.GetFontSize(),

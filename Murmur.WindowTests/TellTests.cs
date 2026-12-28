@@ -5,6 +5,49 @@ using Murmur.Core;
 
 public sealed unsafe partial class WindowTests
 {
+    // Dalamud goes on outlining everything after a text whose outline was never closed, also one of another plugin.
+    private void TestForeignOutline()
+    {
+        plugin.Store.Clear();
+        plugin.Window.Open(Convs.Home);
+        Say(Dalamud.Game.Text.XivChatType.Say, plugin.PlayerName, "have a good nap");
+        ImGui.GetIO().AddMousePosEvent(W - 3, 3);
+        int Letters() => Paint.Letters().Split("haveagoodnap").Length - 1;
+        int Corners()
+        {
+            plugin.Restyle();
+            Frames(3);
+            return ImGui.GetDrawData().TotalVtxCount;
+        }
+        var before = Corners();
+        var bytes = new Lumina.Text.SeStringBuilder().PushEdgeColorRgba(0xFF2020FF).Append("open").ToArray();
+        void Theirs() =>
+            Dalamud.Interface.Utility.ImGuiHelpers.SeStringWrapped(
+                bytes,
+                new Dalamud.Interface.ImGuiSeStringRenderer.SeStringDrawParams
+                {
+                    TargetDrawList = ImGui.GetBackgroundDrawList(),
+                    ScreenOffset = new Vector2(700, 20),
+                    Font = ImGui.GetFont(),
+                    FontSize = 16,
+                }
+            );
+        alsoDraw += Theirs;
+        Frames(2);
+        var with = Corners();
+        alsoDraw -= Theirs;
+        Shot("107-foreign-outline");
+        // Theirs is four letters, nine times over with its outline.
+        Ok(
+            "outline: one of another plugin doesn't spread to messages",
+            with - before <= 4 * 4 * 9 && Letters() == 1,
+            (before, with, Letters())
+        );
+        plugin.Store.Clear();
+        plugin.Restyle();
+        Frames(3);
+    }
+
     // The details of a pair are only there a moment after the menu opens, and make it longer.
     private void TestMenuPlace()
     {

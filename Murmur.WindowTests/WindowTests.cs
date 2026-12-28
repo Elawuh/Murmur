@@ -145,6 +145,7 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             TestStart();
             TestStartingTells();
             TestMenuPlace();
+            TestForeignOutline();
             TestRenames();
         }
         if (part is "" or "docking")

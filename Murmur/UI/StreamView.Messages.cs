@@ -484,6 +484,8 @@ public sealed partial class StreamView
                 b.Right ? b.Ink
                 : PlainText(b.First) ? plugin.Theme.Ink
                 : plugin.Theme.Colour(b.First.Conv, b.First.Type),
+            // No outline unless the text asks for one: Dalamud can carry one over from a text of another plugin.
+            EdgeColor = 0,
             LinkUnderlineThickness = 0,
             LinkHoverBackColor = Theme.Alpha(b.Right ? b.Ink : plugin.Theme.Ink, 0.16f),
             LinkActiveBackColor = Theme.Alpha(b.Right ? b.Ink : plugin.Theme.Ink, 0.28f),

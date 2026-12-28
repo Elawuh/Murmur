@@ -136,6 +136,7 @@ public sealed partial class ChatInput
     public SeStringDrawParams PreviewStyle(float width) =>
         new()
         {
+            EdgeColor = 0,
             WrapWidth = width - UI.Draw.Px(28),
             Color = plugin.Theme.Ink,
             LineHeight = 1.18f,
