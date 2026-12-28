@@ -317,12 +317,12 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
         w.PostDraw();
     }
 
-    private void Shot(string name)
+    private void Shot(string name, Func<float, float, Vector3>? behind = null)
     {
         Frames(2);
         At("picture " + name);
         Paint.Save(Path.Combine(outDir, name + ".bmp"), W, H, (x, y) =>
-            new Vector3(0.45f, 0.33f, 0.27f) * (0.75f + (0.25f * MathF.Sin(x / 60f) * MathF.Cos(y / 45f)))
+            behind?.Invoke(x, y) ?? new Vector3(0.45f, 0.33f, 0.27f) * (0.75f + (0.25f * MathF.Sin(x / 60f) * MathF.Cos(y / 45f)))
         );
     }
 
