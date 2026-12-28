@@ -6,7 +6,7 @@ public sealed class AltGroup
     public List<string> Who = [];
 }
 
-public sealed class Alts(List<AltGroup> all)
+public sealed class Alts(List<AltGroup> all, Renames? renames = null)
 {
     private Dictionary<string, string>? mains;
 
@@ -20,16 +20,36 @@ public sealed class Alts(List<AltGroup> all)
 
     public string Main(string name)
     {
-        if (all.Count == 0)
-            return name;
-        mains ??= all.SelectMany(g => g.Who.Select(w => (Name: Split(w).Name, Main: Split(g.Who[0]).Name)))
-            .DistinctBy(p => p.Name)
-            .ToDictionary(p => p.Name, p => p.Main);
-        return mains.GetValueOrDefault(name, name);
+        mains ??= Mains();
+        return mains.Count == 0 ? name : mains.GetValueOrDefault(name, name);
     }
 
-    public IReadOnlyList<(string Name, string World)> Everyone(string name, string world) =>
-        Of(name, world) is { } g ? g.Who.Select(Split).ToList() : [(name, world)];
+    private Dictionary<string, string> Mains()
+    {
+        var found = all.SelectMany(g => g.Who.Select(w => (Name: Split(w).Name, Main: Split(g.Who[0]).Name)))
+            .DistinctBy(p => p.Name)
+            .ToDictionary(p => p.Name, p => p.Main);
+        foreach (var (was, now) in renames?.Names ?? [])
+            found.TryAdd(was, found.GetValueOrDefault(now, now));
+        return found;
+    }
+
+    public void Changed() => mains = null;
+
+    // With the names they had before.
+    public IReadOnlyList<(string Name, string World)> Everyone(string name, string world)
+    {
+        var who = Of(name, world)?.Who ?? [Key(name, world)];
+        return who.Concat(who.SelectMany(w => renames?.Before(w) ?? [])).Distinct().Select(Split).ToList();
+    }
+
+    public void Rename(string was, string now)
+    {
+        foreach (var g in all.Where(g => g.Who.Contains(was)))
+            if (Of(Split(now).Name, Split(now).World) is null)
+                g.Who[g.Who.IndexOf(was)] = now;
+        Unlink(was);
+    }
 
     public IEnumerable<(string Name, string World)> Others(string name, string world) =>
         Of(name, world) is { } g ? g.Who.Where(w => w != Key(name, world)).Select(Split) : [];

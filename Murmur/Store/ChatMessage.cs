@@ -7,7 +7,7 @@ public sealed class ChatMessage
 {
     public required DateTime Time { get; init; }
     public required XivChatType Type { get; init; }
-    public required string Conv { get; init; }
+    public required string Conv { get; set; }
     public string Name { get; init; } = "";
     public string World { get; init; } = "";
     public bool Mine { get; init; }

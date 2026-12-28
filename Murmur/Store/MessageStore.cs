@@ -148,6 +148,31 @@ public sealed class MessageStore
 
     public void ShowTell(string conv) => Closed.Remove(conv);
 
+    // A tell with someone who has another name now.
+    public void Rename(string was, string now)
+    {
+        if (!convs.Remove(was, out var old))
+            return;
+        foreach (var m in old)
+            m.Conv = now;
+        convs[now] = old.Concat(Get(now)).OrderBy(m => m.Time).TakeLast(MaxPerConv).ToList();
+        foreach (var k in unread.Keys.Where(k => k.Conv == was).ToList())
+        {
+            unread.Remove(k, out var n);
+            unread[(now, k.Source)] = unread.GetValueOrDefault((now, k.Source)) + n;
+            if (firstUnread.Remove(k, out var first))
+                firstUnread.TryAdd((now, k.Source), first);
+        }
+
+        foreach (var c in new[] { was, now, Convs.Home }.Concat(tabs.Select(t => t.Id)))
+            versions[c] = Version(c) + 1;
+        var (from, to) = (Convs.ReplyTarget(was)!, Convs.ReplyTarget(now)!);
+        if (people.Remove((from.Name, from.World)) && !people.Contains((to.Name, to.World)))
+            people.Insert(0, (to.Name, to.World));
+        if (LastTeller == (from.Name, from.World))
+            LastTeller = (to.Name, to.World);
+    }
+
     public void Close(string conv)
     {
         MarkRead(conv);

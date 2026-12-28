@@ -127,6 +127,7 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
         if (part is "" or "tools")
         {
             TestToolbar();
+            TestRenames();
         }
         if (part is "" or "docking")
             TestDocking();

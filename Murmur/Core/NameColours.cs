@@ -118,6 +118,12 @@ public sealed class NameColours
             recent.RemoveAt(60);
     }
 
+    public void Carry(string was, string now)
+    {
+        if (given.TryAdd(now, Of(was)))
+            Changes++;
+    }
+
     public void Forget() => recent.Clear();
 
     private static double Unlike(int a, int b) => Math.Min(Apart(OnDark[a], OnDark[b]), Apart(OnLight[a], OnLight[b]));

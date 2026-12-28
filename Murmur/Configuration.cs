@@ -131,6 +131,8 @@ public sealed class Configuration : IPluginConfiguration
     public Dictionary<string, uint> PeopleColours = [];
     public NameLook EveryName = new();
     public List<AltGroup> Alts = [];
+    public bool FollowNames = true;
+    public Dictionary<string, string> Renames = [];
     public bool AltNames = true;
     public Dictionary<string, NameLook> PeopleLooks = [];
     public Dictionary<string, int> NamePlaces = [];

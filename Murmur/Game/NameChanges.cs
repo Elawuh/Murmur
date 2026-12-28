@@ -1,0 +1,142 @@
+using Lumina.Excel.Sheets;
+using Murmur.Core;
+using Murmur.UI;
+
+namespace Murmur.Game;
+
+// PlayerTrack knows when someone has a new name or world. Only the people Murmur keeps something for are asked about.
+public sealed class NameChanges(Plugin plugin)
+{
+    public const string PlayerTrack = "PlayerTrack";
+
+    private static readonly TimeSpan Every = TimeSpan.FromHours(1),
+        AfterLogin = TimeSpan.FromSeconds(15);
+
+    public Func<string, uint, string> Ask = (name, world) =>
+        Svc.Interface.GetIpcSubscriber<string, uint, string>("PlayerTrack.GetPlayerCurrentNameWorld").InvokeFunc(name, world);
+
+    private readonly Queue<string> waiting = [];
+    private DateTime next = DateTime.MaxValue;
+
+    public void LoggedIn()
+    {
+        waiting.Clear();
+        next = DateTime.Now + AfterLogin;
+    }
+
+    // One a second, so it is never felt.
+    public void Update()
+    {
+        if (waiting.Count == 0 && DateTime.Now < next)
+            return;
+        if (!plugin.Config.FollowNames || !OtherPlugins.IsOn(PlayerTrack))
+        {
+            LoggedIn();
+            return;
+        }
+
+        if (plugin.Window.Input.Active || plugin.Panels.All.Values.Any(p => p.Input.Active))
+            return;
+        if (waiting.Count == 0)
+        {
+            next = DateTime.Now + Every;
+            foreach (var key in Kept().Distinct())
+                waiting.Enqueue(key);
+        }
+
+        if (!waiting.TryDequeue(out var one))
+            return;
+        try
+        {
+            if (Current(one) is { } now && now != one)
+                Follow(one, now);
+        }
+        catch (Exception e)
+        {
+            waiting.Clear();
+            Svc.Log.Warning(e, "PlayerTrack didn't answer");
+        }
+    }
+
+    private IEnumerable<string> Kept()
+    {
+        var c = plugin.Config;
+        var tells = plugin.Store.Tells.Concat(c.Popouts).Concat(c.ClosedTells.Keys).Where(Convs.IsTell).Select(Convs.ReplyTarget);
+        return c
+            .PeopleColours.Keys.Concat(c.PeopleLooks.Keys)
+            .Concat(plugin.Alts.All.SelectMany(g => g.Who))
+            .Concat(plugin.Mutes.All.Select(m => Alts.Key(m.Name, m.World)))
+            .Concat(tells.Select(t => Alts.Key(t!.Name, t.World)))
+            .Where(k => k != plugin.Character && Alts.Split(k).World.Length > 0 && plugin.Renames.Follows(k));
+    }
+
+    // "Name Surname 63", the same as asked when it doesn't know them.
+    private string? Current(string key)
+    {
+        var (name, world) = Alts.Split(key);
+        if (GameActions.WorldId(world) is not (> 0 and var id))
+            return null;
+        var answer = Ask(name, id);
+        var cut = answer.LastIndexOf(' ');
+        if (cut < 0 || !uint.TryParse(answer[(cut + 1)..], out var at) || answer[..cut].Split(' ').Length != 2)
+            return null;
+        var home = Svc.Data.GetExcelSheet<World>().GetRowOrDefault(at)?.Name.ExtractText();
+        return home is { Length: > 0 } ? Alts.Key(answer[..cut], home) : null;
+    }
+
+    private void Follow(string was, string now)
+    {
+        var c = plugin.Config;
+        Move(c.PeopleColours, was, now);
+        Move(c.PeopleLooks, was, now);
+        plugin.Alts.Rename(was, now);
+        plugin.Mutes.Rename(Alts.Split(was), Alts.Split(now));
+        plugin.Renames.Add(was, now);
+        plugin.Alts.Changed();
+        if (Alts.Split(was).Name is var old && old != Alts.Split(now).Name)
+            Theme.Assigned.Carry(old, Alts.Split(now).Name);
+        MoveTell(Convs.Tell(Alts.Split(was)), Convs.Tell(Alts.Split(now)));
+        plugin.Restyle();
+        plugin.Save();
+    }
+
+    private void MoveTell(string was, string now)
+    {
+        var c = plugin.Config;
+        var (from, to) = (Convs.ReplyTarget(was)!, Convs.ReplyTarget(now)!);
+        var main = plugin.Window.Input;
+        var written = main.Take(from);
+        if (plugin.Panels.All.GetValueOrDefault(was) is { } panel)
+            written = $"{written} {panel.Input.Take(from)}".Trim();
+        Move(c.ClosedTells, was, now);
+        plugin.Store.Rename(was, now);
+        if (plugin.Window.View == was)
+            plugin.Window.Open(now);
+        if (main.Target.Prefix == from.Prefix)
+            main.SetTarget(to);
+        main.Give(to.Prefix, written);
+        if (!c.Popouts.Contains(was))
+            return;
+        if (c.Popouts.Contains(now))
+            c.Popouts.Remove(was);
+        else
+        {
+            c.Popouts[c.Popouts.IndexOf(was)] = now;
+            foreach (var part in c.Docks.Select(d => d.Find(was)).OfType<DockPart>())
+            {
+                part.Tabs[part.Tabs.IndexOf(was)] = now;
+                if (part.Open == was)
+                    part.Open = now;
+            }
+        }
+
+        plugin.SyncPopouts();
+    }
+
+    // What the new name has already stays.
+    private static void Move<T>(Dictionary<string, T> all, string was, string now)
+    {
+        if (all.Remove(was, out var kept))
+            all.TryAdd(now, kept);
+    }
+}

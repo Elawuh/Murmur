@@ -95,6 +95,10 @@ public sealed class Plugin : IDalamudPlugin
 
     public ComposeWindow Compose { get; }
 
+    public Renames Renames { get; }
+
+    public NameChanges NameChanges { get; }
+
     public LogWindow Logs { get; }
 
     public EmoteBack EmoteBack { get; }
@@ -186,7 +190,9 @@ public sealed class Plugin : IDalamudPlugin
         Watchers = new Watchers(() => Config.Watchers && Character.Length > 0, () => Config.WatchParty);
 
         PersonTip = new PersonTip(this);
-        Alts = new Alts(Config.Alts);
+        Renames = new Renames(Config.Renames);
+        NameChanges = new NameChanges(this);
+        Alts = new Alts(Config.Alts, Renames);
         UI.Theme.Main = Alts.Main;
         UI.Theme.Use(Config);
         UI.Theme.Assigned = new NameColours(Config.NamePlaces);
@@ -231,6 +237,8 @@ public sealed class Plugin : IDalamudPlugin
         Store.Closed = Config.ClosedTells;
         Listener.Received += m =>
         {
+            if (m is { Mine: false, Name.Length: > 0 } && Renames.Taken(Core.Alts.Key(m.Name, m.World)))
+                Alts.Changed();
             if (!m.Quiet)
                 Panels.Join(m.Conv);
         };
@@ -383,9 +391,18 @@ public sealed class Plugin : IDalamudPlugin
         if (PairStats.IsFinder(name, world))
             parts.Add("On Lightfinder");
         var also = string.Join(", ", Alts.Others(name, world).Select(o => UI.Names.Mask.Name(o.Name)));
+        var was = Config.HideNames ? [] : Renames.Before(Core.Alts.Key(name, world)).Select(Core.Alts.Split);
+        var before = string.Join(
+            ", ",
+            was.Select(w =>
+                w.Name == name ? w.World
+                : w.World == world ? w.Name
+                : $"{w.Name} on {w.World}"
+            )
+        );
         return string.Join(
             "\n",
-            new[] { string.Join(" · ", parts), also.Length > 0 ? "Also " + also : "" }
+            new[] { string.Join(" · ", parts), before.Length > 0 ? "Before: " + before : "", also.Length > 0 ? "Also " + also : "" }
                 .Concat(syncs.Select(s => s.About(Config.HideNames)))
                 .Where(l => l.Length > 0)
         );
@@ -589,6 +606,8 @@ public sealed class Plugin : IDalamudPlugin
                 if (Mutes.Expire(DateTime.Now))
                     Save();
                 PluginArt.Update();
+                if (Character.Length > 0)
+                    NameChanges.Update();
                 if (Character.Length > 0 && Config.OnlineDots)
                     Online.Update();
                 if (Character.Length > 0 && People.Refresh())
@@ -662,6 +681,7 @@ public sealed class Plugin : IDalamudPlugin
         Watchers.Reset();
         PartyWatch.Clear();
         Store.Clear();
+        NameChanges.LoggedIn();
         UI.Theme.Assigned.Forget();
         Window.Reset();
         foreach (var p in Panels.All.Values)
@@ -681,7 +701,11 @@ public sealed class Plugin : IDalamudPlugin
         if (!Config.SaveHistory)
             return;
         foreach (var m in History.Load(now, Config.LoadLines))
+        {
+            m.Conv = Renames.Conv(m.Conv);
             Store.Add(m);
+        }
+
         Panels.Forget();
     }
 

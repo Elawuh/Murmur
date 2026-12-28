@@ -17,6 +17,8 @@ public static class Convs
 
     public static string Tell(string name, string world) => $"tell:{name}@{world}";
 
+    public static string Tell((string Name, string World) who) => Tell(who.Name, who.World);
+
     public static bool IsTell(string id) => id.StartsWith("tell:", StringComparison.Ordinal);
 
     public static bool IsTab(string id) => id.StartsWith("tab:", StringComparison.Ordinal);

@@ -33,6 +33,14 @@ public sealed class Mutes
         );
     }
 
+    public void Rename((string Name, string World) was, (string Name, string World) now)
+    {
+        if (all.Find(m => m.Name == was.Name && m.World == was.World) is not { } mute)
+            return;
+        Remove(now.Name, now.World);
+        (mute.Name, mute.World) = now;
+    }
+
     public bool Remove(string name, string world) => all.RemoveAll(m => m.Name == name && m.World == world) > 0;
 
     public bool Expire(DateTime now) => all.RemoveAll(m => m.Until <= now) > 0;

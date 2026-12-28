@@ -13,6 +13,9 @@ public sealed partial class SettingsWindow
         Check("Online status on friends' tells", ref c.OnlineDots);
         Check("Show Moodles", ref c.Moodles, "For players you're paired with. Needs the Moodles plugin.");
 
+        if (OtherPlugins.IsOn(NameChanges.PlayerTrack))
+            Check("Follow new names and worlds", ref c.FollowNames, "From PlayerTrack. Colours, tells, links and mutes move along.");
+
         Section("Side tabs");
         Check("Nearby players", ref c.ZoneTab, "Not in PvP.");
         if (c.ZoneTab)
