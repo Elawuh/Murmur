@@ -144,6 +144,11 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             (W, H) = (1114, 706);
             TakeOverview();
         }
+        if (part is "readme")
+        {
+            (W, H) = (1114, 706);
+            TakeReadme();
+        }
         At("script done");
         plugin.Dispose();
         Ok("the spell checker is let go", PretendSpeller.Open == 0, PretendSpeller.Open);
@@ -282,10 +287,12 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             io.DisplaySize = new Vector2(W, H);
             io.DeltaTime = 1 / 60f;
             ImGui.NewFrame();
+            var from = Murmur.Core.FrameCost.Now;
             plugin.PrepareDraw();
             if (plugin.ShouldDraw())
                 foreach (var w in windows.Windows.OfType<Window>().ToList())
                     DrawWindow(w);
+            plugin.Cost.Add(Murmur.Core.FrameCost.Now - from);
             alsoDraw?.Invoke();
             ImGui.Render();
         }
