@@ -266,12 +266,13 @@ public sealed partial class ChatInput
         move = dir;
     }
 
-    private bool SwitchChannel()
+    // Enter after a bare /p switches as well, as it does in the game.
+    private bool SwitchChannel(bool entered = false)
     {
-        if (!plugin.Config.SwitchAsTyped || !text.StartsWith('/'))
+        if (!(entered || plugin.Config.SwitchAsTyped) || !text.StartsWith('/'))
             return false;
-        var r = CommandParser.Parse(text);
-        if (r.Kind == CommandParser.Kind.None || r.Target?.Chan == Chan.Echo)
+        var r = CommandParser.Parse(entered ? text.Trim() + " " : text);
+        if (r.Kind == CommandParser.Kind.None || r.Target?.Chan == Chan.Echo || (entered && r.Rest.Length > 0))
             return false;
         var target = r.Target;
         if (r.Kind == CommandParser.Kind.Reply)
@@ -280,7 +281,7 @@ public sealed partial class ChatInput
             {
                 if (r.Rest.Length == 0)
                     Fail("Nobody has sent you a tell yet.");
-                return false;
+                return entered;
             }
 
             target = new Target(Chan.Tell, 0, who.Name, who.World);
@@ -296,6 +297,12 @@ public sealed partial class ChatInput
 
     public void Send()
     {
+        if (SwitchChannel(true))
+        {
+            Focus();
+            return;
+        }
+
         var parts = Parts();
         if (parts.Count == 0)
             return;
