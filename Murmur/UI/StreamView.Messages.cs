@@ -269,7 +269,12 @@ public sealed partial class StreamView
         var mask = Names.Mask;
         var named = !m.Mine && g.Before.StartsWith(m.Name, StringComparison.Ordinal);
         if (named)
-            sb.PushLink(MessageText.SenderLink, 0, 0, 0).Append(mask.Name(m.Name)).PopLink();
+        {
+            sb.PushLink(MessageText.SenderLink, 0, 0, 0);
+            WriteName(sb, m.Name);
+            sb.PopLink();
+        }
+
         var start = named ? g.Before[m.Name.Length..] : g.Before;
         MessageText.AppendNames(sb, (mask.On ? mask.Text(start, Mask.Kind.Emote) : start) + " ");
         var shown = g.Shown(opened.Contains(m));
@@ -280,7 +285,14 @@ public sealed partial class StreamView
             var link = EmoteGroup.IsPlayer(g.Targets[i]);
             if (link)
                 sb.PushLink(MessageText.TargetLink, (uint)i, 0, 0);
-            MessageText.AppendNames(sb, Shown(g.Targets[i]));
+            if (link && !mask.On && g.Targets[i].Split('@') is var parts)
+            {
+                WriteName(sb, parts[0]);
+                if (parts.Length > 1)
+                    MessageText.AppendNames(sb, "@" + parts[1]);
+            }
+            else
+                MessageText.AppendNames(sb, Shown(g.Targets[i]));
             if (link)
                 sb.PopLink();
         }
@@ -297,6 +309,33 @@ public sealed partial class StreamView
             sb.PushColorRgba(t.Dim).Append($"  ×{g.Count}").PopColor();
         return sb.ToArray();
     }
+
+    // A name inside a line, in its own colour.
+    private void WriteName(SeStringBuilder sb, string name)
+    {
+        if (!plugin.Config.NameColours || Names.Mask.On)
+        {
+            sb.Append(Names.Mask.Name(name));
+            return;
+        }
+
+        var paint = plugin.Theme.NamePaint(name);
+        sb.PushColorRgba(paint.Plain ? paint.Colour : paint.Ink);
+        if (paint.Glow != 0)
+            sb.PushEdgeColorRgba(paint.Edge);
+        sb.Append(name);
+        if (paint.Glow != 0)
+            sb.PopEdgeColor();
+        sb.PopColor();
+    }
+
+    // The game's own emotes only have capitals in names. In someone's own words they could be anything.
+    private bool IsPlayer(ChatMessage m, string name) =>
+        m.Type == XivChatType.StandardEmote
+        || name == m.Name
+        || name == plugin.PlayerName
+        || plugin.Store.People.Any(p => p.Name == name)
+        || Game.GameActions.Nearby(name, "") is not null;
 
     private static List<Places.Found> FindPlaces(string piece, string whole) => Places.Find(piece, whole, Game.Travel.World);
 
@@ -387,6 +426,19 @@ public sealed partial class StreamView
         var body = plugin.Config.JobIcons && m.Fighters is { } people ? MessageText.AddJobs(m.Body, people) : m.Body;
         if (mask.On)
             body = MessageText.Hide(body, mask, KindOf(m));
+        else if (m.IsEmote && plugin.Config.NameColours)
+            body = EmoteNames.Write(
+                body,
+                name => IsPlayer(m, name),
+                (to, name) =>
+                {
+                    // A highlighted one is left to its highlight.
+                    if (MessageText.Find(name, words).At >= 0)
+                        to.Append(name);
+                    else
+                        WriteName(to, name);
+                }
+            );
         var aside = m.Conv == Convs.Party && m.Name.Length == 0;
         if (aside)
             sb.PushColorRgba(t.Dim);

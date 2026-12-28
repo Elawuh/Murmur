@@ -241,7 +241,7 @@ public static partial class MessageText
         return sb.ToArray();
     }
 
-    private static bool IsWorldIcon(ReadOnlySePayloadSpan p) =>
+    public static bool IsWorldIcon(ReadOnlySePayloadSpan p) =>
         p.Type == ReadOnlySePayloadType.Macro
         && p.MacroCode == MacroCode.Icon
         && p.TryGetExpression(out var e)

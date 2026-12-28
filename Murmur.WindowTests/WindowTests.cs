@@ -109,6 +109,7 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
         {
             TestSpelling();
             TestStream();
+            TestEmoteNames();
         }
         if (part is "" or "typing")
         {
