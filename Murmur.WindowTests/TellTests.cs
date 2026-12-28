@@ -48,6 +48,66 @@ public sealed unsafe partial class WindowTests
         Frames(3);
     }
 
+    // Everything else that opens the game's chat: linkshell windows, keys Murmur doesn't know, controllers.
+    private void TestOpenings(Func<string, bool> game, Action<Murmur.Game.OpenCatcher.Channel?> be)
+    {
+        var (w, c) = (plugin.Window, plugin.Config);
+        var o = plugin.Openings;
+
+        string Then(string text, Murmur.Game.OpenCatcher.Channel? now)
+        {
+            w.Input.SetTarget(new Target(Chan.Party));
+            ClickOn(W - 3, 3);
+            Frames(4);
+            be(now);
+            if (!game(text))
+                return "game";
+            o.Open();
+            Frames(4);
+            var t = w.Input.Target;
+            return (w.Input.Active ? "" : "not typing ") + t.Chan + (t.Index > 0 ? t.Index : "") + t.Name + w.Input.Text;
+        }
+
+        void Is(string what, string want, string got) => Ok($"opening: {what}", want == got, got);
+
+        (c.TakeKeys, c.HideNative) = (true, false);
+        w.Open(Convs.Home);
+        o.Remember(1, 0);
+        Is("a linkshell window", "Linkshell3", Then("", new(21, 0)));
+        Is("a cross-world one", "CrossLinkshell8", Then("", new(16, 0)));
+        o.Remember(21, 0);
+        Is("the linkshell the game was already in", "Linkshell3", Then("", new(21, 0)));
+        Is("a controller stays in Murmur's channel", "Party", Then("", new(21, 0, Plain: true)));
+        o.Remember(1, 0);
+        Is("the game's old channel changes nothing", "Party", Then("", new(1, 0)));
+        Is("a key for one message", "Say", Then("", new(1, 0, Picked: true)));
+        Is("a key to stay in a channel", "Alliance", Then("", new(3, 0)));
+        Is("a key for a command", "Party/", Then("/", new(1, 0, Plain: true)));
+        w.Input.SetText("", 0);
+        Is("a reply to someone else", "TellSela Marsh", Then("", new(17, 5, "Sela Marsh", plugin.HomeWorld)));
+        Is("an unknown channel only opens the box", "Party", Then("", new(40, 0)));
+        Is("nothing to read", "game", Then("", null));
+
+        (c.TakeKeys, c.HideNative) = (false, true);
+        w.Open(Convs.Home);
+        Is("just chat is the game's without the keys", "game", Then("", new(1, 0, Plain: true)));
+        Is("but a linkshell window opens here", "Linkshell1", Then("", new(19, 0)));
+        c.HideNative = false;
+        Is("unless the game's chat is there", "game", Then("", new(19, 0)));
+
+        List<int> mine = [1, 3, 4];
+        int Step(int from, int by) => Murmur.Game.KeyTakeover.Step(mine, from, by);
+        Ok(
+            "opening: going round the linkshells",
+            (Step(0, 1), Step(1, 1), Step(4, 1), Step(0, -1), Step(1, -1), Step(3, -1)) == (1, 3, 1, 4, 4, 1)
+                && Murmur.Game.KeyTakeover.Step([], 1, 1) == 0
+        );
+        w.Input.SetTarget(Target.Say);
+        w.Open(Convs.Home);
+        ClickOn(W - 3, 3);
+        Frames(3);
+    }
+
     // The details of a pair are only there a moment after the menu opens, and make it longer.
     private void TestMenuPlace()
     {
@@ -74,7 +134,9 @@ public sealed unsafe partial class WindowTests
         const string Hale = "Hale Winter";
         var (w, c, here) = (plugin.Window, plugin.Config, plugin.HomeWorld);
         var tell = Convs.Tell(Hale, here);
-        var (picked, keys, hides) = (plugin.Tells.Picked, c.TakeKeys, c.HideNative);
+        var (picked, keys, hides) = (plugin.Openings.Current, c.TakeKeys, c.HideNative);
+        Murmur.Game.OpenCatcher.Channel? now = null;
+        plugin.Openings.Current = () => now;
 
         // What the game tells its chat window when a tell is started, or when Enter is pressed.
         bool Game(string text, (string, string)? who = null, int about = 5)
@@ -87,8 +149,9 @@ public sealed unsafe partial class WindowTests
             {
                 values[2].Type = AtkValueType.String;
                 values[2].String = p;
-                plugin.Tells.Picked = () => who;
-                return plugin.Tells.OnRefresh(values, 49);
+                if (who is { } person)
+                    now = new(17, 7, person.Item1, person.Item2, true);
+                return plugin.Openings.OnRefresh(values, 49);
             }
         }
 
@@ -167,12 +230,16 @@ public sealed unsafe partial class WindowTests
         Ok("tell: and then it opens here too", Ready() == "main", Ready());
         Clean();
         (c.TakeKeys, c.HideNative) = (true, false);
+        now = null;
         Ok("tell: opening the chat to talk is no tell", !Game("", (Hale, here), 4));
-        Ok("tell: nor is a line without a person", !Game("/tell ") && !Game("hello") && !Game(""));
+        now = null;
+        Ok("tell: nor is a line without a person", !Game("hello") && !Game(""));
         Wait(0.1);
         Ok("tell: so nothing happened", w.View == Convs.Home && w.Input.Target.Chan == Chan.Say, w.View);
 
-        (plugin.Tells.Picked, c.TakeKeys, c.HideNative) = (picked, keys, hides);
+        now = null;
+        TestOpenings(text => Game(text), c => now = c);
+        (plugin.Openings.Current, c.TakeKeys, c.HideNative) = (picked, keys, hides);
         Frames(3);
     }
 }

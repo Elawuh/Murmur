@@ -146,7 +146,7 @@ public sealed class Plugin : IDalamudPlugin
 
     public bool HideChatTwoWarning { get; set; }
 
-    public TellCatcher Tells { get; }
+    public OpenCatcher Openings { get; }
 
     public StartWindow Start { get; }
 
@@ -159,7 +159,7 @@ public sealed class Plugin : IDalamudPlugin
     public bool TakesInput => Config.TakeKeys && CanTake;
 
     // With the game's chat hidden, its own box would open where nobody can see it.
-    public bool TakesTells => (Config.TakeKeys || Config.HideNative) && CanTake;
+    public bool TakesMenus => (Config.TakeKeys || Config.HideNative) && CanTake;
 
     private bool Posing => !Config.ShowInGpose && Svc.ClientState.IsGPosing;
 
@@ -258,7 +258,7 @@ public sealed class Plugin : IDalamudPlugin
 
         keys = new KeyTakeover(this);
         links = new LinkCatcher(this);
-        Tells = new TellCatcher(this);
+        Openings = new OpenCatcher(this);
         Listener = new ChatListener(this);
         Store.Closed = Config.ClosedTells;
         Listener.Received += m =>
@@ -309,7 +309,7 @@ public sealed class Plugin : IDalamudPlugin
         Svc.Commands.RemoveHandler(Command);
         links.Dispose();
         Older.Forget();
-        Tells.Dispose();
+        Openings.Dispose();
         HoverFocus.Dispose();
         Listener.Dispose();
         EmoteBack.Dispose();
@@ -693,7 +693,7 @@ public sealed class Plugin : IDalamudPlugin
             }
 
             Absence.Update();
-            Tells.Update();
+            Openings.Update();
             keys.Update();
             HoverFocus.Update();
             Watchers.Update();
