@@ -29,6 +29,7 @@ public sealed unsafe partial class WindowTests
         {
             w.Input.Rest();
             Frames(3);
+            changes.LoggedIn();
             next.SetValue(changes, default(DateTime));
             for (var i = 0; i < 40; i++)
                 changes.Update();
@@ -104,9 +105,30 @@ public sealed unsafe partial class WindowTests
         config.Popouts.Add(tell);
         plugin.SyncPopouts();
         Frames(4);
-        changes.Ask = (name, world) => name == Hazel ? newHale : $"{name} {world}";
+        changes.Ask = (name, world) =>
+        {
+            asked.Add(name);
+            return name == Hazel ? newHale : $"{name} {world}";
+        };
         newHale = $"{Hale} {GameActions.WorldId(here)}";
-        Look();
+        asked.Clear();
+        void Later()
+        {
+            next.SetValue(changes, (DateTime)next.GetValue(changes)! == DateTime.MaxValue ? DateTime.MaxValue : default(DateTime));
+            for (var i = 0; i < 10; i++)
+                changes.Update();
+            Frames(4);
+        }
+        Later();
+        Ok("names: after the login nobody is asked about again", asked.Count == 0, string.Join(",", asked));
+        Say(XivChatType.Notice, "", "[PlayerTrack] Corin BlyExcalibur 》 Nell AshbyExcalibur");
+        Say(XivChatType.Notice, "", $"{Hazel} is nearby");
+        Later();
+        Ok("names: not for strangers or other notices either", asked.Count == 0, string.Join(",", asked));
+        Say(XivChatType.Notice, "", $"[PlayerTrack] {Hazel}{other} 》 {Hale}{here}");
+        Ok("names: an alert waits a moment", asked.Count == 0);
+        Later();
+        Ok("names: then only that person is asked about", asked is [Hazel], string.Join(",", asked));
         Ok(
             "names: a popout stays where it is under the new name",
             config.Popouts is [var pop] && pop == Convs.Tell(Hale, here) && config.Docks.Exists(d => d.Find(pop) is not null),

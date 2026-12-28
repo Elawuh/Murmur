@@ -9,19 +9,35 @@ public sealed class NameChanges(Plugin plugin)
 {
     public const string PlayerTrack = "PlayerTrack";
 
-    private static readonly TimeSpan Every = TimeSpan.FromHours(1),
-        AfterLogin = TimeSpan.FromSeconds(15);
+    // It writes its alert just before it has the new name itself.
+    private static readonly TimeSpan AfterLogin = TimeSpan.FromSeconds(15),
+        AfterAlert = TimeSpan.FromSeconds(10);
 
     public Func<string, uint, string> Ask = (name, world) =>
         Svc.Interface.GetIpcSubscriber<string, uint, string>("PlayerTrack.GetPlayerCurrentNameWorld").InvokeFunc(name, world);
 
     private readonly Queue<string> waiting = [];
+    private readonly HashSet<string> alerted = [];
     private DateTime next = DateTime.MaxValue;
+    private bool everyone;
 
     public void LoggedIn()
     {
         waiting.Clear();
+        alerted.Clear();
+        everyone = true;
         next = DateTime.Now + AfterLogin;
+    }
+
+    // "[PlayerTrack] Old Name World 》 New Name World". Only tells whom to ask about: anyone could type such a line.
+    public void OnNotice(string text)
+    {
+        if (!text.StartsWith($"[{PlayerTrack}]", StringComparison.Ordinal))
+            return;
+        foreach (var key in Kept().Where(k => text.Contains(Alts.Split(k).Name, StringComparison.Ordinal)))
+            alerted.Add(key);
+        if (alerted.Count > 0 && next == DateTime.MaxValue)
+            next = DateTime.Now + AfterAlert;
     }
 
     // One a second, so it is never felt.
@@ -39,9 +55,11 @@ public sealed class NameChanges(Plugin plugin)
             return;
         if (waiting.Count == 0)
         {
-            next = DateTime.Now + Every;
-            foreach (var key in Kept().Distinct())
+            next = DateTime.MaxValue;
+            foreach (var key in everyone ? Kept().Distinct() : alerted)
                 waiting.Enqueue(key);
+            alerted.Clear();
+            everyone = false;
         }
 
         if (!waiting.TryDequeue(out var one))
