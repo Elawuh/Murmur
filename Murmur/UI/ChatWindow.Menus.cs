@@ -22,29 +22,30 @@ public sealed partial class ChatWindow
         using var style2 = ImRaii
             .PushStyle(ImGuiStyleVar.WindowPadding, new Vector2(UI.Draw.Px(10), UI.Draw.Px(8)))
             .Push(ImGuiStyleVar.ItemSpacing, new Vector2(UI.Draw.Px(6), UI.Draw.Px(5)));
-        using (var p = ImRaii.Popup("player"))
-            if (p)
-                PlayerMenu();
-        using (var p = ImRaii.Popup("people"))
-            if (p)
-                PeopleMenu();
-        using (var p = ImRaii.Popup("leave"))
-            if (p)
-                if (ImGui.Selectable("Leave the Novice Network"))
-                    plugin.Standing.LeaveNovice();
-        using (var p = ImRaii.Popup("leaveparty"))
-            if (p)
-                if (ImGui.Selectable("Leave the party") && plugin.Outbox.Send("/leave", Target.Say) is { } problem)
-                    Input.Fail(problem);
-        using (var p = ImRaii.Popup("place"))
-            if (p)
-                PlaceMenu();
-        using (var p = ImRaii.Popup("item"))
-            if (p)
-                ItemMenu();
-        using (var p = ImRaii.Popup("message"))
-            if (p)
-                MessageMenu();
+        Menu("player", PlayerMenu);
+        Menu("people", PeopleMenu);
+        Menu("leave", () =>
+        {
+            if (ImGui.Selectable("Leave the Novice Network"))
+                plugin.Standing.LeaveNovice();
+        });
+        Menu("leaveparty", () =>
+        {
+            if (ImGui.Selectable("Leave the party") && plugin.Outbox.Send("/leave", Target.Say) is { } problem)
+                Input.Fail(problem);
+        });
+        Menu("place", PlaceMenu);
+        Menu("item", ItemMenu);
+        Menu("message", MessageMenu);
+    }
+
+    private static void Menu(string name, System.Action draw)
+    {
+        using var p = ImRaii.Popup(name);
+        if (!p)
+            return;
+        draw();
+        Screens.KeepMenu();
     }
 
     private void PlayerMenu()

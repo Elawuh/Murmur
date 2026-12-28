@@ -27,6 +27,14 @@ public static class Screens
         return Vector2.Clamp(at, on.Pos, Vector2.Max(on.Pos, on.Pos + on.Size - size));
     }
 
+    // For the end of a menu. ImGui only places it when it opens, and some get longer after that.
+    public static void KeepMenu()
+    {
+        var at = ImGui.GetWindowPos();
+        if (Keep(at, ImGui.GetWindowSize()) is var to && to != at)
+            ImGui.SetWindowPos(to);
+    }
+
     private static bool Holds((Vector2 Pos, Vector2 Size) area, Vector2 p) =>
         p.X >= area.Pos.X && p.Y >= area.Pos.Y && p.X <= area.Pos.X + area.Size.X && p.Y <= area.Pos.Y + area.Size.Y;
 

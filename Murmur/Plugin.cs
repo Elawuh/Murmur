@@ -154,8 +154,12 @@ public sealed class Plugin : IDalamudPlugin
 
     public Unsent Unsent { get; }
 
-    public bool TakesInput =>
-        Config.TakeKeys && Config.Shown && !OtherChatActive && Svc.ClientState.IsLoggedIn && (Window.Ready || WaitsInPose);
+    private bool CanTake => Config.Shown && !OtherChatActive && Svc.ClientState.IsLoggedIn && (Window.Ready || WaitsInPose);
+
+    public bool TakesInput => Config.TakeKeys && CanTake;
+
+    // With the game's chat hidden, its own box would open where nobody can see it.
+    public bool TakesTells => (Config.TakeKeys || Config.HideNative) && CanTake;
 
     private bool Posing => !Config.ShowInGpose && Svc.ClientState.IsGPosing;
 

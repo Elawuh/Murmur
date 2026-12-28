@@ -143,6 +143,8 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             TestHomeChoice();
             TestMentions();
             TestStart();
+            TestStartingTells();
+            TestMenuPlace();
             TestRenames();
         }
         if (part is "" or "docking")
@@ -473,6 +475,7 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
         );
         Set(Fake.Of<ICondition>(("get_Item", a => loading && a![0] is Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas)));
         Set(Fake.Of<IGameGui>());
+        Set(Fake.Of<IAddonLifecycle>());
         Set(Fake.Of<IKeyState>());
         Set(Fake.Of<IObjectTable>(("GetEnumerator", _ => new List<Dalamud.Game.ClientState.Objects.Types.IGameObject>().GetEnumerator())));
         Set(Fake.Of<IPartyList>(("GetEnumerator", _ => new List<Dalamud.Game.ClientState.Party.IPartyMember>().GetEnumerator())));

@@ -501,42 +501,6 @@ public sealed unsafe partial class WindowTests
         Look();
         Ok("nobody", plugin.Watchers.Count == 0);
 
-        var nativeBox = false;
-        var closed = 0;
-        plugin.Tells.Typing = () => nativeBox;
-        plugin.Tells.StopTyping = () =>
-        {
-            nativeBox = false;
-            closed++;
-        };
-        plugin.Tells.InMacro = () => false;
-        plugin.Config.TakeKeys = true;
-        plugin.Window.Open(Convs.Home);
-        var lastSent = plugin.Outbox.LastSent;
-        if (DateTime.Now - lastSent < TimeSpan.FromSeconds(0.6))
-            for (var until = DateTime.Now.AddSeconds(0.6); DateTime.Now < until; )
-                plugin.Tells.Update();
-        plugin.Tells.Caught(Corin, "Phoenix");
-        plugin.Tells.Update();
-        Ok("a tell target alone changes nothing", plugin.Window.View == Convs.Home);
-        nativeBox = true;
-        plugin.Tells.Update();
-        Ok(
-            "Send Tell opens that person here",
-            plugin.Window.View.Contains(Corin)
-                && plugin.Window.Input.Target is { Chan: Chan.Tell, Name: Corin, World: "Phoenix" }
-                && closed == 1,
-            plugin.Window.View
-        );
-        for (var until = DateTime.Now.AddSeconds(0.5); DateTime.Now < until; )
-            plugin.Tells.Update();
-        plugin.Window.Open(Convs.Home);
-        nativeBox = true;
-        plugin.Tells.Caught(Sela, here);
-        plugin.Tells.Update();
-        Ok("typing in the game's own box is left alone", plugin.Window.View == Convs.Home && closed == 1 && nativeBox);
-        nativeBox = false;
-        plugin.Config.TakeKeys = false;
         plugin.Window.Input.SetTarget(Target.Say);
         Frames(2);
 
