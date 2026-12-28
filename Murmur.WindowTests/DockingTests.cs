@@ -59,6 +59,12 @@ public sealed unsafe partial class WindowTests
         w.Open(open);
         Frames(6);
         Ok("minimise: opening someone in it brings it back", !dock.Small && Vector2.Distance(pane.DrawnSize, full) < 2, pane.DrawnSize);
+        Ok("minimise: where the window was, not the bubble", pane.At == spot, pane.At - spot);
+        Minimise();
+        Ok("minimise: and the bubble goes back to its own place", pane.At.X > spot.X + 25 && pane.At.Y > spot.Y + 12, pane.At - spot);
+        Bubble();
+        Frames(5);
+        dock.BubbleAt = null;
         ImGui.SetWindowPos($"x###MurmurPop{dock.Id}", spot);
         Frames(3);
 

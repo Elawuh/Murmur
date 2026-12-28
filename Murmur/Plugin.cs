@@ -1,3 +1,4 @@
+using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.Command;
 using Dalamud.Interface.Windowing;
@@ -21,6 +22,9 @@ public sealed class Plugin : IDalamudPlugin
     private readonly WindowSystem windows = new("Murmur");
     private readonly KeyTakeover keys;
     private readonly NativeChat native = new();
+    private readonly HashSet<Window> astray = [];
+    private readonly List<Window> moved = [];
+    private bool resetPlaces;
     private DateTime loadingUntil;
     private readonly LinkCatcher links;
     private DateTime nextCheck;
@@ -257,7 +261,7 @@ public sealed class Plugin : IDalamudPlugin
             new CommandInfo((_, args) => OnCommand(args))
             {
                 HelpMessage =
-                    "Show or hide Murmur. \"/murmur config\" opens the settings, \"/murmur logs\" your saved chat, \"/murmur names\" hides or shows player names, \"/murmur roll\" a death roll with your target.",
+                    "Show or hide Murmur. \"/murmur config\" opens the settings, \"/murmur logs\" your saved chat, \"/murmur names\" hides or shows player names, \"/murmur reset\" brings its windows back on screen, \"/murmur roll\" a death roll with your target.",
             }
         );
         Svc.Framework.Update += OnUpdate;
@@ -509,6 +513,8 @@ public sealed class Plugin : IDalamudPlugin
             Settings.Toggle();
         else if (args.Trim() is "names")
             HideNames(!Config.HideNames);
+        else if (args.Trim() is "reset")
+            ResetPlaces();
         else if (args.Trim() is "log" or "logs")
             Logs.OpenLogs();
         else if (args.Trim() is "roll" or "deathroll")
@@ -719,6 +725,36 @@ public sealed class Plugin : IDalamudPlugin
         EmojiArt.LightlessColour = Theme.Lightless;
         EmojiArt.OnColour = Theme.On;
         Panels.Update();
+        PutBack();
+    }
+
+    // For when a smaller screen left something out of reach.
+    public void ResetPlaces() => resetPlaces = true;
+
+    // The windows that are closed follow when they are opened.
+    private void PutBack()
+    {
+        foreach (var w in moved)
+            (w.Position, w.PositionCondition) = (null, ImGuiCond.None);
+        moved.Clear();
+        if (resetPlaces)
+        {
+            Config.BubbleAt = null;
+            Window.PutBack();
+            Panels.PutBack();
+            astray.UnionWith([Settings, Duel, Compose, Logs]);
+            resetPlaces = false;
+            SaveQuietly();
+        }
+
+        moved.AddRange(astray.Where(w => w.IsOpen && w.DrawConditions()));
+        var view = ImGui.GetMainViewport();
+        for (var i = 0; i < moved.Count; i++)
+            (moved[i].Position, moved[i].PositionCondition) = (
+                view.Pos + (view.Size * 0.15f) + new Vector2(UI.Draw.Px(28) * i),
+                ImGuiCond.Always
+            );
+        astray.ExceptWith(moved);
     }
 
     private void Draw()

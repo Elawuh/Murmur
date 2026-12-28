@@ -106,6 +106,21 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
         w.Place(new Vector2(leaves.Min(l => l.At.X), leaves.Min(l => l.At.Y)), size);
     }
 
+    // All next to the chat again, in rows that start a little higher each time.
+    public void PutBack()
+    {
+        var (chat, view) = (plugin.Window, ImGui.GetMainViewport());
+        var beside = UI.Draw.Px(35 + (plugin.Side.Tab.Length > 0 ? plugin.Config.SideWidth : 0));
+        var from = Math.Min(chat.At.X + chat.Width + beside, view.Pos.X + (view.Size.X / 2));
+        var at = new Vector2(from, chat.At.Y);
+        foreach (var w in windows.Values)
+        {
+            if (at.X > from && at.X + w.DrawnSize.X > view.Pos.X + view.Size.X)
+                at = new Vector2(from, at.Y - UI.Draw.Px(28));
+            at.X += w.PutBack(at).X + UI.Draw.Px(8);
+        }
+    }
+
     public void Down(Dock dock, string conv)
     {
         if (!dock.Locked)

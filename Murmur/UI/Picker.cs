@@ -50,7 +50,7 @@ public sealed class Picker(Plugin plugin, ChatInput input)
         var needed = tabs.Sum() + (gap * (tabs.Count - 1)) + (edge * 2);
         var size = new Vector2(Math.Max(UI.Draw.Px(330), needed), UI.Draw.Px(270));
         var spare = MathF.Floor((size.X - needed) / tabs.Count);
-        var view = ImGui.GetMainViewport();
+        var view = Screens.Of(corner - size, size);
         ImGui.SetNextWindowPos(Vector2.Max(corner, view.Pos + size), ImGuiCond.Appearing, new Vector2(1, 1));
         ImGui.SetNextWindowSize(size);
         using var style = ImRaii

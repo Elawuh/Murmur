@@ -1,0 +1,43 @@
+using System.Numerics;
+using Dalamud.Bindings.ImGui;
+
+namespace Murmur.UI;
+
+// Windows can be dragged out of the game. What belongs to one then has the monitor to stay on, not the game.
+public static class Screens
+{
+    public static Func<List<(Vector2 At, Vector2 Size)>> Monitors = Read;
+
+    public static (Vector2 Pos, Vector2 Size) Game => (ImGui.GetMainViewport().Pos, ImGui.GetMainViewport().Size);
+
+    public static (Vector2 Pos, Vector2 Size) Of(Vector2 at, Vector2 size)
+    {
+        var game = Game;
+        if (Holds(game, at) && Holds(game, at + size))
+            return game;
+        foreach (var m in Monitors())
+            if (Holds(m, at + (size / 2)))
+                return m;
+        return game;
+    }
+
+    public static Vector2 Keep(Vector2 at, Vector2 size)
+    {
+        var on = Of(at, size);
+        return Vector2.Clamp(at, on.Pos, Vector2.Max(on.Pos, on.Pos + on.Size - size));
+    }
+
+    private static bool Holds((Vector2 Pos, Vector2 Size) area, Vector2 p) =>
+        p.X >= area.Pos.X && p.Y >= area.Pos.Y && p.X <= area.Pos.X + area.Size.X && p.Y <= area.Pos.Y + area.Size.Y;
+
+    private static List<(Vector2 At, Vector2 Size)> Read()
+    {
+        var all = new List<(Vector2, Vector2)>();
+        if (!ImGui.GetIO().ConfigFlags.HasFlag(ImGuiConfigFlags.ViewportsEnable))
+            return all;
+        ref var monitors = ref ImGui.GetPlatformIO().Monitors;
+        for (var i = 0; i < monitors.Size; i++)
+            all.Add((monitors[i].WorkPos, monitors[i].WorkSize));
+        return all;
+    }
+}

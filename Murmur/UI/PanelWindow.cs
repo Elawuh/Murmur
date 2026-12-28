@@ -48,7 +48,8 @@ public sealed class PanelWindow : Window
     private void FirstPlace()
     {
         (Size, SizeCondition) = (UI.Draw.WindowSize(280, 220), ImGuiCond.FirstUseEver);
-        var (chat, side, view) = (plugin.Window, plugin.Side, ImGui.GetMainViewport());
+        var (chat, side) = (plugin.Window, plugin.Side);
+        var view = Screens.Of(chat.At, new Vector2(chat.Width, chat.Height));
         var size = Size.Value * ImGuiHelpers.GlobalScale;
         var step = size.X + UI.Draw.Px(8);
         var beside = UI.Draw.Px(35 + (side.Tab.Length > 0 ? plugin.Config.SideWidth : 0));
@@ -62,11 +63,23 @@ public sealed class PanelWindow : Window
 
     public void Place(Vector2 at, Vector2 size, bool keep = true)
     {
-        var view = ImGui.GetMainViewport();
-        var inside =
-            at.X + size.X > view.Pos.X && at.Y + size.Y > view.Pos.Y && at.X < view.Pos.X + view.Size.X && at.Y < view.Pos.Y + view.Size.Y;
-        size = Vector2.Min(size, view.Size);
-        place = (inside && keep ? Vector2.Clamp(at, view.Pos, view.Pos + view.Size - size) : at, size);
+        size = Vector2.Min(size, Screens.Of(at, size).Size);
+        place = (keep ? Screens.Keep(at, size) : at, size);
+    }
+
+    // Back beside the chat. Gives the size it takes up there.
+    public Vector2 PutBack(Vector2 at)
+    {
+        if (Joined)
+            return Vector2.Zero;
+        (Dock.BubbleAt, Dock.FullAt) = (null, null);
+        var size =
+            Dock.Small ? Bubble.Room
+            : DrawnSize.X >= 1 ? Vector2.Min(DrawnSize, ImGui.GetMainViewport().Size)
+            : UI.Draw.WindowSize(280, 220) * ImGuiHelpers.GlobalScale;
+        started = true;
+        Place(at, size);
+        return size;
     }
 
     public void Fold(bool on)
@@ -95,7 +108,8 @@ public sealed class PanelWindow : Window
     private void ToBubble()
     {
         Dock.Small = true;
-        Place(At, Bubble.Room);
+        Dock.FullAt = At;
+        Place(Dock.BubbleAt ?? At, Bubble.Room);
         plugin.Save();
     }
 
@@ -105,7 +119,10 @@ public sealed class PanelWindow : Window
         if (!Dock.Small)
             return;
         Dock.Small = false;
-        Place(At, Full);
+        // Dragged since it was put there: from now on the bubble has its own place.
+        if (DrawnSize.X <= Bubble.Room.X + 1 && Vector2.Distance(At, Dock.BubbleAt ?? Dock.FullAt ?? At) > 1)
+            Dock.BubbleAt = At;
+        Place(Dock.FullAt ?? At, Full);
         plugin.Save();
     }
 
@@ -181,7 +198,7 @@ public sealed class PanelWindow : Window
 
     public override void PostDraw()
     {
-        if (shrink.Step(WindowName, At + new Vector2(UI.Draw.Px(17), UI.Draw.Px(25))))
+        if (shrink.Step(WindowName, (Dock.BubbleAt ?? At) + new Vector2(UI.Draw.Px(17), UI.Draw.Px(25))))
             ToBubble();
         style?.Dispose();
         style = null;

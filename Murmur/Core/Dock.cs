@@ -1,3 +1,5 @@
+using System.Numerics;
+
 namespace Murmur.Core;
 
 [Serializable]
@@ -13,6 +15,8 @@ public sealed class Dock
     // Minimised to a bubble. Its size is kept for when it comes back.
     public bool Small;
     public float Wide;
+    public Vector2? BubbleAt;
+    public Vector2? FullAt;
 
     public IEnumerable<string> Tabs() => Root.Leaves().SelectMany(l => l.Tabs);
 

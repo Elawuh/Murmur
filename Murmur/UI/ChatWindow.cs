@@ -50,6 +50,8 @@ public sealed partial class ChatWindow : Window
     private string alt = "";
     private bool altWrong;
 
+    private (Vector2 At, Vector2 Size)? putBack;
+
     private bool Small => plugin.Config.InDutyLayout;
 
     public ChatInput Input { get; }
@@ -154,7 +156,14 @@ public sealed partial class ChatWindow : Window
             MinimumSize = Small ? UI.Draw.WindowSize(220, 100) : UI.Draw.WindowSize(290, 190),
             MaximumSize = new Vector2(3000, 2400),
         };
-        if (!SwitchLayout())
+        var switched = SwitchLayout();
+        if (putBack is { } p)
+        {
+            ImGui.SetNextWindowPos(p.At, ImGuiCond.Always);
+            (Size, SizeCondition) = (p.Size / Math.Max(0.1f, Dalamud.Interface.Utility.ImGuiHelpers.GlobalScale), ImGuiCond.Always);
+            putBack = null;
+        }
+        else if (!switched)
             ImGui.SetNextWindowPos(
                 ImGui.GetMainViewport().Pos + new Vector2(20, Math.Max(60, ImGui.GetMainViewport().Size.Y - UI.Draw.Px(340))),
                 ImGuiCond.FirstUseEver
@@ -181,7 +190,6 @@ public sealed partial class ChatWindow : Window
         var want = duty && c.DutyMode && !leftDuty;
         if (want == Small)
             return false;
-        var view = ImGui.GetMainViewport();
         var (pos, size) = want ? (c.DutyPos, c.DutySize) : (c.FullPos, c.FullSize);
         if (Width > 0 && want)
             (c.FullPos, c.FullSize) = (At, new Vector2(Width, height));
@@ -204,8 +212,7 @@ public sealed partial class ChatWindow : Window
             pos = At + new Vector2(0, height - size.Y);
         }
 
-        var most = Vector2.Max(view.Pos, view.Pos + view.Size - size);
-        ImGui.SetNextWindowPos(Vector2.Clamp(pos, view.Pos, most), ImGuiCond.Always);
+        ImGui.SetNextWindowPos(Screens.Keep(pos, size), ImGuiCond.Always);
         // Through the window's own size: Dalamud sets that one last, and scales it.
         Size = size / Math.Max(0.1f, Dalamud.Interface.Utility.ImGuiHelpers.GlobalScale);
         SizeCondition = ImGuiCond.Always;
@@ -214,10 +221,23 @@ public sealed partial class ChatWindow : Window
 
     public override void PostDraw()
     {
-        if (shrink.Step(WindowName, At + new Vector2(UI.Draw.Px(17), height - UI.Draw.Px(17))))
+        if (shrink.Step(WindowName, plugin.Bubble.Spot + new Vector2(UI.Draw.Px(17), UI.Draw.Px(25))))
             Hide();
         style?.Dispose();
         style = null;
+    }
+
+    // To the corner it first came up in, no bigger than the screen.
+    public void PutBack()
+    {
+        if (docked || Width <= 0)
+            return;
+        var view = ImGui.GetMainViewport();
+        var size = Vector2.Min(new Vector2(Width, height), view.Size);
+        var at = Vector2.Max(view.Pos, view.Pos + new Vector2(20, view.Size.Y - size.Y - UI.Draw.Px(55)));
+        at = Vector2.Min(at, view.Pos + view.Size - size);
+        putBack = (at, size);
+        (At, Width, height) = (at, size.X, size.Y);
     }
 
     public void Reset()

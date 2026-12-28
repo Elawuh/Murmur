@@ -89,7 +89,7 @@ public sealed partial class SidePanel : Window
     public override void PreDraw()
     {
         var chat = plugin.Window;
-        var view = ImGui.GetMainViewport();
+        var view = Screens.Of(chat.At, new Vector2(chat.Width, chat.Height));
         tabs = UI.Draw.Px(27);
         var want = UI.Draw.Px(Math.Clamp(plugin.Config.SideWidth, MinWidth, MaxWidth));
         // Decided by the open width also while closed, so the tabs don't jump across when one is opened.

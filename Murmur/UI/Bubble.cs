@@ -12,6 +12,8 @@ public sealed class Bubble : Window
 {
     private readonly Plugin plugin;
     private IDisposable? style;
+    private Vector2 grabbed;
+    private bool dragged;
 
     public static Vector2 Room => new(UI.Draw.Px(42));
 
@@ -38,15 +40,21 @@ public sealed class Bubble : Window
 
     public override bool DrawConditions() => plugin.Config.Shown && ChatWindow.GameReady && plugin.Window.Tucked;
 
-    // In the corner the text box was in.
+    // In the corner the text box was in, or where the player put it.
+    public Vector2 Spot
+    {
+        get
+        {
+            var chat = plugin.Window;
+            return Screens.Keep(plugin.Config.BubbleAt ?? chat.At + new Vector2(0, chat.Height - Room.Y), Room);
+        }
+    }
+
     public override void PreDraw()
     {
-        var chat = plugin.Window;
-        var view = ImGui.GetMainViewport();
-        var size = Room;
-        At = Vector2.Clamp(chat.At + new Vector2(0, chat.Height - size.Y), view.Pos, Vector2.Max(view.Pos, view.Pos + view.Size - size));
+        At = Spot;
         ImGui.SetNextWindowPos(At, ImGuiCond.Always);
-        ImGui.SetNextWindowSize(size, ImGuiCond.Always);
+        ImGui.SetNextWindowSize(Room, ImGuiCond.Always);
         style = new ChatWindow.Stack2(
             plugin.Theme.Push(UI.Draw.Scale),
             ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, Vector2.Zero).Push(ImGuiStyleVar.WindowMinSize, Vector2.One)
@@ -71,10 +79,27 @@ public sealed class Bubble : Window
                 UI.Draw.Px(15)
             )
         );
-        if (hit)
+        Drag();
+        if (hit && !dragged)
             plugin.Window.Untuck();
+        if (dragged && !ImGui.IsMouseDown(ImGuiMouseButton.Left))
+        {
+            dragged = false;
+            plugin.SaveQuietly();
+        }
+
         // Popouts share these menus with the main window.
         plugin.Window.WhileTucked();
+    }
+
+    private void Drag()
+    {
+        if (ImGui.IsItemActivated())
+            grabbed = At;
+        if (!ImGui.IsItemActive() || !ImGui.IsMouseDragging(ImGuiMouseButton.Left) || plugin.Config.Locked)
+            return;
+        dragged = true;
+        plugin.Config.BubbleAt = grabbed + ImGui.GetMouseDragDelta();
     }
 
     // Fills the window it is in, with room at the top right for the count.

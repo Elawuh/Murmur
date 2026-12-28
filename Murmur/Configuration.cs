@@ -49,6 +49,9 @@ public sealed class Configuration : IPluginConfiguration
     public float Opacity = 0.82f;
     public bool Locked;
     public bool LocksApart;
+
+    // Where the bubble was dragged to. Until then it stays at the corner of the chat.
+    public System.Numerics.Vector2? BubbleAt;
     public bool Clock24;
     public bool BarInChat = true;
     public bool BarTime = true;

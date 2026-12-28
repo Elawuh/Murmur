@@ -48,7 +48,7 @@ public sealed class PersonTip(Plugin plugin)
 
     private void Beside(float edge, bool left, float y)
     {
-        var view = ImGui.GetMainViewport();
+        var view = Screens.Of(new Vector2(edge, y), Vector2.Zero);
         var (gap, wide) = (UI.Draw.Px(6), UI.Draw.Px(290));
         edge += left ? -gap : gap;
         if (left ? edge - wide < view.Pos.X : edge + wide > view.Pos.X + view.Size.X)

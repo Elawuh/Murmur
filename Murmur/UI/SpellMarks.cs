@@ -79,7 +79,7 @@ public sealed class SpellMarks(Plugin plugin)
             .Push(ImGuiStyleVar.ItemSpacing, new Vector2(UI.Draw.Px(6), UI.Draw.Px(5)));
         if (ImGui.IsPopupOpen("spelling"))
         {
-            var above = spot.At.Y - ImGui.GetMainViewport().Pos.Y > ImGui.GetTextLineHeight() * 14;
+            var above = spot.At.Y - Screens.Of(spot.At, Vector2.Zero).Pos.Y > ImGui.GetTextLineHeight() * 14;
             ImGui.SetNextWindowPos(
                 spot.At + new Vector2(0, above ? -UI.Draw.Px(5) : spot.Tall + UI.Draw.Px(5)),
                 ImGuiCond.Always,

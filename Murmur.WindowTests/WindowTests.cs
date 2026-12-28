@@ -128,6 +128,7 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
         if (part is "" or "tools")
         {
             TestToolbar();
+            TestPlaces();
             TestReplyButton();
             TestSymbols();
             TestChannelColours();
