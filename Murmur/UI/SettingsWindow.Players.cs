@@ -1,6 +1,7 @@
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility.Raii;
 using Murmur.Core;
+using Murmur.Game;
 
 namespace Murmur.UI;
 
@@ -29,11 +30,12 @@ public sealed partial class SettingsWindow
             Check("Eye icon on their messages", ref c.EyeIcon);
         }
 
-        Check("Sync pairs", ref c.PairTab, "Memory, triangles, sounds, profiles and pausing.");
-        if (c.PairTab)
+        if (People.SyncOn)
+            Check("Sync pairs", ref c.PairTab, "Memory, triangles, sounds, profiles and pausing.");
+        if (People.SyncOn && c.PairTab)
         {
             using var indent = ImRaii.PushIndent();
-            Check("Lightfinder and nearby syncshells", ref c.Broadcasts, "PlayerSync only finds syncshells while it listens for them.");
+            PairParts(c);
         }
 
         if (plugin.Alts.All.Count == 0)

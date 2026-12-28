@@ -41,6 +41,8 @@ public sealed class Picker(Plugin plugin, ChatInput input)
             open = false;
             focusSearch = true;
         }
+        if (!ImGui.IsPopupOpen("picker"))
+            return;
 
         // Some fonts are wider than others: the window grows to fit its tabs, and the tabs fill the window.
         var (edge, gap, inside) = (UI.Draw.Px(8), UI.Draw.Px(4), UI.Draw.Px(8));

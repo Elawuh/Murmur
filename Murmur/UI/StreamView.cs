@@ -28,6 +28,7 @@ public sealed partial class StreamView(Plugin plugin, string id)
     private bool dirty;
     private bool toBottom = true;
     private float keepFromBottom = -1;
+    private float timeSpace;
     private float glide,
         lastEnd;
     private int lastFrame;
@@ -130,7 +131,8 @@ public sealed partial class StreamView(Plugin plugin, string id)
         var pad = UI.Draw.Px(8);
         var width = ImGui.GetWindowWidth() - pad - UI.Draw.Px(2);
         var inner = new Vector2(UI.Draw.Px(9), UI.Draw.Px(3));
-        Measure(width - TimeSpace, inner);
+        timeSpace = TimeSpace;
+        Measure(width - timeSpace, inner);
 
         if (blocks.Count == 0)
         {
@@ -365,7 +367,7 @@ public sealed partial class StreamView(Plugin plugin, string id)
             {
                 ImGuiHelpers.SeStringWrapped(
                     l.Bytes,
-                    Params(b, l, width - TimeSpace - (pad.X * 2)) with
+                    Params(b, l, width - timeSpace - (pad.X * 2)) with
                     {
                         Opacity = 1,
                         TargetDrawList = dl,
@@ -388,7 +390,7 @@ public sealed partial class StreamView(Plugin plugin, string id)
             ImGui.SetCursorPos(local + new Vector2(pad.X, y));
             var r = ImGuiHelpers.SeStringWrapped(
                 l.Bytes,
-                Params(b, l, width - TimeSpace - (pad.X * 2), Shown(l)),
+                Params(b, l, width - timeSpace - (pad.X * 2), Shown(l)),
                 new ImGuiId("m"),
                 ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight
             );
@@ -651,7 +653,15 @@ public sealed partial class StreamView(Plugin plugin, string id)
     private sealed class Line
     {
         public required ChatMessage Message;
-        public required byte[] Bytes;
+        public required byte[] Bytes
+        {
+            get;
+            set => (field, Pictures) = (value, EmojiRenderer.Any(value));
+        }
+
+        // Without any, the drawer need not ask about every letter.
+        public bool Pictures { get; private set; }
+
         public required List<string> Urls;
         public required List<Place> Places;
         public int Count = 1;

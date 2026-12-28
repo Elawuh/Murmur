@@ -25,22 +25,29 @@ public sealed partial class SettingsWindow
         }
 
         ImGui.NewLine();
+        Label("Long messages");
+        ImGui.SetNextItemWidth(UI.Draw.Px(180));
+        if (ImGui.SliderFloat("##pause", ref c.HeldPause, ChatInput.LeastPause, 5, "%.1f s between parts"))
+            c.HeldPause = Math.Clamp(c.HeldPause, ChatInput.LeastPause, 5);
+        if (ImGui.IsItemDeactivatedAfterEdit())
+            plugin.Save();
+        if (ImGui.IsItemHovered())
+            UI.Draw.Tip("How long holding Enter waits before it sends the next part.");
+
         Section("Spelling");
         Spelling(c);
+    }
+
+    private void StartSpelling()
+    {
+        if (plugin.Config.Spelling)
+            plugin.Spelling.Use(plugin.Config.SpellLanguage);
     }
 
     private void Spelling(Configuration c)
     {
         var s = plugin.Spelling;
-        if (ImGui.Checkbox("Check spelling", ref c.Spelling))
-        {
-            if (c.Spelling)
-                s.Use(c.SpellLanguage);
-            plugin.Save();
-        }
-
-        if (ImGui.IsItemHovered())
-            UI.Draw.Tip("Uses the Windows spell checker. Right-click a word to fix it.");
+        Check("Check spelling", ref c.Spelling, "Uses the Windows spell checker. Right-click a word to fix it.", StartSpelling);
         if (!c.Spelling)
             return;
         if (s.Broken)

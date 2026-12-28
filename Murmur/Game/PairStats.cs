@@ -97,22 +97,25 @@ public sealed class PairStats(Plugin plugin) : IDisposable
 
     public bool OpenProfile(SyncPair who) => (SendProfile ?? inside.OpenProfile)(who);
 
-    public void Update(bool on, bool all)
+    // Shown is whether the side tabs are on the screen, and all whether the list of pairs is open.
+    public void Update(bool on, bool shown, bool all)
     {
-        Mods.Update(on);
+        inside.Effects = plugin.Config.PairEffects;
+        Mods.Update(on && inside.Effects);
         if (!on)
         {
             Clear();
             return;
         }
         var now = DateTime.Now;
-        foreach (var (who, until) in wants.ToList())
-            if (until < now)
-                wants.Remove(who);
+        if (wants.Count > 0)
+            foreach (var (who, until) in wants.ToList())
+                if (until < now)
+                    wants.Remove(who);
         var open = all || wants.Count > 0;
         if (!open && All.Count > 0)
             Forget();
-        if (now < next && (busy || !open))
+        if ((!open && !shown) || (now < next && (busy || !open)))
             return;
         (next, busy) = (now + (open ? Between : Quiet), open);
         try
@@ -148,9 +151,18 @@ public sealed class PairStats(Plugin plugin) : IDisposable
         ReadBroadcastsNearby();
         ReadStates();
         var utc = DateTime.UtcNow;
-        var glowing = open ? Mods.Glowing(pairs.ConvertAll(p => p.Address)) : [];
+        var effects = plugin.Config.PairEffects;
+        var glowing = open && effects ? Mods.Glowing(pairs.ConvertAll(p => p.Address)) : [];
         var moved = pairs.ConvertAll(p =>
-            Mods.Of(p.Address, p.Name + "@" + p.World, p.Syncs.SelectMany(s => s.Animations).ToList(), glowing.Contains(p.Address), utc)
+            effects
+                ? Mods.Of(
+                    p.Address,
+                    p.Name + "@" + p.World,
+                    p.Syncs.SelectMany(s => s.Animations).ToList(),
+                    glowing.Contains(p.Address),
+                    utc
+                )
+                : default
         );
         Mods.Prune(utc);
         if (!open)

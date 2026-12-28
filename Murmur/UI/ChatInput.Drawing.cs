@@ -535,6 +535,14 @@ public sealed partial class ChatInput
             return;
         }
 
+        // ImGui repeats a key that is held, which would send a long message all at once.
+        var repeated = enter && !ImGui.IsKeyPressed(ImGuiKey.Enter, false) && !ImGui.IsKeyPressed(ImGuiKey.KeypadEnter, false);
+        if (repeated && !NextIsDue)
+        {
+            Focus();
+            return;
+        }
+
         if (enter)
         {
             if (ImGui.GetIO().KeyShift)

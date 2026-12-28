@@ -843,6 +843,7 @@ public sealed unsafe partial class WindowTests
             sent.Count == count + 3 && !raw.EndsWith(")") && input.Text == "" && input.PartsSent == 0,
             raw
         );
+        TestHeldEnter();
         Type("not sent yet");
         Press(ImGuiKey.Escape);
         Frames(3);

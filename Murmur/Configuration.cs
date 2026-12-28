@@ -66,6 +66,7 @@ public sealed class Configuration : IPluginConfiguration
     public bool WatchPopup = true;
     public bool ZoneTab = true;
     public bool PairTab = true;
+    public bool PairEffects = true;
     public PairSort PairSort;
     public bool Broadcasts = true;
     public bool Moodles = true;
@@ -112,6 +113,7 @@ public sealed class Configuration : IPluginConfiguration
         EmoteKept = [],
         CommandKept = [];
     public bool NumberParts = true;
+    public float HeldPause = 1;
     public RoomLeft RoomLeft = RoomLeft.Number;
     public Dictionary<string, Dictionary<string, string>> Drafts = [];
     public bool Places = true;

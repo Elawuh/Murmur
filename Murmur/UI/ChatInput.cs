@@ -297,6 +297,12 @@ public sealed partial class ChatInput
         return true;
     }
 
+    public const float LeastPause = 0.5f;
+
+    // While Enter is held, the rest of a long message follows with a pause in between.
+    public bool NextIsDue =>
+        partsSent > 0 && (DateTime.Now - plugin.Outbox.LastSent).TotalSeconds >= Math.Max(LeastPause, plugin.Config.HeldPause);
+
     public void Send()
     {
         if (SwitchChannel(true))

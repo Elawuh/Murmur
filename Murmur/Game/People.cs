@@ -12,6 +12,8 @@ public sealed unsafe class People
         ("MareSempiterne", "PlayerSync", "PlayerSync.GetHandledAddresses"),
     ];
 
+    public static bool SyncOn => SyncPlugins.Any(s => OtherPlugins.IsOn(s.Plugin));
+
     private HashSet<(string Name, string World)> friends = [];
     private readonly Dictionary<(string Name, string World), string> pairs = [];
     private bool warned;

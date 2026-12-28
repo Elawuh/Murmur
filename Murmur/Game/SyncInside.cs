@@ -18,6 +18,8 @@ public sealed unsafe partial class SyncInside
     private readonly Dictionary<string, (DateTime At, string[] Paths)> animations = [];
     private bool told;
 
+    public bool Effects = true;
+
     public List<SyncPair> Read(Func<string, string, bool> remembered)
     {
         var all = new List<SyncPair>();
@@ -50,8 +52,13 @@ public sealed unsafe partial class SyncInside
         var all = new List<SyncPair>();
         foreach (var pair in Items(Call(manager, "EnumeratePairs")))
         {
-            var (uid, paused) = (Uid(pair), Get(pair, "IsPaused") is true);
-            if (Get(pair, "IsVisible") is not true && !(paused && remembered(uid)))
+            // Most are not around, so this is asked first.
+            var visible = Get(pair, "IsVisible") is true;
+            var paused = Get(pair, "IsPaused") is true;
+            if (!visible && !paused)
+                continue;
+            var uid = Uid(pair);
+            if (!visible && !remembered(uid))
                 continue;
             var shells = Items(Get(pair, "UserPair.Groups"))
                 .Select(gid => ShellName(OutOf(manager, "TryGetGroupByGid", gid)) is { Length: > 0 } s ? s : gid.ToString()!)
@@ -96,8 +103,13 @@ public sealed unsafe partial class SyncInside
         var all = new List<SyncPair>();
         foreach (var pair in Items(shellsOf?.Keys))
         {
-            var (uid, paused) = (Uid(pair), Get(pair, "IsPaused") is true);
-            if (Get(pair, "IsVisible") is not true && !(paused && remembered(uid)))
+            // Most are not around, so this is asked first.
+            var visible = Get(pair, "IsVisible") is true;
+            var paused = Get(pair, "IsPaused") is true;
+            if (!visible && !paused)
+                continue;
+            var uid = Uid(pair);
+            if (!visible && !remembered(uid))
                 continue;
             var shells = Items(shellsOf![pair]).ToList();
             var (key, now) = ("p" + uid, DateTime.UtcNow);
@@ -191,7 +203,7 @@ public sealed unsafe partial class SyncInside
     // The lists are long, so they are not gone through every time.
     private string[] Animations(string key, object pair, Func<IEnumerable<object>> paths)
     {
-        if (Get(pair, "IsPaused") is true || Off(pair).HasFlag(PairParts.Animations))
+        if (!Effects || Get(pair, "IsPaused") is true || Off(pair).HasFlag(PairParts.Animations))
             return [];
         var now = DateTime.UtcNow;
         if (animations.TryGetValue(key, out var known) && now - known.At < ListsLast)

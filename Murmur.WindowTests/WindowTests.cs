@@ -46,6 +46,7 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
         "Tabs",
         "Players",
         "Integrations",
+        "Performance",
         "History",
     ];
 

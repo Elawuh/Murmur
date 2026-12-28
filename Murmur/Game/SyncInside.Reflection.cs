@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using Dalamud.Plugin;
 
 namespace Murmur.Game;
@@ -46,10 +47,24 @@ public sealed unsafe partial class SyncInside
         return null;
     }
 
+    // Looking a property up costs more than reading it. The table lets go of a plugin's types once it unloads.
+    private static readonly ConditionalWeakTable<Type, Dictionary<string, PropertyInfo?>> properties = [];
+    private static readonly Dictionary<string, string[]> paths = [];
+
     private static object? Get(object? from, string path)
     {
-        foreach (var name in path.Split('.'))
-            from = from?.GetType().GetProperty(name, Any)?.GetValue(from);
+        if (!paths.TryGetValue(path, out var names))
+            paths[path] = names = path.Split('.');
+        foreach (var name in names)
+        {
+            if (from is null)
+                return null;
+            var known = properties.GetOrCreateValue(from.GetType());
+            if (!known.TryGetValue(name, out var property))
+                known[name] = property = from.GetType().GetProperty(name, Any);
+            from = property?.GetValue(from);
+        }
+
         return from;
     }
 

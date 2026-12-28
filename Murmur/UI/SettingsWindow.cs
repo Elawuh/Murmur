@@ -141,6 +141,13 @@ public sealed partial class SettingsWindow : Window
 
     public override void Draw()
     {
+        var from = Core.FrameCost.Now;
+        DrawPages();
+        plugin.Cost.Add(from - Core.FrameCost.Now);
+    }
+
+    private void DrawPages()
+    {
         var c = plugin.Config;
         ImGui.Dummy(new Vector2(UI.Draw.Px(500), 0));
         using var tabs = ImRaii.TabBar("tabs");
@@ -154,6 +161,7 @@ public sealed partial class SettingsWindow : Window
         Page("Tabs", Tabs, showTabs);
         Page("Players", Players);
         Page("Integrations", Integrations);
+        Page("Performance", Performance);
         Page("History", HistoryPage);
         showTabs = false;
 

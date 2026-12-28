@@ -434,7 +434,10 @@ public sealed partial class StreamView
             LinkActiveBackColor = Theme.Alpha(b.Right ? b.Ink : plugin.Theme.Ink, 0.28f),
             // The game keeps a set of text colours for dark windows and one for light. Pick by our background, not the game's.
             ThemeIndex = (b.Right ? Theme.Bright(b.Back) > 0.45f : plugin.Theme.Light) ? 1 : 0,
-            GetEntity = b.Right ? plugin.EmojiArt.EntitiesOn : plugin.EmojiArt.Entities,
+            GetEntity =
+                !l.Pictures ? null
+                : b.Right ? plugin.EmojiArt.EntitiesOn
+                : plugin.EmojiArt.Entities,
             LineHeight = LineHeight(l),
         };
 
@@ -466,7 +469,7 @@ public sealed partial class StreamView
             {
                 if (!same || l.Size.Y == 0)
                 {
-                    p.LineHeight = LineHeight(l);
+                    (p.LineHeight, p.GetEntity) = (LineHeight(l), l.Pictures ? plugin.EmojiArt.Entities : null);
                     try
                     {
                         l.Size = ImGuiHelpers.SeStringWrapped(l.Bytes, p).Size;

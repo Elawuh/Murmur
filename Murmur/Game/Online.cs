@@ -53,7 +53,7 @@ public sealed unsafe class Online : IDisposable
 
     public void Look(string name, string world)
     {
-        if (!plugin.People.IsFriend(name, world) || DateTime.Now - asked < Between)
+        if (!plugin.Config.OnlineDots || !plugin.People.IsFriend(name, world) || DateTime.Now - asked < Between)
             return;
         try
         {

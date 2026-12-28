@@ -227,7 +227,7 @@ public sealed partial class ChatWindow : Window
             newFrom = null;
         See();
         plugin.Previews.Seen(conv);
-        if (changed && plugin.Config.OnlineDots && Convs.IsTell(conv) && Convs.ReplyTarget(conv) is { } friend)
+        if (changed && Convs.IsTell(conv) && Convs.ReplyTarget(conv) is { } friend)
             plugin.Online.Look(friend.Name, friend.World);
         if (
             Input.Returning(conv, Names.ReplyTarget(conv)) is { } t

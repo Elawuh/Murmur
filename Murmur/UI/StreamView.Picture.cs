@@ -140,8 +140,9 @@ public sealed partial class StreamView
         var gap = UI.Draw.Px(plugin.Config.Layout == Layout.Rows ? 1 : 4);
         var inner = new Vector2(UI.Draw.Px(9), UI.Draw.Px(3));
         (measuredWidth, dirty) = (0, true);
-        Measure(width - (2 * pad) - TimeSpace, inner);
-        var wide = Math.Min(width - (2 * pad), blocks.Max(b => b.Size.X) + TimeSpace + 2);
+        timeSpace = TimeSpace;
+        Measure(width - (2 * pad) - timeSpace, inner);
+        var wide = Math.Min(width - (2 * pad), blocks.Max(b => b.Size.X) + timeSpace + 2);
         var size = new Vector2(MathF.Ceiling(wide + (2 * pad)), MathF.Ceiling((2 * pad) - gap + blocks.Sum(b => b.Size.Y + gap)));
 
         var dl = ImGui.ImDrawList(ImGui.GetDrawListSharedData());

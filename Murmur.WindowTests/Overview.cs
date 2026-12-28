@@ -218,6 +218,7 @@ public sealed unsafe partial class WindowTests
             page.Contains("Off") && page.Contains("Notinstalled") && page.Contains("Moodles"),
             page
         );
+        TestPerformancePage();
         plugin.Settings.IsOpen = false;
         plugin.HideChatTwoWarning = true;
         Look();

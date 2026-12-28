@@ -170,7 +170,7 @@ public sealed class ComposeWindow : Window
             if (ImGui.Button(send, new Vector2(w, 0)))
                 input.Send();
         if (ImGui.IsItemHovered())
-            UI.Draw.Tip("Ctrl+Enter. One message for each press.");
+            UI.Draw.Tip("Ctrl+Enter. Hold it to send the rest too.");
         if (sendNow)
         {
             input.Send();
@@ -196,10 +196,12 @@ public sealed class ComposeWindow : Window
         var was = active;
         active = ImGui.IsItemActive();
         // The box lets go of the keyboard on Ctrl+Enter, so ask before that is forgotten.
+        var holding = ImGui.GetIO().KeyCtrl && (ImGui.IsKeyDown(ImGuiKey.Enter) || ImGui.IsKeyDown(ImGuiKey.KeypadEnter));
+        focus |= was && !active && holding;
         sendNow =
-            (was || active)
-            && ImGui.GetIO().KeyCtrl
-            && (ImGui.IsKeyPressed(ImGuiKey.Enter, false) || ImGui.IsKeyPressed(ImGuiKey.KeypadEnter, false));
+            (was || active || focus)
+            && holding
+            && (ImGui.IsKeyPressed(ImGuiKey.Enter, false) || ImGui.IsKeyPressed(ImGuiKey.KeypadEnter, false) || input.NextIsDue);
         if (active)
             focus = false;
         if (made.Length == 0 && !active)

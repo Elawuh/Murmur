@@ -58,6 +58,8 @@ public sealed class Plugin : IDalamudPlugin
 
     public Jobs Jobs { get; } = new();
 
+    public FrameCost Cost { get; } = new();
+
     public IEnumerable<string> Linkshells =>
         joined.Except(Config.QuietShells).Union(Store.Linkshells).OrderBy(c => c[0] == 'c').ThenBy(c => c[2]);
 
@@ -560,6 +562,14 @@ public sealed class Plugin : IDalamudPlugin
 
     private void OnUpdate(Dalamud.Plugin.Services.IFramework _)
     {
+        var from = FrameCost.Now;
+        Update();
+        Cost.Add(FrameCost.Now - from);
+        Cost.Frame();
+    }
+
+    private void Update()
+    {
         try
         {
             if (DateTime.Now >= nextCheck)
@@ -608,8 +618,9 @@ public sealed class Plugin : IDalamudPlugin
             keys.Update();
             HoverFocus.Update();
             Watchers.Update();
-            Moodles.Update(Config.Moodles && Side.Tab.Length > 0 && Side.DrawConditions());
-            PairStats.Update(Character.Length > 0 && Side.HasPairs, Side.Tab == SidePanel.Pairs && Side.DrawConditions());
+            var sides = Side.DrawConditions();
+            Moodles.Update(Config.Moodles && sides && Side.Tab.Length > 0);
+            PairStats.Update(Character.Length > 0 && Side.HasPairs, sides, sides && Side.Tab == SidePanel.Pairs);
             Standing.Update();
             Calls.Update();
             GameActions.PlaceGameMenu();
@@ -689,8 +700,10 @@ public sealed class Plugin : IDalamudPlugin
     {
         if (!ShouldDraw())
             return;
+        var from = FrameCost.Now;
         PrepareDraw();
-        using var font = Fonts.Main.Available ? Fonts.Main.Push() : null;
-        windows.Draw();
+        using (Fonts.Main.Available ? Fonts.Main.Push() : null)
+            windows.Draw();
+        Cost.Add(FrameCost.Now - from);
     }
 }

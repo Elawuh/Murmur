@@ -138,9 +138,31 @@ public sealed unsafe partial class WindowTests
         glowing = [400];
         Later();
         Ok("parts: VFX that were already there show", stats.All.Single(p => p.Vfx is not null).Vfx is { Playing: true });
+        plugin.Config.PairEffects = false;
+        Later();
+        Ok(
+            "performance: animations and VFX can be off",
+            !listening && stats.All.Count > 0 && stats.All.All(p => p.Vfx is null),
+            $"{listening} {stats.All.Count} {stats.All.Count(p => p.Vfx is not null)}"
+        );
+        plugin.Config.PairEffects = true;
         glowing = [];
         plugin.Side.Show("");
         Frames(4);
+        var (reads, read) = (0, stats.ReadSyncs);
+        stats.ReadSyncs = r =>
+        {
+            reads++;
+            return read(r);
+        };
+        plugin.Window.GetType().GetMethod("Tuck", Any)!.Invoke(plugin.Window, null);
+        stats.GetType().GetField("next", Any)!.SetValue(stats, default(DateTime));
+        Frames(4);
+        Ok("performance: pairs aren't read while the chat is hidden", reads == 0, reads);
+        plugin.Window.Untuck();
+        Frames(4);
+        Ok("performance: and are once it's back", reads == 1, reads);
+        stats.ReadSyncs = read;
         stats.Mods.Update(false);
         List<string> switched = [];
         stats.SendSwitch = (who, part, turnOff) =>

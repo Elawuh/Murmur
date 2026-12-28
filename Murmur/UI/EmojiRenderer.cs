@@ -48,6 +48,15 @@ public sealed class EmojiRenderer : IDisposable
         getEntityOn = (scoped in SeStringDrawState s, int at) => GetEntity(s, at, true);
     }
 
+    // Whether a message has anything in it that is drawn as a picture. The marks above and the bars all start with 0xEF.
+    public static bool Any(ReadOnlySpan<byte> text)
+    {
+        for (var i = 0; i < text.Length; i++)
+            if (text[i] == 0xEF || Emoji.Match(text[i..], out _) > 0)
+                return true;
+        return false;
+    }
+
     // An emoji by its file name, or any other picture by its whole path without ".png".
     public IDalamudTextureWrap? Get(string file, float size)
     {

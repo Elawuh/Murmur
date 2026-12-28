@@ -365,6 +365,17 @@ public sealed unsafe partial class WindowTests
         w.Open(Convs.Home);
         w.Open(tell);
         Ok("opening a tell looks again", asks == 1, asks);
+        plugin.Online.Clear();
+        config.OnlineDots = false;
+        w.Input.Focus();
+        Frames(6);
+        w.Open(Convs.Home);
+        w.Open(tell);
+        Ok("nothing is asked while it's off", asks == 1, asks);
+        config.OnlineDots = true;
+        w.Open(Convs.Home);
+        w.Open(tell);
+        (asks, _) = (1, asks);
         w.Open(Convs.Tell(Juno, here));
         Ok("but not twice a minute", asks == 1, asks);
         w.Open(Convs.Tell("Corin Bly", here));
