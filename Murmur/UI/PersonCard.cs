@@ -47,6 +47,8 @@ public sealed class PersonCard(Plugin plugin)
             var details = new List<(string Text, uint Colour)>();
             if (!Names.Mask.On)
                 details.Add((string.Join(" · ", new[] { s.NoteOn(who.Name), s.Id }.Where(x => x.Length > 0)), T.Ink));
+            if (s.Paused && plugin.PreferredSync.Has(s))
+                details.Add(($"You prefer {plugin.Config.PreferSync}", T.Dim));
             if (s.OffText.Length > 0)
                 details.Add((s.OffText, T.Accent));
             if (!Names.Mask.On && s.ShellText.Length > 0)

@@ -39,13 +39,47 @@ public sealed partial class SettingsWindow
         {
             using var indent = ImRaii.PushIndent();
             Check("IDs and notes", ref c.PairIds, "Below each name. Notes are the ones you wrote in Lightless or PlayerSync.");
+            Check("Active syncshells", ref c.PairShells, "Your syncshells with someone nearby, to pause them.");
             PairParts(c);
         }
+        if (c.PreferSync.Length > 0 || People.SyncPlugins.All(s => OtherPlugins.IsOn(s.Plugin)))
+            Preferred(c);
 
         if (plugin.Alts.All.Count == 0)
             return;
         Section("Linked characters");
         LongList("alts", Linked);
+    }
+
+    private void Preferred(Configuration c)
+    {
+        const string None = "Neither",
+            Label = "Preferred sync",
+            Help =
+                "People you have in both are paused in the other one. They resume there when this one disconnects or they go offline in it.";
+        Learn(Label, Help);
+        ImGui.SetNextItemWidth(UI.Draw.Px(130));
+        using (var combo = ImRaii.Combo(Label, c.PreferSync.Length > 0 ? c.PreferSync : None))
+            if (combo)
+                foreach (var name in People.SyncPlugins.Select(s => s.Name).Prepend(""))
+                    if (ImGui.Selectable(name.Length > 0 ? name : None, c.PreferSync == name) && c.PreferSync != name)
+                    {
+                        c.PreferSync = name;
+                        plugin.PreferredSync.Changed();
+                        plugin.Save();
+                    }
+        PointAt(Label);
+        if (ImGui.IsItemHovered())
+            UI.Draw.Tip(Help);
+        if (c.PreferSync != SyncInside.PlayerSync)
+            return;
+        using var indent = ImRaii.PushIndent();
+        Check(
+            "Count ZoneSync",
+            ref c.PreferZone,
+            "Also pauses people in Lightless who are only in PlayerSync through ZoneSync. They resume when you meet without it.",
+            plugin.PreferredSync.Changed
+        );
     }
 
     private void Linked()

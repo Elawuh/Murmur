@@ -7,20 +7,23 @@ public sealed class PairStats(Plugin plugin) : IDisposable
 {
     private const int AtOnce = 4,
         MostModels = 5000;
-    private static readonly TimeSpan Between = TimeSpan.FromSeconds(0.5),
-        Quiet = TimeSpan.FromSeconds(3),
-        Old = TimeSpan.FromSeconds(3),
+    private static readonly TimeSpan Old = TimeSpan.FromSeconds(3),
         Linger = TimeSpan.FromSeconds(1);
 
     public readonly ModWatch Mods = new();
+    private readonly Reapply again = new(plugin);
+    public TimeSpan Between = TimeSpan.FromSeconds(0.5),
+        Quiet = TimeSpan.FromSeconds(3);
     private readonly SyncInside inside = new();
     private readonly Dictionary<(string Plugin, string Uid), (string Name, string World)> met = [];
     private readonly Dictionary<(string Name, string World), (DateTime At, List<LoadedFile>? Files)> known = [];
     private readonly Dictionary<(string Name, string World), DateTime> wants = [];
     private readonly ConcurrentDictionary<string, (long Bytes, long Triangles)> models = [];
     private readonly HashSet<string> asked = [];
+    private readonly HashSet<(string Plugin, string Id)> put = [];
     private readonly CancellationTokenSource stop = new();
     private readonly Dictionary<string, string> states = [];
+    private readonly Dictionary<string, string> selves = [];
     private Task reading = Task.CompletedTask;
     private DateTime next;
     private DateTime? refresh;
@@ -30,16 +33,23 @@ public sealed class PairStats(Plugin plugin) : IDisposable
     public Func<nint, List<LoadedFile>?> Read = LoadedFiles.Read;
     public Func<string, (long Bytes, long Triangles)> ReadModel = FromDisk;
     public Func<Func<string, string, bool>, List<SyncPair>>? ReadSyncs;
+    public Func<IReadOnlyCollection<(string Plugin, string Id)>, List<SyncShell>>? ReadShells;
     public Func<Broadcasts>? ReadBroadcasts;
     public Func<string, string>? ReadState;
+    public Func<string, string>? ReadSelf;
+    public Func<SyncPair, bool>? SendReapply;
     public Func<Finder, bool>? SendFinderProfile;
     public Func<string, bool>? SendOpenShells;
     public Func<string, bool>? SendOpenWindow;
     public Func<SyncPair, bool, bool>? SendPause;
+    public Func<SyncShell, bool, bool>? SendPauseShell;
     public Func<SyncPair, bool>? SendProfile;
     public Func<SyncPair, PairParts, bool, bool>? SendSwitch;
 
     public IReadOnlyList<Pair> All { get; private set; } = [];
+
+    // Those with someone around, and the ones you paused here, so that they can be resumed.
+    public IReadOnlyList<SyncShell> Shells { get; private set; } = [];
 
     public ModCost Total { get; private set; }
 
@@ -61,6 +71,13 @@ public sealed class PairStats(Plugin plugin) : IDisposable
             .Where(n => n.Length > 0)
             .ToList();
 
+    public List<string> Doubles =>
+        All.SelectMany(p => p.Syncs)
+            .Where(s => s.Paused && plugin.PreferredSync.Has(s))
+            .GroupBy(s => s.Plugin)
+            .Select(g => $"{g.Count()} paused in {g.Key}")
+            .ToList();
+
     public int CountIn(string sync) =>
         All.Count(p => p.Syncs.Count > 0 ? p.Syncs.Any(s => s.Plugin == sync) : plugin.People.SyncedBy(p.Name, p.World).Contains(sync));
 
@@ -74,10 +91,47 @@ public sealed class PairStats(Plugin plugin) : IDisposable
         return Of(name, world);
     }
 
+    public string Self(string sync) => selves.GetValueOrDefault(sync, "");
+
+    // Null while that can't be told.
+    public bool? Connected(string sync) =>
+        !plugin.People.Syncs.Contains(sync) ? false
+        : states.GetValueOrDefault(sync, "") is { Length: > 0 } state ? state == "Connected"
+        : null;
+
     public bool Pause(SyncPair who, bool pause)
+    {
+        plugin.PreferredSync.Yours(who, pause);
+        return Send(who, pause);
+    }
+
+    // Everywhere at once. Resuming someone in both only takes the preferred one.
+    public void Pause(Pair who, bool pause)
+    {
+        var main = plugin.PreferredSync.MainOf(who.Syncs);
+        foreach (var s in who.Syncs)
+            if (!pause && main is not null && s != main)
+                plugin.PreferredSync.Keep(s, who.Name, who.World);
+            else if (s.Paused != pause)
+                Pause(s, pause);
+            else if (pause)
+                plugin.PreferredSync.Yours(s, true);
+    }
+
+    public bool Send(SyncPair who, bool pause)
     {
         next = default;
         return (SendPause ?? inside.Pause)(who, pause);
+    }
+
+    public bool Pause(SyncShell which, bool pause)
+    {
+        next = default;
+        if (pause)
+            put.Add((which.Plugin, which.Id));
+        else
+            put.Remove((which.Plugin, which.Id));
+        return (SendPauseShell ?? inside.Pause)(which, pause);
     }
 
     // For someone in both plugins, both are switched: either one could still bring the mod back.
@@ -88,6 +142,8 @@ public sealed class PairStats(Plugin plugin) : IDisposable
         foreach (var s in who.Syncs.Where(s => s.Off.HasFlag(part) != off))
             (SendSwitch ?? inside.Switch)(s, part, off);
     }
+
+    public bool Reapply(SyncPair who) => (SendReapply ?? inside.Reapply)(who);
 
     public bool OpenProfile(Finder who) => (SendFinderProfile ?? inside.OpenProfile)(who);
 
@@ -100,7 +156,7 @@ public sealed class PairStats(Plugin plugin) : IDisposable
     // Shown is whether the side tabs are on the screen, and all whether the list of pairs is open.
     public void Update(bool on, bool shown, bool all)
     {
-        inside.Effects = plugin.Config.PairEffects;
+        inside.Effects = plugin.Config is { PairEffects: true, PairTab: true };
         Mods.Update(on && inside.Effects);
         if (!on)
         {
@@ -112,10 +168,12 @@ public sealed class PairStats(Plugin plugin) : IDisposable
             foreach (var (who, until) in wants.ToList())
                 if (until < now)
                     wants.Remove(who);
+        plugin.PreferredSync.Update();
+        again.Update();
         var open = all || wants.Count > 0;
         if (!open && All.Count > 0)
             Forget();
-        if ((!open && !shown) || (now < next && (busy || !open)))
+        if ((!open && !shown && !plugin.PreferredSync.Works) || (now < next && (busy || !open)))
             return;
         (next, busy) = (now + (open ? Between : Quiet), open);
         try
@@ -134,6 +192,8 @@ public sealed class PairStats(Plugin plugin) : IDisposable
     // The addresses are only good for this frame, so they are read and used right here.
     private void Look(bool open, DateTime now)
     {
+        foreach (var (pair, who) in plugin.PreferredSync.Known)
+            met.TryAdd(pair, who);
         // Someone who is paused counts as gone, so only who they were before tells that they are still here.
         var syncs = (ReadSyncs ?? inside.Read)((plugin, uid) => met.ContainsKey((plugin, uid)));
         var near = plugin.People.ReadNearby().DistinctBy(p => (p.Name, p.World)).ToList();
@@ -150,8 +210,11 @@ public sealed class PairStats(Plugin plugin) : IDisposable
         Count = pairs.Count;
         ReadBroadcastsNearby();
         ReadStates();
+        var people = pairs.ConvertAll(p => (p.Name, p.World, p.Syncs));
+        plugin.PreferredSync.Look(people);
+        again.Look(people);
         var utc = DateTime.UtcNow;
-        var effects = plugin.Config.PairEffects;
+        var effects = inside.Effects;
         var glowing = open && effects ? Mods.Glowing(pairs.ConvertAll(p => p.Address)) : [];
         var moved = pairs.ConvertAll(p =>
             effects
@@ -181,6 +244,19 @@ public sealed class PairStats(Plugin plugin) : IDisposable
                 Vfx = x.M.Vfx,
             })
             .ToList();
+        var here = pairs
+            .SelectMany(p => p.Syncs)
+            .SelectMany(s => s.ShellIds.Select(id => (s.Plugin, Id: id)))
+            .GroupBy(s => s)
+            .ToDictionary(g => g.Key, g => g.Count());
+        Shells = plugin.Config.PairShells
+            ? (ReadShells ?? inside.ReadShells)([.. here.Keys.Union(put)])
+                .Select(s => s with { Here = here.GetValueOrDefault((s.Plugin, s.Id)) })
+                .Where(s => s.Here > 0 || s.Paused)
+                .OrderByDescending(s => s.Here)
+                .ThenBy(s => s.Name)
+                .ToList()
+            : [];
         // Several people can wear the same file, which is loaded once.
         Total = pairs.Aggregate(Sum(Files.DistinctBy(f => f.Name)), (sum, p) => sum + (CostOf(p.Syncs) ?? default));
     }
@@ -194,7 +270,11 @@ public sealed class PairStats(Plugin plugin) : IDisposable
     private void ReadStates()
     {
         foreach (var name in plugin.People.Syncs)
+        {
             states[name] = (ReadState ?? inside.State)(name);
+            if (plugin.PreferredSync.Works && Connected(name) == true)
+                selves[name] = (ReadSelf ?? inside.Self)(name);
+        }
         if (states.GetValueOrDefault(SyncInside.PlayerSync, "") is not ("" or "Connected"))
             refresh = null;
     }
@@ -276,6 +356,7 @@ public sealed class PairStats(Plugin plugin) : IDisposable
     {
         known.Clear();
         All = [];
+        Shells = [];
         Total = default;
     }
 
@@ -285,6 +366,7 @@ public sealed class PairStats(Plugin plugin) : IDisposable
         Count = 0;
         Nearby = Broadcasts.None;
         met.Clear();
+        again.Clear();
         inside.Clear();
     }
 

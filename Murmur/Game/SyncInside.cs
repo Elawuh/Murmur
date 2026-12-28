@@ -61,14 +61,15 @@ public sealed unsafe partial class SyncInside
             var uid = Uid(pair);
             if (!visible && !remembered(uid))
                 continue;
-            var shells = Items(Get(pair, "UserPair.Groups"))
-                .Select(gid => ShellName(f, Lightless, OutOf(manager, "TryGetGroupByGid", gid)) is { Length: > 0 } s ? s : gid.ToString()!)
+            var ids = Items(Get(pair, "UserPair.Groups")).Select(g => g.ToString()!).ToList();
+            var shells = ids.Select(gid => ShellName(f, Lightless, OutOf(manager, "TryGetGroupByGid", gid)) is { Length: > 0 } s ? s : gid)
                 .ToList();
             var state = paused ? null : Call(pair, "GetDisplayRuntimeState", true, true);
             var sound = state is null ? null : Get(state, "RecentSoundActivity");
             all.Add(
                 new SyncPair(Lightless, uid, SyncPair.KindOf(Get(pair, "IsDirectlyPaired") is true, shells.ConvertAll(_ => false)), shells)
                 {
+                    ShellIds = ids,
                     Alias = Get(pair, "UserData.Alias") as string ?? "",
                     Note = Note(f, Lightless, "GetNoteForUid", uid),
                     Address = Get(pair, "PlayerCharacter") as nint? ?? 0,
@@ -125,14 +126,11 @@ public sealed unsafe partial class SyncInside
                 new SyncPair(
                     PlayerSync,
                     uid,
-                    SyncPair.KindOf(Get(pair, "IsDirectlyPaired") is true, shells.ConvertAll(s => Get(s, "PublicData.IsZoneSync") is true)),
-                    shells
-                        .Where(s => Get(s, "PublicData.IsZoneSync") is not true)
-                        .Select(s => ShellName(f, PlayerSync, s))
-                        .Where(s => s.Length > 0)
-                        .ToList()
+                    SyncPair.KindOf(Get(pair, "IsDirectlyPaired") is true, shells.ConvertAll(IsZone)),
+                    shells.Where(s => !IsZone(s)).Select(s => ShellName(f, PlayerSync, s)).Where(s => s.Length > 0).ToList()
                 )
                 {
+                    ShellIds = shells.Where(s => !IsZone(s)).Select(s => Get(s, "Group.GID")).OfType<string>().ToList(),
                     Alias = Get(pair, "UserData.Alias") as string ?? "",
                     Note = Note(f, PlayerSync, "GetNoteForUid", uid),
                     Address = Get(pair, "Address") as nint? ?? 0,
@@ -171,6 +169,18 @@ public sealed unsafe partial class SyncInside
                 state = Get(f.Service(Root(plugin) + ".WebAPI.ApiController"), "ServerState")?.ToString() ?? "";
         });
         return state;
+    }
+
+    // Your own ID there, which can be another one on every character.
+    public string Self(string plugin)
+    {
+        var self = "";
+        Try(plugin, "read your ID", () =>
+        {
+            if (Running(plugin) is { } f)
+                self = Get(f.Service(Root(plugin) + ".WebAPI.ApiController"), "UID") as string ?? "";
+        });
+        return self;
     }
 
     public Broadcasts ReadBroadcasts()
@@ -231,6 +241,40 @@ public sealed unsafe partial class SyncInside
         Convert.ToInt32(Enum.Parse(own.GetType(), "Disable" + (part == PairParts.Vfx ? "VFX" : part.ToString())));
 
     private static string Uid(object pair) => Get(pair, "UserData.UID") as string ?? "";
+
+    private static bool IsZone(object shell) => Get(shell, "PublicData.IsZoneSync") is true;
+
+    public List<SyncShell> ReadShells(IReadOnlyCollection<(string Plugin, string Id)> which)
+    {
+        var all = new List<SyncShell>();
+        foreach (var ids in which.GroupBy(w => w.Plugin, w => w.Id))
+            Try(ids.Key, "read its syncshells", () =>
+            {
+                if (Running(ids.Key) is not { } f)
+                    return;
+                foreach (var id in ids)
+                    if (ShellOf(f, ids.Key, id) is { } shell)
+                        all.Add(
+                            new SyncShell(
+                                ids.Key,
+                                id,
+                                ShellName(f, ids.Key, shell),
+                                (Convert.ToInt32(Get(shell, "GroupUserPermissions")) & PausedFlag(shell)) != 0
+                            )
+                        );
+            });
+        return all;
+    }
+
+    private static object? ShellOf(Found f, string plugin, string id)
+    {
+        var manager = f.Service(Root(plugin) + ".PlayerData.Pairs.PairManager");
+        return plugin == Lightless
+            ? OutOf(manager, "TryGetGroupByGid", id)
+            : Items((Get(manager, "Groups") as IDictionary)?.Values).FirstOrDefault(s => Get(s, "Group.GID") as string == id);
+    }
+
+    private static int PausedFlag(object shell) => Convert.ToInt32(Enum.Parse(Get(shell, "GroupUserPermissions")!.GetType(), "Paused"));
 
     // As the plugins do it: your own note first, then its name, then its code.
     private string ShellName(Found f, string plugin, object? shell) =>

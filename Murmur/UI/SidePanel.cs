@@ -40,7 +40,8 @@ public sealed partial class SidePanel : Window
             _ => "",
         };
 
-    public bool HasPairs => plugin.Config.PairTab && plugin.People.HasSync && !Svc.ClientState.IsPvP;
+    public bool HasPairs => plugin.Config.PairTab && ReadsPairs;
+    public bool ReadsPairs => plugin.People.HasSync && !Svc.ClientState.IsPvP;
 
     public bool Full { get; private set; }
 

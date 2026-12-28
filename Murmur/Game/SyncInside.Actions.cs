@@ -35,6 +35,39 @@ public sealed unsafe partial class SyncInside
                 f.Publish("MareSynchronos.Services.Mediator.UnPauseMessage", user, false);
         });
 
+    public bool Reapply(SyncPair who) => Try(who.Plugin, "reapply someone's mods", () =>
+        {
+            var pair = PairOf(Needed(who.Plugin), who);
+            Call(pair, who.Plugin == Lightless ? "ApplyLastReceivedData" : "ReapplyCachedData", true);
+        });
+
+    public bool Pause(SyncShell which, bool pause) => Try(which.Plugin, pause ? "pause a syncshell" : "resume a syncshell", () =>
+        {
+            var f = Needed(which.Plugin);
+            var shell = ShellOf(f, which.Plugin, which.Id) ?? throw new InvalidOperationException("You are no longer in it.");
+            var (group, own, flag) = (Get(shell, "Group")!, Get(shell, "GroupUserPermissions")!, PausedFlag(shell));
+            var now = Convert.ToInt32(own);
+            var (root, types, api) = (
+                Root(which.Plugin),
+                group.GetType().Assembly,
+                f.Service(Root(which.Plugin) + ".WebAPI.ApiController")
+            );
+            var me = Make(types.GetType(root + ".API.Data.UserData", true)!, (string)Get(api, "UID")!);
+            var asked = Make(
+                types.GetType(root + ".API.Dto.Group.GroupPairUserPermissionDto", true)!,
+                group,
+                me,
+                Enum.ToObject(own.GetType(), pause ? now | flag : now & ~flag)
+            );
+            Watch(which.Plugin, "pause or resume a syncshell", Call(api, "GroupChangeIndividualPermissionState", asked));
+        });
+
+    private static void Watch(string plugin, string what, object? sent) =>
+        _ = (sent as Task)?.ContinueWith(
+            t => Svc.Log.Warning(t.Exception, "{Plugin} could not {What}.", plugin, what),
+            TaskContinuationOptions.OnlyOnFaulted
+        );
+
     public bool Switch(SyncPair who, PairParts part, bool off) => Try(who.Plugin, "switch part of a sync", () =>
         {
             var f = Needed(who.Plugin);
@@ -49,10 +82,7 @@ public sealed unsafe partial class SyncInside
                 "UserSetPairPermissions",
                 Activator.CreateInstance(type, user, made)!
             );
-            _ = (sent as Task)?.ContinueWith(
-                t => Svc.Log.Warning(t.Exception, "{Plugin} could not switch part of a sync.", who.Plugin),
-                TaskContinuationOptions.OnlyOnFaulted
-            );
+            Watch(who.Plugin, "switch part of a sync", sent);
         });
 
     public bool OpenProfile(SyncPair who) => Try(who.Plugin, "open a profile", () =>

@@ -1,0 +1,339 @@
+using System.Numerics;
+using Dalamud.Bindings.ImGui;
+using Murmur;
+using Murmur.Core;
+using Murmur.Game;
+using Murmur.UI;
+
+public sealed unsafe partial class WindowTests
+{
+    private void TestPreferredSync()
+    {
+        const string Juno = "Juno Farrow",
+            Sela = "Sela Marsh";
+        var (stats, sync, config, here) = (plugin.PairStats, plugin.PreferredSync, plugin.Config, plugin.HomeWorld);
+        var who = plugin.People.ReadNearby().ToDictionary(p => p.Name, p => p.Address);
+        string light = "Connected",
+            player = "Connected";
+        var now = DateTime.UtcNow;
+        config.Popouts.Clear();
+        (config.TellWindow, config.PairIds) = (false, false);
+        plugin.SyncPopouts();
+        (stats.Read, stats.ReadModel) = (PairTestData.Files, PairTestData.Model);
+        stats.Mods.ReadEffects = _ => [];
+        HashSet<string> paused = [],
+            offline = [],
+            zone = [],
+            bare = [];
+        List<string> sent = [];
+        var installed = true;
+        plugin.People.AskSync = (p, _) => p == "LightlessSync" && !installed ? null : [who[Juno], who[Sela]];
+        SyncPair Of(string plugin, string uid, string name) =>
+            new(plugin, uid, zone.Contains(uid) ? PairKind.Zone : PairKind.Shell, ["Tea Party"])
+            {
+                ShellIds = ["SHELL"],
+                Paused = paused.Contains(uid),
+                Address = paused.Contains(uid) ? 0 : who[name],
+                Cost = paused.Contains(uid) || bare.Contains(uid) ? null : ModCost.FromSync(90 * PairTestData.Mb, 1000, 1),
+            };
+        stats.ReadSyncs = remembered =>
+            new[] { Of(SyncInside.Lightless, "LJ", Juno), Of(SyncInside.PlayerSync, "PJ", Juno), Of(SyncInside.PlayerSync, "PS", Sela) }
+                .Where(s => (s.Plugin == SyncInside.Lightless ? light : player) == "Connected" && !offline.Contains(s.Uid))
+                .Where(s => !s.Paused || remembered(s.Plugin, s.Uid))
+                .ToList();
+        stats.ReadState = p => p == SyncInside.Lightless ? light : player;
+        var self = "ME";
+        stats.ReadSelf = _ => self;
+        stats.SendPause = (s, pause) =>
+        {
+            sent.Add($"{s.Uid} {(pause ? "off" : "on")}");
+            return pause ? paused.Add(s.Uid) : paused.Remove(s.Uid);
+        };
+        List<string> again = [];
+        stats.SendReapply = s =>
+        {
+            again.Add(s.Uid);
+            return true;
+        };
+        stats.ReadBroadcasts = () => Broadcasts.None;
+        sync.Clock = () => now;
+        var usual = (stats.Between, stats.Quiet);
+        stats.Between = stats.Quiet = TimeSpan.FromSeconds(0.05);
+        // The next look was still set by the usual time.
+        Thread.Sleep(550);
+        void After(double seconds)
+        {
+            for (var i = 0; i < 2; i++)
+            {
+                now = now.AddSeconds(seconds / 2);
+                plugin.People.Refresh();
+                Thread.Sleep(60);
+                Frames(3);
+            }
+        }
+        string Sent()
+        {
+            var all = string.Join(",", sent);
+            sent.Clear();
+            return all;
+        }
+
+        ClickOn(5, 5);
+        plugin.Side.Show(SidePanel.Pairs);
+        After(60);
+        Ok("prefer: nobody is paused unless you pick one", Sent() == "" && !sync.Works);
+        again.Clear();
+        config.PreferSync = SyncInside.Lightless;
+        sync.Changed();
+        After(4);
+        Ok("prefer: who is in both is paused in the other right away", Sent() == "PJ off");
+        After(1);
+        Ok("reapply: not before the other is done", again.Count == 0, string.Join(",", again));
+        After(8);
+        Ok("reapply: the one that stays puts their mods back", again is ["LJ"], string.Join(",", again));
+        again.Clear();
+        Ok("prefer: the tab says so", Paint.Letters().Contains("1pausedinPlayerSync"), Paint.Letters());
+        ImGui.GetIO().AddMousePosEvent(plugin.Window.At.X + plugin.Window.Width + 80, plugin.Window.At.Y + 36);
+        After(1);
+        Shot("prefer");
+        Ok("prefer: their card says why", Paint.Letters().Contains("YoupreferLightless"), Paint.Letters());
+        var (menu, taken, screen) = (new Vector2(200, 300), plugin.Window.Taken(), (Vector2.Zero, new Vector2(W, H)));
+        var at = MenuSpot.Find(menu, ImGui.GetMousePos(), taken, screen);
+        var drawn = plugin.Side.Drawn;
+        Ok("game menu: not under the side tabs", taken.Contains(drawn) && at.X >= drawn.At.X + drawn.Size.X, at);
+        var isOpen = GameActions.GameMenuOpen;
+        GameActions.GameMenuOpen = () => true;
+        Frames(3);
+        Ok("game menu: no card on top of it", !Paint.Letters().Contains("YoupreferLightless"), Paint.Letters());
+        GameActions.GameMenuOpen = isOpen;
+        ImGui.GetIO().AddMousePosEvent(5, 5);
+        After(120);
+        Ok("prefer: and that was all", Sent() == "");
+
+        Ok("reapply: only once", again.Count == 0, string.Join(",", again));
+
+        light = "Reconnecting";
+        After(12);
+        light = "Connected";
+        After(40);
+        Ok("prefer: a short reconnect changes nothing", Sent() == "");
+        light = "Offline";
+        After(60);
+        Ok("prefer: they resume when the preferred one is down", Sent() == "PJ on" && config.PausedTwice.Count == 0);
+        light = "Connected";
+        After(60);
+        Ok("prefer: and pause again once it is back", Sent() == "PJ off");
+
+        plugin.Side.Show("");
+        (light, player) = ("Offline", "Offline");
+        After(60);
+        Ok("prefer: with both down it waits", Sent() == "" && config.PausedTwice.Count == 1);
+        player = "Connected";
+        After(20);
+        Ok("prefer: for the other to be back, also with the list closed", Sent() == "PJ on");
+        light = "Connected";
+        After(60);
+        Sent();
+
+        offline.Add("LJ");
+        After(6);
+        offline.Clear();
+        After(6);
+        Ok("prefer: a quick relog changes nothing", Sent() == "");
+        offline.Add("LJ");
+        After(14);
+        After(14);
+        Ok("prefer: someone offline in the preferred one resumes", Sent() == "PJ on");
+        offline.Clear();
+        After(20);
+        Ok("prefer: and is paused again when they are back", Sent() == "PJ off");
+
+        plugin.Side.Show(SidePanel.Pairs);
+        After(1);
+        var juno = stats.All.First(p => p.Name == Juno);
+        stats.Pause(juno, true);
+        After(60);
+        Ok("prefer: pausing someone in both keeps them paused in both", Sent() == "LJ off" && paused.SetEquals(["LJ", "PJ"]));
+        stats.Pause(stats.All.First(p => p.Name == Juno), false);
+        After(60);
+        Ok("prefer: resuming them brings back only the preferred one", Sent() == "LJ on" && config.PausedTwice.Count == 1);
+        plugin.Window.OpenPlayer(Juno, here);
+        After(1);
+        Shot("prefer-menu");
+        Ok("prefer: the menu has each plugin apart", !Paint.Letters().Contains("ResumeinPlayerSync"), Paint.Letters());
+        ClickOn(5, 5);
+
+        self = "ALT";
+        light = "Offline";
+        After(60);
+        Ok("prefer: another account of yours is kept apart", Sent() == "" && config.PausedTwice.Count == 1);
+        (self, light) = ("ME", "Connected");
+        After(60);
+        Ok("prefer: and the first still knows its own", Sent() == "" && config.PausedTwice.Count == 1);
+        var state = OtherPlugins.State;
+        OtherPlugins.State = _ => PluginState.On;
+        SettingsPage("Players", true);
+        ImGui.GetIO().AddMousePosEvent(300, 350);
+        Frames(2);
+        for (var i = 0; i < 12; i++)
+        {
+            ImGui.GetIO().AddMouseWheelEvent(0, -2);
+            Frames(2);
+        }
+        Shot("prefer-settings");
+        OtherPlugins.State = state;
+        Ok("prefer: can be set", Paint.Letters().Contains("Preferredsync"));
+        plugin.Settings.IsOpen = false;
+        Frames(2);
+
+        config.PreferSync = SyncInside.PlayerSync;
+        zone.Add("PJ");
+        sync.Changed();
+        After(60);
+        Ok("prefer: someone only there through ZoneSync isn't in both", Sent() == "PJ on");
+        config.PreferZone = true;
+        sync.Changed();
+        After(4);
+        Ok("prefer: unless you count ZoneSync", Sent() == "LJ off");
+        config.PreferZone = false;
+        sync.Changed();
+        After(30);
+        Ok("prefer: and they resume when you no longer do", Sent() == "LJ on");
+        config.PreferSync = SyncInside.Lightless;
+        sync.Changed();
+        After(60);
+        Ok("prefer: nobody is paused in ZoneSync", Sent() == "");
+        zone.Clear();
+        bare.Add("LJ");
+        offline.Add("LJ");
+        After(4);
+        offline.Clear();
+        After(12);
+        Ok("prefer: waits for the preferred one to load them", Sent() == "");
+        After(60);
+        Ok("prefer: but not forever, for someone without mods", Sent() == "PJ off");
+        bare.Clear();
+
+        config.PairTab = false;
+        light = "Offline";
+        After(60);
+        Ok("prefer: works without the pairs tab", Sent() == "PJ on", string.Join(",", sent));
+        light = "Connected";
+        After(60);
+        Sent();
+        config.PairTab = true;
+
+        installed = false;
+        After(60);
+        Ok("prefer: turning the preferred plugin off resumes too", Sent() == "PJ on");
+        installed = true;
+        After(60);
+        Sent();
+
+        stats.Pause(new SyncPair(SyncInside.PlayerSync, "PJ", PairKind.Direct, []), false);
+        After(120);
+        Ok("prefer: who you resume yourself stays", Sent() == "PJ on");
+        sync.Changed();
+        paused.Add("PJ");
+        After(60);
+        light = "Offline";
+        After(60);
+        Ok("prefer: who you paused yourself is left alone", Sent() == "" && paused.Contains("PJ"));
+        paused.Clear();
+        light = "Connected";
+        After(60);
+        Sent();
+        config.PreferSync = "";
+        sync.Changed();
+        After(2);
+        Ok("prefer: everyone resumes when you no longer prefer one", Sent() == "PJ on" && !sync.Works);
+        plugin.Settings.IsOpen = false;
+
+        again.Clear();
+        After(4);
+        paused.Add("LJ");
+        After(4);
+        After(8);
+        Ok("reapply: also for a pause made elsewhere", again is ["PJ"], string.Join(",", again));
+        paused.Clear();
+        (stats.Between, stats.Quiet) = usual;
+        TestOwnShells();
+    }
+
+    private void TestOwnShells()
+    {
+        var (stats, asked, off) = (plugin.PairStats, new List<string>(), false);
+        stats.ReadShells = which =>
+            which
+                .Select(w => new SyncShell(
+                    w.Plugin,
+                    w.Id,
+                    w.Plugin == SyncInside.PlayerSync ? "Tea Party" : "Lantern Night",
+                    off && w.Plugin == SyncInside.PlayerSync
+                ))
+                .ToList();
+        stats.SendPauseShell = (s, pause) =>
+        {
+            asked.Add($"{s.Plugin} {s.Id} {(pause ? "off" : "on")}");
+            return true;
+        };
+        void Wait()
+        {
+            Thread.Sleep(550);
+            Frames(4);
+        }
+        void At(string word, float right)
+        {
+            var at = Paint.Find(word) ?? new Vector2(-1);
+            ImGui.GetIO().AddMousePosEvent(right > 0 ? right : at.X + 5, at.Y + 5);
+            Frames(4);
+        }
+        var end = plugin.Window.At.X + plugin.Window.Width + 27 + plugin.Config.SideWidth - 16;
+        plugin.Side.Show(SidePanel.Pairs);
+        Wait();
+        Ok(
+            "shells: listed with how many are here",
+            Paint.Letters().Contains("Yoursyncshells") && Paint.Letters().Contains("2here"),
+            Paint.Letters()
+        );
+        At("TeaParty", 0);
+        Shot("shells");
+        Ok(
+            "shells: pointing at one says who",
+            Paint.Letters().EndsWith("SelaMarsh") || Paint.Letters().Contains("PlayerSyncJunoFarrow"),
+            Paint.Letters()
+        );
+        At("TeaParty", end);
+        Shot("shells-button");
+        Ok("shells: can be paused", Paint.Letters().Contains("Pausethissyncshell"), Paint.Letters());
+        var spot = Paint.Find("TeaParty") ?? new Vector2(-1);
+        ClickOn(end, spot.Y + 5);
+        Frames(3);
+        Ok("shells: once per click", asked is ["PlayerSync SHELL off"], string.Join(",", asked));
+        off = true;
+        var read = stats.ReadSyncs!;
+        stats.ReadSyncs = r => read(r).Where(s => s.Plugin != SyncInside.PlayerSync).ToList();
+        ImGui.GetIO().AddMousePosEvent(5, 5);
+        Wait();
+        Shot("shells-paused");
+        Ok(
+            "shells: a paused one stays, also with nobody of it here",
+            Paint.Letters().Contains("TeaParty") && Paint.Letters().Contains("paused"),
+            Paint.Letters()
+        );
+        plugin.HideNames(true);
+        Frames(3);
+        Ok("shells: not while names are hidden", !Paint.Letters().Contains("TeaParty"), Paint.Letters());
+        plugin.HideNames(false);
+        Frames(3);
+        spot = Paint.Find("TeaParty") ?? new Vector2(-1);
+        ClickOn(end, spot.Y + 5);
+        Frames(3);
+        Ok("shells: and can be resumed", asked is [_, "PlayerSync SHELL on"], string.Join(",", asked));
+        ImGui.GetIO().AddMousePosEvent(5, 5);
+        plugin.Side.Show("");
+        plugin.People.AskSync = (_, _) => null;
+        plugin.People.Refresh();
+        Frames(4);
+    }
+}

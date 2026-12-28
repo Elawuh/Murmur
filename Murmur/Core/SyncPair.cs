@@ -22,6 +22,7 @@ public sealed partial record SyncPair(string Plugin, string Uid, PairKind Kind, 
 {
     public static readonly PairParts[] Parts = [PairParts.Animations, PairParts.Vfx, PairParts.Sounds];
 
+    public IReadOnlyList<string> ShellIds { get; init; } = [];
     public string Alias { get; init; } = "";
     public string Note { get; init; } = "";
     public nint Address { get; init; }

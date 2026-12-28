@@ -75,6 +75,10 @@ public sealed class Configuration : IPluginConfiguration
     public bool PairEffects = true;
     public PairSort PairSort;
     public bool PairIds = true;
+    public bool PairShells = true;
+    public string PreferSync = "";
+    public bool PreferZone;
+    public Dictionary<string, string> PausedTwice = [];
     public bool Broadcasts = true;
     public bool Moodles = true;
     public bool FriendsFirst = true;

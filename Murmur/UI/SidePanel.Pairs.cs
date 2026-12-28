@@ -96,6 +96,15 @@ public sealed partial class SidePanel
         for (var i = 0; i < pairs.Count; i++)
             PairRow(i, pairs[i], width, most > 0 ? Math.Max(0, Weight(pairs[i])) / (float)most : 0);
 
+        foreach (var line in plugin.PairStats.Doubles)
+            Say(UI.Draw.Fit(line, width - UI.Draw.Px(10)));
+
+        var mine = OwnShells();
+        if (mine.Count > 0)
+            Divide("Your syncshells", width);
+        for (var i = 0; i < mine.Count; i++)
+            OwnShellRow(3000 + i, mine[i], width);
+
         var finders = Finders();
         if (finders.Count > 0)
             Divide("Lightfinder", width);
@@ -110,11 +119,23 @@ public sealed partial class SidePanel
 
     private List<Finder> Finders() => plugin.PairStats.Nearby.Finders.Where(f => plugin.PairStats.Of(f.Name, f.World) is null).ToList();
 
+    private IReadOnlyList<SyncShell> OwnShells() => Names.Mask.On ? [] : plugin.PairStats.Shells;
+
     private float PairListHeight()
     {
-        var (finders, shells) = (Finders().Count, plugin.PairStats.Nearby.Shells.Count);
-        return (((plugin.PairStats.All.Count == 0 ? 1 : 0) + finders + shells + plugin.PairStats.Notes.Count) * LineHeight)
+        var (finders, shells, mine) = (Finders().Count, plugin.PairStats.Nearby.Shells.Count, OwnShells().Count);
+        return (
+                (
+                    (plugin.PairStats.All.Count == 0 ? 1 : 0)
+                    + finders
+                    + shells
+                    + mine
+                    + plugin.PairStats.Notes.Count
+                    + plugin.PairStats.Doubles.Count
+                ) * LineHeight
+            )
             + plugin.PairStats.All.Sum(PairHeight)
+            + (mine > 0 ? Divider : 0)
             + (finders > 0 ? Divider : 0)
             + (shells > 0 ? Divider : 0);
     }
@@ -128,7 +149,9 @@ public sealed partial class SidePanel
     {
         var t = plugin.Theme;
         var parts = p
-            .Syncs.Select(s => (Text: s.Id, Colour: s.Plugin == SyncInside.Lightless ? t.Lightless : t.Link))
+            .Syncs.Select(s =>
+                (Text: s.Id, Colour: Theme.Alpha(s.Plugin == SyncInside.Lightless ? t.Lightless : t.Link, s.Paused && !p.Paused ? 0.5f : 1))
+            )
             .Concat(p.Syncs.Select(s => s.NoteOn(p.Name)).Where(n => n.Length > 0).Distinct().Select(n => (n, t.Dim)));
         foreach (var (text, colour) in parts)
         {
@@ -170,6 +193,62 @@ public sealed partial class SidePanel
             UI.Draw.Fit(Names.Mask.Name(f.Name), width - UI.Draw.Px(21) - side),
             plugin.Window.Fade
         );
+    }
+
+    private void OwnShellRow(int i, SyncShell s, float width)
+    {
+        var (t, h, side, faded) = (plugin.Theme, LineHeight, UI.Draw.Px(20), s.Paused ? 0.5f : 1);
+        var (top, from) = (ImGui.GetCursorPos(), ImGui.GetCursorScreenPos());
+        var (over, hover) = (Pointed(width, h), false);
+        if (over)
+        {
+            ImGui.GetWindowDrawList().AddRectFilled(from, from + new Vector2(width, h), C(t.Raise), UI.Draw.Px(5));
+            ImGui.SetCursorPos(top + new Vector2(width - side, 0));
+            if (ImGui.InvisibleButton($"own{i}", new Vector2(side, h)))
+                plugin.PairStats.Pause(s, !s.Paused);
+            hover = ImGui.IsItemHovered();
+            ImGui.SetCursorPos(top);
+        }
+
+        ImGui.Dummy(new Vector2(width, h));
+        if (hover)
+            UI.Draw.Tip(s.Paused ? "Resume this syncshell" : "Pause this syncshell");
+        else if (over)
+            UI.Draw.Tip("", () => WhoOf(s));
+
+        UI.Draw.Icon(FontAwesomeIcon.Users, from + new Vector2(UI.Draw.Px(11), h / 2), C(t.Dim, faded), UI.Draw.Px(9));
+        var x = width - UI.Draw.Px(18);
+        if (over)
+            UI.Draw.Icon(
+                s.Paused ? FontAwesomeIcon.Play : FontAwesomeIcon.Pause,
+                from + new Vector2(width - (side / 2), h / 2),
+                C(hover ? t.Ink : t.Dim),
+                UI.Draw.Px(11)
+            );
+        else
+        {
+            var at = from + new Vector2(x + UI.Draw.Px(8), h / 2);
+            SyncLook.Draw(s.Plugin, at, UI.Draw.Px(10), C(t.Lightless, faded), C(t.Link, faded));
+        }
+
+        var state = s.Paused ? "paused" : $"{s.Here} here";
+        var size = UI.Draw.Size(state, true);
+        x -= size.X + UI.Draw.Px(4);
+        UI.Draw.Text(from + new Vector2(x, (h - size.Y) / 2), C(t.Dim), state, true);
+        UI.Draw.Text(from + new Vector2(UI.Draw.Px(21), UI.Draw.Px(2)), C(t.Ink, faded), UI.Draw.Fit(s.Name, x - UI.Draw.Px(25)));
+    }
+
+    private void WhoOf(SyncShell s)
+    {
+        const int Most = 10;
+        var t = plugin.Theme;
+        UI.Draw.Words(s.Name, t.Ink);
+        UI.Draw.Words(s.Plugin, t.Dim);
+        var who = plugin.PairStats.All.Where(p => p.Syncs.Any(x => x.Plugin == s.Plugin && x.ShellIds.Contains(s.Id))).ToList();
+        foreach (var p in who.Take(Most))
+            UI.Draw.Words(p.Name, t.NameColour(p.Name));
+        if (who.Count > Most)
+            UI.Draw.Words($"And {who.Count - Most} more", t.Dim);
     }
 
     private void ShellRow(int i, OpenShell s, float width)
@@ -245,7 +324,10 @@ public sealed partial class SidePanel
 
         if (!buttons.Exists(b => b.Part != PairParts.None))
         {
-            var by = p.Syncs.Count > 0 ? string.Concat(p.Syncs.Select(s => s.Plugin)) : plugin.People.SyncedBy(p.Name, p.World);
+            var by =
+                p.Syncs.Count > 0
+                    ? string.Concat(p.Syncs.Where(s => p.Paused || !s.Paused).Select(s => s.Plugin))
+                    : plugin.People.SyncedBy(p.Name, p.World);
             x -= UI.Draw.Px(18);
             SyncLook.Draw(by, from + new Vector2(x + UI.Draw.Px(8), h / 2), UI.Draw.Px(10), C(t.Lightless, faded), C(t.Link, faded));
             if (!p.Paused)
@@ -280,14 +362,19 @@ public sealed partial class SidePanel
     private List<RowButton> PairButtons(int i, PairStats.Pair p, Vector2 top, float width)
     {
         var all = new List<RowButton>();
-        foreach (var s in p.Syncs)
-        {
-            var where = p.Syncs.Count > 1 ? " in " + s.Plugin : "";
-            if (Button(s.Plugin, s.Paused ? FontAwesomeIcon.Play : FontAwesomeIcon.Pause, (s.Paused ? "Resume" : "Pause") + where))
-                plugin.PairStats.Pause(s, !s.Paused);
-            if (s.HasProfile && Button(s.Plugin + "card", FontAwesomeIcon.IdCard, "Open profile" + where))
-                plugin.PairStats.OpenProfile(s);
-        }
+        // One of each, also for someone in both plugins. Their menu has them apart.
+        var both = p.Syncs.Count > 1 ? " in both" : "";
+        if (
+            p.Syncs.Count > 0
+            && Button("pause", p.Paused ? FontAwesomeIcon.Play : FontAwesomeIcon.Pause, p.Paused ? "Resume" : "Pause" + both)
+        )
+            plugin.PairStats.Pause(p, !p.Paused);
+        var profiles = p.Syncs.Where(s => s.HasProfile).ToList();
+        if (
+            (plugin.PreferredSync.MainOf(profiles) ?? profiles.FirstOrDefault()) is { } card
+            && Button("card", FontAwesomeIcon.IdCard, p.Syncs.Count > 1 ? $"Open {card.Plugin} profile" : "Open profile")
+        )
+            plugin.PairStats.OpenProfile(card);
 
         if (!p.Paused && p.Syncs.Count > 0)
             foreach (var part in SyncPair.Parts.Reverse())

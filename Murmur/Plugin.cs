@@ -82,6 +82,7 @@ public sealed class Plugin : IDalamudPlugin
     public Neighbours Neighbours { get; } = new();
 
     public PairStats PairStats { get; }
+    public PreferredSync PreferredSync { get; }
 
     public ServerBar ServerBar { get; }
 
@@ -212,6 +213,7 @@ public sealed class Plugin : IDalamudPlugin
         Store.Skips = IsMuted;
         Online = new Online(this);
         PairStats = new PairStats(this);
+        PreferredSync = new PreferredSync(this);
         EmojiArt = new EmojiRenderer(Path.Combine(pi.AssemblyLocation.DirectoryName!, "Emoji"));
         PluginArt = new BorrowedIcons(Path.Combine(pi.GetPluginConfigDirectory(), "plugin-icons"));
         Fonts = new Fonts(Config);
@@ -701,7 +703,11 @@ public sealed class Plugin : IDalamudPlugin
             Watchers.Update();
             var sides = Side.DrawConditions();
             Moodles.Update(Config.Moodles && sides && Side.Tab.Length > 0);
-            PairStats.Update(Character.Length > 0 && Side.HasPairs, sides, sides && Side.Tab == SidePanel.Pairs);
+            PairStats.Update(
+                Character.Length > 0 && (Side.HasPairs || (PreferredSync.Works && Side.ReadsPairs)),
+                sides && Side.HasPairs,
+                sides && Side.Tab == SidePanel.Pairs
+            );
             Standing.Update();
             Calls.Update();
             GameActions.PlaceGameMenu();

@@ -74,6 +74,20 @@ public sealed unsafe partial class SyncInside
             ?? throw new MissingMethodException(from.GetType().Name, method)
         ).Invoke(from, with);
 
+    // What a constructor has a default for can be left out.
+    public static object Make(Type type, params object[] with)
+    {
+        var make = type.GetConstructors()
+            .FirstOrDefault(c =>
+                c.GetParameters() is var p
+                && p.Length >= with.Length
+                && p.Skip(with.Length).All(x => x.HasDefaultValue)
+                && with.Zip(p).All(x => x.Second.ParameterType.IsInstanceOfType(x.First))
+            )
+            ?? throw new MissingMethodException(type.Name, "constructor");
+        return make.Invoke([.. with, .. make.GetParameters().Skip(with.Length).Select(p => p.DefaultValue)]);
+    }
+
     private static object? OutOf(object from, string method, object key)
     {
         object?[] with = [key, null];

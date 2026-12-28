@@ -154,6 +154,12 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             TestDocking();
         if (part is "sizes")
             TakeSizes();
+        if (part is "syncs")
+        {
+            (W, H) = (1114, 706);
+            Arrange();
+            TestPreferredSync();
+        }
         if (part is "overview")
         {
             (W, H) = (1114, 706);

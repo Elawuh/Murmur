@@ -80,16 +80,22 @@ public sealed partial class ChatWindow
                 GameActions.Target(near);
         }
 
-        foreach (var s in pair?.Syncs ?? [])
+        if (pair is { Syncs: [var only] })
         {
-            if (s.HasProfile && ImGui.Selectable($"{s.Plugin} profile"))
-                plugin.PairStats.OpenProfile(s);
-            if (ImGui.Selectable($"{(s.Paused ? "Resume" : "Pause")} in {s.Plugin}"))
-                plugin.PairStats.Pause(s, !s.Paused);
+            if (only.HasProfile && ImGui.Selectable($"{only.Plugin} profile"))
+                plugin.PairStats.OpenProfile(only);
+            if (ImGui.Selectable($"{(only.Paused ? "Resume" : "Pause")} in {only.Plugin}"))
+                plugin.PairStats.Pause(only, !only.Paused);
         }
+        else
+            foreach (var s in pair?.Syncs ?? [])
+                SyncMenu(s);
 
         if (pair is { Syncs.Count: > 0, Paused: false })
             PartsMenu(pair);
+        if (pair?.Syncs.Where(Reapply.IsOn).ToList() is { Count: > 0 } shown && ImGui.Selectable("Reapply their mods"))
+            foreach (var s in shown)
+                plugin.PairStats.Reapply(s);
         if (plugin.Config.NameColours)
             ColourMenu();
         AltMenu();
@@ -100,9 +106,8 @@ public sealed partial class ChatWindow
         MuteMenu();
         if (ImGui.Selectable("Copy name"))
             UI.Draw.Copy(who.World.Length > 0 ? $"{who.Name}@{who.World}" : who.Name);
-        foreach (var s in pair?.Syncs ?? [])
-            if (ImGui.Selectable($"Copy {s.Plugin} ID"))
-                UI.Draw.Copy(s.Id);
+        if (pair is { Syncs: [var one] } && ImGui.Selectable($"Copy {one.Plugin} ID"))
+            UI.Draw.Copy(one.Id);
         ImGui.Separator();
         if (GameActions.HasGameMenu(who.Name, who.World))
         {
@@ -224,6 +229,19 @@ public sealed partial class ChatWindow
             plugin.Restyle();
             plugin.Save();
         }
+    }
+
+    private void SyncMenu(SyncPair s)
+    {
+        using var menu = ImRaii.Menu(s.Plugin);
+        if (!menu)
+            return;
+        if (s.HasProfile && ImGui.MenuItem("Open profile"))
+            plugin.PairStats.OpenProfile(s);
+        if (ImGui.MenuItem(s.Paused ? "Resume" : "Pause"))
+            plugin.PairStats.Pause(s, !s.Paused);
+        if (ImGui.MenuItem("Copy ID"))
+            UI.Draw.Copy(s.Id);
     }
 
     private void PartsMenu(PairStats.Pair pair)

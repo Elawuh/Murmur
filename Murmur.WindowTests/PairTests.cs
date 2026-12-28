@@ -246,7 +246,8 @@ public sealed unsafe partial class WindowTests
         Point(end - 40 - 17, 0, true);
         Ok("parts: and on again", switched is [_, "Lightless U200 Vfx False"], string.Join("; ", switched));
         switched.Clear();
-        Point(end - 5 - (17 * 6), 1, true);
+        Shot("syncs-buttons");
+        Point(end - 5 - (17 * 4), 1, true);
         Ok(
             "parts: both plugins are switched together",
             switched.Count == 2 && switched.TrueForAll(s => s.EndsWith("Animations True")),
