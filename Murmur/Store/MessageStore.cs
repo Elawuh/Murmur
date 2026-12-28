@@ -183,11 +183,17 @@ public sealed class MessageStore
             .ToList();
     }
 
+    public static List<ChatMessage> Search(IEnumerable<ChatMessage> among, string q, int max) =>
+        among.Where(m => Matches(m, q)).TakeLast(max).ToList();
+
+    private static bool Matches(ChatMessage m, string q) =>
+        m.Text.Contains(q, StringComparison.OrdinalIgnoreCase) || m.Name.Contains(q, StringComparison.OrdinalIgnoreCase);
+
     public List<ChatMessage> Search(string q, int max, bool battle = false) =>
         convs
             .Where(c => c.Key == Convs.Battle == battle)
             .SelectMany(c => c.Value)
-            .Where(m => m.Text.Contains(q, StringComparison.OrdinalIgnoreCase) || m.Name.Contains(q, StringComparison.OrdinalIgnoreCase))
+            .Where(m => Matches(m, q))
             .OrderBy(m => m.Time)
             .TakeLast(max)
             .ToList();

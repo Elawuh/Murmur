@@ -16,6 +16,7 @@ public sealed unsafe partial class WindowTests
         ("afk", "Markyourselfasaway"),
         ("logs", "Chatlogs"),
         ("names", "Hidenames,"),
+        ("lock", "Lockthewindows"),
         ("fold", "Showonlypinnedbuttons"),
         ("unfold", "Showeverybutton"),
     ];
@@ -97,7 +98,7 @@ public sealed unsafe partial class WindowTests
         string Ids(Dictionary<string, Vector2> row) => string.Join(' ', row.Keys);
 
         var all = Row();
-        Ok("toolbar: everything is there at first", Ids(all) == "find hide only duel afk logs names fold", Ids(all));
+        Ok("toolbar: everything is there at first", Ids(all) == "find hide only duel afk logs names lock fold", Ids(all));
         Shot("74-toolbar");
         Click(all["duel"], 1);
         Ok("toolbar: a right-click pins and does nothing else", config.PinnedTools!.Contains("duel") && !plugin.Duel.IsOpen);
@@ -115,7 +116,7 @@ public sealed unsafe partial class WindowTests
         Ok("toolbar: a right-click unpins", Ids(few) == "find hide unfold", Ids(few));
         Click(few["unfold"]);
         all = Row();
-        Ok("toolbar: and all are back", Ids(all) == "find hide only duel afk logs names fold", Ids(all));
+        Ok("toolbar: and all are back", Ids(all) == "find hide only duel afk logs names lock fold", Ids(all));
 
         void DragTo(Vector2 from, Vector2 to)
         {
@@ -136,11 +137,11 @@ public sealed unsafe partial class WindowTests
         var place = w.At;
         DragTo(all["names"], all["only"]);
         var moved = Row();
-        Ok("toolbar: dragging one moves it", Ids(moved) == "find hide names only duel afk logs fold", Ids(moved));
+        Ok("toolbar: dragging one moves it", Ids(moved) == "find hide names only duel afk logs lock fold", Ids(moved));
         Ok("toolbar: without pressing it or moving the window", !config.HideNames && w.At == place, w.At);
         DragTo(moved["hide"], moved["afk"]);
         moved = Row();
-        Ok("toolbar: the other way as well", Ids(moved) == "find names only duel afk hide logs fold" && !w.Tucked, Ids(moved));
+        Ok("toolbar: the other way as well", Ids(moved) == "find names only duel afk hide logs lock fold" && !w.Tucked, Ids(moved));
         Shot("74d-toolbar-order");
         Click(moved["fold"]);
         few = Row();
@@ -148,7 +149,7 @@ public sealed unsafe partial class WindowTests
         DragTo(few["find"], few["hide"]);
         Click(Row()["unfold"]);
         moved = Row();
-        Ok("toolbar: dragging among the pinned ones works", Ids(moved) == "names only duel afk hide find logs fold", Ids(moved));
+        Ok("toolbar: dragging among the pinned ones works", Ids(moved) == "names only duel afk hide find logs lock fold", Ids(moved));
         config.ToolOrder!.Remove("duel");
         Frames(2);
         moved = Row();

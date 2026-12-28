@@ -245,8 +245,7 @@ public sealed unsafe partial class WindowTests
         ClickOn(haulAt.X + 20, haulAt.Y + 8);
         Frames(3);
         Ok("and another puts them away", !See().Contains("Paladin"));
-        typeof(Murmur.UI.ChatWindow).GetField("finding", Any)!.SetValue(w, true);
-        typeof(Murmur.UI.ChatWindow).GetField("query", Any)!.SetValue(w, "obtain");
+        w.Search.Start("obtain");
         Frames(4);
         Ok("a search still finds each one", See().Contains("1,250gil.") && !Paint.Letters().Contains("Obtained5"));
         config.TidyLog = false;
@@ -386,8 +385,8 @@ public sealed unsafe partial class WindowTests
         w.ShowOnly(Juno, here);
         Frames(3);
         Ok("nor among one player's messages", !See().Contains("private"));
-        typeof(Murmur.UI.ChatWindow).GetField("finding", Any)!.SetValue(w, true);
-        typeof(Murmur.UI.ChatWindow).GetField("query", Any)!.SetValue(w, "private");
+        w.Search.Close();
+        w.Search.Start("private");
         Frames(4);
         Ok("nor in a search", !See().Contains("privatething") && !Paint.Letters().Contains("privateone"));
         w.Open(Convs.Home);

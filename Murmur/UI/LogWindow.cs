@@ -26,7 +26,8 @@ public sealed class LogWindow : Window, IDisposable
     private LogReader.Result result = new([], [], [], false);
     private int version;
     private DateTime readAt = DateTime.MaxValue;
-    private bool toToday;
+    private bool toToday,
+        narrowed;
     private LogReader.Result? foundIn;
     private List<ChatMessage> found = [];
 
@@ -48,8 +49,23 @@ public sealed class LogWindow : Window, IDisposable
 
     public void Dispose() => reader.Dispose();
 
-    public void OpenLogs()
+    // From a popout it opens with that chat picked, which isn't kept for the next time.
+    public void OpenLogs(string conv = "")
     {
+        if (conv.Length > 0 || narrowed)
+        {
+            // Or the first look at another character's logs would clear it again.
+            character = plugin.Character;
+            ClearFilters();
+            if (Core.Convs.IsTell(conv) && Core.Convs.ReplyTarget(conv) is { } t)
+                who = new LogReader.Person(t.Name, t.World);
+            else if (Names.Tab(conv) is { } tab)
+                channels.UnionWith(tab.From);
+            else if (conv.Length > 0)
+                channels.UnionWith(Core.Sources.All.Where(s => Core.Sources.Conv(s) == conv));
+        }
+
+        narrowed = conv.Length > 0;
         if (IsOpen)
             Reload();
         IsOpen = true;

@@ -277,7 +277,7 @@ public sealed unsafe partial class WindowTests
         Ok("/r answers someone else", plugin.Actions.ReplyTo()?.Name == Juno, plugin.Actions.ReplyTo());
         w.ShowOnly(Hale, here);
         Ok("looking them up still works", See().Contains("anyone"), See());
-        w.GetType().GetMethod("CloseFind", Any)!.Invoke(w, null);
+        w.Search.Close();
         Frames(2);
         w.GetType().GetField("popup", Any)!.SetValue(w, "people");
         Frames(4);

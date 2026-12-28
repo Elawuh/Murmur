@@ -33,6 +33,8 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
 
     public Panel? For(string conv) => Ready && Visible(conv) ? all[conv] : null;
 
+    public bool Minimised(string conv) => plugin.Config.Docks.Exists(d => d.Small && d.Find(conv) is not null);
+
     public bool Raise(string conv)
     {
         if (For(conv) is null || plugin.Config.Docks.Find(d => d.Find(conv) is not null) is not { } dock)
@@ -40,6 +42,7 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
         dock.Find(conv)!.Open = conv;
         if (windows.TryGetValue(dock.Id, out var w))
         {
+            w.Restore();
             w.Fold(false);
             w.BringToFront();
         }
@@ -91,6 +94,12 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
         var size = Docks.Measure(d.Root, Gap);
         if (size.X < 1 || size.Y < 1)
             return;
+        if (d.Small)
+        {
+            (d.Wide, d.Tall) = (size.X, size.Y);
+            return;
+        }
+
         if (d.Folded)
             size.Y = Head;
         var leaves = d.Root.Leaves().ToList();
@@ -131,14 +140,16 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
             }
         }
 
-        var moving = g.MovingWindow.IsNull ? null : windows.Values.FirstOrDefault(w => !w.Joined && w.Key == g.MovingWindow.RootWindow.ID);
+        var moving = g.MovingWindow.IsNull
+            ? null
+            : windows.Values.FirstOrDefault(w => !w.Joined && !w.Dock.Small && w.Key == g.MovingWindow.RootWindow.ID);
         Moving = moving?.Dock.Id ?? "";
         Over = null;
         if (moving is null || ImGui.GetIO().KeyShift || g.HoveredWindowUnderMovingWindow.IsNull)
             return;
         var under = g.HoveredWindowUnderMovingWindow.RootWindow.ID;
         var mouse = ImGui.GetMousePos();
-        if (windows.Values.FirstOrDefault(w => w.Key == under && w != moving) is not { } onto)
+        if (windows.Values.FirstOrDefault(w => w.Key == under && w != moving && !w.Dock.Small) is not { } onto)
             return;
         foreach (var l in onto.Dock.Root.Leaves().Where(l => l.Tabs.Exists(Visible)))
             if (mouse.X >= l.At.X && mouse.Y >= l.At.Y && mouse.X < l.At.X + l.Size.X && mouse.Y < l.At.Y + l.Size.Y)

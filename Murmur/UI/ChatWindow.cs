@@ -20,19 +20,13 @@ public sealed partial class ChatWindow : Window
     private readonly Plugin plugin;
     private readonly StreamView stream;
     private IDisposable? style;
-    private bool finding;
-    private bool focusFind;
-    private string query = "",
-        searched = "";
-    private List<ChatMessage> found = [];
-    private int foundVersion;
+    private readonly Shrinker shrink;
+    private ChatSearch choosing;
     private string popup = "";
     private (string Name, string World) who;
     private bool hasId;
-    private (string Name, string World)? only;
-    private List<ChatMessage> theirs = [];
-    private int theirsAt = -1;
     private float height;
+    private bool docked;
     private ItemPayload? item;
     private ChatMessage? message;
     private Place? place;
@@ -59,6 +53,8 @@ public sealed partial class ChatWindow : Window
     private bool Small => plugin.Config.InDutyLayout;
 
     public ChatInput Input { get; }
+
+    public ChatSearch Search { get; }
 
     public string View { get; private set; } = Convs.Home;
 
@@ -91,6 +87,8 @@ public sealed partial class ChatWindow : Window
         this.plugin = plugin;
         stream = new StreamView(plugin, "stream");
         Input = new ChatInput(plugin);
+        (shrink, row) = (new Shrinker(plugin), new ToolRow(plugin));
+        Search = choosing = new ChatSearch(plugin);
         IsOpen = true;
         RespectCloseHotkey = false;
         DisableWindowSounds = true;
@@ -98,6 +96,34 @@ public sealed partial class ChatWindow : Window
     }
 
     public void Wake() => lastHover = DateTime.Now;
+
+    // Hidden, or on its way to or from there.
+    public bool Away => Tucked || shrink.Moving;
+
+    private void Tuck()
+    {
+        Search.Close();
+        Input.Rest();
+        if (!CanFocus || docked || !shrink.Leave())
+            Hide();
+    }
+
+    private void Hide()
+    {
+        Tucked = true;
+        tuckedFrame = ImGui.GetFrameCount();
+    }
+
+    public void Untuck()
+    {
+        shrink.Grow(Tucked && !docked);
+        Tucked = false;
+        Wake();
+    }
+
+    public void Ask(string question) => popup = question;
+
+    public void AskWho(ChatSearch on) => (choosing, popup) = (on, "people");
 
     public void WhileTucked()
     {
@@ -116,7 +142,7 @@ public sealed partial class ChatWindow : Window
             plugin.Config.FadeWhenIdle
             && !Input.Active
             && !Input.HasText
-            && !finding
+            && !Search.Finding
             && (DateTime.Now - lastHover).TotalSeconds > plugin.Config.IdleSeconds;
         fade += ((idle ? 0 : 1) - fade) * Math.Min(1, ImGui.GetIO().DeltaTime * (idle ? 4 : 14));
         if (fade < 0.01f)
@@ -141,7 +167,7 @@ public sealed partial class ChatWindow : Window
             | ImGuiWindowFlags.NoFocusOnAppearing;
         if (plugin.Config.Locked)
             Flags |= ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoResize;
-        if (leaving)
+        if (shrink.Leaving)
             Flags |= ImGuiWindowFlags.NoInputs;
         style = new Stack2(plugin.Theme.Push(UI.Draw.Scale), ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, Vector2.Zero));
     }
@@ -188,7 +214,8 @@ public sealed partial class ChatWindow : Window
 
     public override void PostDraw()
     {
-        Shrink();
+        if (shrink.Step(WindowName, At + new Vector2(UI.Draw.Px(17), height - UI.Draw.Px(17))))
+            Hide();
         style?.Dispose();
         style = null;
     }
@@ -196,7 +223,7 @@ public sealed partial class ChatWindow : Window
     public void Reset()
     {
         View = Convs.Home;
-        CloseFind();
+        Search.Close();
         Input.Reset();
     }
 
@@ -211,7 +238,7 @@ public sealed partial class ChatWindow : Window
         if (changed)
             Input.Leave(View);
         View = conv;
-        CloseFind();
+        Search.Close();
         if (changed)
             newFrom = null;
         See();
@@ -300,9 +327,7 @@ public sealed partial class ChatWindow : Window
     public void ShowOnly(string name, string world)
     {
         Untuck();
-        CloseFind();
-        only = (name, world);
-        theirsAt = -1;
+        Search.ShowOnly(name, world);
     }
 
     public void Answer(string conv)
@@ -357,10 +382,7 @@ public sealed partial class ChatWindow : Window
     }
 
     public bool Shows(ChatMessage m) =>
-        CanFocus
-        && !finding
-        && only is null
-        && (plugin.Store.Covers(View, m.Conv, m.Source) || (View == Convs.Home && Convs.InHome(m.Conv)));
+        CanFocus && !Search.On && (plugin.Store.Covers(View, m.Conv, m.Source) || (View == Convs.Home && Convs.InHome(m.Conv)));
 
     public void OnReceived(ChatMessage m)
     {
@@ -434,18 +456,7 @@ public sealed partial class ChatWindow : Window
                 ChatTwoWarning(new Vector2(rail, head), w);
             ImGui.SetCursorPos(new Vector2(rail, head + warn));
             var area = new Vector2(w, Math.Max(UI.Draw.Px(30), size.Y - head - warn - below));
-            if (only is { } p)
-            {
-                if (theirsAt != plugin.Store.Total)
-                    (theirs, theirsAt) = (plugin.Store.From(plugin.Alts.Everyone(p.Name, p.World), 1000), plugin.Store.Total);
-                stream.Draw(area, $"only:{p.Name}@{p.World}", theirs, theirsAt, true, "Nothing from them yet");
-            }
-            else if (finding && query.Trim().Length > 0)
-            {
-                Search();
-                stream.Draw(area, "find:" + searched, found, foundVersion, true, "No messages match");
-            }
-            else
+            if (!Search.DrawFound(stream, area, View == Convs.Battle))
             {
                 stream.NewFrom = newFrom;
                 stream.Draw(
@@ -476,25 +487,6 @@ public sealed partial class ChatWindow : Window
         DrawPopups();
     }
 
-    private void Search()
-    {
-        var q = query.Trim();
-        if (q == searched && foundVersion >= 0)
-            return;
-        searched = q;
-        found = plugin.Store.Search(q, 500, View == Convs.Battle);
-        foundVersion++;
-    }
-
-    private void CloseFind()
-    {
-        finding = false;
-        query = searched = "";
-        only = null;
-        theirs = [];
-        found = [];
-    }
-
     private void DrawHeader(float width, float height)
     {
         var t = plugin.Theme;
@@ -504,7 +496,7 @@ public sealed partial class ChatWindow : Window
         var x = DrawTools(origin, width, height);
         var left = origin.X + UI.Draw.Px(10);
         var line = origin.Y + ((height - ImGui.GetTextLineHeight()) / 2);
-        if (Small && !finding && only is null && View != plugin.Config.DutyView)
+        if (Small && !Search.On && View != plugin.Config.DutyView)
         {
             ImGui.SetCursorPos(new Vector2(origin.X + UI.Draw.Px(4), y));
             if (
@@ -524,30 +516,9 @@ public sealed partial class ChatWindow : Window
         }
 
         ImGui.SetCursorPos(new Vector2(left, line));
-        if (finding)
+        if (Search.On)
         {
-            if (focusFind)
-            {
-                ImGui.SetKeyboardFocusHere();
-                focusFind = false;
-            }
-            ImGui.SetNextItemWidth(x - left - UI.Draw.Px(4));
-            using var c = ImRaii.PushColor(ImGuiCol.FrameBg, 0u).Push(ImGuiCol.FrameBgHovered, 0u).Push(ImGuiCol.FrameBgActive, 0u);
-            using var s = ImRaii.PushStyle(ImGuiStyleVar.FramePadding, Vector2.Zero);
-            ImGui.InputTextWithHint("##find", View == Convs.Battle ? "Search the battle log" : "Search all loaded messages", ref query, 80);
-            return;
-        }
-
-        if (only is { } p)
-        {
-            UI.Draw.Text(
-                ImGui.GetCursorScreenPos(),
-                Theme.Alpha(plugin.Config.NameColours ? t.NameColour(p.Name) : t.Accent, fade),
-                UI.Draw.Fit(
-                    "Only " + Names.Mask.Name(p.Name) + (plugin.Alts.Of(p.Name, p.World) is null ? "" : " and alts"),
-                    x - left - UI.Draw.Px(6)
-                )
-            );
+            Search.DrawTitle(x - left - UI.Draw.Px(6), View == Convs.Battle ? "Search the battle log" : "Search all loaded messages", fade);
             return;
         }
 

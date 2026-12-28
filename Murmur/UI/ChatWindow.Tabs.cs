@@ -110,12 +110,38 @@ public sealed partial class ChatWindow
 
     private bool Wanted(string conv) => View == conv || !plugin.Config.HiddenTabs.Contains(conv);
 
+    // What a chat looks like as a button: its icon and colour, or someone's first letter.
+    public static void Face(Plugin plugin, string conv, Vector2 at, float side, float alpha)
+    {
+        var t = plugin.Theme;
+        var mid = at + new Vector2(side / 2);
+        if (Convs.IsTell(conv))
+        {
+            var half = new Vector2(UI.Draw.Px(19) / 2);
+            var name = Convs.ReplyTarget(conv)!.Name;
+            var colour = plugin.Config.NameColours ? t.NameColour(name) : t.Colour(conv);
+            ImGui
+                .GetWindowDrawList()
+                .AddRectFilled(UI.Draw.Round(mid - half), UI.Draw.Round(mid + half), Theme.Alpha(colour, alpha), UI.Draw.Px(6));
+            var letter = Names.Mask.On ? "" : name[..1];
+            UI.Draw.Text(mid - (ImGui.CalcTextSize(letter) / 2), Theme.Alpha(t.Bg, alpha), letter);
+        }
+        else
+            UI.Draw.Icon(Names.Icon(conv), mid, Theme.Alpha(t.Colour(Names.ColourOf(conv)), alpha), UI.Draw.Px(14));
+
+        if (!Convs.IsLinkshell(conv))
+            return;
+        var number = conv[2..];
+        var corner = at + new Vector2(side) - UI.Draw.Size(number, true) - new Vector2(UI.Draw.Px(3), UI.Draw.Px(1));
+        UI.Draw.Text(corner, Theme.Alpha(t.Ink, alpha), number, true);
+    }
+
     private void RailButton(string conv, float side)
     {
         var t = plugin.Theme;
         var dl = ImGui.GetWindowDrawList();
         var at = ImGui.GetCursorScreenPos();
-        var here = conv == View && !finding;
+        var here = conv == View && !Search.Finding;
         if (ImGui.InvisibleButton(conv, new Vector2(side)))
             Open(conv);
         var hover = ImGui.IsItemHovered();
@@ -131,19 +157,9 @@ public sealed partial class ChatWindow
 
         if (!here && plugin.Flashes(conv))
             dl.AddRectFilled(at, at + new Vector2(side), Theme.Alpha(t.Accent, 0.1f + (0.55f * Theme.Pulse())), UI.Draw.Px(8));
-        var mid = at + new Vector2(side / 2);
+        Face(plugin, conv, at, side, fade);
         if (Convs.IsTell(conv))
         {
-            var s = UI.Draw.Px(19);
-            var name = Convs.ReplyTarget(conv)!.Name;
-            dl.AddRectFilled(
-                UI.Draw.Round(mid - new Vector2(s / 2)),
-                UI.Draw.Round(mid + new Vector2(s / 2)),
-                Theme.Alpha(plugin.Config.NameColours ? t.NameColour(name) : t.Colour(conv), fade),
-                UI.Draw.Px(6)
-            );
-            var letter = Names.Mask.On ? "" : name[..1];
-            UI.Draw.Text(mid - (ImGui.CalcTextSize(letter) / 2), Theme.Alpha(t.Bg, fade), letter);
             if (Dot(conv) is { Is: not Presence.Unknown } dot)
             {
                 var spot = at + new Vector2(side - UI.Draw.Px(6));
@@ -154,18 +170,6 @@ public sealed partial class ChatWindow
                 else
                     dl.AddCircleFilled(spot, UI.Draw.Px(3.5f), Theme.Alpha(dot.Is == Presence.Away ? AwayDot : OnlineDot, a));
             }
-        }
-        else
-            UI.Draw.Icon(Names.Icon(conv), mid, Theme.Alpha(t.Colour(Names.ColourOf(conv)), fade), UI.Draw.Px(14));
-        if (Convs.IsLinkshell(conv))
-        {
-            var number = conv[2..];
-            UI.Draw.Text(
-                at + new Vector2(side - UI.Draw.Size(number, true).X - UI.Draw.Px(3), side - UI.Draw.Size(number, true).Y - UI.Draw.Px(1)),
-                Theme.Alpha(t.Ink, fade),
-                number,
-                true
-            );
         }
 
         if (!here && Input.HasDraft(conv))

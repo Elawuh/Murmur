@@ -264,12 +264,12 @@ public sealed unsafe partial class WindowTests
         plugin.Window.ShowOnly(Juno, here);
         Frames(4);
         Shot("5b-only");
-        var theirs = (List<Murmur.Store.ChatMessage>)plugin.Window.GetType().GetField("theirs", Any)!.GetValue(plugin.Window)!;
+        var theirs = plugin.Window.Search.Theirs;
         Ok("filter shows only that player", theirs.Count == 3 && theirs.TrueForAll(m => m.Name == Juno), theirs.Count);
         Say(XivChatType.FreeCompany, Juno, "and in another channel");
         Say(XivChatType.Say, Hale, "not me");
         Frames(3);
-        theirs = (List<Murmur.Store.ChatMessage>)plugin.Window.GetType().GetField("theirs", Any)!.GetValue(plugin.Window)!;
+        theirs = plugin.Window.Search.Theirs;
         Ok("filter follows new messages in any channel", theirs.Count == 4, theirs.Count);
         Ok("your side of a tell is included", plugin.Store.From(Miri, here, 100).Exists(m => m.Name == Miri), "");
         plugin.Window.Open(Convs.Home);

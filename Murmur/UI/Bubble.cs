@@ -13,6 +13,8 @@ public sealed class Bubble : Window
     private readonly Plugin plugin;
     private IDisposable? style;
 
+    public static Vector2 Room => new(UI.Draw.Px(42));
+
     public Vector2 At { get; private set; }
 
     public Bubble(Plugin plugin)
@@ -41,7 +43,7 @@ public sealed class Bubble : Window
     {
         var chat = plugin.Window;
         var view = ImGui.GetMainViewport();
-        var size = new Vector2(UI.Draw.Px(42));
+        var size = Room;
         At = Vector2.Clamp(chat.At + new Vector2(0, chat.Height - size.Y), view.Pos, Vector2.Max(view.Pos, view.Pos + view.Size - size));
         ImGui.SetNextWindowPos(At, ImGuiCond.Always);
         ImGui.SetNextWindowSize(size, ImGuiCond.Always);
@@ -60,26 +62,41 @@ public sealed class Bubble : Window
     public override void Draw()
     {
         var t = plugin.Theme;
+        var tells = plugin.Store.Tells.Sum(plugin.Store.Unread);
+        var hit = Button(plugin, tells, false, tells > 0 ? $"Show the chat\n{tells} unread in tells" : "Show the chat", (at, side, alpha) =>
+            UI.Draw.Icon(
+                FontAwesomeIcon.CommentDots,
+                at + new Vector2(side / 2),
+                Theme.Alpha(tells > 0 ? t.Accent : t.Ink, alpha),
+                UI.Draw.Px(15)
+            )
+        );
+        if (hit)
+            plugin.Window.Untuck();
+        // Popouts share these menus with the main window.
+        plugin.Window.WhileTucked();
+    }
+
+    // Fills the window it is in, with room at the top right for the count.
+    public static bool Button(Plugin plugin, int unread, bool flash, string tip, Action<Vector2, float, float> face)
+    {
+        var t = plugin.Theme;
         var dl = ImGui.GetWindowDrawList();
         var side = UI.Draw.Px(34);
         var at = ImGui.GetWindowPos() + new Vector2(0, ImGui.GetWindowHeight() - side);
         ImGui.SetCursorScreenPos(at);
         var hit = ImGui.InvisibleButton("show", new Vector2(side));
         var hover = ImGui.IsItemHovered();
-        var tells = plugin.Store.Tells.Sum(plugin.Store.Unread);
         if (hover)
-            UI.Draw.Tip(tells > 0 ? $"Show the chat\n{tells} unread in tells" : "Show the chat");
-        var alpha = hover || tells > 0 ? 1 : 0.7f;
+            UI.Draw.Tip(tip);
+        var alpha = hover || unread > 0 ? 1 : 0.7f;
         dl.AddRectFilled(at, at + new Vector2(side), Theme.Alpha(hover ? t.Raise : t.Bg, alpha), UI.Draw.Px(10));
-        UI.Draw.Icon(
-            FontAwesomeIcon.CommentDots,
-            at + new Vector2(side / 2),
-            Theme.Alpha(tells > 0 ? t.Accent : t.Ink, alpha),
-            UI.Draw.Px(15)
-        );
-        if (tells > 0)
+        if (flash)
+            dl.AddRectFilled(at, at + new Vector2(side), Theme.Alpha(t.Accent, 0.1f + (0.45f * Theme.Pulse())), UI.Draw.Px(10));
+        face(at, side, alpha);
+        if (unread > 0)
         {
-            var count = tells > 99 ? "99+" : tells.ToString();
+            var count = unread > 99 ? "99+" : unread.ToString();
             var size = UI.Draw.Size(count, true);
             var tall = UI.Draw.Px(15);
             var wide = Math.Max(tall, size.X + UI.Draw.Px(7));
@@ -88,9 +105,6 @@ public sealed class Bubble : Window
             UI.Draw.Text(corner + ((new Vector2(wide, tall) - size) / 2), t.On, count, true);
         }
 
-        if (hit)
-            plugin.Window.Untuck();
-        // Popouts share these menus with the main window.
-        plugin.Window.WhileTucked();
+        return hit;
     }
 }

@@ -47,16 +47,18 @@ public sealed class PreviewWindow : Window
 
     public void OnReceived(ChatMessage m)
     {
+        var talk = !Convs.IsTell(m.Conv) && !m.Mention;
+        var small = plugin.Panels.Minimised(m.Conv);
         if (
             !plugin.Config.Previews
             || m.Mine
             || m.Quiet
             || (plugin.HidesTells && Convs.IsTell(m.Conv))
-            || (plugin.Config.TellWindow && Convs.IsTell(m.Conv))
+            || (plugin.Config.TellWindow && Convs.IsTell(m.Conv) && !small)
             || m.Conv is Convs.Log or Convs.Battle
             || plugin.Window.Shows(m)
             || plugin.IsPopped(m)
-            || (plugin.Window.Tucked && !Convs.IsTell(m.Conv) && !m.Mention)
+            || (talk && (small || plugin.Window.Tucked))
         )
             return;
         if (notes.Find(n => n.Message.Conv == m.Conv) is { } same)

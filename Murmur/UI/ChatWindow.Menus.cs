@@ -353,18 +353,21 @@ public sealed partial class ChatWindow
     private void PeopleMenu()
     {
         ImGui.TextDisabled("Show only");
-        if (only is not null && ImGui.Selectable("Everyone"))
-            CloseFind();
-        var people = plugin.Store.People;
+        if (choosing.Only is not null && ImGui.Selectable("Everyone"))
+            choosing.Close();
+        var people = choosing.People;
         if (people.Count == 0)
             ImGui.TextDisabled("Nobody has talked yet");
         for (var i = 0; i < Math.Min(15, people.Count); i++)
         {
             var (name, world) = people[i];
             using var c = ImRaii.PushColor(ImGuiCol.Text, plugin.Config.NameColours ? plugin.Theme.NameColour(name) : plugin.Theme.Ink);
-            if (!UI.Draw.Option(Names.Mask.Name(name), name + world, only == (name, world)))
+            if (!UI.Draw.Option(Names.Mask.Name(name), name + world, choosing.Only == (name, world)))
                 continue;
-            ShowOnly(name, world);
+            if (choosing == Search)
+                ShowOnly(name, world);
+            else
+                choosing.ShowOnly(name, world);
             break;
         }
 

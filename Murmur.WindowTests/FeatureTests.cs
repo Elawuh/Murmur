@@ -722,10 +722,10 @@ public sealed unsafe partial class WindowTests
         ImGui.GetIO().AddMousePosEvent(700, 60);
         Shot("29b-novice-out");
         Ok("typing goes to the Novice Network", input.Target.Chan == Chan.Novice);
-        ClickOn(Button(7), w.At.Y + 14);
+        ClickOn(Button(8), w.At.Y + 14);
         Settle();
         Ok("the arrow joins", asked is ["join"], string.Join(",", asked));
-        ClickOn(Button(7), w.At.Y + 14);
+        ClickOn(Button(8), w.At.Y + 14);
         Settle();
         Ok("leaving asks first", asked.Count == 1, string.Join(",", asked));
         Shot("29c-novice-leave");
@@ -737,7 +737,7 @@ public sealed unsafe partial class WindowTests
         standing = default;
         Settle();
         var before = sent.Count;
-        ClickOn(Button(7), w.At.Y + 14);
+        ClickOn(Button(8), w.At.Y + 14);
         Settle();
         Ok(
             "no leave button without a party",
@@ -747,7 +747,7 @@ public sealed unsafe partial class WindowTests
         plugin.Config.ToolsFolded = false;
         standing = standing with { InParty = true };
         Settle();
-        ClickOn(Button(7), w.At.Y + 14);
+        ClickOn(Button(8), w.At.Y + 14);
         Settle();
         Ok("leaving the party asks first", sent.Count == before, raw);
         Shot("29d-leave-party");

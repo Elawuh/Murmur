@@ -13,6 +13,7 @@ public sealed class PanelWindow : Window
     private readonly Plugin plugin;
     private readonly Panels panels;
     private readonly DockPart strip = new();
+    private readonly Shrinker shrink;
     private IDisposable? style;
     private (Vector2 At, Vector2 Size)? place;
     private bool placed,
@@ -40,6 +41,7 @@ public sealed class PanelWindow : Window
         DisableWindowSounds = true;
         ShowCloseButton = false;
         this.others = others;
+        shrink = new Shrinker(plugin);
     }
 
     // Beside the chat and its side tabs, one next to the other for as long as there is room.
@@ -81,6 +83,34 @@ public sealed class PanelWindow : Window
         plugin.Save();
     }
 
+    public void Minimise()
+    {
+        if (Dock.Small || Joined || shrink.Leaving)
+            return;
+        (Dock.Wide, Dock.Tall) = (DrawnSize.X, DrawnSize.Y);
+        if (!shrink.Leave())
+            ToBubble();
+    }
+
+    private void ToBubble()
+    {
+        Dock.Small = true;
+        Place(At, Bubble.Room);
+        plugin.Save();
+    }
+
+    public void Restore()
+    {
+        shrink.Grow(Dock.Small);
+        if (!Dock.Small)
+            return;
+        Dock.Small = false;
+        Place(At, Full);
+        plugin.Save();
+    }
+
+    private Vector2 Full => new(Math.Max(Dock.Wide, UI.Draw.Px(170)), Math.Max(Dock.Tall, UI.Draw.Px(120)));
+
     public override bool DrawConditions() => plugin.Config.Shown && ChatWindow.GameReady && Docks.Shows(Dock.Root, panels.Visible);
 
     public override void PreDraw()
@@ -97,8 +127,12 @@ public sealed class PanelWindow : Window
             | ImGuiWindowFlags.NoFocusOnAppearing;
         if (c.Locked)
             Flags |= ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoResize;
-        if (Folded)
+        if (Folded || Dock.Small)
             Flags |= ImGuiWindowFlags.NoResize;
+        if (Dock.Small)
+            Flags |= ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoDocking;
+        if (shrink.Leaving)
+            Flags |= ImGuiWindowFlags.NoInputs;
         WindowName = $"{Names.Of(Dock.Root.Leaves().First().Open)}###MurmurPop{Dock.Id}";
         // Every one has its own class, so ImGui docks it with ordinary windows but leaves joining each other to us.
         var mine = own;
@@ -118,6 +152,8 @@ public sealed class PanelWindow : Window
                 MinimumSize = new Vector2(UI.Draw.WindowSize(120, 0).X, Panels.Head / scale),
                 MaximumSize = new Vector2(3000, Panels.Head / scale),
             };
+        if (Dock.Small)
+            SizeConstraints = new WindowSizeConstraints { MinimumSize = Bubble.Room / scale, MaximumSize = Bubble.Room / scale };
 
         if (!started)
             FirstPlace();
@@ -145,6 +181,8 @@ public sealed class PanelWindow : Window
 
     public override void PostDraw()
     {
+        if (shrink.Step(WindowName, At + new Vector2(UI.Draw.Px(17), UI.Draw.Px(25))))
+            ToBubble();
         style?.Dispose();
         style = null;
     }
@@ -163,11 +201,15 @@ public sealed class PanelWindow : Window
         Docks.Layout(
             Dock.Root,
             At,
-            folded ? new Vector2(DrawnSize.X, Math.Max(Dock.Tall, UI.Draw.Px(120))) : DrawnSize,
+            Dock.Small ? Full
+                : folded ? new Vector2(DrawnSize.X, Full.Y)
+                : DrawnSize,
             Panels.Gap,
             panels.Visible
         );
-        if (folded)
+        if (Dock.Small)
+            Minimised();
+        else if (folded)
             Strip();
         else
             Parts();
@@ -182,6 +224,32 @@ public sealed class PanelWindow : Window
 
         if (panels.Over is { } o && o.Dock == Dock.Id)
             Mark(o.Leaf, o.Side);
+    }
+
+    private void Minimised()
+    {
+        var tabs = Dock.Tabs().Where(panels.Visible).ToList();
+        var open = Dock.Root.Leaves().Select(l => l.Open).FirstOrDefault(tabs.Contains) ?? tabs[0];
+        var names = string.Join(
+            '\n',
+            tabs.OrderBy(c => c == open ? 0 : 1).Select(c => Names.Of(c) + (plugin.Store.Unread(c) is > 0 and var n ? $", {n} unread" : ""))
+        );
+        if (Bubble.Button(plugin, tabs.Sum(plugin.Store.Unread), tabs.Exists(plugin.Flashes), names, (at, side, alpha) =>
+            {
+                if (Convs.IsTell(open) && tabs.Count(Convs.IsTell) > 1)
+                    UI.Draw.Icon(
+                        FontAwesomeIcon.Comments,
+                        at + new Vector2(side / 2),
+                        Theme.Alpha(plugin.Theme.Colour(open), alpha),
+                        UI.Draw.Px(15)
+                    );
+                else
+                    ChatWindow.Face(plugin, open, at, side, alpha);
+            }))
+            Svc.Framework.RunOnTick(Restore);
+        if (ImGui.IsItemActive() && ImGui.IsMouseDragging(ImGuiMouseButton.Left) && !plugin.Config.Locked)
+            panels.Pick = (Dock.Id, null);
+        Menu(open);
     }
 
     private void Parts()
@@ -231,16 +299,61 @@ public sealed class PanelWindow : Window
         ImGui.SetCursorPos(new Vector2(x, UI.Draw.Px(3)));
         if (UI.Draw.IconButton("close", FontAwesomeIcon.Times, "Close", side, UI.Draw.Px(12), t.Dim, t.Raise))
             plugin.Window.ClosePop(open);
-        if (fold)
+        if (Folded)
         {
             x -= side;
             ImGui.SetCursorPos(new Vector2(x, UI.Draw.Px(3)));
-            var (icon, tip) = Folded ? (FontAwesomeIcon.ChevronDown, "Expand") : (FontAwesomeIcon.ChevronUp, "Collapse");
             // Not now: the size would change halfway through drawing.
-            if (UI.Draw.IconButton("fold", icon, tip, side, UI.Draw.Px(10), t.Dim, t.Raise))
-                Svc.Framework.RunOnTick(() => Fold(!Dock.Folded));
+            if (UI.Draw.IconButton("fold", FontAwesomeIcon.ChevronDown, "Expand", side, UI.Draw.Px(10), t.Dim, t.Raise))
+                Svc.Framework.RunOnTick(() => Fold(false));
+            Tabs(leaf, tabs, open, x - UI.Draw.Px(8), side);
+            return;
         }
-        Tabs(leaf, tabs, open, x - UI.Draw.Px(8), side);
+
+        var p = panels.All[open];
+        using (ImRaii.PushId(open))
+            x = p.Row.Draw(
+                Tools(p, fold).ToList(),
+                Vector2.Zero,
+                x + UI.Draw.Px(3),
+                Panels.Head,
+                side,
+                1,
+                !p.Search.On,
+                ref plugin.Config.PopToolsFolded
+            );
+        if (!p.Search.On)
+        {
+            Tabs(leaf, tabs, open, x - UI.Draw.Px(8), side);
+            return;
+        }
+
+        ImGui.SetCursorPos(new Vector2(UI.Draw.Px(10), (Panels.Head - ImGui.GetTextLineHeight()) / 2));
+        p.Search.DrawTitle(x - UI.Draw.Px(16), "Search this chat", 1);
+    }
+
+    private IEnumerable<Tool> Tools(Panel p, bool corner)
+    {
+        yield return p.Search.Button;
+        if (p.Search.Finding)
+            yield break;
+        if (corner)
+            yield return new("hide", FontAwesomeIcon.Minus, "Minimise", () => Svc.Framework.RunOnTick(Minimise));
+        if (!Convs.IsTell(p.Conv) && p.Conv is not (Convs.Log or Convs.Battle))
+            yield return new("only", FontAwesomeIcon.Filter, "Show only one player", () => plugin.Window.AskWho(p.Search))
+            {
+                Lit = p.Search.Only is not null,
+                Colour = p.Search.Only is null ? plugin.Theme.Dim : plugin.Theme.Accent,
+            };
+        if (p.Search.Only is not null)
+            yield break;
+        if (corner)
+            yield return new("fold", FontAwesomeIcon.ChevronUp, "Collapse to the tabs", () => Svc.Framework.RunOnTick(() => Fold(true)))
+            {
+                Px = 10,
+            };
+        foreach (var o in p.Row.Shared(p.Conv, p.Input, () => plugin.Logs.OpenLogs(p.Conv)))
+            yield return o;
     }
 
     private static unsafe bool OnlyPanels(ImGuiDockNodePtr node)

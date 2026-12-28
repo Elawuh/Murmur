@@ -9,6 +9,95 @@ public sealed unsafe partial class WindowTests
 {
     private Action? alsoDraw;
 
+    private void TestMinimising(PanelWindow pane, string open)
+    {
+        var (w, config) = (plugin.Window, plugin.Config);
+        var (dock, full, spot) = (pane.Dock, pane.DrawnSize, pane.At);
+        void Minimise()
+        {
+            ClickOn(pane.At.X + pane.DrawnSize.X - 59, pane.At.Y + 13);
+            Frames(4);
+        }
+        void Bubble(int button = 0) => ClickOn(pane.At.X + 17, pane.At.Y + 25, button);
+        Shot("c1-popout-tools");
+        var tells = dock.Tabs().Count(Convs.IsTell);
+        plugin.Store.MarkRead(open);
+        Minimise();
+        Shot("c2-minimised");
+        Ok("minimise: a bubble is left where it was", dock.Small && pane.At == spot && pane.DrawnSize.X is > 38 and < 46, pane.DrawnSize);
+        Thread.Sleep(520);
+        plugin.Previews.Drop(_ => true);
+        var name = Convs.ReplyTarget(open)!.Name;
+        var before = dock.Tabs().Sum(plugin.Store.Unread);
+        Say(XivChatType.TellIncoming, name, "are you around?");
+        Frames(30);
+        Shot("c3-minimised-tell");
+        Ok("minimise: a tell counts on it and doesn't open it", dock.Small && dock.Tabs().Sum(plugin.Store.Unread) == before + 1);
+        Ok("minimise: and pops up", plugin.Previews.Up == 1, plugin.Previews.Up);
+        plugin.Previews.Drop(_ => true);
+        Bubble();
+        Frames(5);
+        Ok(
+            "minimise: a click brings it back as it was",
+            !dock.Small && pane.At == spot && Vector2.Distance(pane.DrawnSize, full) < 2 && dock.Tabs().Count(Convs.IsTell) == tells,
+            pane.DrawnSize
+        );
+        Minimise();
+        var io = ImGui.GetIO();
+        io.AddMousePosEvent(pane.At.X + 17, pane.At.Y + 25);
+        Frames(2);
+        io.AddMouseButtonEvent(0, true);
+        Frames(2);
+        for (var i = 1; i <= 8; i++)
+        {
+            io.AddMousePosEvent(spot.X + 17 + (i * 5), spot.Y + 25 + (i * 3));
+            Frames(1);
+        }
+        io.AddMouseButtonEvent(0, false);
+        Frames(5);
+        Ok("minimise: the bubble can be dragged", dock.Small && pane.At.X > spot.X + 25 && pane.At.Y > spot.Y + 12, pane.At - spot);
+        w.Open(open);
+        Frames(6);
+        Ok("minimise: opening someone in it brings it back", !dock.Small && Vector2.Distance(pane.DrawnSize, full) < 2, pane.DrawnSize);
+        ImGui.SetWindowPos($"x###MurmurPop{dock.Id}", spot);
+        Frames(3);
+
+        config.Animate = true;
+        ClickOn(pane.At.X + pane.DrawnSize.X - 59, pane.At.Y + 13);
+        Ok("minimise: takes a moment when animated", !dock.Small);
+        for (var i = 0; i < 30 && !dock.Small; i++)
+            Frames(1);
+        Ok("minimise: then it is a bubble", dock.Small);
+        Bubble();
+        Shot("c4-growing");
+        Frames(20);
+        config.Animate = false;
+        Ok("minimise: and back", !dock.Small && Vector2.Distance(pane.DrawnSize, full) < 2, pane.DrawnSize);
+
+        var search = plugin.Panels.All[open].Search;
+        search.Start("around");
+        Frames(4);
+        Shot("c5-popout-search");
+        Ok(
+            "popouts: search looks in that chat only",
+            Paint.Letters() is var page && page.Contains("areyouaround?") && page.Contains("Searchthischat") == false,
+            Paint.Letters()
+        );
+        search.Close();
+        plugin.Logs.OpenLogs(open);
+        Frames(2);
+        var who = plugin.Logs.GetType().GetField("who", Any)!.GetValue(plugin.Logs) as LogReader.Person;
+        Ok("popouts: the logs open at that person", who?.Name == name, who);
+        plugin.Logs.OpenLogs();
+        Ok("popouts: and at everyone from the main window", plugin.Logs.GetType().GetField("who", Any)!.GetValue(plugin.Logs) is null);
+        plugin.Logs.IsOpen = false;
+        config.PopToolsFolded = false;
+        Frames(3);
+        Shot("c6-popout-all-tools");
+        config.PopToolsFolded = true;
+        Frames(3);
+    }
+
     private void TestDocking()
     {
         const string Hale = "Hale Winter",
@@ -157,8 +246,11 @@ public sealed unsafe partial class WindowTests
         Frames(2);
         var tree = Tree(config.Docks[0].Root);
         var whole = ImGuiP.FindWindowByName(Name(Convs.Company)).Size;
-        ClickOn(625, 33);
+        config.PinnedTools = ["find", "hide", "fold"];
+        Frames(2);
+        ClickOn(579, 33);
         Frames(5);
+        config.PinnedTools = null;
         Shot("a6-split-folded");
         var row = ImGuiP.FindWindowByName(Name(Convs.Company)).Size;
         Ok("folding: a split window folds into one row", row.Y is > 20 and < 34 && Tree(config.Docks[0].Root) == tree, row);
@@ -466,7 +558,9 @@ public sealed unsafe partial class WindowTests
         var pane = (PanelWindow)
             ((System.Collections.IDictionary)typeof(Panels).GetField("windows", Any)!.GetValue(plugin.Panels)!)[config.Docks[0].Id]!;
         var (full, spot) = (pane.DrawnSize, pane.At);
-        ClickOn(spot.X + full.X - 35, spot.Y + 13);
+        config.PinnedTools = ["find", "hide", "fold"];
+        Frames(2);
+        ClickOn(spot.X + full.X - 81, spot.Y + 13);
         Frames(5);
         Shot("b4-folded");
         Ok(
@@ -491,16 +585,18 @@ public sealed unsafe partial class WindowTests
             !config.Docks[0].Folded && Vector2.Distance(pane.DrawnSize, full) < 2 && pane.At == spot,
             pane.DrawnSize
         );
-        ClickOn(spot.X + full.X - 35, spot.Y + 13);
+        ClickOn(spot.X + full.X - 81, spot.Y + 13);
         Frames(5);
         w.Open(juno);
         Frames(6);
         Ok("folding: so does opening someone in it", !config.Docks[0].Folded && config.Docks[0].Root.Open == juno, Look());
-        ClickOn(spot.X + full.X - 35, spot.Y + 13);
+        ClickOn(spot.X + full.X - 81, spot.Y + 13);
         Frames(5);
         ClickOn(spot.X + full.X - 35, spot.Y + 13);
         Frames(5);
         Ok("folding: and the button", Vector2.Distance(pane.DrawnSize, full) < 2, pane.DrawnSize);
+        config.PinnedTools = null;
+        TestMinimising(pane, juno);
         w.Open(Convs.Tell(Sela, here));
         Frames(4);
         w.Input.SetTarget(Target.Say);
@@ -555,7 +651,7 @@ public sealed unsafe partial class WindowTests
         Frames(2);
         Shot("b5b-scrolled");
         var last = config.Docks[0].Root.Tabs[^1];
-        ClickOn(720, 33);
+        ClickOn(675, 33);
         Frames(3);
         Ok("tells: scrolling reaches the last one", config.Docks[0].Root.Open == last, config.Docks[0].Root.Open);
         w.Open(config.Docks[0].Root.Tabs[0]);

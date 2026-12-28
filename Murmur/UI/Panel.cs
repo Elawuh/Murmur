@@ -13,6 +13,8 @@ public sealed class Panel
 
     public string Conv { get; }
     public ChatInput Input { get; }
+    public ChatSearch Search { get; }
+    public ToolRow Row { get; }
 
     public bool Typing => plugin.Config.PanelInput && Input.Settled();
 
@@ -23,6 +25,7 @@ public sealed class Panel
         this.plugin = plugin;
         Conv = conv;
         stream = new StreamView(plugin, "stream");
+        (Search, Row) = (new ChatSearch(plugin, conv), new ToolRow(plugin));
         Input = new ChatInput(plugin, conv, stream.ScrollToEnd);
     }
 
@@ -36,14 +39,9 @@ public sealed class Panel
         using var gap = ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, Vector2.Zero);
         var below = typing ? Input.Height(size.X) : UI.Draw.Px(4);
         ImGui.SetCursorPos(new Vector2(0, head));
-        stream.Draw(
-            new Vector2(size.X, Math.Max(UI.Draw.Px(20), size.Y - head - below)),
-            Conv,
-            plugin.Store.Get(Conv),
-            plugin.Store.Version(Conv),
-            Convs.IsTab(Conv),
-            "Nothing here yet"
-        );
+        var area = new Vector2(size.X, Math.Max(UI.Draw.Px(20), size.Y - head - below));
+        if (!Search.DrawFound(stream, area))
+            stream.Draw(area, Conv, plugin.Store.Get(Conv), plugin.Store.Version(Conv), Convs.IsTab(Conv), "Nothing here yet");
         if (!typing)
             return;
         ImGui.SetCursorPos(new Vector2(0, Math.Max(head + UI.Draw.Px(20), size.Y - below)));

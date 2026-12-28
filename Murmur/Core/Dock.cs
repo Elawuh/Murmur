@@ -9,6 +9,10 @@ public sealed class Dock
     public bool Folded;
     public float Tall;
 
+    // Minimised to a bubble. Its size is kept for when it comes back.
+    public bool Small;
+    public float Wide;
+
     public IEnumerable<string> Tabs() => Root.Leaves().SelectMany(l => l.Tabs);
 
     public DockPart? Find(string conv) => Root.Leaves().FirstOrDefault(l => l.Tabs.Contains(conv));
