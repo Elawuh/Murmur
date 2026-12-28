@@ -2,7 +2,10 @@ using System.Text.RegularExpressions;
 
 namespace Murmur.Core;
 
-public readonly record struct Roll(bool Mine, string Name, string Text, int Value, int Max);
+public readonly record struct Roll(bool Mine, string Name, string Text, int Value, int Max)
+{
+    public bool By(string name) => !Mine && (Name.Length > 0 ? Name == name : Duel.Mentions(Text, name));
+}
 
 public sealed partial class Duel(string name, string world, int start)
 {
@@ -35,9 +38,15 @@ public sealed partial class Duel(string name, string world, int start)
         Note = "";
     }
 
+    public void Resume(IEnumerable<Roll> game)
+    {
+        NewGame();
+        Rolls.AddRange(game.Select(r => (r.Mine, r.Value)));
+    }
+
     public bool Add(Roll r)
     {
-        if (!r.Mine && !(r.Name.Length > 0 ? r.Name == name : Mentions(r.Text, name)))
+        if (!r.Mine && !r.By(name))
             return false;
         var opening = Rolls.Count == 0 || Over;
         if (!opening && (r.Max != Next || r.Mine == Rolls[^1].Mine))

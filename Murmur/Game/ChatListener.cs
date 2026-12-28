@@ -95,9 +95,6 @@ public sealed partial class ChatListener : IDisposable
         var time = e.Timestamp > 0 ? DateTimeOffset.FromUnixTimeSeconds(e.Timestamp).LocalDateTime : DateTime.Now;
 
         int[]? rolls = null;
-        if (type == XivChatType.RandomNumber && DeathRoll.Read(text, name) is { } r)
-            rolls = deathRoll.Add(r.Roll, r.Max, time);
-
         var quiet = false;
         if (type == XivChatType.RandomNumber && DeathRoll.Read(text, name) is { } random)
         {
@@ -106,10 +103,12 @@ public sealed partial class ChatListener : IDisposable
                 || e.SourceKind == XivChatRelationKind.LocalPlayer
                 || You().IsMatch(text)
                 || (plugin.PlayerName.Length > 0 && Duel.Mentions(text, plugin.PlayerName));
+            rolls = deathRoll.Add(random.Roll, random.Max, time);
             quiet = plugin.Duel.OnRoll(new Roll(me, "", text, random.Roll, random.Max));
         }
         else if (!Convs.IsEvents(conv) && MessageText.Dice(body, DiceWord) is { } dice && Duel.ReadDice(dice) is { } thrown)
         {
+            rolls = deathRoll.Add(thrown.Roll, thrown.Max, time);
             quiet = plugin.Duel.OnRoll(new Roll(mine, name, dice, thrown.Roll, thrown.Max));
         }
 

@@ -4,8 +4,7 @@ namespace Murmur.Core;
 
 public sealed partial class DeathRoll
 {
-    private readonly List<int> steps = [];
-    private DateTime last;
+    private readonly List<Game> games = [];
 
     [GeneratedRegex(@"\d+")]
     private static partial Regex Numbers();
@@ -26,22 +25,31 @@ public sealed partial class DeathRoll
         return a <= b ? (a, b) : (b, a);
     }
 
+    // Several games can go on at once, and /random and /dice mix.
     public int[]? Add(int roll, int max, DateTime at)
     {
-        var continues = steps.Count > 0 && max == steps[^1] && at - last < TimeSpan.FromMinutes(5);
-        if (!continues)
-            steps.Clear();
-        steps.Add(roll);
-        last = at;
-        if (roll != 1 || steps.Count < 3)
+        games.RemoveAll(g => at - g.Last >= TimeSpan.FromMinutes(5));
+        var game = games.FindLast(g => g.Steps[^1] == max);
+        if (game is null)
         {
-            if (roll == 1)
-                steps.Clear();
-            return null;
+            game = new Game();
+            // Somebody else may have rolled in between, so the roll before the last can be answered too.
+            if (games.FindLast(g => g.Steps.Count > 1 && g.Steps[^2] == max) is { } before)
+                game.Steps.AddRange(before.Steps[..^1]);
+            games.Add(game);
         }
 
-        var done = steps.ToArray();
-        steps.Clear();
-        return done;
+        game.Steps.Add(roll);
+        game.Last = at;
+        if (roll > 1)
+            return null;
+        games.Remove(game);
+        return game.Steps.Count < 3 ? null : [.. game.Steps];
+    }
+
+    private sealed class Game
+    {
+        public readonly List<int> Steps = [];
+        public DateTime Last;
     }
 }

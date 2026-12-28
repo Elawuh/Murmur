@@ -13,6 +13,7 @@ public sealed class DuelWindow : Window
     private readonly Plugin plugin;
     private IDisposable? style;
     private DateTime rolledAt;
+    private readonly RollLog log = new();
     public Func<(string Name, string World)?> Targeted = () =>
         Svc.Targets.Target is IPlayerCharacter p ? (p.Name.TextValue, p.HomeWorld.ValueNullable?.Name.ExtractText() ?? "") : null;
 
@@ -32,13 +33,26 @@ public sealed class DuelWindow : Window
         who ??= Targeted();
         if (who is { } w && w.Name != plugin.PlayerName && w.Name != Duel?.Name)
             Pick(w.Name, w.World);
+        else if (!IsOpen)
+            CatchUp();
         IsOpen = true;
     }
 
-    private void Pick(string name, string world) => Duel = new Duel(name, world, plugin.Config.DuelStart);
+    private void Pick(string name, string world)
+    {
+        Duel = new Duel(name, world, plugin.Config.DuelStart);
+        CatchUp();
+    }
+
+    private void CatchUp()
+    {
+        if (Duel is { } d && log.With(d.Name, DateTime.Now) is { Count: > 0 } game)
+            d.Resume(game);
+    }
 
     public bool OnRoll(Roll r)
     {
+        log.Add(r, DateTime.Now);
         if (!IsOpen || Duel is null || !Duel.Add(r))
             return false;
         if (r.Mine)
@@ -209,7 +223,10 @@ public sealed class DuelWindow : Window
             return;
         ImGui.SameLine();
         if (ImGui.Button("New game"))
+        {
+            log.Clear();
             d.NewGame();
+        }
     }
 
     private void RollNow(Duel d)
