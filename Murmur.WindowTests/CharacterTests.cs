@@ -16,7 +16,8 @@ public sealed unsafe partial class WindowTests
             new(
                 () => disk is null ? null : JsonConvert.DeserializeObject<Configuration>(disk),
                 c => (disk, time, writes) = (JsonConvert.SerializeObject(c), time.AddSeconds(1), writes + 1),
-                () => disk is null ? null : time
+                () => disk is null ? null : time,
+                _ => { }
             );
         Configuration Disk() => JsonConvert.DeserializeObject<Configuration>(disk!)!;
 

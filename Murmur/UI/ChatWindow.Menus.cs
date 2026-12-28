@@ -73,7 +73,14 @@ public sealed partial class ChatWindow
         }
 
         if (ImGui.Selectable("Invite to party"))
-            GameActions.Invite(who.Name, who.World);
+            GameActions.Invite(who.Name, who.World, elsewhere == true);
+        if (hasId && elsewhere is null)
+        {
+            if (ImGui.Selectable("Invite from another world"))
+                GameActions.Invite(who.Name, who.World, true);
+            if (ImGui.IsItemHovered())
+                UI.Draw.Tip("For when they're on another world than you right now.");
+        }
         if (hasId && ImGui.Selectable("View adventurer plate"))
             GameActions.OpenPlate(who.Name, who.World);
         if (GameActions.Nearby(who.Name, who.World) is { } near)

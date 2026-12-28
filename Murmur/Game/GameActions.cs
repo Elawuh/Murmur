@@ -204,6 +204,8 @@ public sealed unsafe class GameActions(Plugin plugin)
     {
         if (Nearby(name, world) is { } p)
             return ((Character*)p.Address)->ContentId;
+        if (Friend(name, world).Id is > 0 and var friend)
+            return friend;
         var log = RaptureLogModule.Instance();
         var worldId = WorldId(world);
         if (log == null || log->MsgSourceArray == null || worldId == 0)
@@ -306,19 +308,71 @@ public sealed unsafe class GameActions(Plugin plugin)
         menu->SetPosition((short)Math.Max(0, x - screen.Pos.X), (short)Math.Max(0, y - screen.Pos.Y));
     }
 
-    public static void Invite(string name, string world) =>
+    // The game invites people on this world by name, and those on another one by character id.
+    public static void Invite(string name, string world, bool elsewhere) =>
         Svc.Framework.RunOnTick(() =>
         {
             var proxy = InfoProxyPartyInvite.Instance();
             var worldId = WorldId(world);
             if (proxy == null || worldId == 0)
                 return;
-            // Inside a duty the game invites by character id; outside, by name and world.
-            if (Svc.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.BoundByDuty] && Nearby(name, world) is { } p)
-                proxy->InviteToPartyInInstanceByEntityId(p.EntityId);
+            var id = CharacterId(name, world);
+            if (Svc.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.BoundByDuty])
+            {
+                if (Nearby(name, world) is { } p)
+                    proxy->InviteToPartyInInstanceByEntityId(p.EntityId);
+                else if (id != 0)
+                    proxy->InviteToPartyInInstanceByContentId(id);
+            }
+            else if (elsewhere && id != 0)
+                proxy->InviteToPartyContentId(id, (ushort)worldId);
             else
-                proxy->InviteToParty(CharacterId(name, world), name, (ushort)worldId);
+                proxy->InviteToParty(id, name, (ushort)worldId);
         });
+
+    // Whether someone is on another world right now. Null if the game doesn't know.
+    public static bool? Elsewhere(string name, string world)
+    {
+        if (Nearby(name, world) is not null)
+            return false;
+        var here = Svc.Player.CurrentWorld.RowId;
+        return here > 0 && Safe(() => Friend(name, world).World, (ushort)0) is > 0 and var there ? there != here : null;
+    }
+
+    private static (ulong Id, ushort World) Friend(string name, string world)
+    {
+        var list = InfoProxyFriendList.Instance();
+        var home = WorldId(world);
+        if (list == null || home == 0)
+            return default;
+        foreach (ref readonly var f in list->CharDataSpan)
+            if (f.HomeWorld == home && f.NameString == name)
+                return (f.ContentId, f.CurrentWorld);
+        return default;
+    }
+
+    public static void OpenPage(LinkMacroPayloadType kind, uint id) =>
+        Svc.Framework.RunOnTick(() =>
+        {
+            switch (kind)
+            {
+                case LinkMacroPayloadType.Achievement when AgentAchievement.Instance() is var a && a != null:
+                    a->OpenById(id);
+                    break;
+                case LinkMacroPayloadType.HowTo when AgentHowTo.Instance() is var h && h != null:
+                    h->OpenHowTo(id);
+                    break;
+                case LinkMacroPayloadType.PartyFinderNotification when AgentLookingForGroup.Instance() is var f && f != null:
+                    if (!f->IsAgentActive())
+                        f->Show();
+                    break;
+            }
+        });
+
+    public static string? StatusOf(uint id) =>
+        Svc.Data.GetExcelSheet<Status>().GetRowOrDefault(id) is { } s && s.Name.ExtractText() is { Length: > 0 } name
+            ? $"{name}\n{s.Description.ExtractText()}".Trim()
+            : null;
 
     public static void TryOn(uint itemId) => AgentTryon.TryOn(0, itemId);
 

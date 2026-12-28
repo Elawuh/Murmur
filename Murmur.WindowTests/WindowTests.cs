@@ -146,6 +146,8 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             TestStartingTells();
             TestMenuPlace();
             TestForeignOutline();
+            TestPageLinks();
+            TestDamagedSettings();
             TestRenames();
         }
         if (part is "" or "docking")
@@ -403,7 +405,7 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             null,
             (ushort*)hb.AddrOfPinnedObject()
         );
-        var handles = 0;
+        var made = 0;
         var icon = io.Fonts.AddFontFromFileTTF(
             Path.Combine(assets, @"UIRes\FontAwesomeFreeSolid.otf"),
             textPx,
@@ -500,13 +502,12 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             ("get_IconFontFixedWidthHandle", _ => icons2),
             ("add_Draw", a => onDraw = (Delegate)a[0]!),
             ("get_FontAtlas", _ =>
-                Fake.Of<Dalamud.Interface.ManagedFontAtlas.IFontAtlas>(("NewDelegateFontHandle", _ => new Font(
-                        handles++ switch
-                        {
-                            0 => text,
-                            1 => small,
-                            _ => icon,
-                        }
+                Fake.Of<Dalamud.Interface.ManagedFontAtlas.IFontAtlas>(("NewDelegateFontHandle", a => new Font(
+                        // Murmur makes its two text fonts in turn, each time the size changes.
+                        ((Delegate)a[0]!).Method.Name.Contains("Icons")
+                            ? icon
+                        : made++ % 2 == 0 ? text
+                        : small
                     )))
             )
         );

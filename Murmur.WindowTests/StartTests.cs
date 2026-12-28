@@ -21,9 +21,9 @@ public sealed unsafe partial class WindowTests
 
         Ok("start: opens by itself for someone new", firstStart);
         Configuration? saved = new() { FontSizePt = 14 };
-        Ok("start: but not with settings from before", !new SettingsFile(() => saved, _ => { }, () => null).Load().Welcome);
+        Ok("start: but not with settings from before", !new SettingsFile(() => saved, _ => { }, () => null, _ => { }).Load().Welcome);
         saved = null;
-        Ok("start: also until it was answered", new SettingsFile(() => saved, x => saved = x, () => null).Load().Welcome);
+        Ok("start: also until it was answered", new SettingsFile(() => saved, x => saved = x, () => null, _ => { }).Load().Welcome);
 
         (c.Layout, c.FontSizePt, c.HideNative, c.Welcome, start.IsOpen) = (Layout.Blocks, 12, false, true, true);
         plugin.RebuildFont();

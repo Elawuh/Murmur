@@ -576,6 +576,8 @@ public sealed partial class StreamView(Plugin plugin, string id)
         }
     }
 
+    public static Action<LinkMacroPayloadType, uint> OpenPage = Game.GameActions.OpenPage;
+
     private void Interact(Line l, SeStringDrawResult r)
     {
         var right = r.Clicked && ImGui.GetIO().MouseReleased[1];
@@ -657,6 +659,18 @@ public sealed partial class StreamView(Plugin plugin, string id)
                     Game.Travel.OpenMap(place, l.Message.Text);
                 else if (r.Clicked)
                     plugin.Window.OpenPlace(place);
+                return;
+        }
+
+        switch ((LinkMacroPayloadType)linkType)
+        {
+            case LinkMacroPayloadType.Achievement or LinkMacroPayloadType.HowTo or LinkMacroPayloadType.PartyFinderNotification:
+                if (r.Clicked && !right)
+                    OpenPage((LinkMacroPayloadType)linkType, arg);
+                return;
+            case LinkMacroPayloadType.Status:
+                if (Game.GameActions.StatusOf(arg) is { } status)
+                    UI.Draw.Tip(status);
                 return;
         }
 

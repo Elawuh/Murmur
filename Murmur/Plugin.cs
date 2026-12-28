@@ -188,7 +188,13 @@ public sealed class Plugin : IDalamudPlugin
         file = new SettingsFile(
             () => pi.GetPluginConfig() as Configuration,
             pi.SavePluginConfig,
-            () => pi.ConfigFile is { } f && File.Exists(f.FullName) ? File.GetLastWriteTimeUtc(f.FullName) : null
+            () => pi.ConfigFile is { } f && File.Exists(f.FullName) ? File.GetLastWriteTimeUtc(f.FullName) : null,
+            e =>
+            {
+                var kept = pi.ConfigFile.FullName + ".damaged";
+                File.Copy(pi.ConfigFile.FullName, kept, true);
+                Svc.Log.Error(e, "The settings could not be read, so they start over. The old ones are in {File}", kept);
+            }
         );
         Config = file.Load();
         Config.SplitLock();

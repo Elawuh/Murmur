@@ -25,6 +25,7 @@ public sealed partial class ChatWindow : Window
     private string popup = "";
     private (string Name, string World) who;
     private bool hasId;
+    private bool? elsewhere;
     private float height;
     private bool docked;
     private ItemPayload? item;
@@ -369,6 +370,7 @@ public sealed partial class ChatWindow : Window
     {
         who = (name, world);
         hasId = GameActions.CharacterId(name, world) > 0;
+        elsewhere = GameActions.Elsewhere(name, world);
         popup = "player";
     }
 

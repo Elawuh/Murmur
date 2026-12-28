@@ -5,7 +5,7 @@ namespace Murmur;
 
 // Two games can run at once with the same settings file. Each one only writes what was changed in it, so that the
 // last one to save doesn't undo what the other did. What the other changed shows after the next start.
-public sealed class SettingsFile(Func<Configuration?> read, Action<Configuration> write, Func<DateTime?> written)
+public sealed class SettingsFile(Func<Configuration?> read, Action<Configuration> write, Func<DateTime?> written, Action<Exception> broken)
 {
     private static readonly JsonSerializerSettings Json = new() { ObjectCreationHandling = ObjectCreationHandling.Replace };
 
@@ -18,16 +18,30 @@ public sealed class SettingsFile(Func<Configuration?> read, Action<Configuration
     public Configuration Load()
     {
         stamp = written();
-        var c = read() ?? new Configuration { Welcome = true };
+        var c = Read() ?? new Configuration { Welcome = true };
         last = JsonConvert.SerializeObject(c, Json);
         return c;
+    }
+
+    // A game that crashed while saving can leave half a file behind. Starting over is better than not starting.
+    private Configuration? Read()
+    {
+        try
+        {
+            return read();
+        }
+        catch (Exception e) when (e is JsonException || e.InnerException is JsonException)
+        {
+            broken(e);
+            return null;
+        }
     }
 
     public void Save(Configuration c)
     {
         var mine = JsonConvert.SerializeObject(c, Json);
         shared |= written() != stamp;
-        var both = shared && read() is { } other ? Join(mine, JsonConvert.SerializeObject(other, Json)) : null;
+        var both = shared && Read() is { } other ? Join(mine, JsonConvert.SerializeObject(other, Json)) : null;
         write(both ?? c);
         (last, stamp) = (mine, written());
     }
