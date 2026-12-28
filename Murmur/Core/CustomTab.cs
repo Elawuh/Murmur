@@ -13,7 +13,7 @@ public sealed class CustomTab
         Sources.Target(From.Contains(Reply) ? Reply : "")
         ?? Sources.All.Where(From.Contains).Select(Sources.Target).FirstOrDefault(t => t is not null);
 
-    public bool Has(string source) => From.Contains(source);
+    public bool Has(string source) => Kind.Has(From, source);
 
     public static CustomTab New(IEnumerable<CustomTab> others)
     {

@@ -9,8 +9,8 @@ public sealed class MessageStore
     private const int MostClosed = 200;
 
     private readonly Dictionary<string, List<ChatMessage>> convs = [];
-    private readonly Dictionary<(string Conv, string Source), int> unread = [];
-    private readonly Dictionary<(string Conv, string Source), (ChatMessage Message, int Order)> firstUnread = [];
+    private readonly Dictionary<(string Conv, string Kind), int> unread = [];
+    private readonly Dictionary<(string Conv, string Kind), (ChatMessage Message, int Order)> firstUnread = [];
     private readonly Dictionary<string, List<ChatMessage>> mixed = [];
     private IReadOnlyList<CustomTab> tabs = [];
     private readonly Dictionary<string, int> versions = [];
@@ -50,18 +50,16 @@ public sealed class MessageStore
         : convs.TryGetValue(conv, out var l) ? l
         : [];
 
-    // Channels that were taken out of Home. Never changed in place, because it is read in the background as well.
-    public IReadOnlySet<string> HomeWithout { get; private set; } = new HashSet<string>();
+    // Never changed in place, because it is read in the background as well.
+    private HashSet<string> homeFrom = [.. Sources.AtFirst];
 
-    private bool homeTells;
+    public bool InHome(string kind) => Kind.Has(homeFrom, kind);
 
-    public bool InHome(string conv) => Convs.IsTell(conv) ? homeTells : Convs.InHome(conv) && !HomeWithout.Contains(conv);
-
-    public void SetHome(IEnumerable<string> without, bool tells)
+    public void SetHome(IEnumerable<string> sources)
     {
-        (HomeWithout, homeTells) = (without.ToHashSet(), tells);
+        homeFrom = sources.ToHashSet();
         home.Clear();
-        home.AddRange(InOrder(convs.Where(c => InHome(c.Key)).SelectMany(c => c.Value)).TakeLast(MaxPerConv));
+        home.AddRange(InOrder(convs.SelectMany(c => c.Value).Where(m => InHome(m.Kind))).TakeLast(MaxPerConv));
         versions[Convs.Home] = Version(Convs.Home) + 1;
     }
 
@@ -76,7 +74,7 @@ public sealed class MessageStore
             return 0;
         var n = 0;
         foreach (var (k, v) in unread)
-            if (Covers(conv, k.Conv, k.Source))
+            if (Covers(conv, k.Conv, k.Kind))
                 n += v;
         return n;
     }
@@ -93,9 +91,9 @@ public sealed class MessageStore
         }
 
         if (newMentions.Count > 0)
-            newMentions.RemoveAll(m => views.Any(v => Covers(v, m.Conv, m.Source)));
+            newMentions.RemoveAll(m => views.Any(v => Covers(v, m.Conv, m.Kind)));
         (ChatMessage Message, int Order)? first = null;
-        foreach (var k in unread.Keys.Where(k => views.Any(v => Covers(v, k.Conv, k.Source))).ToList())
+        foreach (var k in unread.Keys.Where(k => views.Any(v => Covers(v, k.Conv, k.Kind))).ToList())
         {
             unread.Remove(k);
             if (firstUnread.Remove(k, out var f) && (first is null || f.Order < first.Value.Order))
@@ -107,17 +105,17 @@ public sealed class MessageStore
 
     public void MarkUnread(ChatMessage m)
     {
-        var k = (m.Conv, m.Source);
+        var k = (m.Conv, m.Kind);
         unread[k] = unread.GetValueOrDefault(k) + 1;
         firstUnread.TryAdd(k, (m, Total));
         if (IsMention(m))
             newMentions.Add(m);
     }
 
-    public bool Covers(string view, string conv, string source) =>
+    public bool Covers(string view, string conv, string kind) =>
         view == conv
-        || (view == Convs.Home && InHome(conv))
-        || (Convs.IsTab(view) && tabs.FirstOrDefault(t => t.Id == view) is { } t && t.Has(source));
+        || (view == Convs.Home && InHome(kind))
+        || (Convs.IsTab(view) && tabs.FirstOrDefault(t => t.Id == view) is { } t && t.Has(kind));
 
     public void SetTabs(IReadOnlyList<CustomTab> now)
     {
@@ -125,7 +123,7 @@ public sealed class MessageStore
         mixed.Clear();
         foreach (var t in tabs)
         {
-            mixed[t.Id] = InOrder(convs.SelectMany(c => c.Value).Where(m => t.Has(m.Source))).TakeLast(MaxPerConv).ToList();
+            mixed[t.Id] = InOrder(convs.SelectMany(c => c.Value).Where(m => t.Has(m.Kind))).TakeLast(MaxPerConv).ToList();
             versions[t.Id] = Version(t.Id) + 1;
         }
     }
@@ -143,7 +141,7 @@ public sealed class MessageStore
             convs[m.Conv] = list = [];
         Push(list, m);
         versions[m.Conv] = Version(m.Conv) + 1;
-        if (InHome(m.Conv))
+        if (InHome(m.Kind))
         {
             Push(home, m);
             versions[Convs.Home] = Version(Convs.Home) + 1;
@@ -157,7 +155,7 @@ public sealed class MessageStore
 
         foreach (var tab in tabs)
         {
-            if (!tab.Has(m.Source))
+            if (!tab.Has(m.Kind))
                 continue;
             Push(mixed[tab.Id], m);
             versions[tab.Id] = Version(tab.Id) + 1;
@@ -208,9 +206,9 @@ public sealed class MessageStore
         foreach (var k in unread.Keys.Where(k => k.Conv == was).ToList())
         {
             unread.Remove(k, out var n);
-            unread[(now, k.Source)] = unread.GetValueOrDefault((now, k.Source)) + n;
+            unread[(now, k.Kind)] = unread.GetValueOrDefault((now, k.Kind)) + n;
             if (firstUnread.Remove(k, out var first))
-                firstUnread.TryAdd((now, k.Source), first);
+                firstUnread.TryAdd((now, k.Kind), first);
         }
 
         foreach (var c in new[] { was, now, Convs.Home }.Concat(tabs.Select(t => t.Id)))

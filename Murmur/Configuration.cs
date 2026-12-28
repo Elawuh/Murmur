@@ -149,6 +149,9 @@ public sealed class Configuration : IPluginConfiguration
     public List<CustomTab> Tabs = [];
     public List<string> HiddenTabs = [];
     public bool Welcome;
+    public List<string>? HomeFrom;
+
+    // Only read once, for settings from before HomeFrom.
     public List<string> HomeWithout = [];
     public bool HomeTells;
     public List<string> QuietShells = [];

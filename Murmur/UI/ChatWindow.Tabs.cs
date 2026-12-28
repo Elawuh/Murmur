@@ -230,8 +230,14 @@ public sealed partial class ChatWindow
 
         if (conv == Convs.Home && ImGui.Selectable("Choose what it shows…"))
             plugin.Settings.EditTab("");
-        if (Convs.InHome(conv) && ImGui.Selectable(plugin.Store.InHome(conv) ? "Leave out of Home" : "Show in Home"))
-            plugin.ShowInHome(conv, !plugin.Store.InHome(conv));
+        if (Sources.In(conv).ToList() is { Count: > 0 } sources)
+        {
+            var shown = sources.Exists(s => Kind.HasSome(plugin.Config.HomeFrom!, s));
+            if (ImGui.Selectable(shown ? "Leave out of Home" : "Show in Home"))
+                foreach (var s in sources)
+                    plugin.ShowInHome(s, !shown);
+        }
+
         if (Convs.IsLinkshell(conv))
         {
             var quiet = plugin.Config.QuietShells.Contains(conv);

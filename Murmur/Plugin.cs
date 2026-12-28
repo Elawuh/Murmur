@@ -234,7 +234,8 @@ public sealed class Plugin : IDalamudPlugin
         UI.Draw.BarColour = c => Config.NameColours ? Theme.NameColour(Names.Mask.Who(c)) : Theme.Accent;
         Names.Tab = id => Config.Tabs.Find(t => t.Id == id);
         Store.SetTabs(Config.Tabs);
-        Store.SetHome(Config.HomeWithout, Config.HomeTells);
+        Config.HomeFrom ??= Sources.FromBefore(Config.HomeWithout, Config.HomeTells);
+        Store.SetHome(Config.HomeFrom);
 
         ServerBar = new ServerBar(this);
         Window = new ChatWindow(this);
@@ -607,22 +608,15 @@ public sealed class Plugin : IDalamudPlugin
     public bool IsPopped(ChatMessage m)
     {
         foreach (var (id, p) in Panels.All)
-            if (p.Showing && Store.Covers(id, m.Conv, m.Source))
+            if (p.Showing && Store.Covers(id, m.Conv, m.Kind))
                 return true;
         return false;
     }
 
-    public void ShowInHome(string conv, bool on)
+    public void ShowInHome(string what, bool on)
     {
-        Config.HomeWithout.Remove(conv);
-        if (!on)
-            Config.HomeWithout.Add(conv);
-        HomeChanged();
-    }
-
-    public void HomeChanged()
-    {
-        Store.SetHome(Config.HomeWithout, Config.HomeTells);
+        Config.HomeFrom = Kind.Switch(Config.HomeFrom!, what, on);
+        Store.SetHome(Config.HomeFrom);
         Older.Forget();
         Previews.Seen(Window.View);
         Save();

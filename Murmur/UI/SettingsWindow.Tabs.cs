@@ -55,22 +55,8 @@ public sealed partial class SettingsWindow
         ImGui.TextDisabled("Drag a popout onto another to dock it. Hold Shift to stop it docking.");
 
         Section("Home");
-        if (ImGui.BeginTable("home", 3))
-        {
-            foreach (var conv in new[] { Convs.Near, Convs.Company, Convs.Party, Convs.Pvp }.Concat(plugin.Linkshells))
-            {
-                ImGui.TableNextColumn();
-                var on = plugin.Store.InHome(conv);
-                if (ImGui.Checkbox(UI.Draw.Fit(Names.Of(conv), UI.Draw.Px(105)) + "##" + conv, ref on))
-                    plugin.ShowInHome(conv, on);
-            }
-
-            ImGui.TableNextColumn();
-            if (ImGui.Checkbox("Tells", ref c.HomeTells))
-                plugin.HomeChanged();
-            ImGui.EndTable();
-        }
-        ImGui.TextDisabled("Leaving out a channel also turns off its previews.");
+        SourceBoxes("home", c.HomeFrom!, plugin.ShowInHome);
+        ImGui.TextDisabled("Leaving out a chat channel also turns off its previews.");
 
         Section("Built-in tabs");
         Label("Battle");
@@ -126,6 +112,54 @@ public sealed partial class SettingsWindow
         ImGui.EndTable();
     }
 
+    private void SourceBoxes(string name, IReadOnlyList<string> from, Action<string, bool> set)
+    {
+        if (ImGui.BeginTable(name, 3))
+        {
+            // Home starts with all sixteen linkshells, so there they only show once you are in one.
+            var shells = plugin.Linkshells.Concat(name == "home" ? [] : from).ToHashSet();
+            foreach (var source in Sources.All.Where(x => !Kind.In(x).Any() && (!Convs.IsLinkshell(x) || shells.Contains(x))))
+            {
+                ImGui.TableNextColumn();
+                Box(source, UI.Draw.Px(105));
+                if (source == Convs.Battle && plugin.Config.Battle == BattleScope.Off && ImGui.IsItemHovered())
+                    UI.Draw.Tip("Battle is off under Built-in tabs.");
+            }
+
+            ImGui.EndTable();
+        }
+
+        foreach (var source in new[] { Convs.Alerts, Convs.Log })
+        {
+            Label(Names.Source(source));
+            ImGui.SetNextItemWidth(UI.Draw.Px(220));
+            var on = Kind.In(source).Where(k => Kind.Has(from, k.Id)).ToList();
+            var chosen =
+                on.Count == 0 ? "None"
+                : from.Contains(source) ? "Everything"
+                : string.Join(", ", on.Select(k => k.Name));
+            using var combo = ImRaii.Combo($"##{name}{source}", UI.Draw.Fit(chosen, UI.Draw.Px(180)), ImGuiComboFlags.HeightLargest);
+            if (!combo)
+                continue;
+            Box(source, 0, "Everything");
+            foreach (var kind in Kind.In(source))
+            {
+                Box(kind.Id, 0, kind.Name);
+                if (kind.Id == "alerts:debug" && ImGui.IsItemHovered())
+                    UI.Draw.Tip("Where most plugins write.");
+            }
+        }
+
+        void Box(string what, float room, string label = "")
+        {
+            var on = Kind.Has(from, what);
+            label = label.Length > 0 ? label : UI.Draw.Fit(Names.Source(what), room);
+            using var ink = ImRaii.PushColor(ImGuiCol.Text, plugin.Theme.Colour(Sources.Conv(what)), room > 0);
+            if (ImGui.Checkbox($"{label}##{what}", ref on))
+                set(what, on);
+        }
+    }
+
     private void EditOne(Configuration c, CustomTab tab)
     {
         using var id = ImRaii.PushId("edit" + tab.Id);
@@ -157,27 +191,13 @@ public sealed partial class SettingsWindow
         }
 
         ImGui.TextDisabled("Shows");
-        if (ImGui.BeginTable("from", 3))
+        SourceBoxes("from", tab.From, (what, on) =>
         {
-            var shells = plugin.Linkshells.ToHashSet();
-            foreach (var source in Sources.All.Where(x => !Convs.IsLinkshell(x) || shells.Contains(x) || tab.Has(x)))
-            {
-                ImGui.TableNextColumn();
-                var on = tab.Has(source);
-                using var ink = ImRaii.PushColor(ImGuiCol.Text, plugin.Theme.Colour(Sources.Conv(source)));
-                if (!ImGui.Checkbox(UI.Draw.Fit(Names.Source(source), UI.Draw.Px(105)) + "##" + source, ref on))
-                    continue;
-                if (on)
-                    tab.From.Add(source);
-                else
-                    tab.From.Remove(source);
-                plugin.TabsChanged();
-                if (plugin.Window.View == tab.Id)
-                    plugin.Window.Open(tab.Id);
-            }
-
-            ImGui.EndTable();
-        }
+            tab.From = Kind.Switch(tab.From, what, on);
+            plugin.TabsChanged();
+            if (plugin.Window.View == tab.Id)
+                plugin.Window.Open(tab.Id);
+        });
 
         Label("Send to");
         ImGui.SetNextItemWidth(UI.Draw.Px(220));

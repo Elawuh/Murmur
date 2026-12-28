@@ -143,9 +143,9 @@ public sealed class Older(MessageStore store, History history, Renames renames, 
         var (who, from, skip, token) = (character(), p.From, p.Skip, stop.Token);
         var sources = tab(view)?.From.ToHashSet();
         Func<ChatMessage, bool> wanted =
-            view == Convs.Home ? m => store.InHome(m.Conv)
+            view == Convs.Home ? m => store.InHome(m.Kind)
             : view == Convs.Mentions ? MessageStore.IsMention
-            : sources is not null ? m => sources.Contains(m.Source)
+            : sources is not null ? m => Kind.Has(sources, m.Kind)
             : _ => true;
         var only =
             IsMixed(view) ? null

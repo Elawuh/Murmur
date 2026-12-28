@@ -30,6 +30,7 @@ public sealed class ChatMessage
     public (Target To, string Text)? Unsent { get; set; }
 
     public string Source => Sources.Of(Conv, Type);
+    public string Kind => Core.Kind.Of(Source, Type);
     public bool IsEmote => Convs.IsEmote(Type);
 
     // The text of /em is only what someone does. The game leaves putting the name in front to the chat window.

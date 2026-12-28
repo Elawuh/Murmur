@@ -30,6 +30,15 @@ public static class Sources
         Convs.Battle,
     ];
 
+    // What Home shows until you choose something else.
+    public static readonly string[] AtFirst = [.. All.Where(s => Convs.InHome(Conv(s)))];
+
+    public static IEnumerable<string> In(string conv) => All.Where(s => Conv(s) == conv);
+
+    // Home used to go by whole channels.
+    public static List<string> FromBefore(IReadOnlyCollection<string> without, bool tells) =>
+        All.Where(s => s == Tells ? tells : AtFirst.Contains(s) && !without.Contains(Conv(s))).ToList();
+
     public static string Of(string conv, XivChatType type)
     {
         if (Convs.IsTell(conv))

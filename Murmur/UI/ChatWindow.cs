@@ -415,7 +415,7 @@ public sealed partial class ChatWindow : Window
     }
 
     public bool Shows(ChatMessage m) =>
-        CanFocus && !Search.On && (plugin.Store.Covers(View, m.Conv, m.Source) || (View == Convs.Mentions && MessageStore.IsMention(m)));
+        CanFocus && !Search.On && (plugin.Store.Covers(View, m.Conv, m.Kind) || (View == Convs.Mentions && MessageStore.IsMention(m)));
 
     // To where a message was said, also if that is in a popout.
     public void GoTo(ChatMessage m)

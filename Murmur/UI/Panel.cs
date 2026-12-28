@@ -38,7 +38,7 @@ public sealed class Panel
 
     public void OnReceived(ChatMessage m)
     {
-        if (!Showing || Search.On || !plugin.Store.Covers(Conv, m.Conv, m.Source))
+        if (!Showing || Search.On || !plugin.Store.Covers(Conv, m.Conv, m.Kind))
             return;
         if (m.Mine)
             stream.NewFrom = null;

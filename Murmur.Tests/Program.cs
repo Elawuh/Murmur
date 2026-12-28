@@ -48,6 +48,46 @@ void Ok(string what, bool good, object? got = null)
     Ok("menu: on the screen when there is no room at all", full is { X: >= 0 and <= 1720, Y: >= 0 and <= 780 }, full);
 }
 
+{
+    var usual = Sources.FromBefore([], false);
+    Ok(
+        "home: as before for someone who changed nothing",
+        usual.SequenceEqual(Sources.AtFirst) && usual.Contains("cw8"),
+        string.Join(",", usual)
+    );
+    Ok("home: nothing new by itself", !usual.Exists(s => s is Sources.Tells or Convs.Alerts or Convs.Log or Convs.Battle or Convs.Novice));
+    var less = Sources.FromBefore([Convs.Near, Convs.Party, "ls2"], true);
+    Ok(
+        "home: keeps what was left out",
+        !less.Exists(s => s is Sources.Say or Sources.Yell or Sources.Emote or Sources.Alliance or Convs.Party or "ls2")
+    );
+    Ok("home: and tells", less.Contains(Sources.Tells) && less.Contains(Convs.Company) && less.Contains("ls1"));
+}
+
+{
+    List<string> from = ["say", "log"];
+    Ok("kinds: a whole one has them all", Kind.Has(from, "log:loot") && Kind.Has(from, "log") && !Kind.Has(from, "alerts:echo"));
+    from = Kind.Switch(from, "log:loot", false);
+    Ok(
+        "kinds: one less",
+        !Kind.Has(from, "log:loot") && Kind.Has(from, "log:errors") && !from.Contains("log") && from.Contains("say"),
+        string.Join(",", from)
+    );
+    Ok("kinds: still some of it", Kind.HasSome(from, "log") && !Kind.HasSome(from, "alerts"));
+    from = Kind.Switch(from, "log:loot", true);
+    Ok("kinds: all of them is the whole again", from is ["say", "log"], string.Join(",", from));
+    from = Kind.Switch(Kind.Switch(from, "alerts:debug", true), "log", false);
+    Ok("kinds: the whole at once", from is ["say", "alerts:debug"], string.Join(",", from));
+    Ok(
+        "kinds: others are just on or off",
+        Kind.Switch(from, "say", false) is ["alerts:debug"] && Kind.Switch(from, "say", true).Count(f => f == "say") == 1
+    );
+    Ok(
+        "kinds: every type has one",
+        Enum.GetValues<XivChatType>().Where(t => Convs.For(t) is Convs.Alerts or Convs.Log).All(t => Kind.Of(Convs.For(t), t).Contains(':'))
+    );
+}
+
 CommandParser.Result P(string s) => CommandParser.Parse(s);
 Ok("/fc hello", P("/fc hello") is { Kind: CommandParser.Kind.Channel, Target.Chan: Chan.FreeCompany, Rest: "hello" });
 Ok("/p with only a space", P("/p ") is { Target.Chan: Chan.Party, Rest: "" });

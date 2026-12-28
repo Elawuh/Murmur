@@ -35,14 +35,13 @@ public sealed unsafe partial class WindowTests
             Home() is ["near you", "busy shell", "company", "more of it", "still here"],
             string.Join(",", Home())
         );
-        Ok("home: nothing is remembered of it", c.HomeWithout.Count == 0);
+        Ok("home: as it was before", c.HomeFrom!.ToHashSet().SetEquals(Sources.AtFirst));
 
         var tell = Convs.Tell(Hale, plugin.HomeWorld);
         Say(XivChatType.TellIncoming, Hale, "psst");
         Frames(3);
         Ok("home: no tells unless you want them", !Home().Contains("psst") && store.Unread(tell) == 1);
-        c.HomeTells = true;
-        plugin.HomeChanged();
+        plugin.ShowInHome(Sources.Tells, true);
         Frames(3);
         Ok("home: with tells", Home()[^1] == "psst" && Paint.Letters().Contains("psst"), string.Join(",", Home()));
         Ok("home: which are read there", store.Unread(tell) == 0 && store.Unread(Convs.Home) == 0, store.Unread(tell));
@@ -50,15 +49,57 @@ public sealed unsafe partial class WindowTests
         Frames(3);
         Ok("home: also new ones", Home()[^1] == "over here" && store.Unread(tell) == 0 && store.Get(tell).Count == 2);
         Shot("99-home-tells");
-        c.HomeTells = false;
-        plugin.HomeChanged();
+        plugin.ShowInHome(Sources.Tells, false);
         Frames(3);
         Ok("home: and without them again", !Paint.Letters().Contains("psst") && store.Get(tell).Count == 2);
+
+        Say(XivChatType.Yell, Hale, "loud one");
+        Say(XivChatType.Echo, "", "echo here");
+        Say(XivChatType.SystemMessage, "", "system says");
+        Frames(3);
+        Ok("home: no alerts or log unless you want them", !Home().Contains("echo here") && !Home().Contains("system says"));
+        plugin.ShowInHome(Convs.Alerts, true);
+        plugin.ShowInHome(Convs.Log, true);
+        Frames(3);
+        Shot("99-home-alerts");
+        Ok("home: with them, in their place", Home()[^3..] is ["loud one", "echo here", "system says"], string.Join(",", Home()));
+        Ok("home: and on the screen", Paint.Letters().Contains("echohere") && Paint.Letters().Contains("systemsays"), Paint.Letters());
+        Ok("home: which are read there too", store.Unread(Convs.Alerts) == 0, store.Unread(Convs.Alerts));
+        plugin.ShowInHome(Sources.Yell, false);
+        Frames(3);
+        Ok("home: yells can go without the rest of nearby", !Home().Contains("loud one") && Home().Contains("near you"));
+        plugin.ShowInHome(Convs.Alerts, false);
+        plugin.ShowInHome(Convs.Log, false);
+        plugin.ShowInHome("alerts:debug", true);
+        Say(XivChatType.Debug, "", "plugin says");
+        Say(XivChatType.Echo, "", "echo again");
+        Frames(3);
+        Ok("home: only debug", Home().Contains("plugin says") && !Home().Contains("echo again"), string.Join(",", Home()));
+        Ok("home: the others still count as new", store.Unread(Convs.Alerts) == 1, store.Unread(Convs.Alerts));
+        plugin.Settings.EditTab("");
+        Frames(4);
+        var drop = LineOf("GamelogNone");
+        ClickOn(drop.X + 180, drop.Y + 8);
+        Frames(4);
+        Shot("100-home-kinds");
+        Ok("home: the kinds are listed", Paint.Letters().Contains("NPCdialogue") && Paint.Letters().Contains("Loot"), Paint.Letters());
+        var loot = LineOf("Loot");
+        ClickOn(loot.X + 5, loot.Y + 8);
+        Frames(3);
+        Ok("home: and can be ticked", c.HomeFrom!.Contains("log:loot") && !c.HomeFrom!.Contains(Convs.Log), string.Join(",", c.HomeFrom!));
+        plugin.Settings.IsOpen = false;
+        Frames(3);
+        plugin.ShowInHome(Convs.Alerts, false);
+        plugin.ShowInHome(Convs.Log, false);
+        plugin.ShowInHome(Sources.Yell, true);
 
         plugin.Settings.EditTab("");
         Frames(4);
         Shot("100-home-choice");
-        Ok("home: the choice is in the settings", Paint.Letters().Contains("Leavingoutachannel"));
+        Ok(
+            "home: the choice is in the settings",
+            Paint.Letters().Contains("Leavingoutachatchannel") && Paint.Letters().Contains("Gamelog")
+        );
         plugin.Settings.IsOpen = false;
         store.Clear();
         Frames(3);
