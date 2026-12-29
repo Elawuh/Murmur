@@ -24,6 +24,10 @@ public sealed class History : IDisposable
     private readonly Dictionary<string, int> failed = [];
     private volatile bool paused;
     private DateTime tidied;
+
+    // Everything before these goes, for tells and for the rest.
+    private DateTime tellsFrom,
+        restFrom;
     private static readonly string[] Busy = [Convs.Near, Convs.Log, Convs.Alerts, Convs.Battle];
 
     private string TextFile => Path.Combine(root, "Chat log.txt");
@@ -150,7 +154,10 @@ public sealed class History : IDisposable
     {
         RemoveUnfinished(folder);
         var days = SavedDay.All(folder);
-        var index = SearchIndex.Read(folder, days, new Filter(), false);
+        // On days in between, only the tells or only the rest are kept.
+        var (from, until, tells) = tellsFrom < restFrom ? (tellsFrom, restFrom, true) : (restFrom, tellsFrom, false);
+        var over = new Filter { Kinds = (conv, _) => Convs.IsTell(conv) != tells };
+        var index = SearchIndex.Read(folder, days, over, false);
         if (index.Untidy)
         {
             SearchIndex.Tidy(folder, days);
@@ -160,11 +167,18 @@ public sealed class History : IDisposable
         foreach (var (day, size) in days.Reverse().Where(d => d.Key < DateTime.Today))
         {
             var (known, pack) = (index.Days.ContainsKey(day), size >= 0 && day <= DateTime.Today.AddDays(-PackAfter));
+            var trim = day >= from && day < until && index.Days.GetValueOrDefault(day);
             at = SavedDay.Path(folder, day, SavedDay.Plain);
-            if ((known && !pack) || Leave(at))
+            if ((known && !pack && !trim) || Leave(at))
                 continue;
             using var lines = new SavedDay();
             lines.Read(folder, day);
+            if (trim)
+            {
+                Trim(folder, day, lines, days, tells);
+                return true;
+            }
+
             if (lines.Length == 0)
                 failed[at] = Tries;
             else
@@ -179,6 +193,30 @@ public sealed class History : IDisposable
         }
 
         return false;
+    }
+
+    private static void Trim(string folder, DateTime day, SavedDay lines, SortedDictionary<DateTime, long> days, bool tells)
+    {
+        var (plain, packed) = (SavedDay.Path(folder, day, SavedDay.Plain), SavedDay.Path(folder, day, SavedDay.Packed));
+        if (File.Exists(plain) && File.Exists(packed))
+        {
+            // The game closed while it was being packed. That comes first.
+            lines.Pack(folder, day);
+            return;
+        }
+
+        // Out of the index before anything changes, so that it can never know more than there is.
+        SearchIndex.Tidy(folder, days.Where(d => d.Key != day).ToDictionary());
+        lines.Only(l => Convs.IsTell(l.Conv) == tells);
+        if (lines.Length == 0)
+        {
+            File.Delete(plain);
+            File.Delete(packed);
+        }
+        else if (File.Exists(plain))
+            lines.Replace(folder, day);
+        else
+            lines.Pack(folder, day);
     }
 
     // Since when everything was loaded, and whether that is all there is.
@@ -399,15 +437,20 @@ public sealed class History : IDisposable
         }
     }
 
-    public void Prune(int days)
+    // 0 is forever. Days of which only a part goes are done later, along with the rest of the tidying.
+    public void Prune(int days, int tellDays)
     {
-        if (days <= 0)
-            return;
         try
         {
-            if (!Directory.Exists(root))
+            lock (gate)
+            {
+                (restFrom, tellsFrom) = (From(days), From(tellDays));
+                tidied = default;
+            }
+
+            var cut = restFrom < tellsFrom ? restFrom : tellsFrom;
+            if (cut == default || !Directory.Exists(root))
                 return;
-            var cut = DateTime.Today.AddDays(-days);
             lock (gate)
                 foreach (var f in Saved().Where(f => SavedDay.Of(Path.GetFileName(f)) is { } d && d < cut))
                     File.Delete(f);
@@ -417,6 +460,8 @@ public sealed class History : IDisposable
             fail(e, "Could not tidy chat history");
         }
     }
+
+    public static DateTime From(int days) => days > 0 ? DateTime.Today.AddDays(-days) : default;
 
     // From when the game closed halfway through.
     private static void RemoveUnfinished(string folder)

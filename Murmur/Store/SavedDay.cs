@@ -121,6 +121,46 @@ public sealed class SavedDay : IDisposable
         File.Delete(Path(folder, day, Plain));
     }
 
+    // Forgets the lines that aren't wanted. What can't be read is not judged, and stays.
+    public void Only(Func<SavedLine, bool> wanted)
+    {
+        var (line, kept, n) = (new SavedLine(), ArrayPool<byte>.Shared.Rent(Length + 1), 0);
+        foreach (var bytes in this)
+        {
+            if (line.Read(bytes) && !wanted(line))
+                continue;
+            bytes.CopyTo(kept.AsSpan(n));
+            n += bytes.Length;
+            kept[n++] = (byte)'\n';
+        }
+
+        ArrayPool<byte>.Shared.Return(buffer);
+        (buffer, Length) = (kept, n);
+    }
+
+    // Puts what is left of a day in place of its text file.
+    public void Replace(string folder, DateTime day)
+    {
+        var temporary = Path(folder, day, ".tmp");
+        try
+        {
+            using (var file = File.Create(temporary))
+            {
+                file.Write(Bytes);
+                file.Flush(true);
+            }
+
+            using (var check = new SavedDay())
+                if (!check.Add(temporary, false) || !check.Bytes.SequenceEqual(Bytes))
+                    throw new InvalidDataException("The new file isn't the same");
+            File.Move(temporary, Path(folder, day, Plain), true);
+        }
+        finally
+        {
+            File.Delete(temporary);
+        }
+    }
+
     public Lines GetEnumerator() => new(Bytes);
 
     public void Dispose()

@@ -1744,13 +1744,13 @@ Ok(
         File.Delete(index);
         Tidy(h);
         Ok("kept: nor the index", h.Index("W@W", new Filter(), false, default).Days.Count == 28 && File.Exists(packed));
-        h.Prune(10);
+        h.Prune(10, 10);
         Ok(
             "kept: old days are deleted when asked",
             h.Days("W@W").Count == 11 && Directory.GetFiles(folder, "*.gz").Length == 3,
             h.Days("W@W").Count
         );
-        Ok("kept: 0 days is forever", Run(() => h.Prune(0)) && h.Days("W@W").Count == 11);
+        Ok("kept: 0 days is forever", Run(() => h.Prune(0, 0)) && h.Days("W@W").Count == 11);
     }
     using (var h = new History(dir, Fail))
     {
@@ -2029,6 +2029,103 @@ Ok(
     (ModCost.Size(0), ModCost.Size(5000), ModCost.Size(186 * Mb), ModCost.Size(2150 * Mb)) == ("0 MB", "<1 MB", "186 MB", "2.1 GB")
 );
 Ok("counts read well", (ModCost.Count(950), ModCost.Count(240_400), ModCost.Count(1_240_000)) == ("950", "240k", "1.2M"));
+{
+    var dir = Path.Combine(Path.GetTempPath(), "murmur-keep-" + Guid.NewGuid().ToString("N"));
+    var folder = Path.Combine(dir, "W@W");
+    var wrong = new List<string>();
+    const string Who = "tell:Tam Reed@W";
+    ChatMessage Line(int days, int i, string conv) =>
+        new()
+        {
+            Time = DateTime.Today.AddDays(-days).AddHours(10).AddMinutes(i),
+            Type = conv == Convs.Near ? XivChatType.Say : XivChatType.TellIncoming,
+            Conv = conv,
+            Name = "Tam Reed",
+            World = "W",
+            Body = Encoding.UTF8.GetBytes($"day {days} line {i}"),
+            Text = $"day {days} line {i}",
+        };
+    string File2(int days, string ending) => SavedDay.Path(folder, DateTime.Today.AddDays(-days), ending);
+    // Day 15 has no tells, day 16 nothing else.
+    using (var h = new History(dir, (e, w) => wrong.Add(w + e.Message)))
+        for (var d = 0; d < 30; d++)
+        for (var i = 0; i < 20; i++)
+            h.Add("W@W", Line(d, i, d != 15 && (d == 16 || i % 4 == 0) ? Who : Convs.Near));
+    File.AppendAllText(File2(12, SavedDay.Plain), "something from another version\n");
+    Dictionary<int, (int Tells, int Other)> Counts(History h) =>
+        h.Days("W@W")
+            .ToDictionary(
+                d => (DateTime.Today - d).Days,
+                d => (h.Read("W@W", d, new Filter()).Count(m => m.Conv == Who), h.Read("W@W", d, new Filter()).Count(m => m.Conv != Who))
+            );
+    void Tidied(int rest, int tells, Action<Dictionary<int, (int Tells, int Other)>, History> then)
+    {
+        using var h = new History(dir, (e, w) => wrong.Add(w + e.Message));
+        h.Prune(rest, tells);
+        var n = 0;
+        while (h.TidyOne() && n < 500)
+            n++;
+        Ok("limits: it comes to an end", n < 500 && Directory.GetFiles(folder, "*.tmp").Length == 0, n);
+        then(Counts(h), h);
+    }
+    string Show(Dictionary<int, (int Tells, int Other)> c) => string.Join(" ", c.Select(d => $"{d.Key}:{d.Value.Tells}/{d.Value.Other}"));
+
+    Tidied(0, 0, (c, _) => Ok("limits: forever keeps everything", c.Count == 30 && c.Values.Sum(v => v.Tells + v.Other) == 600, Show(c)));
+    var was = Directory.GetFiles(folder, "*.jsonl*").ToDictionary(f => f, File.ReadAllBytes);
+    Tidied(40, 40, (c, _) =>
+        Ok(
+            "limits: the same for both changes no file",
+            was.All(f => File.ReadAllBytes(f.Key).SequenceEqual(f.Value)) && c.Count == 30,
+            Show(c)
+        )
+    );
+    // The game closed right after this day was packed.
+    using (var day = new SavedDay())
+    {
+        day.Read(folder, DateTime.Today.AddDays(-20));
+        File.WriteAllBytes(File2(20, SavedDay.Plain), day.Bytes.ToArray());
+    }
+    var broken = File.ReadAllBytes(File2(25, SavedDay.Packed)).Select((b, i) => i is > 60 and < 90 ? (byte)0 : b).ToArray();
+    File.WriteAllBytes(File2(25, SavedDay.Packed), broken);
+    Tidied(10, 0, (c, h) =>
+    {
+        Ok(
+            "limits: tells stay when the rest goes",
+            Enumerable.Range(11, 19).Where(d => d is not (15 or 16 or 25)).All(d => c[d] == (5, 0)) && c[16] == (20, 0),
+            Show(c)
+        );
+        Ok("limits: newer days are left as they are", Enumerable.Range(0, 11).All(d => c[d] == (5, 15)), Show(c));
+        Ok("limits: a day without any is gone", !c.ContainsKey(15) && !File.Exists(File2(15, SavedDay.Packed)));
+        Ok("limits: a damaged day isn't touched", File.ReadAllBytes(File2(25, SavedDay.Packed)).SequenceEqual(broken));
+        using var day = new SavedDay();
+        day.Read(folder, DateTime.Today.AddDays(-12));
+        Ok("limits: nor a line it can't read", Encoding.UTF8.GetString(day.Bytes).Contains("something from another version"));
+        var index = h.Index("W@W", new Filter { Words = "day 18 line 4" }, false, default);
+        Ok(
+            "limits: what stays can be searched",
+            !index.Untidy && index.Days[DateTime.Today.AddDays(-18)] && index.Days.Count >= 27,
+            index.Days.Count
+        );
+        Ok("limits: and who it was with", h.Tells("W@W", default).ContainsKey(Who));
+    });
+    File.Delete(File2(25, SavedDay.Packed));
+    Tidied(20, 5, (c, _) =>
+    {
+        Ok(
+            "limits: tells can go sooner",
+            Enumerable.Range(6, 5).All(d => c[d] == (0, 15)) && Enumerable.Range(0, 6).All(d => c[d] == (5, 15)),
+            Show(c)
+        );
+        Ok("limits: and what is too old for both", c.Keys.Max() == 10 || c.Keys.Where(d => d > 10).All(d => d == 12), Show(c));
+    });
+    Ok(
+        "limits: only the damaged day was reported",
+        wrong.TrueForAll(w => w.Contains("damaged") || w.Contains("tidy") || w.Contains("read")),
+        string.Join("\n", wrong.Distinct())
+    );
+    Directory.Delete(dir, true);
+}
+
 {
     var root = Path.Combine(Path.GetTempPath(), "murmur-old-" + Guid.NewGuid().ToString("N"));
     Directory.CreateDirectory(Path.Combine(root, "ChatTwo"));

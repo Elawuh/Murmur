@@ -322,8 +322,10 @@ public sealed class Plugin : IDalamudPlugin
         pi.UiBuilder.OpenConfigUi += Settings.Toggle;
         // Whether anything shows in group pose is decided in ShouldDraw, so that Enter can still bring it up.
         pi.UiBuilder.DisableGposeUiHide = true;
-        History.Prune(Config.HistoryDays);
+        History.Prune(Config.HistoryDays, TellDays);
     }
+
+    private int TellDays => Config.TellsApart ? Config.TellDays : Config.HistoryDays;
 
     // What other chat plugins saved for whoever is logged in.
     public void ImportOldChat()
@@ -337,7 +339,8 @@ public sealed class Plugin : IDalamudPlugin
                 WorldName = id => worlds.GetRowOrDefault(id)?.Name.ExtractText() ?? "",
                 Resolve = body =>
                     MessageText.Resolve(body, s => Svc.Framework.RunOnFrameworkThread(() => Svc.Evaluator.Evaluate(s)).Result),
-                From = Config.HistoryDays > 0 ? DateTime.Today.AddDays(-Config.HistoryDays) : default,
+                // What one of them is too old for goes when the days are tidied.
+                From = Config.HistoryDays > 0 && TellDays > 0 ? History.From(Math.Max(Config.HistoryDays, TellDays)) : default,
             }
         );
     }

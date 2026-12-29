@@ -136,6 +136,10 @@ public sealed class Configuration : IPluginConfiguration
     public string DuelWith = "";
     public bool SaveHistory = true;
     public int HistoryDays = 60;
+
+    // Tells can be kept for longer or shorter than the rest. 0 is forever for both.
+    public bool TellsApart;
+    public int TellDays;
     public int LoadLines = 1000;
     public bool AskFirst = true;
     public bool AskLinks = true;
