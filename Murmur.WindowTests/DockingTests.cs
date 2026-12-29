@@ -598,10 +598,32 @@ public sealed unsafe partial class WindowTests
             plugin.Panels.Separate(Convs.Near);
             Frames(4);
             Put(Of(Convs.Near).Id, 860, 20, 260, 190);
+            config.Popouts.Remove(Convs.Company);
+            plugin.SyncPopouts();
+            Frames(4);
             config.Locked = true;
-            Frames(2);
+            ImGui.SetWindowPos("x###MurmurMain", start);
+            Frames(3);
             Drag(Head(Convs.Near), new(w.At.X + 230, End().Y - 20));
-            Ok("sides: a locked chat takes nothing on its sides", Of(Convs.Near).Beside == DockSide.Middle, Look());
+            Ok("sides: a locked chat takes it too", Of(Convs.Near).Beside == DockSide.Below && w.At.Y < start.Y, Where(Convs.Near));
+            Drag(Head(Convs.Near), new(760, 40));
+            Ok("sides: and goes back to its place without it", w.At == start && config.PushedTo is null, $"{w.At} {start}");
+            Put(Of(Convs.Near).Id, 640, 20, 240, 190);
+            Drag(Head(Convs.Near), new(End().X + 35, w.At.Y + 130), "f0-just-outside", false);
+            Ok("sides: from just outside, over the side tabs", plugin.Panels.OverMain == DockSide.Right, plugin.Panels.OverMain);
+            io.AddMousePosEvent(End().X + 70, w.At.Y + 130);
+            Frames(3);
+            Ok("sides: not from further away", plugin.Panels.OverMain is null, plugin.Panels.OverMain);
+            foreach (var (x, y) in new[] { (120f, 70f), (230f, 60f), (320f, 140f), (230f, 220f), (18f, 260f) })
+            {
+                io.AddMousePosEvent(w.At.X + x, w.At.Y + y);
+                Frames(2);
+                Ok($"sides: most of the chat puts it back, {x} {y}", plugin.Panels.OverMain == DockSide.Middle, plugin.Panels.OverMain);
+            }
+            Shot("f1-put-back");
+            io.AddMouseButtonEvent(0, false);
+            Frames(5);
+            Ok("sides: and it is back in the locked chat", config.Popouts.Count == 0, Look());
             config.Locked = false;
             config.Popouts.Clear();
             plugin.SyncPopouts();

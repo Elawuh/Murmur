@@ -28,6 +28,7 @@ public sealed partial class SidePanel : Window
     private bool pulling;
 
     public bool OnLeft { get; private set; }
+    public uint Key { get; private set; }
     public (Vector2 At, Vector2 Size) Drawn { get; private set; }
 
     public Vector2 Pointer { get; private set; }
@@ -154,6 +155,7 @@ public sealed partial class SidePanel : Window
     {
         if (ImGui.IsWindowHovered(ImGuiHoveredFlags.RootAndChildWindows | ImGuiHoveredFlags.AllowWhenBlockedByActiveItem))
             plugin.Window.Wake();
+        Key = ImGuiP.GetCurrentWindow().ID;
         var t = plugin.Theme;
         var at = ImGui.GetWindowPos();
         var tall = ImGui.GetWindowHeight();

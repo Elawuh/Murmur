@@ -268,20 +268,34 @@ public sealed partial class ChatWindow
     public bool OnTabs(Vector2 at, float slack = 0) =>
         !Small && at.X >= At.X - slack && at.X < At.X + UI.Draw.Px(36) + slack && at.Y >= At.Y - slack && at.Y < At.Y + height + slack;
 
-    // What letting go of a popout there does. The tabs and the middle take it back.
+    // What letting go of a popout there does. The edges, also from just outside, dock it to that side. The rest takes it back.
     public DockSide? SideAt(Vector2 at)
     {
-        if (OnTabs(at))
+        var (size, reach) = (new Vector2(Width, height), UI.Draw.Px(45));
+        var (first, last) = (at - At, At + size - at);
+        if (Math.Min(Math.Min(first.X, first.Y), Math.Min(last.X, last.Y)) < -reach)
+            return null;
+        var outside = first.X < 0 || first.Y < 0 || last.X < 0 || last.Y < 0;
+        if (Small)
+            return outside ? null : DockSide.Middle;
+        if (!outside && OnTabs(at))
             return DockSide.Middle;
-        var tabs = new Vector2(Small ? 0 : UI.Draw.Px(36), 0);
-        var side = Docks.SideAt(At + tabs, new Vector2(Width, height) - tabs, UI.Draw.Px(12), at);
-        return side != DockSide.Middle && (Small || plugin.Config.Locked) ? null : side;
+        if (!outside)
+            first.X -= UI.Draw.Px(36);
+        var near = new[]
+        {
+            (Side: DockSide.Left, By: first.X, Deep: size.X),
+            (Side: DockSide.Right, By: last.X, Deep: size.X),
+            (Side: DockSide.Above, By: first.Y, Deep: size.Y),
+            (Side: DockSide.Below, By: last.Y, Deep: size.Y),
+        }.MinBy(e => e.By);
+        return near.By < Math.Min(near.Deep * 0.18f, UI.Draw.Px(80)) ? near.Side : DockSide.Middle;
     }
 
     private void DropSpot()
     {
         if (plugin.Panels.OverMain is { } side)
-            PanelWindow.Mark(plugin, At, new Vector2(Width, height), side);
+            PanelWindow.Mark(plugin, At, new Vector2(Width, height), side, side == DockSide.Middle ? "Put back" : "Dock here");
         else if (plugin.Panels.Moving.Length > 0 && !Small)
         {
             var edge = new Vector2(UI.Draw.Px(3));

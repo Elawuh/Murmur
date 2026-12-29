@@ -723,7 +723,7 @@ public sealed class PanelWindow : Window
             plugin.Window.ClosePop(conv);
     }
 
-    public static void Mark(Plugin plugin, Vector2 at, Vector2 size, DockSide side)
+    public static void Mark(Plugin plugin, Vector2 at, Vector2 size, DockSide side, string words = "")
     {
         var t = plugin.Theme;
         var dl = ImGui.GetForegroundDrawList(ImGui.GetWindowViewport());
@@ -751,5 +751,12 @@ public sealed class PanelWindow : Window
         var mid = (from + to) / 2;
         dl.AddCircleFilled(mid, UI.Draw.Px(15), t.Accent);
         UI.Draw.Icon(icon, mid, t.On, UI.Draw.Px(14), dl);
+        if (words.Length == 0)
+            return;
+        var wide = UI.Draw.Size(words);
+        var pad = new Vector2(UI.Draw.Px(8), UI.Draw.Px(3));
+        var label = UI.Draw.Round(mid + new Vector2(-wide.X / 2, UI.Draw.Px(22)));
+        dl.AddRectFilled(label - pad, label + wide + pad, t.Accent, UI.Draw.Px(8));
+        dl.AddText(label, t.On, words);
     }
 }

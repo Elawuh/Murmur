@@ -157,6 +157,10 @@ public sealed class Configuration : IPluginConfiguration
     public List<string> QuietShells = [];
     public List<string> Popouts = [];
 
+    // From where to where the chat moved to make room for what is docked to it.
+    public System.Numerics.Vector2? PushedFrom,
+        PushedTo;
+
     // Popouts to read in only.
     public List<string> NoTextBox = [];
     public Dictionary<string, DateTime> ClosedTells = [];

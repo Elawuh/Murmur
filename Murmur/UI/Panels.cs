@@ -174,6 +174,7 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
             if (Moving.Length > 0 && c.Docks.Find(d => d.Id == Moving) is { } done)
                 Finish(done);
             (press, Pick, Moving, Over, OverMain) = (null, null, "", null, null);
+            Unpush();
             return;
         }
 
@@ -206,11 +207,12 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
         (Over, OverMain) = (null, null);
         if (moving is not null)
             plugin.Window.Wake();
-        if (moving is null || ImGui.GetIO().KeyShift || g.HoveredWindowUnderMovingWindow.IsNull)
+        if (moving is null || ImGui.GetIO().KeyShift)
             return;
-        var under = g.HoveredWindowUnderMovingWindow.RootWindow.ID;
+        var under = g.HoveredWindowUnderMovingWindow.IsNull ? 0 : g.HoveredWindowUnderMovingWindow.RootWindow.ID;
         var mouse = ImGui.GetMousePos();
-        OverMain = under == plugin.Window.Key ? plugin.Window.SideAt(mouse) : null;
+        if (plugin.Window.CanFocus && (under == 0 || under == plugin.Window.Key || under == plugin.Side.Key))
+            OverMain = plugin.Window.SideAt(mouse);
         if (windows.Values.FirstOrDefault(w => w.Key == under && w != moving && w.Dock is { Small: false, Locked: false }) is not { } onto)
             return;
         foreach (var l in onto.Dock.Root.Leaves().Where(l => l.Tabs.Exists(Visible)))
@@ -335,6 +337,23 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
         Pick = (dock.Id, hold);
     }
 
+    // Once nothing is docked to it any more, the chat goes back to where it was before it had to make room.
+    private void Unpush()
+    {
+        var c = plugin.Config;
+        if (
+            c.PushedFrom is not { } from
+            || c.PushedTo is not { } to
+            || c.Docks.Exists(d => d.Beside != DockSide.Middle)
+            || !plugin.Window.CanFocus
+        )
+            return;
+        (c.PushedFrom, c.PushedTo) = (null, null);
+        if (Vector2.Distance(plugin.Window.At, to) < 2)
+            plugin.Window.Shift(from - to);
+        plugin.Save();
+    }
+
     private void Return(Dock dock)
     {
         var c = plugin.Config;
@@ -364,8 +383,11 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
             size.Y = dock.Tall;
         Docks.Glue(plugin.Config.Docks, dock, side, side is DockSide.Left or DockSide.Right ? size.X : size.Y, Gap);
         Windows();
-        var whole = chat.Whole;
+        var c = plugin.Config;
+        var (whole, was) = (chat.Whole, chat.At);
         chat.Shift(Screens.Keep(whole.At, whole.Size) - whole.At);
+        if (chat.At != was)
+            (c.PushedFrom, c.PushedTo) = (c.PushedTo is { } to && Vector2.Distance(to, was) < 2 ? c.PushedFrom : was, chat.At);
         plugin.Save();
     }
 
