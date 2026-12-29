@@ -72,15 +72,17 @@ public sealed partial class ChatWindow : Window
     public uint Key { get; private set; }
 
     // With the popouts that are docked to it.
-    public (Vector2 At, Vector2 Size) Whole
+    public (Vector2 At, Vector2 Size) Whole => With(false);
+
+    // The same, also while they have faded out.
+    public (Vector2 At, Vector2 Size) Room => With(true);
+
+    private (Vector2 At, Vector2 Size) With(bool steady)
     {
-        get
-        {
-            var p = plugin.Panels;
-            var before = new Vector2(p.Beside(DockSide.Left), p.Beside(DockSide.Above));
-            var after = new Vector2(p.Beside(DockSide.Right), p.Beside(DockSide.Below));
-            return (At - before, new Vector2(Width, height) + before + after);
-        }
+        var p = plugin.Panels;
+        var before = new Vector2(p.Beside(DockSide.Left, steady), p.Beside(DockSide.Above, steady));
+        var after = new Vector2(p.Beside(DockSide.Right, steady), p.Beside(DockSide.Below, steady));
+        return (At - before, new Vector2(Width, height) + before + after);
     }
 
     public float Fade => fade;

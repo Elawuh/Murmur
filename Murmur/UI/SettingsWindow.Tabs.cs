@@ -46,16 +46,6 @@ public sealed partial class SettingsWindow
         }
 
         ImGui.TextDisabled("Drag the icons in the main window to reorder them.");
-        Section("Popouts");
-        Check("All tells in one window", ref c.TellWindow, "New tells open there as tabs.", () =>
-        {
-            if (c.TellWindow)
-                plugin.Panels.Gather();
-        });
-        Check("Keep popped out tabs in the main window", ref c.KeepPopped);
-        ImGui.TextDisabled("Drag a tab out to pop it out. Drop it back on the main window to return it, or on an edge to dock it there.");
-        ImGui.TextDisabled("Popouts dock to each other the same way. Hold Shift to stop them docking.");
-
         Section("Home");
         SourceBoxes("home", c.HomeFrom!, plugin.ShowInHome);
         ImGui.TextDisabled("Leaving out a chat channel also turns off its previews.");
@@ -84,6 +74,23 @@ public sealed partial class SettingsWindow
         }
 
         ImGui.NewLine();
+        BuiltIn(c);
+
+        Section("Popouts");
+        Check("All tells in one window", ref c.TellWindow, "New tells open there as tabs.", () =>
+        {
+            if (c.TellWindow)
+                plugin.Panels.Gather();
+        });
+        Check("Keep popped out tabs in the main window", ref c.KeepPopped);
+        ImGui.TextDisabled("Drag a tab out to pop it out, and back in to return it.");
+        ImGui.TextDisabled("Drop it on an edge of a window to dock it. Shift stops it docking.");
+        Slider("Fade after", ref c.PopoutFade, 3, 60, "%d seconds");
+        ImGui.TextDisabled("For popouts set to fade. Right-click a popout's name to choose that.");
+    }
+
+    private void BuiltIn(Configuration c)
+    {
         if (!ImGui.BeginTable("built", 3))
             return;
         foreach (

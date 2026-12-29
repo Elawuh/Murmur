@@ -98,8 +98,10 @@ public sealed partial class SidePanel : Window
         tabs = UI.Draw.Px(27);
         var want = UI.Draw.Px(Math.Clamp(plugin.Config.SideWidth, MinWidth, MaxWidth));
         // Decided by the open width also while closed, so the tabs don't jump across when one is opened.
-        var right = view.Pos.X + view.Size.X - end;
-        var left = start - view.Pos.X;
+        // And not by a popout that comes and goes either.
+        var room = chat.Room;
+        var right = view.Pos.X + view.Size.X - (room.At.X + room.Size.X);
+        var left = room.At.X - view.Pos.X;
         OnLeft = right < tabs + want && left > right;
         panel = Tab.Length > 0 ? Math.Max(UI.Draw.Px(MinWidth), Math.Min(want, (OnLeft ? left : right) - tabs)) : 0;
 

@@ -608,7 +608,7 @@ public sealed class Plugin : IDalamudPlugin
     public bool IsPopped(ChatMessage m)
     {
         foreach (var (id, p) in Panels.All)
-            if (p.Showing && Store.Covers(id, m.Conv, m.Kind))
+            if ((p.Showing || Panels.Faded(id)) && Store.Covers(id, m.Conv, m.Kind))
                 return true;
         return false;
     }

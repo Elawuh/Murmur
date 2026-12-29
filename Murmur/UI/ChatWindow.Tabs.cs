@@ -219,16 +219,21 @@ public sealed partial class ChatWindow
             UI.Draw.Icon(FontAwesomeIcon.Pen, spot, Theme.Alpha(t.Accent, fade), UI.Draw.Px(8));
         }
 
-        if (plugin.Store.Unread(conv) is > 0 and var n)
-        {
-            var s = n > 99 ? "99" : n.ToString();
-            var size = UI.Draw.Size(s, true);
-            var h = size.Y + UI.Draw.Px(1);
-            var w = Math.Max(h, size.X + UI.Draw.Px(6));
-            var o = new Vector2(at.X + side - w + UI.Draw.Px(2), at.Y);
-            dl.AddRectFilled(o, o + new Vector2(w, h), t.Accent, h / 2);
-            UI.Draw.Text(o + ((new Vector2(w, h) - size) / 2), t.On, s, true);
-        }
+        Badge(plugin, conv, at, side);
+    }
+
+    public static void Badge(Plugin plugin, string conv, Vector2 at, float side)
+    {
+        if (plugin.Store.Unread(conv) is not (> 0 and var n))
+            return;
+        var t = plugin.Theme;
+        var s = n > 99 ? "99" : n.ToString();
+        var size = UI.Draw.Size(s, true);
+        var h = size.Y + UI.Draw.Px(1);
+        var w = Math.Max(h, size.X + UI.Draw.Px(6));
+        var o = new Vector2(at.X + side - w + UI.Draw.Px(2), at.Y);
+        ImGui.GetWindowDrawList().AddRectFilled(o, o + new Vector2(w, h), t.Accent, h / 2);
+        UI.Draw.Text(o + ((new Vector2(w, h) - size) / 2), t.On, s, true);
     }
 
     private (Presence Is, DateTime At, bool Fresh) Dot(string conv) =>

@@ -161,6 +161,7 @@ public sealed class Configuration : IPluginConfiguration
     public System.Numerics.Vector2? PushedFrom,
         PushedTo;
 
+    public int PopoutFade = 10;
     public List<string> TabOrder = [];
 
     // Popouts to read in only.

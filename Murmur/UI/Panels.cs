@@ -39,12 +39,29 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
 
     public void OnReceived(ChatMessage m)
     {
-        foreach (var p in all.Values)
+        foreach (var (id, p) in all)
+        {
             p.OnReceived(m);
+            if (plugin.Store.Covers(id, m.Conv, m.Kind))
+                WindowOf(id)?.Stir();
+        }
     }
 
+    private PanelWindow? WindowOf(string conv)
+    {
+        foreach (var w in windows.Values)
+            if (w.Dock.Find(conv) is not null)
+                return w;
+        return null;
+    }
+
+    // Out of sight until something is said there, which counts as seen then.
+    public bool Faded(string conv) => WindowOf(conv) is { Gone: true } w && w.DrawConditions() && w.Dock.Find(conv)!.Open == conv;
+
     public bool Minimised(string conv) =>
-        plugin.Config.Docks.Exists(d => (d.Small || (d.Beside != DockSide.Middle && plugin.Window.Tucked)) && d.Find(conv) is not null);
+        plugin.Config.Docks.Exists(d =>
+            (d.Small || (d.Beside != DockSide.Middle && (d.Folded || plugin.Window.Tucked))) && d.Find(conv) is not null
+        );
 
     public bool Raise(string conv)
     {
@@ -57,6 +74,7 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
         {
             w.Restore();
             w.Fold(false);
+            w.Stir();
             w.BringToFront();
         }
         return true;
@@ -126,12 +144,12 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
         w.Place(new Vector2(leaves.Min(l => l.At.X), leaves.Min(l => l.At.Y)), size);
     }
 
-    // How much is docked to that side of the main window.
-    public float Beside(DockSide side)
+    // How much is docked to that side of the main window. Without what has faded out, unless steady.
+    public float Beside(DockSide side, bool steady = false)
     {
         foreach (var d in plugin.Config.Docks)
             if (d.Beside == side && windows.TryGetValue(d.Id, out var w) && w.DrawConditions())
-                return w.Thick;
+                return steady ? w.Thick : MathF.Round(w.Thick * w.Shown);
         return 0;
     }
 
@@ -228,7 +246,11 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
             return;
         foreach (var l in onto.Dock.Root.Leaves().Where(l => l.Tabs.Exists(Visible)))
             if (mouse.X >= l.At.X && mouse.Y >= l.At.Y && mouse.X < l.At.X + l.Size.X && mouse.Y < l.At.Y + l.Size.Y)
-                Over = (onto.Dock.Id, l, Docks.SideAt(l.At, l.Size, Head, mouse));
+                Over = (
+                    onto.Dock.Id,
+                    l,
+                    onto is { Glued: true, Dock.Folded: true } ? DockSide.Middle : Docks.SideAt(l.At, l.Size, Head, mouse)
+                );
     }
 
     public void Join(string conv)
@@ -380,9 +402,10 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
 
     private Dock Loose(Dock dock)
     {
-        dock.Beside = DockSide.Middle;
+        var size = Docks.Measure(dock.Root, Gap);
+        (dock.Beside, dock.Folded) = (DockSide.Middle, false);
         if (windows.TryGetValue(dock.Id, out var w))
-            w.Place(w.At + new Vector2(UI.Draw.Px(24)), w.DrawnSize);
+            w.Place(w.At + new Vector2(UI.Draw.Px(24)), size);
         return dock;
     }
 
@@ -395,7 +418,7 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
         Docks.Glue(plugin.Config.Docks, dock, side, side is DockSide.Left or DockSide.Right ? size.X : size.Y, Gap);
         Windows();
         var c = plugin.Config;
-        var (whole, was) = (chat.Whole, chat.At);
+        var (whole, was) = (chat.Room, chat.At);
         chat.Shift(Screens.Keep(whole.At, whole.Size) - whole.At);
         if (chat.At != was)
             (c.PushedFrom, c.PushedTo) = (c.PushedTo is { } to && Vector2.Distance(to, was) < 2 ? c.PushedFrom : was, chat.At);

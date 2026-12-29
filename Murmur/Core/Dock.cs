@@ -10,6 +10,9 @@ public sealed class Dock
     public bool Tells;
     public bool Folded;
     public bool Locked;
+
+    // Out of sight while nothing new is said.
+    public bool Fades;
     public float Tall;
 
     // Docked to this side of the main window, and how far it sticks out there. Middle is not docked.

@@ -40,10 +40,13 @@ public sealed class Shrinker(Plugin plugin)
         return true;
     }
 
+    public static void Fade(string window, float amount) => Change(window, Vector2.Zero, 1, amount);
+
+    private static void Scale(string window, Vector2 towards, float amount) => Change(window, towards, 0.1f + (0.9f * amount), amount);
+
     // Changes only what was drawn, so everything inside keeps its size and place, and typing works at once.
-    private static unsafe void Scale(string window, Vector2 towards, float amount)
+    private static unsafe void Change(string window, Vector2 towards, float size, float amount)
     {
-        var size = 0.1f + (0.9f * amount);
         var windows = ImGui.GetCurrentContext().Windows;
         var root = ImGuiP.FindWindowByName(window);
         if (root.IsNull)

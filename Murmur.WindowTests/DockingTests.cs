@@ -364,6 +364,7 @@ public sealed unsafe partial class WindowTests
         TestTabDragging();
         TestSides();
         TestTabOrder();
+        TestQuiet();
 
         foreach (var c in new[] { Convs.Company, Convs.Near })
             w.TogglePop(c);
@@ -462,6 +463,151 @@ public sealed unsafe partial class WindowTests
             for (var i = 0; i < 300; i++)
                 Say(XivChatType.Party, i % 2 == 0 ? Sela : Miri, "line number " + i);
             Frames(30);
+        }
+
+        void TestQuiet()
+        {
+            ImGuiWindowPtr Win(string conv) => ImGuiP.FindWindowByName(Name(Of(conv).Id));
+            PanelWindow Pane(string conv) => windows.Windows.OfType<PanelWindow>().Single(p => p.Dock == Of(conv));
+            void Rest(float x = 700, float y = 30)
+            {
+                io.AddMousePosEvent(x, y);
+                Frames(3);
+            }
+            void Wait()
+            {
+                Thread.Sleep(1050);
+                Frames(60);
+            }
+            float Side() => plugin.Side.Drawn.At.X - (w.At.X + w.Width);
+            w.Open(Convs.Alerts);
+            config.Popouts.Add(Convs.Company);
+            plugin.SyncPopouts();
+            Frames(4);
+            Put(Of(Convs.Company).Id, 640, 20, 240, 190);
+            Drag(new(660, 33), new(w.At.X + w.Width - 20, w.At.Y + 150));
+            Rest();
+            var pane = Pane(Convs.Company);
+            ClickOn(Win(Convs.Company).Pos.X + 240 - 59, w.At.Y + 13);
+            Frames(5);
+            Rest();
+            Shot("h0-column");
+            Ok(
+                "docked minimise: a slim column beside the chat",
+                Of(Convs.Company).Folded && Win(Convs.Company).Size == new Vector2(36, w.Height),
+                Win(Convs.Company).Size
+            );
+            Ok("docked minimise: the side tabs come along", Math.Abs(Side() - 36) < 1, Side());
+            Thread.Sleep(520);
+            Say(XivChatType.FreeCompany, Juno, "anyone for maps?");
+            Frames(4);
+            Shot("h1-column-unread");
+            Ok(
+                "docked minimise: counts what's new",
+                plugin.Store.Unread(Convs.Company) == 1 && Of(Convs.Company).Folded,
+                plugin.Store.Unread(Convs.Company)
+            );
+            ClickOn(w.At.X + w.Width + 18, w.At.Y + 46);
+            Frames(5);
+            Ok(
+                "docked minimise: a click on its icon opens it again",
+                !Of(Convs.Company).Folded && Math.Abs(Win(Convs.Company).Size.X - 240) < 1 && plugin.Store.Unread(Convs.Company) == 0,
+                Win(Convs.Company).Size
+            );
+            pane.Minimise();
+            Frames(3);
+            Drag(new(w.At.X + w.Width + 18, w.At.Y + 46), new(680, 60));
+            Ok(
+                "docked minimise: its icon can be dragged off",
+                Of(Convs.Company).Beside == DockSide.Middle && !Of(Convs.Company).Folded && Math.Abs(Win(Convs.Company).Size.X - 235) < 8,
+                Win(Convs.Company).Size
+            );
+            Put(Of(Convs.Company).Id, 640, 20, 240, 190);
+            Drag(new(660, 33), new(w.At.X + 230, w.At.Y + w.Height - 15));
+            pane = Pane(Convs.Company);
+            pane.Minimise();
+            Rest();
+            Frames(3);
+            Shot("h2-row");
+            Ok(
+                "docked minimise: below the chat it is one row",
+                Win(Convs.Company).Size.X == w.Width && Win(Convs.Company).Size.Y is > 20 and < 34,
+                Win(Convs.Company).Size
+            );
+            ClickOn(w.At.X + 40, w.At.Y + w.Height + 13);
+            Frames(5);
+            Ok(
+                "docked minimise: and opens the same way",
+                !Of(Convs.Company).Folded && Math.Abs(Win(Convs.Company).Size.Y - 190) < 1,
+                Win(Convs.Company).Size
+            );
+            plugin.Panels.Separate(Convs.Company);
+            Frames(3);
+            Put(Of(Convs.Company).Id, 640, 20, 240, 190);
+            Drag(new(660, 33), new(w.At.X + w.Width - 20, w.At.Y + 150));
+            pane = Pane(Convs.Company);
+
+            config.PopoutFade = 1;
+            Rest();
+            Wait();
+            Ok("fading: not unless it was asked for", pane.Shown == 1 && !pane.Gone);
+            Of(Convs.Company).Fades = true;
+            pane.Stir();
+            Frames(2);
+            Ok("fading: not right away", pane.Shown == 1, pane.Shown);
+            Thread.Sleep(1050);
+            Frames(18);
+            Shot("h3-fading");
+            Ok("fading: bit by bit", pane.Shown is > 0 and < 1, pane.Shown);
+            Frames(40);
+            Shot("h4-gone");
+            Ok("fading: then it is out of sight", pane.Gone && Math.Abs(Side()) < 1, $"{pane.Shown} {Side()}");
+            Ok("fading: and clicks go through to the game", Win(Convs.Company).Flags.HasFlag(ImGuiWindowFlags.NoInputs));
+            Say(XivChatType.Party, Sela, "pulling");
+            Frames(20);
+            Ok("fading: other chats don't bring it back", pane.Gone);
+            Thread.Sleep(520);
+            Say(XivChatType.FreeCompany, Juno, "last call!");
+            Ok(
+                "fading: something new there doesn't count as unread",
+                plugin.Store.Unread(Convs.Company) == 0,
+                plugin.Store.Unread(Convs.Company)
+            );
+            Frames(20);
+            Shot("h5-back");
+            Ok("fading: and brings it back", pane.Shown == 1 && Math.Abs(Side() - 240) < 1, $"{pane.Shown} {Side()}");
+            Wait();
+            Ok("fading: until it is quiet again", pane.Gone);
+            var middle = new Vector2(w.At.X + w.Width + 120, w.At.Y + 200);
+            io.AddMouseButtonEvent(1, true);
+            Rest(middle.X, middle.Y);
+            Frames(15);
+            Ok("fading: not from turning the camera", pane.Gone);
+            io.AddMouseButtonEvent(1, false);
+            Frames(15);
+            Ok("fading: hovering over its place shows it", pane.Shown == 1, pane.Shown);
+            Wait();
+            Ok("fading: for as long as the mouse is there", pane.Shown == 1, pane.Shown);
+            var panel = plugin.Panels.All[Convs.Company];
+            panel.Input.SetText("wait for", 8);
+            Rest();
+            Wait();
+            Ok("fading: not with something unsent in it", pane.Shown == 1, pane.Shown);
+            panel.Input.SetText("", 0);
+            Wait();
+            Ok("fading: and after that it goes", pane.Gone);
+            w.Open(Convs.Company);
+            Frames(15);
+            Ok("fading: opening the chat shows it", pane.Shown == 1 && w.View == Convs.Alerts, pane.Shown);
+            pane.Minimise();
+            Frames(2);
+            Wait();
+            Ok("fading: a minimised one stays", !pane.Gone);
+            config.PopoutFade = 10;
+            config.Popouts.Clear();
+            plugin.SyncPopouts();
+            w.Open(Convs.Home);
+            Frames(5);
         }
 
         void TestTabOrder()
@@ -611,7 +757,7 @@ public sealed unsafe partial class WindowTests
             Put(Of(Convs.Party).Id, 760, 20, 260, 190);
             Drag(Head(Convs.Party), Of(Convs.Company).Root.At + new Vector2(100, 120));
             Ok("sides: dropping on a docked one makes tabs there", Tree(Of(Convs.Company).Root) == "fc+[party]", Look());
-            Drag(Head(Convs.Party) + new Vector2(100, 0), new(w.At.X + 18, w.At.Y + 150));
+            Drag(Head(Convs.Party) + new Vector2(78, 0), new(w.At.X + 18, w.At.Y + 150));
             Ok("sides: tabs go back from there", !config.Popouts.Contains(Convs.Party), Look());
 
             var json = Newtonsoft.Json.JsonConvert.SerializeObject(config.Docks);
@@ -1053,6 +1199,11 @@ public sealed unsafe partial class WindowTests
         plugin.Settings.IsOpen = true;
         Frames(4);
         SettingsPage("Tabs");
+        var page = LineOf("Customtabs");
+        io.AddMousePosEvent(page.X + 20, page.Y + 5);
+        Frames(2);
+        io.AddMouseWheelEvent(0, -50);
+        Frames(6);
         Shot("b6-settings");
         var tick = LineOf("Alltellsinonewindow");
         ClickOn(tick.X - 12, tick.Y + 9);

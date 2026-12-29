@@ -132,6 +132,7 @@ public static class Docks
         }
 
         docks.Remove(moved);
+        there.Folded = false;
         there.Tells |= moved.Tells;
         var first = side is DockSide.Right or DockSide.Below;
         var share = thick / Math.Max(1, thick + there.Thick);
