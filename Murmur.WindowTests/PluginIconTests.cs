@@ -90,8 +90,66 @@ public sealed unsafe partial class WindowTests
         TestPluginPicker();
         Clear();
         TestTrips();
+        TestPluginHelp(commands);
         property.SetValue(null, before);
         hideIcons();
+    }
+
+    private void TestPluginHelp(Dictionary<string, IReadOnlyCommandInfo> commands)
+    {
+        var ask = PluginHelp.Ask;
+        PluginHelp.Ask = kind =>
+            kind == "design" ? ["Autumn Walk", "Ball Gown", "Fishing", "Winter Coat"] : throw new InvalidOperationException("off");
+        IReadOnlyCommandInfo lantern(string help) => new CommandInfo(Nothing) { HelpMessage = help };
+        commands["/zzlamp"] = lantern(
+            "Open the lamp list.\n/zzlamp light|dim → How bright it is\n/zzlamp hang <where> → Hang one up\n/zzlamp settings → Open the settings"
+        );
+        commands["/zzlm"] = lantern("");
+        commands["/zzother"] = lantern("Something else.");
+        commands["/glamour"] = lantern("Use its functions.");
+        PluginHelp.Forget();
+        Clear();
+        Type("/zzlamp ");
+        Frames(4);
+        Ok(
+            "help: options open by themselves",
+            Items().Select(i => i.Label).SequenceEqual(["light", "dim", "hang <where>", "settings"]),
+            string.Join(",", Items().Select(i => i.Label))
+        );
+        Shot("76-options");
+        Type("ha");
+        Press(ImGuiKey.Tab);
+        Ok("help: Tab fills one in", Text() == "/zzlamp hang ", Text());
+        Clear();
+        Type("/zzlm di");
+        Press(ImGuiKey.Tab);
+        Ok("help: a short form has the same options", Text() == "/zzlm dim", Text());
+        Clear();
+        Type("/zzother ");
+        Frames(4);
+        Ok("help: other commands don't borrow them", Items().Count == 0, Items().Count);
+        Clear();
+        Type("/glamour apply ");
+        Frames(4);
+        Ok("help: Glamourer's designs", Items().Count == 4 && Items()[0].Label == "Autumn Walk", Items().Count);
+        Shot("77-designs");
+        Type("fis");
+        Press(ImGuiKey.Tab);
+        Type(" ");
+        Frames(4);
+        Ok("help: and then who for", Items().Count == 2 && Items()[0].Label == "<me>", string.Join(",", Items().Select(i => i.Label)));
+        Press(ImGuiKey.Tab);
+        Ok("help: the whole command", Text() == "/glamour apply Fishing | <me>", Text());
+        Clear();
+        commands["/penumbra"] = lantern("Open it.");
+        Type("/penumbra collection base | ");
+        Frames(4);
+        Ok("help: a plugin that doesn't answer", Items().Count == 0);
+        Clear();
+        foreach (var added in new[] { "/zzlamp", "/zzlm", "/zzother", "/glamour", "/penumbra" })
+            commands.Remove(added);
+        PluginHelp.Ask = ask;
+        PluginHelp.Forget();
     }
 
     private void TestTrips()

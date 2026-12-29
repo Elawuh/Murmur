@@ -452,6 +452,77 @@ if (Directory.Exists(sq))
     Ok("/li with nothing that fits", travel.Find("/li zzz", false).Items.Count == 0);
     on = false;
     Ok("/li without Lifestream", travel.Find("/li sir", false).Items.Count == 0);
+    var about = """
+        Open the kiln window
+        /kl - alias for /kiln
+        /kiln lists → Open your lists.
+        /kiln lists <ID> → Open one list.
+        /kiln e|enable - turn it on
+        /kiln repeat start|stop → Starts or stops it.
+        /kiln heat [on|off] - Keep it warm
+        /kiln relog Character Name@World - change to them
+        /kiln fire <1-10> [quick] - Fire it.
+        "/kiln reset" to start over
+        /kiln Stop
+        /other thing - not this plugin's
+        Use /kiln lists to begin. For more, ask.
+        """;
+    var kiln = new CommandHelp(CommandHelp.Read(about, ["/kiln", "/kl"]));
+    var asks = new Completer(at, () => [], () => [], null, c => c is "/kiln" or "/kl" ? kiln : null);
+    string Labels(string text) => string.Join(",", asks.Find(text, false).Items.Select(i => i.Label));
+    string Picked(string text, int i = 0) =>
+        asks.Find(text, false) is { } r && r.Items.Count > i ? text[..r.Start] + r.Items[i].Insert : "nothing";
+    Ok(
+        "help: every option",
+        Labels("/kiln ")
+            == "lists,lists <ID>,enable,repeat start,repeat stop,heat on,heat off,relog Character Name@World,fire <1-10> [quick],reset,Stop",
+        Labels("/kiln ")
+    );
+    Ok("help: what it does", asks.Find("/kiln li", false).Items[0].Detail == "Open your lists.");
+    Ok(
+        "help: fills in the words, not the blanks",
+        Picked("/kiln fi") == "/kiln fire " && Picked("/kiln rel") == "/kiln relog ",
+        Picked("/kiln fi")
+    );
+    Ok("help: two words", Picked("/kiln repeat st", 1) == "/kiln repeat stop", Picked("/kiln repeat st", 1));
+    Ok("help: also for the short command", Picked("/kl HEAT of") == "/kl heat off", Picked("/kl HEAT of"));
+    Ok("help: nothing once the blank is being filled in", Labels("/kiln fire 3") == "" && Labels("/kiln nonsense") == "");
+    Ok("help: the rest still works after it", asks.Find("/kiln fire <po", false).Items is [{ Label: "<pos>" }]);
+    Ok("help: other commands have none", Labels("/say li") == "");
+    IReadOnlyList<string> Lists(string kind) =>
+        kind switch
+        {
+            "design" => ["Autumn", "Autumn Walk", "Ball Gown"],
+            "collection" => ["Default", "Plain"],
+            "mod" => ["Lace | Trim", "Long Hair"],
+            "profile" => ["Tall"],
+            _ => [],
+        };
+    foreach (
+        var (typed, wants) in new[]
+        {
+            ("/glamour ap", "/glamour apply "),
+            ("/glamour apply ", "/glamour apply Autumn"),
+            ("/glamour apply bal", "/glamour apply Ball Gown"),
+            ("/glamour apply walk", "/glamour apply Autumn Walk"),
+            ("/glamour apply Autumn", "/glamour apply Autumn"),
+            ("/glamour apply Autumn |", "/glamour apply Autumn | <me>"),
+            ("/glamour apply Ball Gown", "/glamour apply Ball Gown"),
+            ("/glamour apply Ball Gown ", "/glamour apply Ball Gown | <me>"),
+            ("/penumbra collection ind", "/penumbra collection individual | "),
+            ("/penumbra collection individual | pl", "/penumbra collection individual | Plain"),
+            ("/penumbra mod enable Default | hair", "/penumbra mod enable Default | Long Hair"),
+            ("/customize profile enable <me>,t", "/customize profile enable <me>,Tall"),
+            ("/honorific force c", "/honorific force clear"),
+            ("/moodle remove self p", "/moodle remove self preset \""),
+        }
+    )
+    {
+        var known = new Completer(at, () => [], () => [], null, c => new CommandHelp(KnownCommands.Of(c, Lists)));
+        var r = known.Find(typed, false);
+        var got = r.Items.Count > 0 ? typed[..r.Start] + r.Items[0].Insert : "nothing";
+        Ok("known: " + typed, got == wants, got);
+    }
     Ok("Tab on nothing lists phrases", tab.Find("", true).Items.Count > 20);
 }
 else

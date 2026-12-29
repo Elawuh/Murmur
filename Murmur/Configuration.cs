@@ -47,6 +47,7 @@ public sealed class Configuration : IPluginConfiguration
     public float FontSizePt = 12;
     public bool SmoothFont;
     public float Opacity = 0.82f;
+    public float BlockOpacity = 0.8f;
     public bool Locked;
     public bool LocksApart;
 

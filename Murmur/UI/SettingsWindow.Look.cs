@@ -86,13 +86,9 @@ public sealed partial class SettingsWindow
             plugin.Save();
         }
 
-        Label("Opacity");
-        ImGui.SetNextItemWidth(UI.Draw.Px(180));
-        var solid = c.Opacity * 100;
-        if (ImGui.SliderFloat("##opacity", ref solid, 0, 100, "%.0f%%"))
-            c.Opacity = solid / 100;
-        if (ImGui.IsItemDeactivatedAfterEdit())
-            plugin.Save();
+        Percent("Opacity", ref c.Opacity);
+        if (c.Layout == Layout.Blocks)
+            Percent("Block opacity", ref c.BlockOpacity);
 
         Section("Window");
         Check("Fade when idle", ref c.FadeWhenIdle, "Only the background fades.");
@@ -113,6 +109,17 @@ public sealed partial class SettingsWindow
 
         Section("Server info bar");
         BarPart(c);
+    }
+
+    private void Percent(string label, ref float part)
+    {
+        Label(label);
+        ImGui.SetNextItemWidth(UI.Draw.Px(180));
+        var solid = part * 100;
+        if (ImGui.SliderFloat("##" + label, ref solid, 0, 100, "%.0f%%"))
+            part = solid / 100;
+        if (ImGui.IsItemDeactivatedAfterEdit())
+            plugin.Save();
     }
 
     private void DutyPart(Configuration c)

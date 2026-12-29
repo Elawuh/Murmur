@@ -14,6 +14,7 @@ public enum SuggestKind
     World,
     Place,
     Address,
+    Option,
 }
 
 public sealed record Suggestion(SuggestKind Kind, string Label, string Detail, string Insert, PluginIcon? From = null, uint Icon = 0);
@@ -26,7 +27,8 @@ public sealed class Completer(
     AutoTranslate phrases,
     Func<IReadOnlyList<CommandEntry>> commands,
     Func<IReadOnlyList<(string Name, string World)>> players,
-    Func<Trips?>? trips = null
+    Func<Trips?>? trips = null,
+    Func<string, CommandHelp?>? help = null
 )
 {
     private const int Max = 60;
@@ -64,6 +66,9 @@ public sealed class Completer(
 
         if (Trips.After(before) > 0 && trips?.Invoke() is { } known)
             return known.Find(before);
+
+        if (before.StartsWith('/') && help?.Invoke(before[..before.IndexOf(' ')])?.Find(before) is { Items.Count: > 0 } options)
+            return options;
 
         if (before.StartsWith("/t ", StringComparison.OrdinalIgnoreCase) || before.StartsWith("/tell ", StringComparison.OrdinalIgnoreCase))
         {

@@ -229,6 +229,7 @@ public sealed partial class ChatInput
             SuggestKind.World => "world",
             SuggestKind.Place => "place",
             SuggestKind.Address => "address",
+            SuggestKind.Option => "option",
             _ => "fills in",
         };
 
@@ -238,7 +239,7 @@ public sealed partial class ChatInput
             SuggestKind.Phrase => plugin.Theme.Colour(Convs.Alerts),
             SuggestKind.Emote => plugin.Theme.Colour(Convs.Near, Dalamud.Game.Text.XivChatType.StandardEmote),
             SuggestKind.Player => plugin.Theme.Colour("tell:"),
-            SuggestKind.Command or SuggestKind.Shortcut => plugin.Theme.Link,
+            SuggestKind.Command or SuggestKind.Shortcut or SuggestKind.Option => plugin.Theme.Link,
             SuggestKind.World => plugin.Theme.Colour(Convs.Party),
             SuggestKind.Place => plugin.Theme.Colour(Convs.Company),
             _ => plugin.Theme.Accent,

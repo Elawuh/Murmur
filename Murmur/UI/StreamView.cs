@@ -425,7 +425,7 @@ public sealed partial class StreamView(Plugin plugin, string id)
 
         if (!b.Flat)
         {
-            dl.AddRectFilled(at, at + b.Size, Theme.Alpha(b.Back, seen), UI.Draw.Px(9));
+            dl.AddRectFilled(at, at + b.Size, Theme.Alpha(b.Back, picture ? seen : seen * plugin.Config.BlockOpacity), UI.Draw.Px(9));
             if (b.Tag.Length > 0)
                 DrawTag(b, at + pad, seen);
         }

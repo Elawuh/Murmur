@@ -104,7 +104,13 @@ public sealed partial class ChatInput
         this.plugin = plugin;
         (this.own, this.scroll) = (own, scroll);
         sentLines = own is null ? [] : plugin.Window.Input.sentLines;
-        completer = new Completer(plugin.Phrases, plugin.Actions.Commands, People, () => Travel.Trips(plugin.People.FriendList));
+        completer = new Completer(
+            plugin.Phrases,
+            plugin.Actions.Commands,
+            People,
+            () => Travel.Trips(plugin.People.FriendList),
+            PluginHelp.Of
+        );
         picker = new Picker(plugin, this);
         marks = new SpellMarks(plugin);
         fixer = new AutoFix(plugin.Spelling.Fix);
