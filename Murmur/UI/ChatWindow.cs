@@ -35,6 +35,7 @@ public sealed partial class ChatWindow : Window
     private bool leftDuty;
     private DateTime keepUntil;
     private string fullView = Convs.Home;
+    private readonly ImGuiWindowClass own = new() { ClassId = 0x4D740000, DockingAllowUnclassed = 1 };
     public Func<bool> InDuty = () =>
         Svc.Condition[ConditionFlag.BoundByDuty]
         && Svc.Data.GetExcelSheet<TerritoryType>().GetRowOrDefault(Svc.ClientState.TerritoryType) is { ContentFinderCondition.RowId: > 0 } z
@@ -66,6 +67,20 @@ public sealed partial class ChatWindow : Window
     public float Width { get; private set; }
 
     public float Height => height;
+
+    public uint Key { get; private set; }
+
+    // With the popouts that are docked to it.
+    public (Vector2 At, Vector2 Size) Whole
+    {
+        get
+        {
+            var p = plugin.Panels;
+            var before = new Vector2(p.Beside(DockSide.Left), p.Beside(DockSide.Above));
+            var after = new Vector2(p.Beside(DockSide.Right), p.Beside(DockSide.Below));
+            return (At - before, new Vector2(Width, height) + before + after);
+        }
+    }
 
     public float Fade => fade;
 
@@ -178,6 +193,9 @@ public sealed partial class ChatWindow : Window
             | ImGuiWindowFlags.NoFocusOnAppearing;
         if (plugin.Config.Locked)
             Flags |= ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoResize;
+        // Other plugins dock with it the ImGui way. Popouts have a class of their own, and leave that to us.
+        var mine = own;
+        ImGui.SetNextWindowClass(ref mine);
         if (shrink.Leaving)
             Flags |= ImGuiWindowFlags.NoInputs;
         style = new Stack2(plugin.Theme.Push(UI.Draw.Scale), ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, Vector2.Zero));
@@ -241,6 +259,45 @@ public sealed partial class ChatWindow : Window
         putBack = (at, size);
         (At, Width, height) = (at, size.X, size.Y);
     }
+
+    public void Shift(Vector2 by)
+    {
+        if (docked || by == Vector2.Zero)
+            return;
+        At += by;
+        putBack = (At, new Vector2(Width, height));
+    }
+
+    // The round corners of a part: the chat itself, or what is docked to that side of it.
+    public ImDrawFlags Corners(DockSide part)
+    {
+        var (panels, side) = (plugin.Panels, plugin.Side);
+        var (left, right) = (panels.Beside(DockSide.Left) > 0, panels.Beside(DockSide.Right) > 0);
+        var (above, below) = (panels.Beside(DockSide.Above) > 0, panels.Beside(DockSide.Below) > 0);
+        var list = side.Tab.Length > 0 && side.DrawConditions();
+        var (topLeft, topRight, lowLeft, lowRight) = part switch
+        {
+            DockSide.Left => (true, false, true, false),
+            DockSide.Right => (false, true, false, true),
+            DockSide.Above => (true, true, false, false),
+            DockSide.Below => (false, false, true, true),
+            _ => (!left && !above, !right && !above, !left && !below, !right && !below),
+        };
+        // The list from the side tabs comes after whatever is docked there.
+        if (list && side.OnLeft && part == (left ? DockSide.Left : DockSide.Middle))
+            (topLeft, lowLeft) = (false, lowLeft && !side.Full);
+        if (list && !side.OnLeft && part == (right ? DockSide.Right : DockSide.Middle))
+            (topRight, lowRight) = (false, lowRight && !side.Full);
+        var round =
+            (topLeft ? ImDrawFlags.RoundCornersTopLeft : 0)
+            | (topRight ? ImDrawFlags.RoundCornersTopRight : 0)
+            | (lowLeft ? ImDrawFlags.RoundCornersBottomLeft : 0)
+            | (lowRight ? ImDrawFlags.RoundCornersBottomRight : 0);
+        return round == 0 ? ImDrawFlags.RoundCornersNone : round;
+    }
+
+    private static ImDrawFlags Only(ImDrawFlags round, ImDrawFlags some) =>
+        (round & some) is var left && left == 0 ? ImDrawFlags.RoundCornersNone : left;
 
     public void Reset()
     {
@@ -445,6 +502,7 @@ public sealed partial class ChatWindow : Window
         Width = ImGui.GetWindowWidth();
         height = ImGui.GetWindowHeight();
         docked = ImGui.IsWindowDocked();
+        Key = ImGuiP.GetCurrentWindow().ID;
         if (DateTime.Now < keepUntil && !ImGui.IsWindowDocked())
         {
             var view = ImGui.GetWindowViewport();
@@ -459,18 +517,16 @@ public sealed partial class ChatWindow : Window
         var rail = Small ? 0 : UI.Draw.Px(36);
         var a = plugin.Config.Opacity * fade;
         var round = UI.Draw.Px(12);
-        var joined = plugin.Side.Tab.Length > 0;
+        var corners = Corners(DockSide.Middle);
         if (Small)
-            dl.AddRectFilled(At, At + size, Theme.Alpha(t.Bg, a), round);
+            dl.AddRectFilled(At, At + size, Theme.Alpha(t.Bg, a), round, corners);
         else
             dl.AddRectFilled(
                 At + new Vector2(rail, 0),
                 At + size,
                 Theme.Alpha(t.Bg, a),
                 round,
-                !joined || plugin.Side.OnLeft ? ImDrawFlags.RoundCornersRight
-                    : plugin.Side.Full ? ImDrawFlags.RoundCornersNone
-                    : ImDrawFlags.RoundCornersBottomRight
+                Only(corners, ImDrawFlags.RoundCornersRight)
             );
         if (!Small)
             dl.AddRectFilled(
@@ -478,9 +534,7 @@ public sealed partial class ChatWindow : Window
                 At + new Vector2(rail, size.Y),
                 Theme.Alpha(t.Side, a),
                 round,
-                !joined || !plugin.Side.OnLeft ? ImDrawFlags.RoundCornersLeft
-                    : plugin.Side.Full ? ImDrawFlags.RoundCornersNone
-                    : ImDrawFlags.RoundCornersBottomLeft
+                Only(corners, ImDrawFlags.RoundCornersLeft)
             );
 
         using (ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, Vector2.Zero))
@@ -530,6 +584,7 @@ public sealed partial class ChatWindow : Window
             }
         }
 
+        DropSpot();
         DrawPopups();
     }
 

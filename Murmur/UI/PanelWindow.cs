@@ -15,7 +15,7 @@ public sealed class PanelWindow : Window
     private readonly DockPart strip = new();
     private readonly Shrinker shrink;
     private IDisposable? style;
-    private (Vector2 At, Vector2 Size)? place;
+    private (Vector2 At, Vector2? Size)? place;
     private bool placed,
         apart;
     private static uint classes = 0x4D750000;
@@ -26,9 +26,12 @@ public sealed class PanelWindow : Window
     public Vector2 DrawnSize { get; private set; }
     public uint Key { get; private set; }
     public bool Joined { get; private set; }
+    public bool Glued => Dock.Beside != DockSide.Middle;
+    public bool Fixed => Joined || Glued;
 
-    // An ordinary window it is docked with decides the size, so there is nothing to fold then.
-    private bool Folded => Dock.Folded && !Joined;
+    // The window it is docked with decides the size, so there is nothing to fold then.
+    private bool Folded => Dock.Folded && !Fixed;
+    private float Fade => Glued ? plugin.Window.Fade : 1;
     private readonly int others;
     private bool started;
 
@@ -49,11 +52,12 @@ public sealed class PanelWindow : Window
     {
         (Size, SizeCondition) = (UI.Draw.WindowSize(280, 220), ImGuiCond.FirstUseEver);
         var (chat, side) = (plugin.Window, plugin.Side);
-        var view = Screens.Of(chat.At, new Vector2(chat.Width, chat.Height));
+        var whole = chat.Whole;
+        var view = Screens.Of(whole.At, whole.Size);
         var size = Size.Value * ImGuiHelpers.GlobalScale;
         var step = size.X + UI.Draw.Px(8);
         var beside = UI.Draw.Px(35 + (side.Tab.Length > 0 ? plugin.Config.SideWidth : 0));
-        var from = side.OnLeft ? chat.At.X - beside - size.X : chat.At.X + chat.Width + beside;
+        var from = side.OnLeft ? whole.At.X - beside - size.X : whole.At.X + whole.Size.X + beside;
         var room = side.OnLeft ? from - view.Pos.X : view.Pos.X + view.Size.X - from - size.X;
         var fits = Math.Max(1, 1 + (int)(room / step));
         var at = new Vector2(from + (others % fits * step * (side.OnLeft ? -1 : 1)), chat.At.Y - (others / fits * UI.Draw.Px(28)));
@@ -67,10 +71,13 @@ public sealed class PanelWindow : Window
         place = (keep ? Screens.Keep(at, size) : at, size);
     }
 
+    // To the mouse, as big as it was the last time.
+    public void Carry(Vector2 at) => place = (at, place?.Size);
+
     // Back beside the chat. Gives the size it takes up there.
     public Vector2 PutBack(Vector2 at)
     {
-        if (Joined)
+        if (Fixed)
             return Vector2.Zero;
         (Dock.BubbleAt, Dock.FullAt) = (null, null);
         var size =
@@ -87,7 +94,7 @@ public sealed class PanelWindow : Window
         if (Dock.Folded == on)
             return;
         Dock.Folded = on;
-        if (DrawnSize.X >= 1 && !Joined)
+        if (DrawnSize.X >= 1 && !Fixed)
         {
             if (on)
                 Dock.Tall = DrawnSize.Y;
@@ -98,7 +105,7 @@ public sealed class PanelWindow : Window
 
     public void Minimise()
     {
-        if (Dock.Small || Joined || shrink.Leaving)
+        if (Dock.Small || Fixed || shrink.Leaving)
             return;
         (Dock.Wide, Dock.Tall) = (DrawnSize.X, DrawnSize.Y);
         if (!shrink.Leave())
@@ -128,13 +135,39 @@ public sealed class PanelWindow : Window
 
     private Vector2 Full => new(Math.Max(Dock.Wide, UI.Draw.Px(170)), Math.Max(Dock.Tall, UI.Draw.Px(120)));
 
-    public override bool DrawConditions() => plugin.Config.Shown && ChatWindow.GameReady && Docks.Shows(Dock.Root, panels.Visible);
+    public override bool DrawConditions() =>
+        plugin.Config.Shown && ChatWindow.GameReady && Docks.Shows(Dock.Root, panels.Visible) && !(Glued && plugin.Window.Away);
+
+    // As wide or tall as the player made it, if the screen has the room.
+    public float Thick
+    {
+        get
+        {
+            var flat = Dock.Beside is DockSide.Left or DockSide.Right;
+            var least = Docks.Least(Dock.Root, new Vector2(UI.Draw.Px(120), UI.Draw.Px(90)), Panels.Gap);
+            var view = Screens.Of(plugin.Window.At, new Vector2(plugin.Window.Width, plugin.Window.Height)).Size * 0.7f;
+            return Math.Max(flat ? least.X : least.Y, Math.Min(Dock.Thick, flat ? view.X : view.Y));
+        }
+    }
+
+    private (Vector2 At, Vector2 Size) Spot()
+    {
+        var chat = plugin.Window;
+        var (wide, tall, thick) = (chat.Width, chat.Height, Thick);
+        return Dock.Beside switch
+        {
+            DockSide.Left => (chat.At - new Vector2(thick, 0), new Vector2(thick, tall)),
+            DockSide.Right => (chat.At + new Vector2(wide, 0), new Vector2(thick, tall)),
+            DockSide.Above => (chat.At - new Vector2(0, thick), new Vector2(wide, thick)),
+            _ => (chat.At + new Vector2(0, tall), new Vector2(wide, thick)),
+        };
+    }
 
     public override void PreDraw()
     {
         var c = plugin.Config;
         var moving = panels.Moving == Dock.Id;
-        var ghost = moving && panels.Over is not null;
+        var ghost = moving && (panels.Over is not null || panels.OverMain is not null);
         BgAlpha = c.Opacity * (ghost ? 0.5f : 1);
         Flags =
             ImGuiWindowFlags.NoTitleBar
@@ -146,6 +179,8 @@ public sealed class PanelWindow : Window
             Flags |= ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoResize;
         if (Folded || Dock.Small)
             Flags |= ImGuiWindowFlags.NoResize;
+        if (Glued)
+            Flags |= ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoDocking;
         if (Dock.Small)
             Flags |= ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoDocking;
         if (shrink.Leaving)
@@ -172,6 +207,12 @@ public sealed class PanelWindow : Window
         if (Dock.Small)
             SizeConstraints = new WindowSizeConstraints { MinimumSize = Bubble.Room / scale, MaximumSize = Bubble.Room / scale };
 
+        if (Glued)
+        {
+            SizeConstraints = null;
+            place = Spot();
+        }
+
         if (!started)
             FirstPlace();
         started = true;
@@ -179,7 +220,8 @@ public sealed class PanelWindow : Window
         if (place is { } p)
         {
             (Position, PositionCondition) = (p.At, ImGuiCond.Always);
-            (Size, SizeCondition) = (p.Size / scale, ImGuiCond.Always);
+            if (p.Size is { } size)
+                (Size, SizeCondition) = (size / scale, ImGuiCond.Always);
             (place, placed) = (null, true);
         }
         else if (placed)
@@ -213,14 +255,32 @@ public sealed class PanelWindow : Window
         if (Joined && !me.DockNode.IsNull)
             apart = OnlyPanels(me.DockNode);
         (At, DrawnSize) = (ImGui.GetWindowPos(), ImGui.GetWindowSize());
+        if (Glued)
+            Backing();
         // Folded, the parts keep the places they would have, for when one is dragged out.
         var folded = Folded;
         Docks.Layout(
             Dock.Root,
-            At,
+            At
+                + (
+                    Dock.Beside switch
+                    {
+                        DockSide.Left => new Vector2(Panels.Gap, 0),
+                        DockSide.Above => new Vector2(0, Panels.Gap),
+                        _ => Vector2.Zero,
+                    }
+                ),
             Dock.Small ? Full
                 : folded ? new Vector2(DrawnSize.X, Full.Y)
-                : DrawnSize,
+                : DrawnSize
+                    - (
+                        Dock.Beside switch
+                        {
+                            DockSide.Left or DockSide.Right => new Vector2(Panels.Gap, 0),
+                            DockSide.Above or DockSide.Below => new Vector2(0, Panels.Gap),
+                            _ => Vector2.Zero,
+                        }
+                    ),
             Panels.Gap,
             panels.Visible
         );
@@ -240,7 +300,69 @@ public sealed class PanelWindow : Window
         }
 
         if (panels.Over is { } o && o.Dock == Dock.Id)
-            Mark(o.Leaf, o.Side);
+            Mark(plugin, o.Leaf.At, o.Leaf.Size, o.Side);
+    }
+
+    // One with the chat: the corners between them are straight, and the edge on the far side changes the size.
+    private void Backing()
+    {
+        if (ImGui.IsWindowHovered(ImGuiHoveredFlags.RootAndChildWindows | ImGuiHoveredFlags.AllowWhenBlockedByActiveItem))
+            plugin.Window.Wake();
+        var t = plugin.Theme;
+        var side = Dock.Beside;
+        var dl = ImGui.GetWindowDrawList();
+        var (from, to) = (At, At + DrawnSize);
+        dl.AddRectFilled(from, to, Theme.Alpha(t.Bg, plugin.Config.Opacity * Fade), UI.Draw.Px(12), plugin.Window.Corners(side));
+        var line = Theme.Alpha(t.Ink, 0.14f * Fade);
+        var inset = UI.Draw.Px(6);
+        if (side is DockSide.Left or DockSide.Right)
+        {
+            var x = side == DockSide.Left ? to.X - 1 : from.X;
+            dl.AddRectFilled(new Vector2(x, from.Y + inset), new Vector2(x + 1, to.Y - inset), line);
+        }
+        else
+        {
+            var y = side == DockSide.Above ? to.Y - 1 : from.Y;
+            dl.AddRectFilled(new Vector2(from.X + inset, y), new Vector2(to.X - inset, y + 1), line);
+        }
+
+        if (Dock.Locked)
+            return;
+        var flat = side is DockSide.Left or DockSide.Right;
+        var gap = Panels.Gap;
+        var at = side switch
+        {
+            DockSide.Right => new Vector2(to.X - gap, from.Y),
+            DockSide.Below => new Vector2(from.X, to.Y - gap),
+            _ => from,
+        };
+        var size = flat ? new Vector2(gap, DrawnSize.Y) : new Vector2(DrawnSize.X, gap);
+        ImGui.SetCursorScreenPos(at);
+        ImGui.InvisibleButton("edge", Vector2.Max(size, Vector2.One));
+        if (ImGui.IsItemActive())
+        {
+            var mouse = ImGui.GetMousePos();
+            Dock.Thick = side switch
+            {
+                DockSide.Left => to.X - mouse.X,
+                DockSide.Right => mouse.X - from.X,
+                DockSide.Above => to.Y - mouse.Y,
+                _ => mouse.Y - from.Y,
+            };
+        }
+
+        if (ImGui.IsItemDeactivated())
+        {
+            Dock.Thick = Thick;
+            plugin.Save();
+        }
+
+        if (!ImGui.IsItemHovered() && !ImGui.IsItemActive())
+            return;
+        ImGui.SetMouseCursor(flat ? ImGuiMouseCursor.ResizeEw : ImGuiMouseCursor.ResizeNs);
+        var (mid, thin) = (at + (size / 2), UI.Draw.Px(1));
+        var half = flat ? new Vector2(thin, (size.Y / 2) - UI.Draw.Px(12)) : new Vector2((size.X / 2) - UI.Draw.Px(12), thin);
+        dl.AddRectFilled(mid - half, mid + half, t.Accent, thin);
     }
 
     private void Minimised()
@@ -279,7 +401,7 @@ public sealed class PanelWindow : Window
         var shown = Dock.Root.Leaves().Where(l => l.Tabs.Exists(panels.Visible)).ToList();
         var corner = shown.OrderBy(l => l.At.Y).ThenByDescending(l => l.At.X).FirstOrDefault();
         foreach (var leaf in shown)
-            DrawLeaf(leaf, n++, leaf == corner && !Joined);
+            DrawLeaf(leaf, n++, leaf == corner && !Fixed);
     }
 
     private void Strip()
@@ -314,7 +436,7 @@ public sealed class PanelWindow : Window
         var side = UI.Draw.Px(20);
         var x = width - side - UI.Draw.Px(5);
         ImGui.SetCursorPos(new Vector2(x, UI.Draw.Px(3)));
-        if (UI.Draw.IconButton("close", FontAwesomeIcon.Times, "Close", side, UI.Draw.Px(12), t.Dim, t.Raise))
+        if (UI.Draw.IconButton("close", FontAwesomeIcon.Times, "Close", side, UI.Draw.Px(12), t.Dim, t.Raise, Fade))
             plugin.Window.ClosePop(open);
         if (Folded)
         {
@@ -335,7 +457,7 @@ public sealed class PanelWindow : Window
                 x + UI.Draw.Px(3),
                 Panels.Head,
                 side,
-                1,
+                Fade,
                 !p.Search.On,
                 ref plugin.Config.PopToolsFolded
             );
@@ -346,7 +468,7 @@ public sealed class PanelWindow : Window
         }
 
         ImGui.SetCursorPos(new Vector2(UI.Draw.Px(10), (Panels.Head - ImGui.GetTextLineHeight()) / 2));
-        p.Search.DrawTitle(x - UI.Draw.Px(16), "Search this chat", 1);
+        p.Search.DrawTitle(x - UI.Draw.Px(16), "Search this chat", Fade);
     }
 
     private IEnumerable<Tool> Tools(Panel p, bool corner)
@@ -438,9 +560,10 @@ public sealed class PanelWindow : Window
         );
         if (!child)
             return;
-        Top(leaf, tabs, open, leaf.Size.X, fold);
+        using (ImRaii.PushStyle(ImGuiStyleVar.Alpha, ImGui.GetStyle().Alpha * Math.Max(0.001f, Fade)))
+            Top(leaf, tabs, open, leaf.Size.X, fold);
         using var id = ImRaii.PushId(open);
-        panels.All[open].Draw(leaf.Size, Panels.Head);
+        panels.All[open].Draw(leaf.Size, Panels.Head, Fade);
     }
 
     private void Tabs(DockPart leaf, List<string> tabs, string open, float room, float tall)
@@ -588,8 +711,10 @@ public sealed class PanelWindow : Window
             return;
         UI.Draw.Words(Names.Of(conv), plugin.Theme.Dim);
         // Not now: the windows are being drawn.
-        if (!Dock.Alone() && ImGui.Selectable("Move to its own window"))
+        if ((!Dock.Alone() || Glued) && ImGui.Selectable("Move to its own window"))
             Svc.Framework.RunOnTick(() => panels.Separate(conv));
+        if (panels.All.GetValueOrDefault(conv) is { CanType: true } p && ImGui.Selectable(p.Typing ? "Hide text box" : "Show text box"))
+            p.ToggleBox();
         if (Convs.IsTab(conv) && ImGui.Selectable("Edit this tab…"))
             plugin.Settings.EditTab(conv);
         if (ImGui.Selectable("Back to the main window"))
@@ -598,12 +723,12 @@ public sealed class PanelWindow : Window
             plugin.Window.ClosePop(conv);
     }
 
-    private void Mark(DockPart leaf, DockSide side)
+    public static void Mark(Plugin plugin, Vector2 at, Vector2 size, DockSide side)
     {
         var t = plugin.Theme;
         var dl = ImGui.GetForegroundDrawList(ImGui.GetWindowViewport());
-        var part = leaf.Size * 0.42f;
-        var (from, to) = (leaf.At, leaf.At + leaf.Size);
+        var part = size * 0.42f;
+        var (from, to) = (at, at + size);
         if (side == DockSide.Left)
             to.X = from.X + part.X;
         else if (side == DockSide.Right)

@@ -121,6 +121,30 @@ public static class Docks
         (onto.A, onto.B) = side is DockSide.Left or DockSide.Above ? (from.Root, old) : (old, from.Root);
     }
 
+    // The newest goes next to the chat.
+    public static void Glue(List<Dock> docks, Dock moved, DockSide side, float thick, float gap)
+    {
+        (moved.Folded, moved.Small) = (false, false);
+        if (docks.Find(d => d != moved && d.Beside == side) is not { } there)
+        {
+            (moved.Beside, moved.Thick) = (side, thick);
+            return;
+        }
+
+        docks.Remove(moved);
+        there.Tells |= moved.Tells;
+        var first = side is DockSide.Right or DockSide.Below;
+        var share = thick / Math.Max(1, thick + there.Thick);
+        there.Root = new DockPart
+        {
+            A = first ? moved.Root : there.Root,
+            B = first ? there.Root : moved.Root,
+            Down = side is DockSide.Above or DockSide.Below,
+            Share = first ? share : 1 - share,
+        };
+        there.Thick += thick + gap;
+    }
+
     public static Vector2 Measure(DockPart p, float gap)
     {
         if (!p.IsSplit())

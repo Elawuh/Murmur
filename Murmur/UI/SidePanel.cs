@@ -91,12 +91,14 @@ public sealed partial class SidePanel : Window
     public override void PreDraw()
     {
         var chat = plugin.Window;
+        var whole = chat.Whole;
+        var (start, end) = (whole.At.X, whole.At.X + whole.Size.X);
         var view = Screens.Of(chat.At, new Vector2(chat.Width, chat.Height));
         tabs = UI.Draw.Px(27);
         var want = UI.Draw.Px(Math.Clamp(plugin.Config.SideWidth, MinWidth, MaxWidth));
         // Decided by the open width also while closed, so the tabs don't jump across when one is opened.
-        var right = view.Pos.X + view.Size.X - (chat.At.X + chat.Width);
-        var left = chat.At.X - view.Pos.X;
+        var right = view.Pos.X + view.Size.X - end;
+        var left = start - view.Pos.X;
         OnLeft = right < tabs + want && left > right;
         panel = Tab.Length > 0 ? Math.Max(UI.Draw.Px(MinWidth), Math.Min(want, (OnLeft ? left : right) - tabs)) : 0;
 
@@ -107,7 +109,7 @@ public sealed partial class SidePanel : Window
             panel > 0 ? Math.Min(chat.Height, Math.Max(TabsHeight() + UI.Draw.Px(5), Head + ListHeight() + UI.Draw.Px(6))) : TabsHeight()
         );
         Full = panel > 0 && size.Y >= chat.Height;
-        var x = OnLeft ? chat.At.X - size.X : chat.At.X + chat.Width;
+        var x = OnLeft ? start - size.X : end;
         x = Math.Clamp(x, view.Pos.X, Math.Max(view.Pos.X, view.Pos.X + view.Size.X - size.X));
         Drawn = (new Vector2(x, chat.At.Y), size);
         ImGui.SetNextWindowPos(Drawn.At, ImGuiCond.Always);
@@ -534,12 +536,7 @@ public sealed partial class SidePanel : Window
             ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
             plugin.HoverFocus.Over(name, world);
             if (!quiet)
-                plugin.PersonTip.Show(
-                    name,
-                    world,
-                    note,
-                    (OnLeft ? plugin.Window.At.X - tabs - panel : plugin.Window.At.X + plugin.Window.Width + tabs + panel, OnLeft, from.Y)
-                );
+                plugin.PersonTip.Show(name, world, note, (OnLeft ? Drawn.At.X : Drawn.At.X + Drawn.Size.X, OnLeft, from.Y));
         }
 
         if (click && ImGui.GetIO().MouseReleased[1])

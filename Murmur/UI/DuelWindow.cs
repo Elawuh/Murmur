@@ -77,7 +77,10 @@ public sealed class DuelWindow : Window
             MinimumSize = UI.Draw.WindowSize(250, 185),
             MaximumSize = UI.Draw.WindowSize(700, 500),
         };
-        ImGui.SetNextWindowPos(plugin.Window.At + new Vector2(plugin.Window.Width + UI.Draw.Px(38), 0), ImGuiCond.FirstUseEver);
+        ImGui.SetNextWindowPos(
+            plugin.Window.At + new Vector2(plugin.Window.Width + plugin.Panels.Beside(DockSide.Right) + UI.Draw.Px(38), 0),
+            ImGuiCond.FirstUseEver
+        );
         style = new ChatWindow.Stack2(
             plugin.Theme.Push(UI.Draw.Scale),
             ImRaii

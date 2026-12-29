@@ -146,6 +146,8 @@ public sealed partial class ChatWindow
         var here = conv == View && !Search.Finding;
         if (ImGui.InvisibleButton(conv, new Vector2(side)))
             Open(conv);
+        if (ImGui.IsItemActivated() && CanPop(conv))
+            plugin.Panels.Down(conv);
         var hover = ImGui.IsItemHovered();
         if (hover)
             UI.Draw.Tip(
@@ -213,10 +215,7 @@ public sealed partial class ChatWindow
         if (!menu)
             return;
         UI.Draw.Words(Names.Of(conv), plugin.Theme.Dim);
-        if (
-            conv is not (Convs.Home or Convs.Mentions or Convs.Log or Convs.Battle)
-            && ImGui.Selectable(plugin.IsPopped(conv) ? "Close popout" : "Pop out")
-        )
+        if (CanPop(conv) && ImGui.Selectable(plugin.IsPopped(conv) ? "Close popout" : "Pop out"))
             TogglePop(conv);
         if (Convs.IsTab(conv) && ImGui.Selectable("Edit this tab…"))
             plugin.Settings.EditTab(conv);
@@ -264,6 +263,42 @@ public sealed partial class ChatWindow
             plugin.Settings.EditTab("");
     }
 
+    private static bool CanPop(string conv) => conv is not (Convs.Home or Convs.Mentions or Convs.Log or Convs.Battle);
+
+    public bool OnTabs(Vector2 at, float slack = 0) =>
+        !Small && at.X >= At.X - slack && at.X < At.X + UI.Draw.Px(36) + slack && at.Y >= At.Y - slack && at.Y < At.Y + height + slack;
+
+    // What letting go of a popout there does. The tabs and the middle take it back.
+    public DockSide? SideAt(Vector2 at)
+    {
+        if (OnTabs(at))
+            return DockSide.Middle;
+        var tabs = new Vector2(Small ? 0 : UI.Draw.Px(36), 0);
+        var side = Docks.SideAt(At + tabs, new Vector2(Width, height) - tabs, UI.Draw.Px(12), at);
+        return side != DockSide.Middle && (Small || plugin.Config.Locked) ? null : side;
+    }
+
+    private void DropSpot()
+    {
+        if (plugin.Panels.OverMain is { } side)
+            PanelWindow.Mark(plugin, At, new Vector2(Width, height), side);
+        else if (plugin.Panels.Moving.Length > 0 && !Small)
+        {
+            var edge = new Vector2(UI.Draw.Px(3));
+            var to = At + new Vector2(UI.Draw.Px(36), height) - edge;
+            ImGui
+                .GetWindowDrawList()
+                .AddRect(
+                    At + edge,
+                    to,
+                    Theme.Alpha(plugin.Theme.Accent, 0.45f),
+                    UI.Draw.Px(9),
+                    ImDrawFlags.None,
+                    Math.Max(1, UI.Draw.Px(1.5f))
+                );
+        }
+    }
+
     public static bool Hideable(string conv) => !Convs.IsTab(conv) && !Convs.IsTell(conv) && conv is not (Convs.Home or Convs.Battle);
 
     public void ClosePop(string conv)
@@ -282,15 +317,20 @@ public sealed partial class ChatWindow
     {
         if (!plugin.Config.Popouts.Remove(conv))
         {
-            plugin.Config.Popouts.Add(conv);
-            plugin.Store.MarkRead(conv);
-            plugin.Previews.Seen(conv);
-            if (View == conv)
-                View = Convs.Home;
+            MoveOut(conv);
         }
 
         plugin.Save();
         // Not now: the window list is being drawn.
         Svc.Framework.RunOnTick(plugin.SyncPopouts);
+    }
+
+    public void MoveOut(string conv)
+    {
+        plugin.Config.Popouts.Add(conv);
+        plugin.Store.MarkRead(conv);
+        plugin.Previews.Seen(conv);
+        if (View == conv)
+            View = Convs.Home;
     }
 }

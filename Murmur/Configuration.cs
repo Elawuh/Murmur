@@ -156,6 +156,9 @@ public sealed class Configuration : IPluginConfiguration
     public bool HomeTells;
     public List<string> QuietShells = [];
     public List<string> Popouts = [];
+
+    // Popouts to read in only.
+    public List<string> NoTextBox = [];
     public Dictionary<string, DateTime> ClosedTells = [];
     public List<Core.Dock> Docks = [];
 

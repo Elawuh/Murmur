@@ -361,6 +361,9 @@ public sealed unsafe partial class WindowTests
         Frames(4);
         Ok("docking: closing all of them leaves nothing", config.Docks.Count == 0 && Rail().Contains(Convs.Company), Look());
 
+        TestTabDragging();
+        TestSides();
+
         foreach (var c in new[] { Convs.Company, Convs.Near })
             w.TogglePop(c);
         Frames(5);
@@ -458,6 +461,280 @@ public sealed unsafe partial class WindowTests
             for (var i = 0; i < 300; i++)
                 Say(XivChatType.Party, i % 2 == 0 ? Sela : Miri, "line number " + i);
             Frames(30);
+        }
+
+        void TestSides()
+        {
+            ImGuiWindowPtr Pop(string conv) => ImGuiP.FindWindowByName(Name(Of(conv).Id));
+            Vector2 End() => w.At + new Vector2(w.Width, w.Height);
+            string Where(string conv) => $"{Pop(conv).Pos} {Pop(conv).Size} beside {w.At} {w.Width}x{w.Height}";
+            void PopOut(string conv, float x = 760, float y = 20)
+            {
+                config.Popouts.Add(conv);
+                plugin.SyncPopouts();
+                Frames(4);
+                Put(Of(conv).Id, x, y, 260, 190);
+            }
+            Vector2 Head(string conv) => Of(conv).Find(conv)!.At + new Vector2(20, 13);
+            var (start, wide, tall) = (w.At, w.Width, w.Height);
+            Say(XivChatType.FreeCompany, Juno, "maps at nine, bring food");
+            Say(XivChatType.Say, Miri, "evening all");
+            PopOut(Convs.Company);
+            Drag(Head(Convs.Company), new(End().X - 25, w.At.Y + 150), "e0-over-right", false);
+            Ok("sides: the right edge of the chat takes it", plugin.Panels.OverMain == DockSide.Right, plugin.Panels.OverMain);
+            io.AddMouseButtonEvent(0, false);
+            Frames(5);
+            Shot("e1-right");
+            Ok(
+                "sides: it sits against it, just as tall",
+                Pop(Convs.Company).Pos == new Vector2(End().X, w.At.Y) && Vector2.Distance(Pop(Convs.Company).Size, new(260, w.Height)) < 2,
+                Where(Convs.Company)
+            );
+            Ok("sides: the chat keeps its size", w.At == start && w.Width == wide && w.Height == tall, Where(Convs.Company));
+            Ok("sides: ImGui docks nothing", !ImGuiP.FindWindowByName("x###MurmurMain").DockIsActive && !Pop(Convs.Company).DockIsActive);
+            Ok("sides: the side tabs come after it", Math.Abs(plugin.Side.Drawn.At.X - End().X - 260) < 2, plugin.Side.Drawn);
+            plugin.Side.Show(SidePanel.Zone);
+            Frames(4);
+            Shot("e2-right-list");
+            plugin.Side.Show("");
+            Frames(3);
+
+            ImGui.SetWindowPos("x###MurmurMain", start + new Vector2(30, 24));
+            ImGui.SetWindowSize("x###MurmurMain", new Vector2(wide - 40, tall + 30));
+            Frames(3);
+            Ok(
+                "sides: it goes along when the chat moves or grows",
+                w.At == start + new Vector2(30, 24)
+                    && Pop(Convs.Company).Pos == new Vector2(End().X, w.At.Y)
+                    && Pop(Convs.Company).Size.Y == w.Height,
+                Where(Convs.Company)
+            );
+            ImGui.SetWindowPos("x###MurmurMain", start);
+            ImGui.SetWindowSize("x###MurmurMain", new Vector2(wide, tall));
+            Frames(3);
+            var edge = new Vector2(End().X + 258, w.At.Y + 150);
+            Drag(edge, edge - new Vector2(60, 0));
+            Ok("sides: its far edge makes it narrower", Math.Abs(Pop(Convs.Company).Size.X - 200) < 4, Where(Convs.Company));
+            Drag(Pop(Convs.Company).Pos + new Vector2(110, 13), Pop(Convs.Company).Pos + new Vector2(160, 60));
+            Ok("sides: only its name pulls it off", Of(Convs.Company).Beside == DockSide.Right, Where(Convs.Company));
+
+            PopOut(Convs.Near);
+            Drag(Head(Convs.Near), new(w.At.X + 230, End().Y - 20), "e3-over-below", false);
+            io.AddMouseButtonEvent(0, false);
+            Frames(5);
+            Shot("e4-right-below");
+            Ok(
+                "sides: another one below",
+                Of(Convs.Near).Beside == DockSide.Below
+                    && Math.Abs(Pop(Convs.Near).Pos.Y - End().Y) < 1
+                    && Math.Abs(Pop(Convs.Near).Size.X - w.Width) < 1,
+                Where(Convs.Near)
+            );
+            Ok("sides: moved up to stay on the screen", End().Y + Pop(Convs.Near).Size.Y <= io.DisplaySize.Y + 1, Where(Convs.Near));
+
+            PopOut(Convs.Party);
+            Drag(Head(Convs.Party), new(End().X - 25, w.At.Y + 150));
+            Shot("e5-two-right");
+            Ok(
+                "sides: a second one on the same side goes in between",
+                Of(Convs.Party) == Of(Convs.Company)
+                    && Tree(Of(Convs.Party).Root) == "(party|fc)"
+                    && Of(Convs.Party).Beside == DockSide.Right,
+                Look()
+            );
+            Ok("sides: with room for both", Math.Abs(Pop(Convs.Party).Size.X - 465) < 6, Where(Convs.Party));
+            Drag(Head(Convs.Party), new(760, 450));
+            Ok(
+                "sides: pulling one out leaves the other",
+                Of(Convs.Party).Beside == DockSide.Middle && Of(Convs.Company).Beside == DockSide.Right,
+                Look()
+            );
+            Ok("sides: as wide as before", Math.Abs(Pop(Convs.Company).Size.X - 200) < 8, Where(Convs.Company));
+            Put(Of(Convs.Party).Id, 760, 20, 260, 190);
+            Drag(Head(Convs.Party), Of(Convs.Company).Root.At + new Vector2(100, 120));
+            Ok("sides: dropping on a docked one makes tabs there", Tree(Of(Convs.Company).Root) == "fc+[party]", Look());
+            Drag(Head(Convs.Party) + new Vector2(100, 0), new(w.At.X + 18, w.At.Y + 150));
+            Ok("sides: tabs go back from there", !config.Popouts.Contains(Convs.Party), Look());
+
+            var json = Newtonsoft.Json.JsonConvert.SerializeObject(config.Docks);
+            config.Docks = Newtonsoft.Json.JsonConvert.DeserializeObject<List<Dock>>(json)!;
+            plugin.SyncPopouts();
+            Frames(4);
+            Ok("sides: kept over a restart", Of(Convs.Company).Beside == DockSide.Right && Pop(Convs.Company).Pos.X == End().X, json);
+
+            w.GetType().GetMethod("Tuck", Any)!.Invoke(w, null);
+            Frames(6);
+            Shot("e6-minimised");
+            Ok("sides: minimised along with the chat", !plugin.Panels.All[Convs.Company].Showing || !Pop(Convs.Company).Active);
+            w.Open(Convs.Company);
+            Frames(6);
+            Ok("sides: and opening it brings both back", !w.Tucked && Pop(Convs.Company).Active);
+
+            Drag(Head(Convs.Near), new(860, 420));
+            Ok("sides: its name pulls it off", Of(Convs.Near).Beside == DockSide.Middle && Pop(Convs.Near).Pos.X > 700, Where(Convs.Near));
+            Put(Of(Convs.Near).Id, 760, 20, 260, 190);
+            Drag(Head(Convs.Near), new(w.At.X + 60, w.At.Y + 150), "e7-over-left", false);
+            io.AddMouseButtonEvent(0, false);
+            Frames(5);
+            Shot("e8-left");
+            Ok(
+                "sides: the left one pushes the chat onto the screen",
+                Of(Convs.Near).Beside == DockSide.Left
+                    && Pop(Convs.Near).Pos.X >= 0
+                    && Math.Abs(Pop(Convs.Near).Pos.X + Pop(Convs.Near).Size.X - w.At.X) < 1,
+                Where(Convs.Near)
+            );
+            plugin.Panels.Separate(Convs.Near);
+            Frames(4);
+            Put(Of(Convs.Near).Id, 860, 20, 260, 190);
+            Drag(Head(Convs.Near), new(w.At.X + 230, w.At.Y + 25));
+            Shot("e9-above");
+            Ok(
+                "sides: and above",
+                Of(Convs.Near).Beside == DockSide.Above && Pop(Convs.Near).Pos.Y >= 0 && Pop(Convs.Near).Pos.Y < w.At.Y,
+                Where(Convs.Near)
+            );
+
+            plugin.Panels.Separate(Convs.Near);
+            Frames(4);
+            Put(Of(Convs.Near).Id, 860, 20, 260, 190);
+            config.Locked = true;
+            Frames(2);
+            Drag(Head(Convs.Near), new(w.At.X + 230, End().Y - 20));
+            Ok("sides: a locked chat takes nothing on its sides", Of(Convs.Near).Beside == DockSide.Middle, Look());
+            config.Locked = false;
+            config.Popouts.Clear();
+            plugin.SyncPopouts();
+            w.Open(Convs.Home);
+            ImGui.SetWindowPos("x###MurmurMain", start);
+            ImGui.SetWindowSize("x###MurmurMain", new Vector2(wide, tall));
+            Frames(5);
+            Ok("sides: nothing is left behind", config.Docks.Count == 0 && w.Whole.Size == new Vector2(w.Width, w.Height), Look());
+        }
+
+        void TestTabDragging()
+        {
+            Vector2 Icon(string conv) => w.At + new Vector2(18, 18 + (Rail().IndexOf(conv) * 28));
+            Vector2 Size(string conv) => ImGuiP.FindWindowByName(Name(Of(conv).Id)).Size;
+            void Let()
+            {
+                io.AddMouseButtonEvent(0, false);
+                Frames(5);
+            }
+            w.Open(Convs.Company);
+            w.Input.SetText("half a thought", 14);
+            Frames(2);
+            Drag(Icon(Convs.Company), Icon(Convs.Company) + new Vector2(6, 8));
+            Ok("tab dragging: a small slip pops nothing out", config.Popouts.Count == 0 && w.View == Convs.Company, Look());
+            Drag(Icon(Convs.Company), new(560, 120), "d0-tab-out", false);
+            Ok("tab dragging: out of the main window it is a popout", Look() == "fc=fc" && w.View == Convs.Home, Look() + w.View);
+            io.AddMousePosEvent(620, 200);
+            Frames(3);
+            Let();
+            var at = At(Convs.Company);
+            Ok("tab dragging: it follows the mouse", at.X is > 560 and < 620 && at.Y is > 170 and < 200, at);
+            Ok("tab dragging: what was typed goes along", plugin.Panels.All[Convs.Company].Input.Text == "half a thought");
+            Put("fc", 460, 20, 260, 190);
+            Drag(new(480, 33), new(500, 60), "d1-where-to", false);
+            Ok("tab dragging: not over the tabs yet", plugin.Panels.OverMain is null && plugin.Panels.Moving == "fc", plugin.Panels.Moving);
+            Let();
+            Put("fc", 460, 20, 260, 190);
+            Drag(new(480, 33), new(w.At.X + 18, w.At.Y + 150), "d2-over-tabs", false);
+            Ok("tab dragging: the tabs say they'll take it", plugin.Panels.OverMain == DockSide.Middle);
+            Let();
+            Shot("d3-back");
+            Ok(
+                "tab dragging: dropped there it is back, and open",
+                config.Popouts.Count == 0 && config.Docks.Count == 0 && Rail().Contains(Convs.Company) && w.View == Convs.Company,
+                Look() + w.View
+            );
+            Ok("tab dragging: with what was typed", w.Input.Text == "half a thought", w.Input.Text);
+            Ok("tab dragging: and ImGui docks nothing", !ImGuiP.FindWindowByName("x###MurmurMain").DockIsActive);
+            w.Input.SetText("", 0);
+            Drag(Icon(Convs.Company), new(560, 120));
+            Put("fc", 460, 20, 260, 190);
+            Drag(new(480, 33), w.At + (new Vector2(w.Width, w.Height) / 2), "d2-over-middle", false);
+            Ok("tab dragging: so does the middle", plugin.Panels.OverMain == DockSide.Middle);
+            Let();
+            Ok(
+                "tab dragging: also put back from there",
+                config.Popouts.Count == 0 && !ImGuiP.FindWindowByName("x###MurmurMain").DockIsActive,
+                Look()
+            );
+            Drag(Icon(Convs.Company), new(560, 120));
+            Ok(
+                "tab dragging: it comes out as big as before",
+                Vector2.Distance(Size(Convs.Company), new(260, 190)) < 2,
+                Size(Convs.Company)
+            );
+            Put("fc", 460, 20, 260, 190);
+
+            Drag(Icon(Convs.Near), new(560, 100));
+            Ok("tab dragging: straight into another popout", Look() == "fc=fc+[near]", Look());
+            Drag(new(480, 33), new(w.At.X + 18, w.At.Y + 150));
+            Ok("tab dragging: one of two goes back alone", string.Join(",", config.Popouts) == Convs.Near, Look());
+            Drag(Icon(Convs.Company), new(560, 100));
+            Drag(new(600, 33), new(560, 420));
+            config.KeepPopped = true;
+            Frames(2);
+            var before = config.Popouts.Count;
+            Drag(Icon(Convs.Company), new(760, 330));
+            Ok(
+                "tab dragging: one that is out already is brought along",
+                config.Popouts.Count == before && At(Convs.Company).X > 690,
+                Look()
+            );
+            config.KeepPopped = false;
+            Frames(2);
+
+            var home = w.At + new Vector2(18, 18);
+            Drag(home, new(560, 420));
+            Ok("tab dragging: Home stays", !config.Popouts.Contains(Convs.Home) && config.Popouts.Count == before, Look());
+
+            var tell = Convs.Tell(Hale, here);
+            config.TellWindow = true;
+            Drag(Icon(tell), new(860, 60));
+            Ok("tab dragging: a tell comes out too", config.Popouts.Contains(tell), Look());
+            Put(Of(tell).Id, 760, 20, 240, 190);
+            Drag(new(780, 33), new(w.At.X + 18, w.At.Y + 150));
+            Ok("tab dragging: and goes back", !config.Popouts.Contains(tell) && Rail().Contains(tell), Look());
+            config.TellWindow = false;
+
+            config.Popouts.Clear();
+            config.Popouts.Add(Convs.Company);
+            plugin.SyncPopouts();
+            Frames(4);
+            Put(Of(Convs.Company).Id, 460, 20, 260, 190);
+            var panel = plugin.Panels.All[Convs.Company];
+            ClickOn(480, 33, 1);
+            Shot("d4-menu");
+            ImGuiP.ClosePopupsOverWindow(ImGuiP.FindWindowByName(Name(Of(Convs.Company).Id)), false);
+            Frames(2);
+            panel.Input.SetText("later", 5);
+            panel.ToggleBox();
+            Frames(4);
+            Shot("d5-no-box");
+            Ok("text box: hidden in one popout", panel is { Typing: false, CanType: true } && !panel.Input.Active);
+            ClickOn(480, 33);
+            Frames(4);
+            Ok(
+                "text box: its name types in the main window then",
+                w.Input.Active && w.Input.Target.Chan == Chan.FreeCompany,
+                w.Input.Target
+            );
+            w.Input.Rest();
+            config.Popouts.Add(Convs.Near);
+            plugin.SyncPopouts();
+            Frames(4);
+            Ok("text box: others keep theirs", plugin.Panels.All[Convs.Near].Typing);
+            panel.ToggleBox();
+            Frames(3);
+            Ok("text box: and back with what was in it", panel.Typing && panel.Input.Text == "later" && config.NoTextBox.Count == 0);
+            panel.Input.SetText("", 0);
+            config.Popouts.Clear();
+            plugin.SyncPopouts();
+            w.Open(Convs.Home);
+            Frames(4);
         }
 
         ScrollList();

@@ -52,7 +52,8 @@ public sealed partial class SettingsWindow
                 plugin.Panels.Gather();
         });
         Check("Keep popped out tabs in the main window", ref c.KeepPopped);
-        ImGui.TextDisabled("Drag a popout onto another to dock it. Hold Shift to stop it docking.");
+        ImGui.TextDisabled("Drag a tab out to pop it out. Drop it back on the main window to return it, or on an edge to dock it there.");
+        ImGui.TextDisabled("Popouts dock to each other the same way. Hold Shift to stop them docking.");
 
         Section("Home");
         SourceBoxes("home", c.HomeFrom!, plugin.ShowInHome);

@@ -12,7 +12,7 @@ public sealed partial class SettingsWindow
         Check("Keep typing after sending", ref c.KeepFocus, "Press Escape or an empty Enter to stop.");
         Check("Switch channel with /p, /fc, /r...", ref c.SwitchAsTyped);
         Check("Confirm before Shout, Yell and FC", ref c.AskFirst, "Only when you were last talking somewhere else.");
-        Check("Text box in popouts", ref c.PanelInput);
+        Check("Text box in popouts", ref c.PanelInput, "To hide it in just one, right-click its name.");
         Label("Character count");
         foreach (var (kind, name) in new[] { (RoomLeft.Number, "Number"), (RoomLeft.Bar, "Bar"), (RoomLeft.Off, "Off") })
         {

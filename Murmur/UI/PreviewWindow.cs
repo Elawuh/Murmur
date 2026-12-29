@@ -138,7 +138,7 @@ public sealed class PreviewWindow : Window
 
     public override void PreDraw()
     {
-        var above = plugin.Window.Tucked ? plugin.Bubble.At : plugin.Window.At;
+        var above = plugin.Window.Tucked ? plugin.Bubble.At : plugin.Window.At - new Vector2(0, plugin.Panels.Beside(DockSide.Above));
         ImGui.SetNextWindowPos(above - new Vector2(0, UI.Draw.Px(6)), ImGuiCond.Always, new Vector2(0, 1));
         style = new ChatWindow.Stack2(
             plugin.Theme.Push(UI.Draw.Scale),

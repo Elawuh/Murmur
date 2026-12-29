@@ -12,6 +12,10 @@ public sealed class Dock
     public bool Locked;
     public float Tall;
 
+    // Docked to this side of the main window, and how far it sticks out there. Middle is not docked.
+    public DockSide Beside;
+    public float Thick;
+
     // Minimised to a bubble. Its size is kept for when it comes back.
     public bool Small;
     public float Wide;

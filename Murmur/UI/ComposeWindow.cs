@@ -70,7 +70,7 @@ public sealed class ComposeWindow : Window
         var tall = Size!.Value * ImGuiHelpers.GlobalScale;
         ImGui.SetNextWindowPos(
             Vector2.Clamp(
-                plugin.Window.At - new Vector2(0, tall.Y + UI.Draw.Px(8)),
+                plugin.Window.Whole.At - new Vector2(0, tall.Y + UI.Draw.Px(8)),
                 view.Pos,
                 Vector2.Max(view.Pos, view.Pos + view.Size - tall)
             ),

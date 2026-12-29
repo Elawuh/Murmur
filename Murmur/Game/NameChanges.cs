@@ -134,6 +134,8 @@ public sealed class NameChanges(Plugin plugin)
         if (main.Target.Prefix == from.Prefix)
             main.SetTarget(to);
         main.Give(to.Prefix, written);
+        if (c.NoTextBox.Remove(was) && !c.NoTextBox.Contains(now))
+            c.NoTextBox.Add(now);
         if (!c.Popouts.Contains(was))
             return;
         if (c.Popouts.Contains(now))

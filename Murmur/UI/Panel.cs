@@ -17,7 +17,9 @@ public sealed class Panel
     public ChatSearch Search { get; }
     public ToolRow Row { get; }
 
-    public bool Typing => plugin.Config.PanelInput && Input.Settled();
+    public bool CanType => plugin.Config.PanelInput && Input.Settled();
+
+    public bool Typing => !plugin.Config.NoTextBox.Contains(Conv) && CanType;
 
     public bool Showing => Environment.TickCount64 - drawn < 500;
 
@@ -28,6 +30,17 @@ public sealed class Panel
         stream = new StreamView(plugin, "stream");
         (Search, Row) = (new ChatSearch(plugin, conv), new ToolRow(plugin));
         Input = new ChatInput(plugin, conv, stream.ScrollToEnd);
+    }
+
+    public void ToggleBox()
+    {
+        if (!plugin.Config.NoTextBox.Remove(Conv))
+        {
+            plugin.Config.NoTextBox.Add(Conv);
+            Input.Rest();
+        }
+
+        plugin.Save();
     }
 
     public void GoTo(ChatMessage m)
@@ -46,7 +59,7 @@ public sealed class Panel
             stream.NewFrom = m;
     }
 
-    public void Draw(Vector2 size, float head)
+    public void Draw(Vector2 size, float head, float fade)
     {
         drawn = Environment.TickCount64;
         if (plugin.Store.MarkRead(Conv) is { } first)
@@ -64,6 +77,7 @@ public sealed class Panel
         if (!typing)
             return;
         ImGui.SetCursorPos(new Vector2(0, Math.Max(head + UI.Draw.Px(20), size.Y - below)));
-        Input.Draw(size.X, 1);
+        using (ImRaii.PushStyle(ImGuiStyleVar.Alpha, ImGui.GetStyle().Alpha * Math.Max(0.001f, fade)))
+            Input.Draw(size.X, fade);
     }
 }
