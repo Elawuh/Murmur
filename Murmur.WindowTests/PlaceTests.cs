@@ -1,5 +1,6 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Game.Text;
 using Murmur.Core;
 using Murmur.UI;
 
@@ -60,6 +61,22 @@ public sealed unsafe partial class WindowTests
         DragBubble(new Vector2(40, 40));
         Ok("places: a locked one stays", w.Tucked && plugin.Bubble.At == put, plugin.Bubble.At);
         config.Locked = false;
+        Ok("minimised: nothing is counted at first", w.Missed == 0, w.Missed);
+        Say(XivChatType.Say, "Hale Winter", "anyone home?");
+        Say(XivChatType.Say, "Hale Winter", "hello?");
+        Say(XivChatType.Say, plugin.PlayerName, "me");
+        Say(XivChatType.TellIncoming, "Miri Ashdown", "hi");
+        Frames(4);
+        Shot("k0-minimised-home");
+        Ok("minimised: Home counts what others say, not tells", w.Missed == 2, w.Missed);
+        config.CountHome = false;
+        Frames(2);
+        Shot("k1-minimised-tells-only");
+        config.CountHome = true;
+        w.Untuck();
+        Frames(4);
+        Hide();
+        Ok("minimised: and starts again the next time", w.Missed == 0, w.Missed);
         w.Untuck();
         Frames(4);
 

@@ -27,6 +27,7 @@ public sealed partial class SettingsWindow
         }
 
         Check("Flash taskbar on tell", ref c.FlashTaskbar, "When you're in another program.");
+        Check("Count Home while minimised", ref c.CountHome, "On the minimised button. Tells are always counted.");
 
         Section("Previews");
         Check("Show message previews", ref c.Previews, "Above the chat, for tabs you don't have open.");

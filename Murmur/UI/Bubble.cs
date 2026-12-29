@@ -71,13 +71,21 @@ public sealed class Bubble : Window
     {
         var t = plugin.Theme;
         var tells = plugin.Store.Tells.Sum(plugin.Store.Unread);
-        var hit = Button(plugin, tells, false, tells > 0 ? $"Show the chat\n{tells} unread in tells" : "Show the chat", (at, side, alpha) =>
-            UI.Draw.Icon(
-                FontAwesomeIcon.CommentDots,
-                at + new Vector2(side / 2),
-                Theme.Alpha(tells > 0 ? t.Accent : t.Ink, alpha),
-                UI.Draw.Px(15)
-            )
+        var home = plugin.Config.CountHome ? plugin.Window.Missed : 0;
+        var tip = "Show the chat" + (tells > 0 ? $"\n{tells} unread in tells" : "") + (home > 0 ? $"\n{home} new in Home" : "");
+        var hit = Button(
+            plugin,
+            tells,
+            false,
+            tip,
+            (at, side, alpha) =>
+                UI.Draw.Icon(
+                    FontAwesomeIcon.CommentDots,
+                    at + new Vector2(side / 2),
+                    Theme.Alpha(tells > 0 ? t.Accent : t.Ink, alpha),
+                    UI.Draw.Px(15)
+                ),
+            home
         );
         Drag();
         if (hit && !dragged)
@@ -102,8 +110,8 @@ public sealed class Bubble : Window
         plugin.Config.BubbleAt = grabbed + ImGui.GetMouseDragDelta();
     }
 
-    // Fills the window it is in, with room at the top right for the count.
-    public static bool Button(Plugin plugin, int unread, bool flash, string tip, Action<Vector2, float, float> face)
+    // Fills the window it is in, with room at the right for the counts.
+    public static bool Button(Plugin plugin, int unread, bool flash, string tip, Action<Vector2, float, float> face, int other = 0)
     {
         var t = plugin.Theme;
         var dl = ImGui.GetWindowDrawList();
@@ -114,23 +122,26 @@ public sealed class Bubble : Window
         var hover = ImGui.IsItemHovered();
         if (hover)
             UI.Draw.Tip(tip);
-        var alpha = hover || unread > 0 ? 1 : 0.7f;
+        var alpha = hover || unread > 0 || other > 0 ? 1 : 0.7f;
         dl.AddRectFilled(at, at + new Vector2(side), Theme.Alpha(hover ? t.Raise : t.Bg, alpha), UI.Draw.Px(10));
         if (flash)
             dl.AddRectFilled(at, at + new Vector2(side), t.Blink(), UI.Draw.Px(10));
         face(at, side, alpha);
         if (unread > 0)
+            Count(unread, -UI.Draw.Px(5), flash ? t.On : t.Accent, flash ? t.Accent : t.On);
+        if (other > 0)
+            Count(other, side - UI.Draw.Px(15), Theme.Mix(t.Raise, t.Ink, 0.12f), t.Ink);
+        return hit;
+
+        void Count(int n, float y, uint back, uint ink)
         {
-            var count = unread > 99 ? "99+" : unread.ToString();
+            var count = n > 99 ? "99+" : n.ToString();
             var size = UI.Draw.Size(count, true);
             var tall = UI.Draw.Px(15);
             var wide = Math.Max(tall, size.X + UI.Draw.Px(7));
-            var corner = at + new Vector2(side - wide + UI.Draw.Px(6), -UI.Draw.Px(5));
-            var (back, ink) = flash ? (t.On, t.Accent) : (t.Accent, t.On);
+            var corner = at + new Vector2(side - wide + UI.Draw.Px(6), y);
             dl.AddRectFilled(corner, corner + new Vector2(wide, tall), back, tall / 2);
             UI.Draw.Text(corner + ((new Vector2(wide, tall) - size) / 2), ink, count, true);
         }
-
-        return hit;
     }
 }

@@ -448,7 +448,7 @@ public sealed class PanelWindow : Window
         var open = Dock.Root.Leaves().Select(l => l.Open).FirstOrDefault(tabs.Contains) ?? tabs[0];
         var names = string.Join(
             '\n',
-            tabs.OrderBy(c => c == open ? 0 : 1).Select(c => Names.Of(c) + (plugin.Store.Unread(c) is > 0 and var n ? $", {n} unread" : ""))
+            tabs.OrderBy(c => c == open ? 0 : 1).Select(c => Names.Of(c) + (plugin.Unseen(c) is > 0 and var n ? $", {n} unread" : ""))
         );
         if (Bubble.Button(plugin, tabs.Sum(plugin.Store.Unread), tabs.Exists(plugin.Flashes), names, (at, side, alpha) =>
             {
@@ -505,7 +505,7 @@ public sealed class PanelWindow : Window
                 panels.Down(Dock, conv);
             var hover = ImGui.IsItemHovered();
             if (hover)
-                UI.Draw.Tip(Names.Of(conv) + (plugin.Store.Unread(conv) is > 0 and var n ? $"\n{n} unread" : ""));
+                UI.Draw.Tip(Names.Of(conv) + (plugin.Unseen(conv) is > 0 and var n ? $"\n{n} unread" : ""));
             if (hit)
             {
                 Dock.Find(conv)!.Open = conv;
@@ -713,7 +713,8 @@ public sealed class PanelWindow : Window
         var gap = UI.Draw.Px(3);
         var pad = UI.Draw.Px(tabs.Count > 1 ? 7 : 6);
         var x = UI.Draw.Px(4);
-        float Badge(string c) => (folded || c != open) && plugin.Store.Unread(c) > 0 ? UI.Draw.Size(Count(c), true).X + UI.Draw.Px(10) : 0;
+        float Badge(string c) =>
+            plugin.Unseen(c) > 0 && (folded || c != open || plugin.Flashes(c)) ? UI.Draw.Size(Count(c), true).X + UI.Draw.Px(10) : 0;
         room -= gap * (tabs.Count - 1);
         var brief = tabs.Count > 1 && tabs.Sum(c => UI.Draw.Size(Names.Of(c)).X + (pad * 2) + Badge(c)) > room;
         string Label(string c) => brief && Convs.IsTell(c) && !Names.Mask.On ? Names.Of(c).Split(' ')[0] : Names.Of(c);
@@ -748,16 +749,16 @@ public sealed class PanelWindow : Window
         leaf.Scroll = Math.Clamp(leaf.Scroll, 0, over);
         x -= leaf.Scroll;
         ImGui.PushClipRect(start, start + new Vector2(view, tall), true);
-        var (before, after) = (false, false);
+        var (before, after) = (new OutOfView(), new OutOfView());
         for (var i = 0; i < tabs.Count; i++)
         {
             var conv = tabs[i];
             var w = widths[i];
-            if (Badge(conv) > 0)
-            {
-                before |= ImGui.GetWindowPos().X + x + (w / 2) < start.X;
-                after |= ImGui.GetWindowPos().X + x + (w / 2) > start.X + view;
-            }
+            var middle = ImGui.GetWindowPos().X + x + (w / 2);
+            if (middle < start.X)
+                before.Add(plugin, conv);
+            else if (middle > start.X + view)
+                after.Add(plugin, conv);
 
             ImGui.SetCursorPos(new Vector2(x, UI.Draw.Px(3)));
             var at = ImGui.GetCursorScreenPos();
@@ -823,19 +824,31 @@ public sealed class PanelWindow : Window
         if (over <= 0.5f)
             return;
         if (leaf.Scroll > 1)
-            Edge(start + new Vector2(UI.Draw.Px(6), tall / 2), FontAwesomeIcon.ChevronLeft, before);
+            Edge(start + new Vector2(UI.Draw.Px(6), tall / 2), false, before);
         if (leaf.Scroll < over - 1)
-            Edge(start + new Vector2(view - UI.Draw.Px(6), tall / 2), FontAwesomeIcon.ChevronRight, after);
+            Edge(start + new Vector2(view - UI.Draw.Px(6), tall / 2), true, after);
     }
 
-    private void Edge(Vector2 mid, FontAwesomeIcon icon, bool unread)
+    private void Edge(Vector2 mid, bool right, OutOfView there)
     {
-        var t = plugin.Theme;
-        ImGui.GetWindowDrawList().AddCircleFilled(mid, UI.Draw.Px(8.5f), unread ? t.Accent : t.Side);
-        UI.Draw.Icon(icon, mid, unread ? t.On : t.Ink, UI.Draw.Px(8));
+        var count = there.Count;
+        var number = UI.Draw.Size(count, true);
+        var round = UI.Draw.Px(8.5f);
+        var more = count.Length > 0 ? number.X + UI.Draw.Px(3) : 0;
+        var from = mid - new Vector2(round + (right ? more : 0), round);
+        var to = mid + new Vector2(round + (right ? 0 : more), round);
+        var ring = new Vector2(UI.Draw.Px(2));
+        var (back, ink) = there.Colours(plugin.Theme);
+        var dl = ImGui.GetWindowDrawList();
+        // Keeps it apart from a tab of the same colour under it.
+        dl.AddRectFilled(from - ring, to + ring, plugin.Theme.Side, round + ring.X);
+        dl.AddRectFilled(from, to, back, round);
+        UI.Draw.Icon(right ? FontAwesomeIcon.ChevronRight : FontAwesomeIcon.ChevronLeft, mid, ink, UI.Draw.Px(8));
+        if (count.Length > 0)
+            UI.Draw.Text(mid + new Vector2(right ? -UI.Draw.Px(5) - number.X : UI.Draw.Px(5), -number.Y / 2), ink, count, true);
     }
 
-    private string Count(string conv) => Math.Min(99, plugin.Store.Unread(conv)).ToString();
+    private string Count(string conv) => Math.Min(99, plugin.Unseen(conv)).ToString();
 
     private void Type(string conv)
     {

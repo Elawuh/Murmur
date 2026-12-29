@@ -191,6 +191,7 @@ public sealed class Configuration : IPluginConfiguration
     public bool TellWindow;
     public bool FlashTells = true;
     public TellFlash FlashWindow;
+    public bool CountHome = true;
     public bool FlashTaskbar;
 
     public int Version { get; set; } = 1;

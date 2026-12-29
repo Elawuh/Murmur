@@ -1102,6 +1102,11 @@ public sealed unsafe partial class WindowTests
         Wait();
         Bright();
         Shot("b4-open-tell");
+        Ok(
+            "tells: the open one has a number until you look",
+            plugin.Unseen(front) == 1 && plugin.Store.Unread(front) == 0,
+            plugin.Unseen(front)
+        );
         foreach (var (name, pulse) in Theme.All.SelectMany(t => new[] { (t.Name, 0f), (t.Name, 1f) }))
         {
             var look = Theme.All.First(t => t.Name == name);
@@ -1294,6 +1299,9 @@ public sealed unsafe partial class WindowTests
         w.Open(config.Docks[0].Root.Tabs[0]);
         Frames(4);
         Shot("b5c-first");
+        TestArrows(config.Docks[0]);
+        w.Open(config.Docks[0].Root.Tabs[0]);
+        Frames(4);
         Ok("tells: the open one is always in sight", config.Docks[0].Root.Scroll < 20, config.Docks[0].Root.Scroll);
         plugin.HideNames(true);
         Frames(3);

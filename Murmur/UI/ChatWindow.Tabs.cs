@@ -34,7 +34,8 @@ public sealed partial class ChatWindow
         {
             if (list)
             {
-                foreach (var c in Rail())
+                var tabs = Rail().ToList();
+                foreach (var c in tabs)
                 {
                     ImGui.SetCursorPosX(x);
                     RailButton(c, side);
@@ -46,9 +47,9 @@ public sealed partial class ChatWindow
 
                 var (from, tall) = (ImGui.GetWindowPos(), ImGui.GetWindowHeight());
                 if (ImGui.GetScrollY() > 1)
-                    More(from, FontAwesomeIcon.ChevronUp, ImDrawFlags.RoundCornersBottom);
+                    More(from, false, Beyond(tabs, y => y < from.Y + UI.Draw.Px(11)));
                 if (ImGui.GetScrollY() < ImGui.GetScrollMaxY() - 1)
-                    More(from + new Vector2(0, tall - UI.Draw.Px(11)), FontAwesomeIcon.ChevronDown, ImDrawFlags.RoundCornersTop);
+                    More(from + new Vector2(0, tall), true, Beyond(tabs, y => y > from.Y + tall - UI.Draw.Px(11)));
             }
         }
 
@@ -57,19 +58,46 @@ public sealed partial class ChatWindow
             plugin.Settings.Toggle();
     }
 
-    private void More(Vector2 at, FontAwesomeIcon arrow, ImDrawFlags corners)
+    private OutOfView Beyond(List<string> tabs, Func<float, bool> hidden)
     {
-        var size = new Vector2(UI.Draw.Px(36), UI.Draw.Px(11));
+        var there = new OutOfView();
+        foreach (var c in tabs)
+            if (hidden(middles[c]))
+                there.Add(plugin, c);
+        return there;
+    }
+
+    private void More(Vector2 edge, bool down, OutOfView there)
+    {
+        var count = there.Count;
+        var number = UI.Draw.Size(count, true);
+        var size = new Vector2(UI.Draw.Px(28), count.Length > 0 ? number.Y + UI.Draw.Px(2) : UI.Draw.Px(11));
+        var at = edge + new Vector2(UI.Draw.Px(4), down ? -size.Y : 0);
+        var (back, ink) = there.Colours(plugin.Theme);
+        var ring = new Vector2(0, UI.Draw.Px(2));
+        ImGui
+            .GetWindowDrawList()
+            .AddRectFilled(at - (down ? ring : default), at + size + (down ? default : ring), Theme.Alpha(plugin.Theme.Side, fade));
         ImGui
             .GetWindowDrawList()
             .AddRectFilled(
-                at + new Vector2(UI.Draw.Px(4), 0),
-                at + size - new Vector2(UI.Draw.Px(4), 0),
-                Theme.Alpha(plugin.Theme.Side, 0.92f * fade),
+                at,
+                at + size,
+                Theme.Alpha(back, fade),
                 UI.Draw.Px(5),
-                corners
+                down ? ImDrawFlags.RoundCornersTop : ImDrawFlags.RoundCornersBottom
             );
-        UI.Draw.Icon(arrow, at + (size / 2), Theme.Alpha(plugin.Theme.Ink, fade), UI.Draw.Px(8));
+        var arrow = UI.Draw.Px(8);
+        var gap = count.Length > 0 ? UI.Draw.Px(3) : 0;
+        var x = at.X + ((size.X - arrow - gap - number.X) / 2);
+        UI.Draw.Icon(
+            down ? FontAwesomeIcon.ChevronDown : FontAwesomeIcon.ChevronUp,
+            new Vector2(x + (arrow / 2), at.Y + (size.Y / 2)),
+            Theme.Alpha(ink, fade),
+            arrow
+        );
+        if (count.Length > 0)
+            UI.Draw.Text(new Vector2(x + arrow + gap, at.Y + ((size.Y - number.Y) / 2)), Theme.Alpha(ink, fade), count, true);
     }
 
     private IEnumerable<string> Rail() => Ordered().Where(c => c == View || plugin.Config.KeepPopped || plugin.Panels.For(c) is null);
@@ -224,7 +252,7 @@ public sealed partial class ChatWindow
 
     public static void Badge(Plugin plugin, string conv, Vector2 at, float side)
     {
-        if (plugin.Store.Unread(conv) is not (> 0 and var n))
+        if (plugin.Unseen(conv) is not (> 0 and var n))
             return;
         var t = plugin.Theme;
         var s = n > 99 ? "99" : n.ToString();

@@ -92,6 +92,9 @@ public sealed partial class ChatWindow : Window
     // Hidden with its own button. The game's chat stays away, and Enter or an answer brings ours back.
     public bool Tucked { get; private set; }
 
+    // Said in Home since it was minimised. Tells have a count of their own.
+    public int Missed { get; private set; }
+
     public bool Ready => CanFocus || (Tucked && ImGui.GetFrameCount() - tuckedFrame <= 2);
 
     public static bool GameReady =>
@@ -132,6 +135,7 @@ public sealed partial class ChatWindow : Window
     private void Hide()
     {
         Tucked = true;
+        Missed = 0;
         tuckedFrame = ImGui.GetFrameCount();
     }
 
@@ -497,6 +501,8 @@ public sealed partial class ChatWindow : Window
         if (m.Mine || m.Quiet || Shows(m) || plugin.IsPopped(m) || m.Conv is Convs.Log or Convs.Battle)
             return;
         plugin.Store.MarkUnread(m);
+        if (Tucked && plugin.Store.InHome(m.Kind) && !Convs.IsTell(m.Conv))
+            Missed++;
     }
 
     public override void Draw()

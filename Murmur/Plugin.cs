@@ -608,6 +608,9 @@ public sealed class Plugin : IDalamudPlugin
 
     public bool Flashes(string conv) => Config.FlashTells && Convs.IsTell(conv) && (Store.Unread(conv) > 0 || NewTells.Has(conv));
 
+    // Unread, or in an open tab you haven't looked at yet.
+    public int Unseen(string conv) => Math.Max(Store.Unread(conv), Config.FlashTells ? NewTells.Count(conv) : 0);
+
     public void Looking(string view, bool typing)
     {
         // Turning the camera across it is not looking at it.
