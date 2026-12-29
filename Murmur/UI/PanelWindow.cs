@@ -514,7 +514,7 @@ public sealed class PanelWindow : Window
             if (hover)
                 dl.AddRectFilled(at, at + new Vector2(side), Theme.Alpha(t.Raise, 0.6f), UI.Draw.Px(8));
             if (plugin.Flashes(conv))
-                dl.AddRectFilled(at, at + new Vector2(side), Theme.Alpha(t.Accent, 0.1f + (0.55f * Theme.Pulse())), UI.Draw.Px(8));
+                dl.AddRectFilled(at, at + new Vector2(side), t.Blink(), UI.Draw.Px(8));
             ChatWindow.Face(plugin, conv, at, side, Fade);
             ChatWindow.Badge(plugin, conv, at, side);
         }
@@ -667,6 +667,23 @@ public sealed class PanelWindow : Window
     {
         var tabs = leaf.Tabs.Where(panels.Visible).ToList();
         var open = tabs.Contains(leaf.Open) ? leaf.Open : tabs[0];
+        if (plugin.Flashes(open))
+        {
+            // The whole window for a single part: one that is docked also has the edge that changes its size.
+            var alone = Dock.Root.Leaves().Count(l => l.Tabs.Exists(panels.Visible)) == 1;
+            var (from, size) = alone ? (At, DrawnSize) : (leaf.At, leaf.Size);
+            var corners = alone && Glued ? plugin.Window.Corners(Dock.Beside) : ImDrawFlags.RoundCornersAll;
+            plugin.Theme.Flash(
+                plugin.Config.FlashWindow,
+                ImGui.GetWindowDrawList(),
+                from,
+                from + size,
+                Fade,
+                UI.Draw.Px(alone ? 12 : 6),
+                corners
+            );
+        }
+
         ImGui.SetCursorScreenPos(leaf.At);
         using var child = ImRaii.Child(
             "part" + n,
@@ -676,13 +693,6 @@ public sealed class PanelWindow : Window
         );
         if (!child)
             return;
-        if (plugin.Flashes(open))
-        {
-            var alone = Dock.Root.Leaves().Count(l => l.Tabs.Exists(panels.Visible)) == 1;
-            var corners = alone && Glued ? plugin.Window.Corners(Dock.Beside) : ImDrawFlags.RoundCornersAll;
-            plugin.Theme.Flash(ImGui.GetWindowDrawList(), leaf.At, leaf.At + leaf.Size, Fade, UI.Draw.Px(alone ? 12 : 6), corners);
-        }
-
         using (ImRaii.PushStyle(ImGuiStyleVar.Alpha, ImGui.GetStyle().Alpha * Math.Max(0.001f, Fade)))
             Top(leaf, tabs, open, leaf.Size.X, fold);
         using var id = ImRaii.PushId(open);

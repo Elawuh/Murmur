@@ -26,6 +26,13 @@ public enum RoomLeft
     Bar,
 }
 
+public enum TellFlash
+{
+    Outline,
+    Full,
+    Both,
+}
+
 public enum PairSort
 {
     Memory,
@@ -175,6 +182,7 @@ public sealed class Configuration : IPluginConfiguration
     public bool KeepPopped;
     public bool TellWindow;
     public bool FlashTells = true;
+    public TellFlash FlashWindow;
     public bool FlashTaskbar;
 
     public int Version { get; set; } = 1;

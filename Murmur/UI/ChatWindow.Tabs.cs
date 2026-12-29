@@ -196,7 +196,7 @@ public sealed partial class ChatWindow
             dl.AddRectFilled(at, at + new Vector2(side), Theme.Alpha(t.Raise, (here ? 1 : 0.6f) * fade), UI.Draw.Px(8));
 
         if (plugin.Flashes(conv))
-            dl.AddRectFilled(at, at + new Vector2(side), Theme.Alpha(t.Accent, 0.1f + (0.55f * Theme.Pulse())), UI.Draw.Px(8));
+            dl.AddRectFilled(at, at + new Vector2(side), t.Blink(), UI.Draw.Px(8));
         Face(plugin, conv, at, side, fade);
         if (Convs.IsTell(conv))
         {
@@ -232,8 +232,9 @@ public sealed partial class ChatWindow
         var h = size.Y + UI.Draw.Px(1);
         var w = Math.Max(h, size.X + UI.Draw.Px(6));
         var o = new Vector2(at.X + side - w + UI.Draw.Px(2), at.Y);
-        ImGui.GetWindowDrawList().AddRectFilled(o, o + new Vector2(w, h), t.Accent, h / 2);
-        UI.Draw.Text(o + ((new Vector2(w, h) - size) / 2), t.On, s, true);
+        var (back, ink) = plugin.Flashes(conv) ? (t.On, t.Accent) : (t.Accent, t.On);
+        ImGui.GetWindowDrawList().AddRectFilled(o, o + new Vector2(w, h), back, h / 2);
+        UI.Draw.Text(o + ((new Vector2(w, h) - size) / 2), ink, s, true);
     }
 
     private (Presence Is, DateTime At, bool Fresh) Dot(string conv) =>

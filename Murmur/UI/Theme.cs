@@ -305,9 +305,18 @@ public sealed class Theme
     public uint Lit(float pulse) =>
         Mix(Accent, Contrast(On, 0xFFFFFFFF) > Contrast(On, 0xFF000000) ? 0xFFFFFFFF : 0xFF000000, 0.45f * pulse);
 
-    // Around a window, so what is in it stays easy to read.
-    public void Flash(ImDrawListPtr dl, Vector2 from, Vector2 to, float fade, float round, ImDrawFlags corners)
+    // Behind an icon that flashes.
+    public uint Blink() => Alpha(Lit(Pulse()), 0.25f + (0.75f * Pulse()));
+
+    // The most a window is coloured in, with what is in it still easy to read.
+    public const float Tint = 0.3f;
+
+    public void Flash(TellFlash how, ImDrawListPtr dl, Vector2 from, Vector2 to, float fade, float round, ImDrawFlags corners)
     {
+        if (how != TellFlash.Outline)
+            dl.AddRectFilled(from, to, Alpha(Accent, Tint * Pulse() * fade), round, corners);
+        if (how == TellFlash.Full)
+            return;
         var thick = UI.Draw.Px(2.5f);
         var half = new Vector2(thick / 2);
         dl.AddRect(from + half, to - half, Alpha(Accent, (0.2f + (0.8f * Pulse())) * fade), round - half.X, corners, thick);

@@ -1,4 +1,5 @@
 using Dalamud.Bindings.ImGui;
+using Murmur;
 using Murmur.UI;
 
 public sealed unsafe partial class WindowTests
@@ -36,7 +37,12 @@ public sealed unsafe partial class WindowTests
         Frames(3);
         text = Paint.Letters();
         Ok("search: a click opens its page", text.Contains("Showmessagepreviews") && text.Contains("Searchsettings"), text);
+        var full = LineOf("Fullwindow");
+        ClickOn(full.X + 8, full.Y + 6);
+        Frames(3);
         Shot("96-search-there");
+        Ok("settings: how an open tell flashes", plugin.Config.FlashWindow == TellFlash.Full, plugin.Config.FlashWindow);
+        plugin.Config.FlashWindow = TellFlash.Outline;
         Find("spelling");
         Ok("search: each option only once", Paint.Letters().Split("Checkspelling").Length == 2);
         Find("lifestream travel");

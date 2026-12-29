@@ -1,3 +1,4 @@
+using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility.Raii;
 
 namespace Murmur.UI;
@@ -7,7 +8,24 @@ public sealed partial class SettingsWindow
     private void Alerts(Configuration c)
     {
         Section("Tells");
-        Check("Flash on tell", ref c.FlashTells, "Its tab, or the whole window if it's open. Stops when you open it or point at it.");
+        Check("Flash on tell", ref c.FlashTells, "Its tab, and the window if it's open. Stops when you open it or point at it.");
+        if (c.FlashTells)
+        {
+            Label("Open tells");
+            foreach (var (how, name) in new[] { (TellFlash.Outline, "Outline"), (TellFlash.Full, "Full window"), (TellFlash.Both, "Both") })
+            {
+                if (Choice(name, c.FlashWindow == how))
+                {
+                    c.FlashWindow = how;
+                    plugin.Save();
+                }
+
+                ImGui.SameLine();
+            }
+
+            ImGui.NewLine();
+        }
+
         Check("Flash taskbar on tell", ref c.FlashTaskbar, "When you're in another program.");
 
         Section("Previews");

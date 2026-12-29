@@ -117,7 +117,7 @@ public sealed class Bubble : Window
         var alpha = hover || unread > 0 ? 1 : 0.7f;
         dl.AddRectFilled(at, at + new Vector2(side), Theme.Alpha(hover ? t.Raise : t.Bg, alpha), UI.Draw.Px(10));
         if (flash)
-            dl.AddRectFilled(at, at + new Vector2(side), Theme.Alpha(t.Accent, 0.1f + (0.45f * Theme.Pulse())), UI.Draw.Px(10));
+            dl.AddRectFilled(at, at + new Vector2(side), t.Blink(), UI.Draw.Px(10));
         face(at, side, alpha);
         if (unread > 0)
         {
@@ -126,8 +126,9 @@ public sealed class Bubble : Window
             var tall = UI.Draw.Px(15);
             var wide = Math.Max(tall, size.X + UI.Draw.Px(7));
             var corner = at + new Vector2(side - wide + UI.Draw.Px(6), -UI.Draw.Px(5));
-            dl.AddRectFilled(corner, corner + new Vector2(wide, tall), t.Accent, tall / 2);
-            UI.Draw.Text(corner + ((new Vector2(wide, tall) - size) / 2), t.On, count, true);
+            var (back, ink) = flash ? (t.On, t.Accent) : (t.Accent, t.On);
+            dl.AddRectFilled(corner, corner + new Vector2(wide, tall), back, tall / 2);
+            UI.Draw.Text(corner + ((new Vector2(wide, tall) - size) / 2), ink, count, true);
         }
 
         return hit;

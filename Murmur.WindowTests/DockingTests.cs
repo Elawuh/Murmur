@@ -1,6 +1,7 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.Text;
+using Murmur;
 using Murmur.Core;
 using Murmur.Store;
 using Murmur.UI;
@@ -481,6 +482,34 @@ public sealed unsafe partial class WindowTests
             }
             float Side() => plugin.Side.Drawn.At.X - (w.At.X + w.Width);
             w.Open(Convs.Alerts);
+            var docked = Convs.Tell(Juno, here);
+            Say(XivChatType.TellIncoming, Juno, "hi");
+            config.Popouts.Add(docked);
+            plugin.SyncPopouts();
+            Frames(4);
+            Put(Of(docked).Id, 640, 20, 240, 190);
+            Drag(new(660, 33), new(w.At.X + w.Width - 20, w.At.Y + 150));
+            Rest();
+            Say(XivChatType.TellIncoming, Juno, "are you there?");
+            Frames(4);
+            Bright();
+            Shot("h0-tell-beside");
+            Ok(
+                "docked tell: flashes while it's open",
+                Of(docked).Beside == DockSide.Right && plugin.Store.Unread(docked) == 0 && plugin.Flashes(docked) && !plugin.Flashes(w.View)
+            );
+            Pane(docked).Minimise();
+            Frames(4);
+            plugin.NewTells.Opened(docked);
+            Thread.Sleep(520);
+            Say(XivChatType.TellIncoming, Juno, "hello?");
+            Frames(4);
+            Bright();
+            Shot("h0-tell-slim");
+            Ok("docked tell: and minimised", Of(docked).Folded && plugin.Flashes(docked));
+            w.ClosePop(docked);
+            Frames(4);
+
             config.Popouts.Add(Convs.Company);
             plugin.SyncPopouts();
             Frames(4);
@@ -1078,11 +1107,20 @@ public sealed unsafe partial class WindowTests
             var look = Theme.All.First(t => t.Name == name);
             var contrast = Theme.Contrast(look.On, look.Lit(pulse));
             Ok($"tells: a flashing name can be read in {name}", contrast >= 4.5, contrast);
+            contrast = Theme.Contrast(look.Ink, Theme.Mix(look.Bg, look.Accent, Theme.Tint * pulse));
+            Ok($"tells: and what is in a flashing window in {name}", contrast >= 4.5, contrast);
         }
+        config.FlashWindow = TellFlash.Full;
+        Bright();
+        Shot("b4-open-tell-full");
+        config.FlashWindow = TellFlash.Both;
+        Bright();
+        Shot("b4-open-tell-both");
         config.Theme = "Paper";
         plugin.Restyle();
         Bright();
         Shot("b4-open-tell-light");
+        config.FlashWindow = TellFlash.Outline;
         config.Theme = "Plum";
         plugin.Restyle();
         Ok("tells: an open one flashes too", plugin.Store.Unread(front) == 0 && plugin.Flashes(front));
