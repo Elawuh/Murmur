@@ -96,10 +96,7 @@ public sealed unsafe partial class WindowTests
         plugin.Settings.EditTab("");
         Frames(4);
         Shot("100-home-choice");
-        Ok(
-            "home: the choice is in the settings",
-            Paint.Letters().Contains("Channelsleftout") && Paint.Letters().Contains("Gamelog")
-        );
+        Ok("home: the choice is in the settings", Paint.Letters().Contains("Channelsleftout") && Paint.Letters().Contains("Gamelog"));
         var page = LineOf("Channelsleftout");
         ImGui.GetIO().AddMousePosEvent(page.X + 20, page.Y);
         Frames(2);

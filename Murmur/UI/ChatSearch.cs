@@ -182,7 +182,7 @@ public sealed class ChatSearch(Plugin plugin, string? conv = null)
             readAt = -1;
             var (within, wanted) = conv is null ? (null, null) : plugin.Older.Of(conv);
             saved.Start(
-                new LogReader.Query(plugin.Character, null, searched, new HashSet<string>(), null)
+                new LogReader.Query(plugin.Character, default, searched, new HashSet<string>(), null)
                 {
                     Within = within,
                     Wanted = wanted,

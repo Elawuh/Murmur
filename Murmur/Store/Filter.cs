@@ -25,11 +25,13 @@ public sealed record Filter
     // What has to be in a message for it to match.
     public IReadOnlyList<string> Sure => Pattern is null ? [Words] : Core.Pattern.Sure(Pattern.ToString());
     public bool Mentions { get; init; }
+    public Period When { get; init; }
 
     public bool Has(string conv, XivChatType type) => (Convs is null || Convs.Contains(conv)) && (Kinds is null || Kinds(conv, type));
 
     public bool Has(SavedLine l) =>
         Has(l.Conv, l.Type)
+        && When.HasTime(l.Time)
         && (!Mentions || (l.Mention && !Core.Convs.IsTell(l.Conv)))
         && Is(l.Conv, l.Name, l.World, l.Mine)
         && (

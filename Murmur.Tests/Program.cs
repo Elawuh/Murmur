@@ -620,9 +620,9 @@ using (var h = new History(tmp, (e, _) => bad = e))
     );
     Ok("days, newest first", h.Days("Wren Halloway@W").Select(d => d.ToString("MMdd")).Skip(1).SequenceEqual(["0302", "0301"]));
     using var logs = new LogReader(h);
-    LogReader.Result Find(DateTime? day, string words = "", string[]? from = null, LogReader.Person? who = null)
+    LogReader.Result Find(Period? when, string words = "", string[]? from = null, LogReader.Person? who = null)
     {
-        logs.Start(new LogReader.Query("Wren Halloway@W", day, words, (from ?? []).ToHashSet(), who));
+        logs.Start(new LogReader.Query("Wren Halloway@W", when ?? default, words, (from ?? []).ToHashSet(), who));
         for (var i = 0; i < 2000; i++)
         {
             if (logs.Take() is { } r)
@@ -632,10 +632,18 @@ using (var h = new History(tmp, (e, _) => bad = e))
         throw new TimeoutException();
     }
     string Got(LogReader.Result r) => string.Join("|", r.Messages.Select(m => m.Text));
-    Ok("one day", Got(Find(d2.Date)) == "good run|it was!|Good evening", Got(Find(d2.Date)));
+    Ok("one day", Got(Find(Period.Day(d2))) == "good run|it was!|Good evening", Got(Find(Period.Day(d2))));
     Ok(
         "all days, oldest first",
         Find(null) is { More: false } every && every.Messages.Count == 55 && every.Messages[0].Text == "tank here"
+    );
+    Ok("several days", Got(Find(new Period(d1.Date, new(2026, 3, 3)))) == "tank here|left side|good run|it was!|Good evening");
+    Ok("from a day on", Find(new Period(d2.Date, null)).Messages.Count == 53);
+    Ok("up to a day", Got(Find(new Period(null, d2.Date))) == "tank here|left side");
+    Ok(
+        "from a time on, with only who was there then",
+        Find(new Period(d2.AddSeconds(1), d2.Date.AddDays(1))) is { Messages.Count: 0, People.Count: 0, Channels.Count: 0 }
+            && Find(new Period(d2, d2.AddSeconds(1))).Messages.Count > 0
     );
     Ok("words on all days, any case", Got(Find(null, "GOOD")) == "good run|Good evening");
     Ok(
@@ -648,11 +656,11 @@ using (var h = new History(tmp, (e, _) => bad = e))
     Ok("filters together", Got(Find(null, "good", [Sources.Tells], new("Juno Farrow", "W"))) == "good run");
     Ok(
         "choices come from what is there",
-        Find(d1.Date) is { } first
+        Find(Period.Day(d1)) is { } first
             && first.Channels.SequenceEqual([Convs.Party, Sources.Alliance])
             && first.People.Select(p => p.Name).SequenceEqual(["Juno Farrow", "Miri Ashdown"])
     );
-    Ok("a missing day is empty", Find(new DateTime(2020, 1, 1)).Messages.Count == 0);
+    Ok("a missing day is empty", Find(Period.Day(new(2020, 1, 1))).Messages.Count == 0);
     bad = null; // that one was meant to fail
     var writing = Task.Run(() =>
     {
@@ -669,9 +677,9 @@ using (var h = new History(tmp, (e, _) => bad = e))
     Ok("nothing lost while reading", Find(null, "busy ").Messages.Count == 150 && bad is null, bad);
     Ok(
         "as a line of text",
-        LogReader.AsText(Find(d2.Date).Messages[1], "Tells").StartsWith("[2026-03-02 21:05] [Tells] to ")
-            && LogReader.AsText(Find(d1.Date).Messages[0], "Party") == "[2026-03-01 20:00] [Party] Juno Farrow@W: tank here",
-        LogReader.AsText(Find(d2.Date).Messages[1], "Tells")
+        LogReader.AsText(Find(Period.Day(d2)).Messages[1], "Tells").StartsWith("[2026-03-02 21:05] [Tells] to ")
+            && LogReader.AsText(Find(Period.Day(d1)).Messages[0], "Party") == "[2026-03-01 20:00] [Party] Juno Farrow@W: tank here",
+        LogReader.AsText(Find(Period.Day(d2)).Messages[1], "Tells")
     );
     var copy = h.WriteText(["one", "two"]);
     Ok("the text copy is written", File.ReadAllLines(copy).SequenceEqual(["one", "two"]));
@@ -1557,7 +1565,7 @@ Ok(
     }
     LogReader.Result Look(LogReader logs, string words, LogReader.Person? who = null, params string[] from)
     {
-        logs.Start(new LogReader.Query("W@W", null, words, from.ToHashSet(), who));
+        logs.Start(new LogReader.Query("W@W", default, words, from.ToHashSet(), who));
         LogReader.Result? last = null;
         while (logs.Busy)
         {
@@ -1653,7 +1661,7 @@ Ok(
             }
         )
         {
-            logs.Start(new LogReader.Query("W@W", null, "", new HashSet<string>(), null) { Pattern = Pattern.Read(pattern, out _) });
+            logs.Start(new LogReader.Query("W@W", default, "", new HashSet<string>(), null) { Pattern = Pattern.Read(pattern, out _) });
             LogReader.Result? got = null;
             while (logs.Busy)
             {
@@ -2331,6 +2339,72 @@ Ok("counts read well", (ModCost.Count(950), ModCost.Count(240_400), ModCost.Coun
     );
     h.Dispose();
     Directory.Delete(root, true);
+}
+
+{
+    var today = new DateTime(2026, 12, 29, 21, 30, 0);
+    string Typed(string text, bool until = false) =>
+        Period.Read(text, until, today, out var at) ? at?.ToString("yyyy-MM-dd HH:mm") ?? "open" : "no";
+    foreach (var culture in new[] { "en-GB", "en-US", "de-DE", "ja-JP" })
+    {
+        var was = System.Globalization.CultureInfo.CurrentCulture;
+        System.Globalization.CultureInfo.CurrentCulture = new(culture);
+        Ok(
+            $"period: dates as they are written ({culture})",
+            Typed("28 Dec") == "2026-12-28 00:00" && Typed("3 May 2024") == "2024-05-03 00:00"
+        );
+        Ok(
+            $"period: with a time ({culture})",
+            Typed("28 Dec 20:15") == "2026-12-28 20:15" && Typed("28 Dec 8:15 PM") == "2026-12-28 20:15"
+        );
+        Ok($"period: the end takes in the day ({culture})", Typed("28 Dec", true) == "2026-12-29 00:00");
+        foreach (var (moment, until) in new[] { (today.Date, true), (today.Date, false), (today.AddYears(-2), false) })
+        foreach (var clock24 in new[] { true, false })
+            Ok(
+                $"period: what the box shows reads back ({culture})",
+                Typed(Period.Text(moment, until, today, clock24), until) == moment.ToString("yyyy-MM-dd HH:mm")
+            );
+        System.Globalization.CultureInfo.CurrentCulture = was;
+    }
+    Ok("period: a leap day", Typed("29 Feb") == "2024-02-29 00:00", Typed("29 Feb"));
+    Ok("period: only a time", Typed("20:00") == "2026-12-29 20:00" && Typed("23:00") == "2026-12-28 23:00");
+    Ok(
+        "period: words",
+        Typed("today") == "2026-12-29 00:00" && Typed("Yesterday 20:00") == "2026-12-28 20:00" && Typed("now") == "2026-12-29 21:30"
+    );
+    Ok("period: a day still to come was last year", Typed("30 Dec") == "2025-12-30 00:00" && Typed("31 Dec", true) == "2027-01-01 00:00");
+    Ok("period: nothing means open", Typed("") == "open" && Typed("now", true) == "open");
+    Ok(
+        "period: and the rest isn't a date",
+        new[] { "soon", "40 Dec", "31/12/9999", "1 Jan 1999" }.All(t => Typed(t) == "no" && Typed(t, true) == "no")
+    );
+    var hours = new Period { Last = 3 }.At(today);
+    Ok(
+        "period: the last hours",
+        hours.From == today.AddHours(-3)
+            && hours.HasDay(today.Date)
+            && !hours.HasDay(today.Date.AddDays(-1))
+            && !hours.HasTime(today.AddHours(-4))
+    );
+    Ok(
+        "period: the last weeks",
+        new Period { Last = 2, Unit = TimeUnit.Weeks }
+            .At(today)
+            .From == today.AddDays(-14)
+    );
+    Ok("period: names", new[]
+        {
+            Period.Day(today),
+            Period.Day(today.AddDays(-1)),
+            Period.Day(new(2026, 12, 25)),
+            Period.Day(new(2025, 12, 1)),
+            Period.Days(new(2026, 12, 22), new(2026, 12, 28)),
+            new Period(new(2026, 12, 22, 20, 0, 0), null),
+            new Period(null, new(2026, 1, 1)),
+            new Period { Last = 1, Unit = TimeUnit.Weeks },
+            new Period { Last = 3 },
+            default,
+        }.Select(x => x.Name(today, true)).SequenceEqual(["Today, 29 December", "Yesterday, 28 December", "Friday 25 December", "Monday 1 December 2025", "22 Dec to 28 Dec", "Since 22 Dec 20:00", "Until 31 Dec 2025", "Last week", "Last 3 hours", "All time"]));
 }
 
 Console.WriteLine(fails == 0 ? $"All {passes} checks passed" : $"{fails} failed, {passes} passed");

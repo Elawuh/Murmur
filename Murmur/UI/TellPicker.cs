@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility.Raii;
@@ -5,7 +6,7 @@ using Murmur.Core;
 
 namespace Murmur.UI;
 
-// Tells from before: the ones closed last come first, then by when something was said.
+// Tells from before, the ones something was said in last first.
 public sealed class TellPicker(Plugin plugin)
 {
     private const int Recent = 8;
@@ -29,26 +30,21 @@ public sealed class TellPicker(Plugin plugin)
         {
             looking = null;
             if (done.IsCompletedSuccessfully)
-                older =
-                [
-                    .. done
-                        .Result.GroupBy(t => plugin.Renames.Conv(t.Key))
-                        .Select(g => (g.Key, g.Max(t => t.Value)))
-                        .OrderByDescending(t => t.Item2)
-                        .ThenBy(t => t.Key, StringComparer.Ordinal),
-                ];
+                older = [.. done.Result.GroupBy(t => plugin.Renames.Conv(t.Key)).Select(g => (g.Key, g.Max(t => t.Value)))];
             else
                 Svc.Log.Error(done.Exception, "Could not look for older tells");
         }
 
         var there = plugin.Window.Every().Concat(plugin.Config.Popouts).ToHashSet();
         bool Offered(string conv) => Convs.IsTell(conv) && !there.Contains(conv) && !plugin.IsMuted(conv);
-        var closed = plugin.Store.Closed;
-        return
-        [
-            .. closed.Where(c => Offered(c.Key)).OrderByDescending(c => c.Value).Select(c => (c.Key, c.Value)),
-            .. older.Where(t => Offered(t.Conv) && !closed.ContainsKey(t.Conv)),
-        ];
+        var said = older.Where(t => Offered(t.Conv)).ToDictionary(t => t.Conv, t => t.Day);
+        foreach (var (conv, when) in plugin.Store.Closed)
+            if (Offered(conv))
+                if (plugin.Store.Get(conv) is [.., var m])
+                    said[conv] = m.Time > said.GetValueOrDefault(conv) ? m.Time : said[conv];
+                else
+                    said.TryAdd(conv, when);
+        return [.. said.Select(t => (t.Key, t.Value)).OrderByDescending(t => t.Value).ThenBy(t => t.Key, StringComparer.Ordinal)];
     }
 
     // In a menu that is open.
@@ -106,7 +102,10 @@ public sealed class TellPicker(Plugin plugin)
 
     private void Offer(string conv, DateTime day, Action<string> pick)
     {
-        var when = LogWindow.DayName(day.Date, DateTime.Today);
+        var when =
+            day > DateTime.Today
+                ? day.ToString(plugin.Config.Clock24 ? "HH:mm" : "h:mm tt", CultureInfo.InvariantCulture)
+                : LogWindow.DayName(day.Date, DateTime.Today);
         var at = ImGui.GetCursorScreenPos();
         var name = Convs.ReplyTarget(conv)?.Name ?? "";
         // Beside the scroll bar, if there is one.

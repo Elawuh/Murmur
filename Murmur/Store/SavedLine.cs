@@ -28,6 +28,7 @@ public sealed class SavedLine
     public XivChatType Type { get; private set; }
     public bool Mine { get; private set; }
     public bool Mention { get; private set; }
+    public DateTime Time => DateTimeOffset.FromUnixTimeSeconds(time).LocalDateTime;
 
     public static string Write(ChatMessage m) =>
         JsonSerializer.Serialize(
@@ -143,7 +144,7 @@ public sealed class SavedLine
         var b = body.AsSpan(0, bodyLength).ToArray();
         return new ChatMessage
         {
-            Time = DateTimeOffset.FromUnixTimeSeconds(time).LocalDateTime,
+            Time = Time,
             Type = Type,
             Conv = Conv,
             Name = Name,

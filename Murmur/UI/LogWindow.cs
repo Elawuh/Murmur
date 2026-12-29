@@ -16,8 +16,13 @@ public sealed class LogWindow : Window, IDisposable
     private readonly LogReader reader;
     private IDisposable? style;
     private string character = "";
+    private readonly Calendar calendar;
     private List<DateTime> days = [];
-    private DateTime? day;
+    private Period period;
+    private (int Many, TimeUnit Unit) last = (7, TimeUnit.Days);
+    private string from = "",
+        until = "",
+        typing = "";
     private string words = "",
         findPerson = "",
         problem = "";
@@ -51,6 +56,7 @@ public sealed class LogWindow : Window, IDisposable
         this.plugin = plugin;
         stream = new StreamView(plugin, "logs");
         reader = new LogReader(plugin.History);
+        calendar = new Calendar(plugin);
         DisableWindowSounds = true;
         ShowCloseButton = false;
     }
@@ -98,13 +104,23 @@ public sealed class LogWindow : Window, IDisposable
         }
         character = plugin.Character;
         days = plugin.History.Days(character);
-        if (toToday || (day is { } d && !days.Contains(d)))
-            day = days.Count > 0 ? days[0] : null;
+        calendar.Fill(days);
         if (allDays)
-            day = null;
+            Pick(default);
+        else if (toToday)
+            Pick(days.Count > 0 ? Period.Day(days[0]) : default);
         toToday = allDays = false;
         problem = "";
         Read();
+    }
+
+    private void Pick(Period p, double wait = 0)
+    {
+        (period, problem) = (p, "");
+        var newest = days.Count > 0 ? days[0] : DateTime.Today;
+        var end = p.At(DateTime.Now).Until?.AddTicks(-1) ?? newest;
+        calendar.Show(end < newest ? end : newest);
+        Read(wait);
     }
 
     private IReadOnlyList<ChatMessage> Found()
@@ -166,7 +182,10 @@ public sealed class LogWindow : Window, IDisposable
             {
                 asked++;
                 reader.Start(
-                    new LogReader.Query(character, day, regex ? "" : words.Trim(), channels.ToHashSet(), who) { Pattern = pattern }
+                    new LogReader.Query(character, period.At(DateTime.Now), regex ? "" : words.Trim(), channels.ToHashSet(), who)
+                    {
+                        Pattern = pattern,
+                    }
                 );
             }
         }
@@ -200,14 +219,21 @@ public sealed class LogWindow : Window, IDisposable
 
         var foot = ImGui.GetFrameHeight();
         var tall = ImGui.GetContentRegionAvail().Y - foot - UI.Draw.Px(6);
-        var wide = UI.Draw.Px(104);
-        using (var list = ImRaii.Child("days", new Vector2(wide, tall)))
-            if (list)
-                Days();
-        ImGui.SameLine();
+        var wide = UI.Draw.Px(161);
+        var at = ImGui.GetCursorPos();
+        var bar = PickerHeight > tall ? ImGui.GetStyle().ScrollbarSize : 0;
+        using (var pick = ImRaii.Child("when", new Vector2(wide + bar, tall)))
+            if (pick)
+                When(wide);
+        var x = wide + bar + UI.Draw.Px(12);
+        var head = UI.Draw.Px(24);
+        ImGui.SetCursorPos(at + new Vector2(x, 0));
+        Heading(full - x);
+        ImGui.SetCursorPos(at + new Vector2(x, head));
         stream.Grown = version;
         using (ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, Vector2.Zero))
-            stream.Draw(new Vector2(full - wide - UI.Draw.Px(6), tall), shown, Found(), version, true, Empty());
+            stream.Draw(new Vector2(full - x, tall - head), shown, Found(), version, true, Empty());
+        ImGui.SetCursorPos(at + new Vector2(0, tall + ImGui.GetStyle().ItemSpacing.Y));
 
         Footer(full, foot);
     }
@@ -217,7 +243,7 @@ public sealed class LogWindow : Window, IDisposable
         : days.Count == 0
             ? plugin.Config.SaveHistory ? "Nothing saved yet"
                 : "Chat isn't being saved. Turn it on in Settings, History."
-        : Filtered && day is not null ? "Nothing on this day. Try All days."
+        : Filtered && !period.IsAll ? "Nothing here. Try All time."
         : Filtered ? "Nothing found"
         : "Nothing here";
 
@@ -231,18 +257,11 @@ public sealed class LogWindow : Window, IDisposable
             Read(0.25);
 
         ImGui.SameLine();
-        using (
-            ImRaii
-                .PushColor(ImGuiCol.Text, regex ? plugin.Theme.On : plugin.Theme.Dim)
-                .Push(ImGuiCol.Button, plugin.Theme.Accent, regex)
-                .Push(ImGuiCol.ButtonHovered, plugin.Theme.Accent, regex)
-        )
-        using (ImRaii.PushStyle(ImGuiStyleVar.FramePadding, new Vector2(0, ImGui.GetStyle().FramePadding.Y)))
-            if (ImGui.Button(".*", new Vector2(small, 0)))
-            {
-                regex = !regex;
-                Read();
-            }
+        if (Lit(".*", regex, small))
+        {
+            regex = !regex;
+            Read();
+        }
         if (ImGui.IsItemHovered())
             UI.Draw.Tip("Search with regex");
 
@@ -333,22 +352,125 @@ public sealed class LogWindow : Window, IDisposable
 
     private static string NameOf(LogReader.Person p) => p.Me ? "You" : Names.Mask.Name(p.Name);
 
-    private void Days()
+    private bool Lit(string text, bool on, float width)
     {
-        if (ImGui.Selectable("All days", day is null))
+        var t = plugin.Theme;
+        using var colour = ImRaii
+            .PushColor(ImGuiCol.Text, on ? t.On : t.Dim)
+            .Push(ImGuiCol.Button, t.Accent, on)
+            .Push(ImGuiCol.ButtonHovered, t.Accent, on);
+        using var pad = ImRaii.PushStyle(ImGuiStyleVar.FramePadding, new Vector2(0, ImGui.GetStyle().FramePadding.Y));
+        return ImGui.Button(text, new Vector2(width, 0));
+    }
+
+    private static float PickerHeight => (4 * ImGui.GetFrameHeightWithSpacing()) + Calendar.Height + UI.Draw.Px(8);
+
+    private void When(float width)
+    {
+        var gap = ImGui.GetStyle().ItemSpacing.X;
+        var half = MathF.Floor((width - gap) / 2);
+        if (Lit("All time", period.IsAll, half))
+            Pick(default);
+        ImGui.SameLine();
+        if (Lit("Today", period.OneDay == DateTime.Today, half))
+            Pick(Period.Day(DateTime.Today));
+
+        var word = UI.Draw.Px(38);
+        var number = UI.Draw.Px(40);
+        var changed = Lit("Last", period.Last > 0, word);
+        ImGui.SameLine();
+        ImGui.SetNextItemWidth(number);
+        if (ImGui.InputInt("##many", ref last.Many, 0))
         {
-            day = null;
+            last.Many = Math.Clamp(last.Many, 1, 9999);
+            changed = true;
+        }
+        ImGui.SameLine();
+        ImGui.SetNextItemWidth(width - word - number - (2 * gap));
+        using (var units = ImRaii.Combo("##unit", last.Unit.ToString().ToLowerInvariant()))
+            if (units)
+                foreach (var unit in Enum.GetValues<TimeUnit>())
+                    if (ImGui.Selectable(unit.ToString().ToLowerInvariant(), unit == last.Unit))
+                        (last.Unit, changed) = (unit, true);
+        if (changed)
+            Pick(new Period { Last = last.Many, Unit = last.Unit }, 0.25);
+
+        ImGui.SetCursorPosY(ImGui.GetCursorPosY() + UI.Draw.Px(4));
+        var at = ImGui.GetCursorPos();
+        if (calendar.Draw(width, ref period))
+        {
+            problem = "";
             Read();
         }
-        OnlySeen(days, One);
 
-        void One(DateTime d)
+        ImGui.SetCursorPos(at + new Vector2(0, Calendar.Height + UI.Draw.Px(4)));
+        Moment("From", "The start", ref from, false, width);
+        Moment("To", "Now", ref until, true, width);
+    }
+
+    private void Moment(string label, string hint, ref string text, bool end, float width)
+    {
+        var room = UI.Draw.Px(38);
+        var part = period.At(DateTime.Now);
+        ImGui.AlignTextToFramePadding();
+        ImGui.TextDisabled(label);
+        ImGui.SameLine(room);
+        ImGui.SetNextItemWidth(width - room);
+        if (typing != label)
+            text = Period.Text(end ? part.Until : part.From, end, DateTime.Now, plugin.Config.Clock24);
+        ImGui.InputTextWithHint("##" + label, hint, ref text, 40, ImGuiInputTextFlags.AutoSelectAll);
+        if (ImGui.IsItemActive())
         {
-            if (ImGui.Selectable($"{DayName(d, DateTime.Today)}##{d:yyyyMMdd}", day == d))
-            {
-                day = d;
-                Read();
-            }
+            typing = label;
+            return;
+        }
+
+        if (typing != label)
+            return;
+        typing = "";
+        if (!ImGui.IsItemDeactivatedAfterEdit())
+            return;
+        if (!Period.Read(text, end, DateTime.Now, out var moment))
+        {
+            problem = "Write a date like 28 Dec or 28 Dec 20:00";
+            return;
+        }
+
+        // The other one gives way when it no longer fits.
+        part = end ? new Period(part.From, moment) : new Period(moment, part.Until);
+        if (part.From >= part.Until)
+            part = end ? new Period(null, moment) : new Period(moment, null);
+        Pick(part);
+    }
+
+    private void Heading(float width)
+    {
+        var t = plugin.Theme;
+        var side = UI.Draw.Px(20);
+        var at = ImGui.GetCursorPos();
+        var middle = ImGui.GetCursorScreenPos() + new Vector2(UI.Draw.Px(8), (side - ImGui.GetTextLineHeight()) / 2);
+        var name = period.Name(DateTime.Now, plugin.Config.Clock24);
+        if (period.OneDay is { } day)
+        {
+            UI.Draw.Text(middle, t.Ink, UI.Draw.Fit(name, width - (2 * side) - UI.Draw.Px(16)));
+            // The newest is first.
+            Go("back", FontAwesomeIcon.ChevronLeft, "Previous day", days.Find(d => d < day), 2);
+            Go("on", FontAwesomeIcon.ChevronRight, "Next day", days.FindLast(d => d > day), 1);
+            return;
+        }
+
+        var top = Found().Count > 0 && stream.TopDay is { } seen ? DayName(seen, DateTime.Today) : "";
+        var room = UI.Draw.Size(top).X;
+        UI.Draw.Text(middle, t.Ink, UI.Draw.Fit(name, width - room - UI.Draw.Px(28)));
+        UI.Draw.Text(middle + new Vector2(width - room - UI.Draw.Px(20), 0), t.Dim, top);
+
+        void Go(string id, FontAwesomeIcon icon, string tip, DateTime to, int place)
+        {
+            if (to == default)
+                return;
+            ImGui.SetCursorPos(at + new Vector2(width - (place * side) - UI.Draw.Px(6), 0));
+            if (UI.Draw.IconButton(id, icon, tip, side, UI.Draw.Px(10), t.Dim, t.Raise))
+                Pick(Period.Day(to));
         }
     }
 

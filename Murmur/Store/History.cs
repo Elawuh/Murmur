@@ -352,7 +352,7 @@ public sealed class History : IDisposable
         }
     }
 
-    // Everyone there are saved tells with, and the last day of each.
+    // Everyone there are saved tells with, and when the last was. For days in the index that is only the day.
     public Dictionary<string, DateTime> Tells(string character, CancellationToken stop)
     {
         var index = Index(character, new Filter(), true, stop);
@@ -360,9 +360,9 @@ public sealed class History : IDisposable
         foreach (var day in Days(character).Where(d => !index.Days.ContainsKey(d)))
         {
             stop.ThrowIfCancellationRequested();
-            foreach (var conv in Read(character, day, tells).Select(m => m.Conv).Distinct())
-                if (day > index.Tells.GetValueOrDefault(conv))
-                    index.Tells[conv] = day;
+            foreach (var m in Read(character, day, tells))
+                if (m.Time > index.Tells.GetValueOrDefault(m.Conv))
+                    index.Tells[m.Conv] = m.Time;
         }
 
         return index.Tells;

@@ -751,6 +751,7 @@ public sealed unsafe partial class WindowTests
                 && Murmur.UI.LogWindow.DayName(new(2025, 12, 31), new(2026, 1, 1)) == "Yesterday"
                 && Murmur.UI.LogWindow.DayName(new(2025, 12, 1), new(2026, 1, 1)) == "1 Dec 2025"
         );
+        TestCalendar(logs, Ready);
         ClickOn(lx + 580, ly + 16);
         Ok("and closes", !logs.IsOpen);
 
@@ -768,7 +769,7 @@ public sealed unsafe partial class WindowTests
             logs.IsOpen
                 && !w.Search.On
                 && typeof(Murmur.UI.LogWindow).GetField("words", Any)!.GetValue(logs) is "half eight"
-                && typeof(Murmur.UI.LogWindow).GetField("day", Any)!.GetValue(logs) is null
+                && typeof(Murmur.UI.LogWindow).GetField("period", Any)!.GetValue(logs) is Murmur.Store.Period { IsAll: true }
                 && logs.Shown.Messages.Count > 0
                 && logs.Shown.Messages.TrueForAll(m => m.Text.Contains("half eight")),
             (logs.IsOpen, w.Search.On, typeof(Murmur.UI.LogWindow).GetField("words", Any)!.GetValue(logs))

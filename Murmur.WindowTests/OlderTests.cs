@@ -168,7 +168,7 @@ public sealed unsafe partial class WindowTests
         var text = Paint.Letters();
         Ok(
             "older: with the day it was",
-            text.Contains(LogWindow.DayName(today.AddDays(-20), today).Replace(" ", "")) && text.Contains("Today")
+            text.Contains(Murmur.Store.Period.LongDay(today.AddDays(-20), today).Replace(" ", "")) && text.Contains("Today")
         );
         Ok("older: nothing more to ask for", !text.Contains(Button));
         Shot("91-older-tell");

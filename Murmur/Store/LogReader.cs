@@ -50,14 +50,14 @@ public sealed class LogReader(History history) : IDisposable
     private Result? Find(Query q, Search search)
     {
         var token = search.Stop.Token;
-        var filter = (q.Within ?? new Filter()) with { Who = q.Who, Words = q.Words, Pattern = q.Pattern };
+        var filter = (q.Within ?? new Filter()) with { When = q.When, Who = q.Who, Words = q.Words, Pattern = q.Pattern };
         if (q.Channels.Count > 0)
             filter = filter with { Kinds = (conv, type) => q.Channels.Contains(Sources.Of(conv, type)) };
-        var index = q.Day is null ? history.Index(q.Character, filter, q.Everyone, token) : new SearchIndex.Found();
+        var index = q.When.OneDay is null ? history.Index(q.Character, filter, q.Everyone, token) : new SearchIndex.Found();
         var days = new List<List<ChatMessage>>();
         var people = new List<Person>();
         var (count, passed, at) = (0, 0, Environment.TickCount64);
-        foreach (var day in q.Day is { } one ? [one] : history.Days(q.Character))
+        foreach (var day in history.Days(q.Character).Where(q.When.HasDay))
         {
             if (token.IsCancellationRequested)
                 return null;
@@ -97,6 +97,8 @@ public sealed class LogReader(History history) : IDisposable
 
         void Meet(SavedLine l)
         {
+            if (!q.When.HasTime(l.Time))
+                return;
             index.Kinds.Add((l.Conv, l.Type));
             index.Mine |= l.Mine;
             if (!l.Mine && l.Name.Length > 0 && !Convs.IsEvents(l.Conv))
@@ -141,7 +143,7 @@ public sealed class LogReader(History history) : IDisposable
 
     public sealed record Person(string Name, string World, bool Me = false);
 
-    public sealed record Query(string Character, DateTime? Day, string Words, IReadOnlySet<string> Channels, Person? Who)
+    public sealed record Query(string Character, Period When, string Words, IReadOnlySet<string> Channels, Person? Who)
     {
         public Regex? Pattern { get; init; }
         public Filter? Within { get; init; }

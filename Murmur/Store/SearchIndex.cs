@@ -48,6 +48,8 @@ public static class SearchIndex
         {
             var r = new Reader(record.Span, strings);
             var (day, size) = (new DateTime(r.Long()), r.Long());
+            if (!filter.When.HasDay(day))
+                continue;
             if (!sizes.TryGetValue(day, out var now) || (now >= 0 && now != size) || found.Days.ContainsKey(day))
             {
                 found.Untidy = true;

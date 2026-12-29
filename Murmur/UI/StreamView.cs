@@ -197,7 +197,7 @@ public sealed partial class StreamView(Plugin plugin, string id)
         if (Earlier(conv, blocks.Sum(b => b.Messages) + skipped < messages.Count, new Vector2(pad, y)))
             y += ImGui.GetTextLineHeight() + UI.Draw.Px(8);
 
-        newAt = null;
+        (newAt, TopDay) = (null, null);
         for (var i = 0; i < blocks.Count; i++)
         {
             var b = blocks[i];
@@ -217,6 +217,8 @@ public sealed partial class StreamView(Plugin plugin, string id)
             }
 
             Reach(b, y);
+            if (TopDay is null && y + b.Size.Y > ImGui.GetScrollY())
+                TopDay = b.First.Time.Date;
             if (y + b.Size.Y >= top && y <= bottom)
             {
                 ImGui.PushID(i);
@@ -360,6 +362,9 @@ public sealed partial class StreamView(Plugin plugin, string id)
     // Goes up when messages were put in front of the others.
     public int Grown { get; set; }
 
+    // From when the first message in sight is.
+    public DateTime? TopDay { get; private set; }
+
     // Above the first message.
     public string Above { get; set; } = "";
 
@@ -398,7 +403,9 @@ public sealed partial class StreamView(Plugin plugin, string id)
     {
         ImGui.SetCursorPos(local);
         var at = ImGui.GetCursorScreenPos();
-        var text = LogWindow.DayName(day, DateTime.Today);
+        var text = Store.Period.LongDay(day, DateTime.Today);
+        if (UI.Draw.Size(text, true).X > width * 0.7f)
+            text = LogWindow.DayName(day, DateTime.Today);
         var (colour, size) = (plugin.Theme.Dim, UI.Draw.Size(text, true));
         var mid = MathF.Round(at.Y + (NewLine / 2));
         var from = MathF.Round(at.X + ((width - size.X) / 2));
