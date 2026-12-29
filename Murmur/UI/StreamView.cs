@@ -59,6 +59,7 @@ public sealed partial class StreamView(Plugin plugin, string id)
     private bool fresh;
     private bool lookup;
     private HashSet<ChatMessage>? chosen;
+    private bool toPin;
     private Line? lastPick;
     private bool cover;
     private string said = "";
@@ -757,7 +758,9 @@ public sealed partial class StreamView(Plugin plugin, string id)
                         Body = l.Message.Body,
                         Text = l.Emotes is { } many ? many.Text() : string.Join("\n", l.All.Select(m => m.Text)),
                     },
-                () => Choose(l)
+                () => Choose(l, false),
+                key.Conv == Convs.Pinned ? null : () => Choose(l, true),
+                [.. l.All]
             );
     }
 

@@ -377,6 +377,23 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
         return true;
     }
 
+    // As another tab next to one that is there already.
+    public void Add(Dock dock, string beside, string conv)
+    {
+        var c = plugin.Config;
+        if (!c.Docks.Contains(dock) || dock.Find(beside) is not { } leaf)
+            return;
+        if (!c.Popouts.Contains(conv))
+        {
+            plugin.Window.MoveOut(conv);
+            leaf.Tabs.Add(conv);
+        }
+
+        Sync();
+        Raise(conv);
+        plugin.Save();
+    }
+
     // How often it still has to be drawn before it is known whether everything fits.
     public int Fitting { get; set; }
 

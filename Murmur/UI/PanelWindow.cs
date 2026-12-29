@@ -14,6 +14,7 @@ public sealed class PanelWindow : Window
     private readonly Panels panels;
     private readonly DockPart strip = new();
     private readonly Shrinker shrink;
+    private readonly TellPicker tells;
     private IDisposable? style;
     private (Vector2 At, Vector2? Size)? place;
     private bool placed,
@@ -55,6 +56,7 @@ public sealed class PanelWindow : Window
         ShowCloseButton = false;
         this.others = others;
         shrink = new Shrinker(plugin);
+        tells = new TellPicker(plugin);
     }
 
     // Beside the chat and its side tabs, one next to the other for as long as there is room.
@@ -755,6 +757,9 @@ public sealed class PanelWindow : Window
         var gap = UI.Draw.Px(3);
         var pad = UI.Draw.Px(tabs.Count > 1 ? 7 : 6);
         var x = UI.Draw.Px(4);
+        var plus = !folded && !LetsThrough && !plugin.HidesTells && tabs.Exists(Convs.IsTell) && room > UI.Draw.Px(110);
+        if (plus)
+            room -= tall + gap;
         bool Counts(string c) => plugin.Unseen(c) > 0 && (folded || c != open || plugin.Waits(c));
         float Badge(string c) =>
             Counts(c) ? UI.Draw.Size(Count(c), true).X + UI.Draw.Px(10)
@@ -882,6 +887,8 @@ public sealed class PanelWindow : Window
         }
 
         ImGui.PopClipRect();
+        if (plus)
+            Plus(open, new Vector2(Math.Min(x, start.X - ImGui.GetWindowPos().X + view + gap), UI.Draw.Px(3)), tall);
         if (less)
             Edge(left, false, before);
         if (more)
@@ -912,6 +919,28 @@ public sealed class PanelWindow : Window
             if (folded)
                 Svc.Framework.RunOnTick(() => Fold(false));
         }
+    }
+
+    // Another tell in here, also one from long ago.
+    private void Plus(string open, Vector2 at, float side)
+    {
+        var t = plugin.Theme;
+        ImGui.SetCursorPos(at);
+        if (UI.Draw.IconButton("plus", FontAwesomeIcon.Plus, "Open a tell", side, UI.Draw.Px(9), t.Dim, t.Raise, Fade))
+        {
+            tells.Ask();
+            ImGui.OpenPopup("tells");
+        }
+
+        using var pad = ImRaii
+            .PushStyle(ImGuiStyleVar.WindowPadding, new Vector2(UI.Draw.Px(10), UI.Draw.Px(8)))
+            .Push(ImGuiStyleVar.ItemSpacing, new Vector2(UI.Draw.Px(6), UI.Draw.Px(5)));
+        using var menu = ImRaii.Popup("tells");
+        if (!menu)
+            return;
+        // Not now: the windows are being drawn.
+        tells.Draw(tells.All(), conv => Svc.Framework.RunOnTick(() => panels.Add(Dock, open, conv)));
+        Screens.KeepMenu();
     }
 
     private static (Vector2 From, Vector2 To) EdgeSpot(Vector2 mid, bool right, string count)

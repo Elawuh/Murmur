@@ -9,8 +9,10 @@ namespace Murmur.UI;
 
 public sealed partial class StreamView
 {
-    private void Choose(Line first)
+    // For a picture, or to pin them.
+    private void Choose(Line first, bool pin)
     {
+        toPin = pin;
         chosen = [.. first.All];
         lastPick = first;
         cover = Names.Mask.On;
@@ -64,32 +66,36 @@ public sealed partial class StreamView
             return;
         }
 
-        var word = UI.Draw.Size("Copy");
+        var label = toPin ? "Pin" : "Copy";
+        var word = UI.Draw.Size(label);
         x -= word.X + UI.Draw.Px(18);
         ImGui.SetCursorPos(new Vector2(x, y));
         var from = ImGui.GetCursorScreenPos();
         var box = new Vector2(word.X + UI.Draw.Px(14), side);
-        var copy = ImGui.InvisibleButton("copy", box) && Chosen > 0;
+        var done = ImGui.InvisibleButton("done", box) && Chosen > 0;
         var c = Chosen == 0 ? t.Dim : t.Accent;
         ImGui
             .GetWindowDrawList()
             .AddRectFilled(from, from + box, ImGui.IsItemHovered() && Chosen > 0 ? Theme.Mix(c, t.On, 0.12f) : c, UI.Draw.Px(6));
-        UI.Draw.Text(from + ((box - word) / 2), t.On, "Copy");
+        UI.Draw.Text(from + ((box - word) / 2), t.On, label);
 
-        x -= side + UI.Draw.Px(4);
-        ImGui.SetCursorPos(new Vector2(x, y));
-        if (
-            UI.Draw.IconButton(
-                "cover",
-                FontAwesomeIcon.UserSecret,
-                cover ? "Names are covered in the picture" : "Names show in the picture",
-                side,
-                UI.Draw.Px(12),
-                cover ? t.Accent : t.Dim,
-                t.Bg
+        if (!toPin)
+        {
+            x -= side + UI.Draw.Px(4);
+            ImGui.SetCursorPos(new Vector2(x, y));
+            if (
+                UI.Draw.IconButton(
+                    "cover",
+                    FontAwesomeIcon.UserSecret,
+                    cover ? "Names are covered in the picture" : "Names show in the picture",
+                    side,
+                    UI.Draw.Px(12),
+                    cover ? t.Accent : t.Dim,
+                    t.Bg
+                )
             )
-        )
-            cover = !cover;
+                cover = !cover;
+        }
 
         var text = Chosen <= 1 ? "Click messages to add them" : $"{Chosen} messages";
         UI.Draw.Text(
@@ -97,10 +103,16 @@ public sealed partial class StreamView
             t.Ink,
             UI.Draw.Fit(text, x - local.X - UI.Draw.Px(20))
         );
-        if (!copy)
+        if (!done)
             return;
         var list = messages.Where(chosen!.Contains).ToList();
         StopChoosing();
+        if (toPin)
+        {
+            plugin.Window.Pin(list);
+            return;
+        }
+
         plugin.Picture.Take(list, mixed, size.X, cover, line => (said, saidUntil) = (line, DateTime.Now.AddSeconds(3)));
     }
 

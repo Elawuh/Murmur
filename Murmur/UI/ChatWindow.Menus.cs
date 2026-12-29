@@ -419,6 +419,27 @@ public sealed partial class ChatWindow
             UI.Draw.Copy(Travel.Full(p));
     }
 
+    // Behind the plus below the tabs.
+    private void AskNew()
+    {
+        popup = "new";
+        tells.Ask();
+    }
+
+    private void NewMenu()
+    {
+        if (ImGui.Selectable("Make your own tab"))
+            plugin.Settings.NewTab();
+        if (plugin.HidesTells)
+            return;
+        var all = tells.All();
+        if (!tells.Looking && all.Count == 0)
+            return;
+        using var menu = ImRaii.Menu("Tells", all.Count > 0);
+        if (menu)
+            tells.Draw(all, Open);
+    }
+
     private void PeopleMenu()
     {
         ImGui.TextDisabled("Show only");
@@ -484,7 +505,7 @@ public sealed partial class ChatWindow
             UI.Draw.Copy($"{m.Name}: {m.Text}");
         if (toPicture is not null && ImGui.Selectable("Copy as a picture…"))
             toPicture();
-        PinMenu(m);
+        PinMenu();
         if (Convs.ReplyTarget(m.Conv, m.Type) is { } t && UI.Draw.Option("Reply in " + Names.Of(t), "reply"))
             Focus(t, "");
         if (m.Name.Length > 0 && !m.Mine && UI.Draw.Option(Names.Mask.Name(m.Name) + "…", "who"))
@@ -503,17 +524,24 @@ public sealed partial class ChatWindow
         }
     }
 
-    private void PinMenu(ChatMessage m)
+    private void PinMenu()
     {
         var pinned = plugin.Store.Get(Convs.Pinned);
-        var together = plugin.Store.Together(m);
-        if (!pinned.Contains(m) && ImGui.Selectable("Pin in its own window"))
-            Pin([m]);
-        if (together.Count > 1 && !together.TrueForAll(pinned.Contains) && UI.Draw.Option($"Pin these {together.Count} lines", "pinall"))
+        var together = plugin.Store.Together(behind[^1]);
+        var there = behind.TrueForAll(pinned.Contains);
+        if (!there && ImGui.Selectable("Pin in its own window"))
+            Pin(behind);
+        if (
+            together.Count > behind.Count
+            && !together.TrueForAll(pinned.Contains)
+            && UI.Draw.Option($"Pin these {together.Count} lines", "pinall")
+        )
             Pin(together);
-        if (pinned.Contains(m) && ImGui.Selectable("Unpin"))
+        if (toPins is not null && ImGui.Selectable("Select lines to pin…"))
+            toPins();
+        if (there && ImGui.Selectable("Unpin"))
         {
-            plugin.Store.Unpin(m);
+            plugin.Store.Unpin(behind);
             if (plugin.Store.Get(Convs.Pinned).Count == 0)
                 UnpinAll();
         }
@@ -522,7 +550,7 @@ public sealed partial class ChatWindow
             UnpinAll();
     }
 
-    private void Pin(List<ChatMessage> which)
+    public void Pin(List<ChatMessage> which)
     {
         var first = plugin.Store.Get(Convs.Pinned).Count == 0;
         plugin.Store.Pin(which);

@@ -440,7 +440,7 @@ public sealed unsafe partial class WindowTests
         ClickOn(out2.X + 10, out2.Y + 8);
         Ok("and takes it away again", stream.Chosen == 3, stream.Chosen);
         Shot("40-choosing");
-        var barAt = FindButton("copy");
+        var barAt = FindButton("done");
         Ok("there is a Copy button", barAt is not null);
         if (barAt is { } b1)
             ClickOn(b1.X, b1.Y);
@@ -461,7 +461,7 @@ public sealed unsafe partial class WindowTests
         ClickOn(third.X + 10, third.Y + 8);
         if (FindButton("cover") is { } b2)
             ClickOn(b2.X, b2.Y);
-        if (FindButton("copy") is { } b3)
+        if (FindButton("done") is { } b3)
             ClickOn(b3.X, b3.Y);
         Ok(
             "names can be covered in it",

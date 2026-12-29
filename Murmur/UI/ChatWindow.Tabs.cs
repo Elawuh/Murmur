@@ -169,7 +169,7 @@ public sealed partial class ChatWindow
             ImGui.SetScrollY(Math.Min(ImGui.GetScrollMaxY(), ImGui.GetScrollY() + step));
     }
 
-    private IEnumerable<string> Every()
+    public IEnumerable<string> Every()
     {
         yield return Convs.Home;
         foreach (var tab in plugin.Config.Tabs)

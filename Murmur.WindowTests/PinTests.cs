@@ -80,6 +80,35 @@ public sealed unsafe partial class WindowTests
         Ok("pins: back in the same place", there.Pos == at && dock.ClickThrough && !there.Hidden, there.Pos + " " + at);
         Shot("91-pinned-again");
 
+        // Picked one by one, with the same line twice among them.
+        w.UnpinAll();
+        plugin.Config.CollapseRepeats = true;
+        Say(XivChatType.Echo, "", "twice");
+        Say(XivChatType.Echo, "", "twice");
+        Frames(3);
+        var line = LineOf("macroline14");
+        ClickOn(line.X + 10, line.Y + 8, 1);
+        Frames(3);
+        var entry = LineOf("Selectlinestopin");
+        ClickOn(entry.X + 10, entry.Y + 8);
+        Frames(3);
+        foreach (var what in new[] { "somethingnew", "twice2" })
+        {
+            var other = LineOf(what);
+            ClickOn(other.X + 10, other.Y + 8);
+        }
+
+        Shot("96-select-to-pin");
+        var go = LineOf("Pin4messages");
+        ClickOn(go.X + 8, go.Y + 8);
+        Frames(6);
+        Ok(
+            "pins: several can be picked",
+            store.Get(Convs.Pinned).Select(p => p.Text[..5]).SequenceEqual(["macro", "somet", "twice", "twice"]),
+            string.Join("|", store.Get(Convs.Pinned).Select(p => p.Text))
+        );
+        w.UnpinAll();
+        Choose(16, "Pininitsownwindow");
         dock.ClickThrough = false;
         Frames(3);
         ImGui.GetIO().AddMousePosEvent(at.X + 25, at.Y + 12);

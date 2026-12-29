@@ -310,7 +310,7 @@ public sealed class MessageStore
 
     public void Pin(IEnumerable<ChatMessage> which) => Pins(InOrder(pinned.Union(which)).ToList());
 
-    public void Unpin(ChatMessage m) => Pins(pinned.Where(p => p != m).ToList());
+    public void Unpin(IEnumerable<ChatMessage> which) => Pins(pinned.Except(which).ToList());
 
     public void UnpinAll() => Pins([]);
 

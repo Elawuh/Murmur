@@ -5,31 +5,26 @@ using Murmur.Core;
 
 namespace Murmur.UI;
 
-// Behind the plus below the tabs: a new tab, or a tell from before.
-public sealed partial class ChatWindow
+// Tells from before: the ones closed last come first, then by when something was said.
+public sealed class TellPicker(Plugin plugin)
 {
     private const int Recent = 8;
     private Task<Dictionary<string, DateTime>>? looking;
     private List<(string Conv, DateTime Day)> older = [];
     private string find = "";
 
-    private void AskNew()
+    public bool Looking => looking is not null;
+
+    public void Ask()
     {
-        (popup, find, older) = ("new", "", []);
+        (find, older) = ("", []);
         var who = plugin.Character;
         looking = plugin.Config.SaveHistory && who.Length > 0 ? Task.Run(() => plugin.History.Tells(who, default)) : null;
     }
 
-    private void NewMenu()
+    // Without who has a tab somewhere already, or is muted.
+    public List<(string Conv, DateTime Day)> All()
     {
-        if (ImGui.Selectable("Make your own tab"))
-            plugin.Settings.NewTab();
-        if (plugin.HidesTells)
-            return;
-        // Nobody who has a tab already, or who is muted.
-        var there = Every().ToHashSet();
-        bool Offered(string conv) => Convs.IsTell(conv) && !there.Contains(conv) && !plugin.IsMuted(conv);
-        var closed = plugin.Store.Closed.Where(c => Offered(c.Key)).OrderByDescending(c => c.Value).Select(c => (c.Key, c.Value)).ToList();
         if (looking is { IsCompleted: true } done)
         {
             looking = null;
@@ -46,19 +41,27 @@ public sealed partial class ChatWindow
                 Svc.Log.Error(done.Exception, "Could not look for older tells");
         }
 
-        var all = closed.Concat(older.Where(t => Offered(t.Conv) && !plugin.Store.Closed.ContainsKey(t.Conv))).ToList();
-        if (looking is not null || all.Count > 0)
-            TellMenu(all);
+        var there = plugin.Window.Every().Concat(plugin.Config.Popouts).ToHashSet();
+        bool Offered(string conv) => Convs.IsTell(conv) && !there.Contains(conv) && !plugin.IsMuted(conv);
+        var closed = plugin.Store.Closed;
+        return
+        [
+            .. closed.Where(c => Offered(c.Key)).OrderByDescending(c => c.Value).Select(c => (c.Key, c.Value)),
+            .. older.Where(t => Offered(t.Conv) && !closed.ContainsKey(t.Conv)),
+        ];
     }
 
-    // The ones closed last come first, then by when something was said.
-    private void TellMenu(List<(string Conv, DateTime Day)> tells)
+    // In a menu that is open.
+    public void Draw(List<(string Conv, DateTime Day)> tells, Action<string> pick)
     {
-        using var menu = ImRaii.Menu("Tells", tells.Count > 0);
-        if (!menu)
-            return;
         if (ImGui.IsWindowAppearing())
             find = "";
+        if (tells.Count == 0)
+        {
+            ImGui.TextDisabled(Looking ? "Looking for older tells…" : "No other tells");
+            return;
+        }
+
         if (tells.Count > Recent)
         {
             ImGui.SetNextItemWidth(UI.Draw.Px(210));
@@ -66,25 +69,26 @@ public sealed partial class ChatWindow
             if (find.Trim() is { Length: > 0 } words)
             {
                 // As tall as what it takes the place of, or the menu would jump about.
-                TellList(
+                Scrolling(
                     tells.Where(t => Names.Of(t.Conv).Contains(words, StringComparison.OrdinalIgnoreCase)).ToList(),
                     Recent + 1,
-                    "Nobody by that name"
+                    "Nobody by that name",
+                    pick
                 );
                 return;
             }
         }
 
         foreach (var (conv, day) in tells.Take(Recent))
-            Offer(conv, day);
+            Offer(conv, day, pick);
         if (tells.Count <= Recent)
             return;
         using var more = ImRaii.Menu("Older");
         if (more)
-            TellList(tells[Recent..], Math.Min(tells.Count - Recent, Recent * 2), "");
+            Scrolling(tells[Recent..], Math.Min(tells.Count - Recent, Recent * 2), "", pick);
     }
 
-    private void TellList(List<(string Conv, DateTime Day)> tells, int rows, string empty)
+    private void Scrolling(List<(string Conv, DateTime Day)> tells, int rows, string empty, Action<string> pick)
     {
         var line = ImGui.GetTextLineHeightWithSpacing();
         using var child = ImRaii.Child("tells", new Vector2(UI.Draw.Px(210), line * rows));
@@ -95,12 +99,12 @@ public sealed partial class ChatWindow
             if (i < from || i > from + rows + 2)
                 ImGui.Dummy(new Vector2(1, ImGui.GetTextLineHeight()));
             else
-                Offer(tells[i].Conv, tells[i].Day);
+                Offer(tells[i].Conv, tells[i].Day, pick);
         if (tells.Count == 0)
             ImGui.TextDisabled(empty);
     }
 
-    private void Offer(string conv, DateTime day)
+    private void Offer(string conv, DateTime day, Action<string> pick)
     {
         var when = LogWindow.DayName(day.Date, DateTime.Today);
         var at = ImGui.GetCursorScreenPos();
@@ -122,6 +126,6 @@ public sealed partial class ChatWindow
             return;
         ImGui.CloseCurrentPopup();
         plugin.Store.Reopen(conv, DateTime.Now);
-        Open(conv);
+        pick(conv);
     }
 }

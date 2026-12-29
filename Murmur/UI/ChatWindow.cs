@@ -49,7 +49,12 @@ public sealed partial class ChatWindow : Window
     private int lastFrame = -10,
         tuckedFrame = -10;
     private ChatMessage? newFrom;
-    private System.Action? toPicture;
+    private System.Action? toPicture,
+        toPins;
+
+    // More than one where the same thing was said several times.
+    private List<ChatMessage> behind = [];
+    private readonly TellPicker tells;
     private string alt = "";
     private bool altWrong;
 
@@ -111,7 +116,7 @@ public sealed partial class ChatWindow : Window
         this.plugin = plugin;
         stream = new StreamView(plugin, "stream");
         stream.Box = Input = new ChatInput(plugin);
-        (shrink, row) = (new Shrinker(plugin), new ToolRow(plugin));
+        (shrink, row, tells) = (new Shrinker(plugin), new ToolRow(plugin), new TellPicker(plugin));
         Search = choosing = new ChatSearch(plugin);
         IsOpen = true;
         RespectCloseHotkey = false;
@@ -482,10 +487,10 @@ public sealed partial class ChatWindow : Window
         popup = "item";
     }
 
-    public void OpenMessage(ChatMessage m, System.Action? picture = null)
+    public void OpenMessage(ChatMessage m, System.Action? picture = null, System.Action? pins = null, List<ChatMessage>? all = null)
     {
         message = m;
-        toPicture = picture;
+        (toPicture, toPins, behind) = (picture, pins, all ?? [m]);
         popup = "message";
     }
 
