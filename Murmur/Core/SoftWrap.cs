@@ -2,7 +2,7 @@ namespace Murmur.Core;
 
 // Line breaks for the typing boxes, which can't wrap by themselves. A break that is only there to fit
 // stands in for a space, so the text keeps its length and the cursor its place. Enter makes a real one,
-// written as "¶ ", and starts a new message. In the small box that is Shift+Enter or Ctrl+Enter.
+// written as "¶ ", and starts a new message. In the small box that is Shift+Enter or Ctrl+Enter, unless one of them sends.
 public static class SoftWrap
 {
     public const char Break = '¶';

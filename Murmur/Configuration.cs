@@ -26,6 +26,13 @@ public enum RoomLeft
     Bar,
 }
 
+public enum SendKey
+{
+    Ctrl,
+    Shift,
+    Off,
+}
+
 public enum TellFlash
 {
     Outline,
@@ -104,6 +111,7 @@ public sealed class Configuration : IPluginConfiguration
     public int PreviewMax = 3;
     public bool CallPreviews = true;
     public bool KeepFocus = true;
+    public SendKey OtherSend;
     public bool PanelInput = true;
     public bool SwitchAsTyped = true;
     public bool Spelling = true;

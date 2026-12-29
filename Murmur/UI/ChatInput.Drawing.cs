@@ -458,6 +458,7 @@ public sealed partial class ChatInput
         tab = move = 0;
         Arrows();
         bool enter;
+        var otherWay = OtherWay;
         using (ImRaii.PushColor(ImGuiCol.FrameBg, 0u).Push(ImGuiCol.FrameBgHovered, 0u).Push(ImGuiCol.FrameBgActive, 0u))
         using (ImRaii.PushStyle(ImGuiStyleVar.FramePadding, Vector2.Zero))
             enter = ImGui.InputTextMultiline(
@@ -465,7 +466,8 @@ public sealed partial class ChatInput
                 buffer.AsSpan(),
                 size,
                 ImGuiInputTextFlags.EnterReturnsTrue
-                    | ImGuiInputTextFlags.CtrlEnterForNewLine
+                    // Without this, it is Ctrl+Enter that sends.
+                    | (otherWay && ImGui.GetIO().KeyCtrl ? ImGuiInputTextFlags.None : ImGuiInputTextFlags.CtrlEnterForNewLine)
                     | ImGuiInputTextFlags.NoUndoRedo
                     | ImGuiInputTextFlags.CallbackCompletion
                     | ImGuiInputTextFlags.CallbackAlways
@@ -542,7 +544,7 @@ public sealed partial class ChatInput
 
         if (enter)
         {
-            if (ImGui.GetIO().KeyShift)
+            if (ImGui.GetIO().KeyShift && !otherWay)
             {
                 SetText($"{text[..caret]}{SoftWrap.Break} {text[caret..]}", caret + 2);
                 Focus();
@@ -555,7 +557,7 @@ public sealed partial class ChatInput
             else if (text.Trim().Length == 0)
                 CloseList();
             else
-                Send();
+                Send(otherWay);
             return;
         }
 

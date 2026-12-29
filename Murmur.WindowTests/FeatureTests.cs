@@ -202,6 +202,7 @@ public sealed unsafe partial class WindowTests
         Press(ImGuiKey.Backspace);
         Frames(3);
         Ok("emptied, it is small again", Text() == "" && !Tall() && Rows() == 1, Text());
+        plugin.Config.OtherSend = SendKey.Off;
         Type("one");
         Hold(ImGuiKey.LeftShift, ImGuiKey.ModShift, ImGuiKey.Enter);
         Frames(4);
@@ -237,6 +238,42 @@ public sealed unsafe partial class WindowTests
         Shot("28e-long-word");
         Type(".");
         Ok("a very long word is no trouble", Text().EndsWith("ok."), Text());
+        var (ctrl, shift) = ((ImGuiKey.LeftCtrl, ImGuiKey.ModCtrl), (ImGuiKey.LeftShift, ImGuiKey.ModShift));
+        foreach (var keep in new[] { false, true })
+        foreach (var key in new[] { SendKey.Ctrl, SendKey.Shift })
+        {
+            (plugin.Config.KeepFocus, plugin.Config.OtherSend) = (keep, key);
+            var (other, line) = key == SendKey.Ctrl ? (ctrl, shift) : (shift, ctrl);
+            void Begin(string what)
+            {
+                plugin.Window.Focus(null, "");
+                Frames(4);
+                input.SetText("", 0);
+                Frames(2);
+                Type(what);
+            }
+            var had = sent.Count;
+            Begin("plain");
+            Press(ImGuiKey.Enter);
+            Frames(4);
+            var stayed = input.Active;
+            Begin("other");
+            Hold(other.Item1, other.Item2, ImGuiKey.Enter);
+            Frames(4);
+            Ok(
+                $"{key}+Enter sends and does the opposite, keep typing {keep}",
+                sent.Count == had + 2 && raw.EndsWith("other") && Text() == "" && stayed == keep && input.Active == !keep,
+                $"{sent.Count - had} {raw} {stayed} {input.Active} {Text()}"
+            );
+            Begin("a");
+            Hold(line.Item1, line.Item2, ImGuiKey.Enter);
+            Frames(4);
+            Type("b");
+            Ok($"{key}+Enter sends, the other starts a message", input.Parts().Count == 2 && sent.Count == had + 2, Text());
+        }
+        (plugin.Config.KeepFocus, plugin.Config.OtherSend) = (true, SendKey.Ctrl);
+        plugin.Window.Focus(null, "");
+        Frames(4);
         var tail = new Random(9);
         Clear();
         var want = "";

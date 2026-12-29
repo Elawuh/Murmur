@@ -313,7 +313,17 @@ public sealed partial class ChatInput
     public bool NextIsDue =>
         partsSent > 0 && (DateTime.Now - plugin.Outbox.LastSent).TotalSeconds >= Math.Max(LeastPause, plugin.Config.HeldPause);
 
-    public void Send()
+    // The other way round: sends and stops typing, or keeps on when it would have stopped.
+    private bool OtherWay =>
+        ImGui.GetIO() is { KeyAlt: false } io
+        && plugin.Config.OtherSend switch
+        {
+            SendKey.Ctrl => io.KeyCtrl && !io.KeyShift,
+            SendKey.Shift => io.KeyShift && !io.KeyCtrl,
+            _ => false,
+        };
+
+    public void Send(bool otherWay = false)
     {
         if (SwitchChannel(true))
         {
@@ -362,7 +372,7 @@ public sealed partial class ChatInput
             plugin.Window.ShowEnd();
         else
             scroll();
-        if (plugin.Config.KeepFocus || rest.Length > 0)
+        if (plugin.Config.KeepFocus != otherWay || rest.Length > 0)
             Focus();
     }
 
@@ -383,7 +393,8 @@ public sealed partial class ChatInput
         {
             var now = Encoding.UTF8.GetString(data.BufTextSpan);
             var at = Encoding.UTF8.GetCharCount(data.BufTextSpan[..Math.Clamp(data.CursorPos, 0, data.BufTextLen)]);
-            var newLine = ImGui.GetIO().KeyCtrl && (ImGui.IsKeyPressed(ImGuiKey.Enter) || ImGui.IsKeyPressed(ImGuiKey.KeypadEnter));
+            var newLine =
+                ImGui.GetIO().KeyCtrl && !OtherWay && (ImGui.IsKeyPressed(ImGuiKey.Enter) || ImGui.IsKeyPressed(ImGuiKey.KeypadEnter));
             if (changed && onlyWrap)
             {
                 var (raw, c) = now == held ? (text, settleCaret ? caret : at) : SoftWrap.Read(now, held, at, newLine);

@@ -10,6 +10,27 @@ public sealed partial class SettingsWindow
         Check("Open with Enter and chat keys", ref c.TakeKeys, "Uses the game's chat keybinds.");
         NeedsChat2Off();
         Check("Keep typing after sending", ref c.KeepFocus, "Press Escape or an empty Enter to stop.");
+        Label(c.KeepFocus ? "Send and stop" : "Send and keep on");
+        foreach (var (key, name) in new[] { (SendKey.Ctrl, "Ctrl+Enter"), (SendKey.Shift, "Shift+Enter"), (SendKey.Off, "Off") })
+        {
+            if (Choice(name, c.OtherSend == key))
+            {
+                c.OtherSend = key;
+                plugin.Save();
+            }
+            if (ImGui.IsItemHovered())
+                UI.Draw.Tip(
+                    key switch
+                    {
+                        SendKey.Ctrl => "Shift+Enter starts a new message.",
+                        SendKey.Shift => "Ctrl+Enter starts a new message.",
+                        _ => "Both start a new message.",
+                    }
+                );
+            ImGui.SameLine();
+        }
+
+        ImGui.NewLine();
         Check("Switch channel with /p, /fc, /r...", ref c.SwitchAsTyped);
         Check("Confirm before Shout, Yell and FC", ref c.AskFirst, "Only when you were last talking somewhere else.");
         Check("Text box in popouts", ref c.PanelInput, "To hide it in just one, right-click its name.");
