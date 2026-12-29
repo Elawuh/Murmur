@@ -12,6 +12,7 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
 
     private readonly Dictionary<string, Panel> all = [];
     private readonly Dictionary<string, PanelWindow> windows = [];
+    private readonly Layers layers = new(plugin);
     private Press? press;
     private bool later;
     private readonly Dictionary<string, float> middles = [];
@@ -44,6 +45,8 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
             p.OnReceived(m);
             if (plugin.Store.Covers(id, m.Conv, m.Kind))
                 WindowOf(id)?.Stir();
+            if (id == m.Conv && Convs.IsTell(id) && !m.Mine && !m.Quiet && WindowOf(id) is { } w)
+                layers.Raise(w);
         }
     }
 
@@ -190,6 +193,7 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
     {
         foreach (var w in windows.Values)
             w.Tick();
+        layers.Update(windows.Values);
         var c = plugin.Config;
         var g = ImGui.GetCurrentContext();
         if (!ImGui.IsMouseDown(ImGuiMouseButton.Left))

@@ -151,7 +151,10 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             TestRenames();
         }
         if (part is "" or "docking")
+        {
             TestDocking();
+            TestLayers();
+        }
         if (part is "sizes")
             TakeSizes();
         if (part is "syncs")

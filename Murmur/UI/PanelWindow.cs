@@ -197,6 +197,8 @@ public sealed class PanelWindow : Window
     public override bool DrawConditions() => Up && !Gone;
 
     // Would be there, if it hadn't faded out.
+    public bool OnTop => Dock.OnTop && !Glued;
+
     public bool Up =>
         plugin.Config.Shown && ChatWindow.GameReady && Docks.Shows(Dock.Root, panels.Visible) && !(Glued && plugin.Window.Away);
 
@@ -233,6 +235,8 @@ public sealed class PanelWindow : Window
         var moving = panels.Moving == Dock.Id;
         var ghost = moving && (panels.Over is not null || panels.OverMain is not null);
         BgAlpha = c.Opacity * (ghost ? 0.5f : 1);
+        // Dalamud only uses this for one that is outside the game, where it is a window of its own to Windows.
+        IsTopMost = OnTop;
         Flags =
             ImGuiWindowFlags.NoTitleBar
             | ImGuiWindowFlags.NoScrollbar
@@ -859,6 +863,12 @@ public sealed class PanelWindow : Window
         {
             Dock.Fades = !Dock.Fades;
             Stir();
+            plugin.Save();
+        }
+
+        if (!Glued && !Joined && ImGui.Selectable(Dock.OnTop ? "Don't keep on top" : "Keep on top"))
+        {
+            Dock.OnTop = !Dock.OnTop;
             plugin.Save();
         }
 

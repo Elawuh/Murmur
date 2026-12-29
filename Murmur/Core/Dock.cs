@@ -13,6 +13,9 @@ public sealed class Dock
 
     // Out of sight while nothing new is said.
     public bool Fades;
+
+    // Over every other window.
+    public bool OnTop;
     public float Tall;
 
     // Docked to this side of the main window, and how far it sticks out there. Middle is not docked.
