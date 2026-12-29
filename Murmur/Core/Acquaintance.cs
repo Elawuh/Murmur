@@ -6,11 +6,14 @@ public sealed record Acquaintance
     public required string Name { get; init; }
     public bool Away { get; init; }
     public bool Friend { get; init; }
+    public bool Company { get; init; }
+    public string Tag { get; init; } = "";
     public bool Finder { get; init; }
     public string PairedIn { get; init; } = "";
     public string Before { get; init; } = "";
     public string Also { get; init; } = "";
     public IReadOnlyList<SyncPair> Syncs { get; init; } = [];
 
-    public bool Known => Away || Friend || Finder || PairedIn.Length + Before.Length + Also.Length + Syncs.Count > 0;
+    public bool Known =>
+        Away || Friend || Company || Finder || Tag.Length + PairedIn.Length + Before.Length + Also.Length + Syncs.Count > 0;
 }

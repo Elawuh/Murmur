@@ -15,7 +15,8 @@ public sealed partial class PanelWindow
         (TabStyle.Side, "List on the side"),
     ];
 
-    private readonly record struct Cell(string Conv, Vector2 At, float Width);
+    // A line with a folder and no chat is the folder itself.
+    private readonly record struct Cell(string Conv, Vector2 At, float Width, TabFolder? Folder = null, bool Hidden = false);
 
     private bool OffersTells(List<string> tabs) => !Folded && !LetsThrough && !plugin.HidesTells && tabs.Exists(Convs.IsTell);
 
@@ -25,6 +26,9 @@ public sealed partial class PanelWindow
         : plugin.Config.TellTabs == TabStyle.Side && leaf.Size.X >= UI.Draw.Px(230) ? TabStyle.Side
         : plugin.Config.TellTabs == TabStyle.Stacked && leaf.Size.Y >= UI.Draw.Px(130) && !panel.Search.On ? TabStyle.Stacked
         : TabStyle.Row;
+
+    // Someone's letter, or the icon of a chat, in front of the name.
+    private static float FaceRoom => UI.Draw.Px(19);
 
     private bool Counts(string conv, string open) => plugin.Unseen(conv) > 0 && (Folded || conv != open || plugin.Waits(conv));
 
@@ -43,9 +47,12 @@ public sealed partial class PanelWindow
             room -= tall + gap;
         float Badge(string c) => BadgeRoom(c, open);
         room -= gap * (tabs.Count - 1);
-        var brief = tabs.Count > 1 && tabs.Sum(c => UI.Draw.Size(Names.Of(c)).X + (pad * 2) + Badge(c)) > room;
+        var full = tabs.Sum(c => UI.Draw.Size(Names.Of(c)).X + (pad * 2) + Badge(c));
+        var brief = tabs.Count > 1 && full > room;
+        // Names are worth more than these.
+        var face = tabs.Count > 1 && full + (tabs.Count * FaceRoom) <= room ? FaceRoom : 0;
         string Label(string c) => brief && Convs.IsTell(c) && !Names.Mask.On ? Names.Of(c).Split(' ')[0] : Names.Of(c);
-        var wants = tabs.ConvertAll(c => UI.Draw.Size(Label(c)).X + (pad * 2) + Badge(c));
+        var wants = tabs.ConvertAll(c => UI.Draw.Size(Label(c)).X + (pad * 2) + Badge(c) + face);
         var most = room;
         for (var i = 0; i < 12 && wants.Sum(w => Math.Min(w, most)) > room; i++)
             most = Math.Max(
@@ -98,7 +105,17 @@ public sealed partial class PanelWindow
             onArrow |= Jump(leaf, right, true, after, view);
         for (var i = 0; i < tabs.Count; i++)
         {
-            Tab(leaf, tabs[i], open, new Vector2(x, UI.Draw.Px(3)), new Vector2(widths[i], tall), Label(tabs[i]), tabs.Count > 1, !onArrow);
+            Tab(
+                leaf,
+                tabs[i],
+                open,
+                new Vector2(x, UI.Draw.Px(3)),
+                new Vector2(widths[i], tall),
+                Label(tabs[i]),
+                tabs.Count > 1,
+                !onArrow,
+                face > 0
+            );
             x += widths[i] + gap;
         }
 
@@ -136,7 +153,7 @@ public sealed partial class PanelWindow
             (x, row) = (0, 0);
             foreach (var conv in tabs)
             {
-                var want = Math.Min(full, UI.Draw.Size(Names.Of(conv)).X + UI.Draw.Px(14) + BadgeRoom(conv, open));
+                var want = Math.Min(full, UI.Draw.Size(Names.Of(conv)).X + UI.Draw.Px(14) + FaceRoom + BadgeRoom(conv, open));
                 var at = Next(want, Math.Min(want, UI.Draw.Px(90)));
                 spots.Add(new Cell(conv, at, Math.Min(want, row == 0 ? room : full)));
             }
@@ -160,7 +177,7 @@ public sealed partial class PanelWindow
         var rows = Math.Min(row, most);
         leaf.Head = Panels.Head + (rows * step);
         foreach (var s in spots.Where(s => s.At.Y < step))
-            Tab(leaf, s.Conv, open, s.At, new Vector2(s.Width, tall), Names.Of(s.Conv), true, true);
+            Tab(leaf, s.Conv, open, s.At, new Vector2(s.Width, tall), Names.Of(s.Conv), true, true, true);
         if (plus && end.Y < step)
             Plus(open, end, tall);
         if (row == 0)
@@ -183,9 +200,11 @@ public sealed partial class PanelWindow
     private float ListWidth(DockPart leaf, List<string> tabs) =>
         MathF.Round(
             Math.Clamp(
-                tabs.Max(c => UI.Draw.Size(Names.Of(c)).X) + UI.Draw.Px(44),
+                tabs.Max(c => UI.Draw.Size(Names.Of(c)).X)
+                    + UI.Draw.Px(tabs.Exists(c => TabFolders.Of(plugin.Config.Folders, c) is not null) ? 53 : 44)
+                    + FaceRoom,
                 UI.Draw.Px(90),
-                Math.Max(UI.Draw.Px(90), Math.Min(UI.Draw.Px(190), leaf.Size.X * 0.36f))
+                Math.Max(UI.Draw.Px(90), Math.Min(UI.Draw.Px(210), leaf.Size.X * 0.42f))
             )
         );
 
@@ -196,8 +215,18 @@ public sealed partial class PanelWindow
         var wide = leaf.List - (2 * edge) - 1;
         var plus = OffersTells(tabs);
         var room = leaf.Size.Y - (2 * edge) - (plus ? tall + gap : 0);
-        var spots = tabs.Select((c, n) => new Cell(c, new Vector2(edge, edge + (n * (tall + gap))), wide)).ToList();
-        var all = (tabs.Count * (tall + gap)) - gap;
+        var (spots, lines) = (new List<Cell>(), 0);
+        foreach (var row in TabFolders.Rows(tabs, plugin.Config.Folders))
+        {
+            var inside = row is { Folder: not null, IsHead: false } ? UI.Draw.Px(9) : 0;
+            // One in a closed folder counts as being where the folder is.
+            var at = new Vector2(edge + inside, edge + ((row.Hidden ? lines - 1 : lines) * (tall + gap)));
+            spots.Add(new Cell(row.Conv, at, wide - inside, row.Folder, row.Hidden));
+            if (!row.Hidden)
+                lines++;
+        }
+
+        var all = (lines * (tall + gap)) - gap;
         Scrolling(leaf, spots, open, new Vector2(edge), new Vector2(wide, Math.Min(all, room)), all, tall);
         if (plus)
             Plus(open, new Vector2(edge, edge + Math.Min(all, room) + gap), tall);
@@ -254,6 +283,8 @@ public sealed partial class PanelWindow
         var (before, after) = (new OutOfView(), new OutOfView());
         foreach (var s in spots)
         {
+            if (s.Conv.Length == 0)
+                continue;
             var middle = s.At.Y - from.Y - leaf.Scroll + (tall / 2);
             if (middle < 0)
                 before.Add(plugin, s.Conv);
@@ -269,8 +300,28 @@ public sealed partial class PanelWindow
         {
             var onArrow = less && Jump(leaf, up, false, before, size.Y);
             onArrow |= more && Jump(leaf, down, true, after, size.Y);
-            foreach (var s in spots)
-                Tab(leaf, s.Conv, open, s.At - new Vector2(0, moved), new Vector2(s.Width, tall), Names.Of(s.Conv), true, !onArrow);
+            foreach (var s in spots.Where(s => !s.Hidden))
+                if (s.Conv.Length > 0)
+                    Tab(
+                        leaf,
+                        s.Conv,
+                        open,
+                        s.At - new Vector2(0, moved),
+                        new Vector2(s.Width, tall),
+                        Names.Of(s.Conv),
+                        true,
+                        !onArrow,
+                        true
+                    );
+                else
+                    Folder(
+                        s.Folder!,
+                        spots.Where(o => o.Folder == s.Folder && o.Conv.Length > 0).Select(o => o.Conv).ToList(),
+                        open,
+                        s.At - new Vector2(0, moved),
+                        new Vector2(s.Width, tall),
+                        !onArrow
+                    );
         }
 
         if (less)
@@ -279,7 +330,65 @@ public sealed partial class PanelWindow
             Edge(down, true, after, true);
     }
 
-    private void Tab(DockPart leaf, string conv, string open, Vector2 local, Vector2 size, string label, bool many, bool free)
+    private void Folder(TabFolder folder, List<string> inside, string open, Vector2 local, Vector2 size, bool free)
+    {
+        var t = plugin.Theme;
+        ImGui.SetCursorPos(local);
+        var at = ImGui.GetCursorScreenPos();
+        panels.Lies(folder.Key(), at, size);
+        if (ImGui.InvisibleButton(folder.Key(), size) && free)
+        {
+            folder.Folded = !folder.Folded;
+            plugin.Save();
+        }
+
+        var hover = ImGui.IsItemHovered() && free;
+        plugin.Window.FolderOptions(folder);
+        var (dl, faint, closed) = (ImGui.GetWindowDrawList(), ImGui.GetStyle().Alpha, folder.Folded);
+        var flash = closed && inside.Exists(plugin.Flashes);
+        if (hover || panels.Into == folder || (closed && inside.Contains(open)))
+            dl.AddRectFilled(
+                at,
+                at + size,
+                panels.Into == folder ? Theme.Alpha(t.Accent, 0.4f) : Theme.Alpha(t.Raise, 0.8f),
+                UI.Draw.Px(7)
+            );
+        if (flash)
+            Theme.Soft(dl, at, at + size, Theme.Alpha(t.Lit(Theme.Pulse()), faint), UI.Draw.Px(7));
+        var ink = Theme.Alpha(flash ? t.On : t.Ink, faint);
+        var middle = at.Y + (size.Y / 2);
+        UI.Draw.Icon(
+            closed ? FontAwesomeIcon.Folder : FontAwesomeIcon.FolderOpen,
+            new Vector2(at.X + UI.Draw.Px(14), middle),
+            ink,
+            UI.Draw.Px(11)
+        );
+        var n = closed ? Math.Min(99, inside.Where(c => Counts(c, open)).Sum(plugin.Unseen)) : 0;
+        var number = UI.Draw.Size(n.ToString(), true);
+        var box = new Vector2(Math.Max(number.Y + UI.Draw.Px(1), number.X + UI.Draw.Px(6)), number.Y + UI.Draw.Px(1));
+        var room = size.X - UI.Draw.Px(32) - (n > 0 ? box.X : 0);
+        UI.Draw.Text(new Vector2(at.X + UI.Draw.Px(26), UI.Draw.Top(middle)), ink, UI.Draw.Fit(folder.Name, Math.Max(1, room)));
+        if (n > 0)
+            UI.Draw.Count(
+                at + new Vector2(size.X - box.X - UI.Draw.Px(3), (size.Y - box.Y) / 2),
+                box,
+                flash ? t.On : t.Accent,
+                flash ? t.Accent : t.On,
+                n.ToString()
+            );
+    }
+
+    private void Tab(
+        DockPart leaf,
+        string conv,
+        string open,
+        Vector2 local,
+        Vector2 size,
+        string label,
+        bool many,
+        bool free,
+        bool face = false
+    )
     {
         var t = plugin.Theme;
         var (w, tall) = (size.X, size.Y);
@@ -320,13 +429,16 @@ public sealed partial class PanelWindow
         if (flash)
             Theme.Soft(dl, at, at + size, Theme.Alpha(t.Lit(Theme.Pulse()), faint), UI.Draw.Px(7));
         var badge = title ? 0 : BadgeRoom(conv, open);
-        var name = UI.Draw.Fit(label, Math.Max(1, w - (pad * 2) - badge));
+        var lead = pad + (face ? FaceRoom : 0);
+        if (face)
+            ChatWindow.Face(plugin, conv, at + new Vector2(UI.Draw.Px(3), 0), tall, faint, flash, true);
+        var name = UI.Draw.Fit(label, Math.Max(1, w - lead - pad - badge));
         if (hover && plugin.Unanswered(conv))
             UI.Draw.Tip(Names.Of(conv) + "\nYou haven't answered yet");
         else if (hover && name != Names.Of(conv))
             UI.Draw.Tip(Names.Of(conv));
         UI.Draw.Text(
-            new Vector2(at.X + pad, UI.Draw.Top(at.Y + (tall / 2))),
+            new Vector2(at.X + lead, UI.Draw.Top(at.Y + (tall / 2))),
             flash ? Theme.Alpha(t.On, faint) : Theme.Alpha(t.Colour(Names.ColourOf(conv)), (here ? 1 : 0.75f) * faint),
             name
         );
@@ -456,6 +568,8 @@ public sealed partial class PanelWindow
             plugin.Save();
         }
 
+        if (Dock.Find(conv)?.Style == TabStyle.Side)
+            plugin.Window.FolderMenu(conv);
         if (Dock.Find(conv) is { } leaf && leaf.Tabs.Count > 1 && leaf.Tabs.Exists(Convs.IsTell))
         {
             using var how = ImRaii.Menu("Tell tabs");

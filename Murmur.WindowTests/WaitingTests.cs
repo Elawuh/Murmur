@@ -357,7 +357,7 @@ public sealed unsafe partial class WindowTests
         Frames(4);
         Shot("q9-silent-emote");
         var line = plugin.Store.Get(Convs.Near)[^1];
-        Ok("silent emote: a line of its own", line.Text.StartsWith("Hazel Frost does Wave to you"), line.Text);
+        Ok("silent emote: a line of its own", line.Text == "Hazel Frost waves to you.", line.Text);
         Ok("silent emote: with the button", back.For(line)?.Command == "/wave");
         count = plugin.Store.Get(Convs.Near).Count;
         back.AtMe("Hazel Frost", "Gilgamesh", wave);

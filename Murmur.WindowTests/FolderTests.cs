@@ -1,0 +1,193 @@
+using System.Numerics;
+using Dalamud.Bindings.ImGui;
+using Dalamud.Game.Text;
+using Murmur.Core;
+using Murmur.UI;
+
+public sealed unsafe partial class WindowTests
+{
+    private void TestFolders()
+    {
+        var (w, c) = (plugin.Window, plugin.Config);
+        plugin.Store.Clear();
+        plugin.Store.Closed.Clear();
+        c.Popouts.Clear();
+        c.Folders.Clear();
+        c.TabOrder.Clear();
+        plugin.SyncPopouts();
+        ImGui.SetWindowPos(w.WindowName, new Vector2(20, 120));
+        ImGui.SetWindowSize(w.WindowName, new Vector2(400, 420));
+        w.Open(Convs.Home);
+        Frames(4);
+        var middles = (Dictionary<string, float>)typeof(ChatWindow).GetField("middles", Any)!.GetValue(w)!;
+        Vector2 Icon(string key) => new(w.At.X + 18, middles[key]);
+        string Order() =>
+            string.Join(
+                " ",
+                TabFolders
+                    .Rows((IEnumerable<string>)typeof(ChatWindow).GetMethod("Rail", Any)!.Invoke(w, [])!, c.Folders)
+                    .Select(r =>
+                        r.IsHead
+                            ? "["
+                            : (
+                                r.Folder is null ? ""
+                                : r.Hidden ? "-"
+                                : "."
+                            ) + r.Conv
+                    )
+            );
+        void Drag(Vector2 from, Vector2 to, string? shot = null)
+        {
+            var io = ImGui.GetIO();
+            io.AddMousePosEvent(from.X, from.Y);
+            Frames(2);
+            io.AddMouseButtonEvent(0, true);
+            Frames(2);
+            for (var i = 1; i <= 12; i++)
+            {
+                var p = Vector2.Lerp(from, to, i / 12f);
+                io.AddMousePosEvent(p.X, p.Y);
+                Frames(1);
+            }
+
+            Frames(3);
+            if (shot is not null)
+                Shot(shot);
+            io.AddMouseButtonEvent(0, false);
+            Frames(4);
+        }
+
+        var before = Order();
+        ClickOn(Icon(Convs.Company).X, Icon(Convs.Company).Y, 1);
+        Frames(3);
+        var item = LineOf("Folder");
+        ClickOn(item.X + 6, item.Y + 8);
+        Frames(4);
+        var box = LineOf("Newfolder");
+        ClickOn(box.X + 8, box.Y + 8);
+        Frames(2);
+        Paste("Raid");
+        Shot("9a-folder-menu");
+        Press(ImGuiKey.Enter);
+        Frames(5);
+        ImGuiP.ClosePopupToLevel(0, false);
+        Frames(3);
+        Ok("folders: made from a tab's menu", c.Folders is [{ Name: "Raid" }] && c.Folders[0].Tabs.SequenceEqual([Convs.Company]), Order());
+        if (c.Folders.Count == 0)
+            return;
+        var folder = c.Folders[0];
+        Ok("folders: where the tab was", Order() == before.Replace(Convs.Company, "[ ." + Convs.Company), Order());
+
+        Drag(Icon(Convs.Party), Icon(folder.Key()) + new Vector2(0, 2));
+        Ok("folders: a tab can be dragged in", folder.Tabs.Contains(Convs.Party) && folder.Tabs.Count == 2, Order());
+        w.Open(Convs.Alerts);
+        Say(XivChatType.Party, "Juno Farrow", "pull in five");
+        Say(XivChatType.FreeCompany, "Sela Marsh", "hi all");
+        Frames(4);
+        Shot("9b-folder-open");
+        ClickOn(Icon(folder.Key()).X, Icon(folder.Key()).Y);
+        Frames(3);
+        ImGui.GetIO().AddMousePosEvent(700, 40);
+        Frames(3);
+        Shot("9c-folder-closed");
+        Ok("folders: a click closes it", folder.Folded && Order().Contains("-" + Convs.Party), Order());
+        Ok("folders: with what is unread in it", plugin.Unseen(Convs.Party) + plugin.Unseen(Convs.Company) == 2);
+        Drag(Icon(Convs.Near), Icon(folder.Key()), "9d-folder-into");
+        Ok("folders: a closed one takes a tab too", folder.Tabs.Contains(Convs.Near) && folder.Tabs.Count == 3, Order());
+        Drag(Icon(Convs.Alerts), Icon(folder.Key()) - new Vector2(0, 30));
+        Ok("folders: dragging past it doesn't put it in", folder.Tabs.Count == 3 && !folder.Tabs.Contains(Convs.Alerts), Order());
+        ClickOn(Icon(folder.Key()).X, Icon(folder.Key()).Y);
+        Frames(4);
+        Ok("folders: and opens again", !folder.Folded, Order());
+        Drag(Icon(Convs.Party), new Vector2(700, 60));
+        Ok(
+            "folders: popping a tab out keeps it in its folder",
+            c.Popouts.Contains(Convs.Party) && folder.Tabs.Contains(Convs.Party) && folder.Tabs.Count == 3,
+            Order()
+        );
+        w.TogglePop(Convs.Party);
+        Frames(4);
+        Ok("folders: and it comes back there", Order().Contains("." + Convs.Party), Order());
+        var bottom = Icon(folder.Tabs[^1]) + new Vector2(0, 20);
+        Drag(Icon(folder.Tabs[0]), bottom);
+        Ok("folders: dragged out below it", folder.Tabs.Count == 2, Order());
+        plugin.Config.Folders.Clear();
+        c.TabOrder.Clear();
+        w.Open(Convs.Home);
+        plugin.Store.Clear();
+
+        c.TellWindow = true;
+        c.TellTabs = TabStyle.Side;
+        string[] names = ["Juno Farrow", "Sela Marsh", "Hale Winter", "Miri Ashdown", "Corin Bly", "Hazel Frost"];
+        foreach (var n in names)
+            Say(XivChatType.TellIncoming, n, "hello from " + n.Split(' ')[0]);
+        Frames(4);
+        string Of(int i) => Convs.Tell(names[i], plugin.HomeWorld);
+        var dock = c.Docks.Find(d => d.Tells)!;
+        var pop = "Murmur###MurmurPop" + dock.Id;
+        ImGui.SetWindowPos(pop, new Vector2(470, 120));
+        ImGui.SetWindowSize(pop, new Vector2(400, 320));
+        w.NewFolder("Friends", Of(1));
+        TabFolders.Put(c.Folders, c.Folders[0], Of(3));
+        Frames(5);
+        Shot("9e-list-folder");
+        var spots = (Dictionary<string, (Vector2 From, Vector2 To)>)typeof(Panels).GetField("spots", Any)!.GetValue(plugin.Panels)!;
+        Vector2 Mid(string key) => (spots[key].From + spots[key].To) / 2;
+        string List() =>
+            string.Join(
+                " ",
+                TabFolders
+                    .Rows(dock.Root.Tabs, c.Folders)
+                    .Select(r =>
+                        r.IsHead
+                            ? "["
+                            : (
+                                r.Folder is null ? ""
+                                : r.Hidden ? "-"
+                                : "."
+                            ) + Names.Of(r.Conv).Split(' ')[0]
+                    )
+            );
+        folder = c.Folders[0];
+        Ok("folders: in the list too", List() == "Juno [ .Sela .Miri Hale Corin Hazel", List());
+        Drag(Mid(Of(4)), Mid(Of(3)) - new Vector2(0, 4));
+        Ok("folders: a tell dragged between two", List() == "Juno [ .Sela .Corin .Miri Hale Hazel", List());
+        ClickOn(Mid(folder.Key()).X, Mid(folder.Key()).Y);
+        ImGui.GetIO().AddMousePosEvent(700, 40);
+        Frames(4);
+        Shot("9f-list-folder-closed");
+        Ok("folders: closed in the list", List() == "Juno [ -Sela -Corin -Miri Hale Hazel", List());
+        Drag(Mid(Of(5)), Mid(folder.Key()));
+        Ok("folders: dropped on the closed one", folder.Tabs.Contains(Of(5)), List());
+        ClickOn(Mid(folder.Key()).X, Mid(folder.Key()).Y);
+        Frames(4);
+        Drag(Mid(Of(1)), Mid(Of(0)) - new Vector2(0, 4));
+        Ok("folders: dragged out above", List().StartsWith("Sela Juno ["), List());
+        Say(XivChatType.TellIncoming, names[3], "again");
+        w.ClosePop(Of(3));
+        Frames(3);
+        Say(XivChatType.TellIncoming, names[3], "back");
+        Frames(4);
+        Ok("folders: a closed tell comes back to its folder", List().Contains(".Miri"), List());
+        ClickOn(Mid(folder.Key()).X, Mid(folder.Key()).Y, 1);
+        Frames(3);
+        Shot("9g-folder-options");
+        var gone = LineOf("Removefolder");
+        ClickOn(gone.X + 6, gone.Y + 8);
+        Frames(4);
+        Ok("folders: removing one keeps its tabs", c.Folders.Count == 0 && dock.Root.Tabs.Count == names.Length, List());
+
+        c.Folders.Clear();
+        c.TabOrder.Clear();
+        c.TellTabs = TabStyle.Row;
+        c.TellWindow = false;
+        c.Popouts.Clear();
+        plugin.SyncPopouts();
+        plugin.Store.Clear();
+        plugin.Store.Closed.Clear();
+        plugin.Save();
+        ImGui.SetWindowPos(w.WindowName, new Vector2(20, 220));
+        ImGui.SetWindowSize(w.WindowName, new Vector2(400, 285));
+        Frames(4);
+    }
+}

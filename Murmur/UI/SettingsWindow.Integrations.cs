@@ -12,6 +12,7 @@ public sealed partial class SettingsWindow
         ("Moodles", "Moodles", "Shows players' Moodles"),
         ("Lifestream", "Lifestream", "Travel to addresses in chat, suggestions for /li"),
         ("PlayerTrack", NameChanges.PlayerTrack, "Follows players' new names and worlds"),
+        ("Bypass Emote", OtherPlugins.BypassEmote, "Emotes you don't own in the list, and to return"),
         ("Chat Alerts", "ChatAlerts", "Keeps its highlighted words"),
     ];
 

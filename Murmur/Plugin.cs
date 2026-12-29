@@ -114,6 +114,7 @@ public sealed class Plugin : IDalamudPlugin
     public ComposeWindow Compose { get; }
 
     public Renames Renames { get; }
+    public NameLengths NameLengths { get; }
 
     public NameChanges NameChanges { get; }
 
@@ -232,6 +233,7 @@ public sealed class Plugin : IDalamudPlugin
         PersonTip = new PersonTip(this);
         PersonCard = new PersonCard(this);
         Renames = new Renames(Config.Renames);
+        NameLengths = new NameLengths(this);
         NameChanges = new NameChanges(this);
         Alts = new Alts(Config.Alts, Renames);
         Favourites = new Favourites(Config.Favourites, Alts);
@@ -293,6 +295,8 @@ public sealed class Plugin : IDalamudPlugin
         {
             if (m is { Mine: false, Name.Length: > 0 } && Renames.Taken(Core.Alts.Key(m.Name, m.World)))
                 Alts.Changed();
+            if (m is { Mine: false, Conv: Convs.Company, World.Length: > 0 })
+                People.Heard(m.Name, m.World);
             if (!m.Quiet)
                 Panels.Join(m.Conv);
         };
@@ -497,6 +501,8 @@ public sealed class Plugin : IDalamudPlugin
             Name = name,
             Away = world.Length > 0 && world != HomeWorld,
             Friend = People.IsFriend(name, world),
+            Company = People.IsCompany(name, world),
+            Tag = Config.HideNames ? "" : People.TagOf(name, world),
             Finder = PairStats.IsFinder(name, world),
             PairedIn = syncs.Count == 0 ? People.SyncedBy(name, world) : "",
             Also = string.Join(", ", Alts.Others(name, world).Select(o => UI.Names.Mask.Name(o.Name))),
@@ -833,6 +839,9 @@ public sealed class Plugin : IDalamudPlugin
         Config.Popouts.RemoveAll(id => Convs.IsTab(id) && Names.Tab(id) is null);
         Config.NoTextBox.RemoveAll(id => Convs.IsTab(id) && Names.Tab(id) is null);
         Config.TabOrder.RemoveAll(id => Convs.IsTab(id) && Names.Tab(id) is null);
+        foreach (var f in Config.Folders)
+            f.Tabs.RemoveAll(id => Convs.IsTab(id) && Names.Tab(id) is null);
+        TabFolders.Tidy(Config.Folders);
         if (Convs.IsTab(Window.View) && Names.Tab(Window.View) is null)
             Window.Open(Convs.Home);
         Save();
@@ -874,6 +883,8 @@ public sealed class Plugin : IDalamudPlugin
                 if (Character.Length > 0 && Config.OnlineDots)
                     Online.Update();
                 if (Character.Length > 0 && People.Refresh())
+                    StyleStamp++;
+                if (Character.Length > 0 && NameLengths.Refresh())
                     StyleStamp++;
                 if (Character.Length > 0 && (Config.JobIcons || Config.HideNames))
                     Jobs.Refresh();
@@ -1000,6 +1011,7 @@ public sealed class Plugin : IDalamudPlugin
         UI.Draw.SmallFont = Fonts.Small;
         UI.Draw.IconFont = Fonts.Icons;
         EmojiArt.FriendColour = Theme.Colour(Convs.Party);
+        EmojiArt.CompanyColour = Theme.Colour(Convs.Company);
         EmojiArt.SyncColour = Theme.Link;
         EmojiArt.LightlessColour = Theme.Lightless;
         EmojiArt.OnColour = Theme.On;

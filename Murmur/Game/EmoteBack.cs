@@ -8,6 +8,7 @@ using FFXIVClientStructs.FFXIV.Client.Game.Object;
 using Lumina.Excel.Sheets;
 using Murmur.Core;
 using Murmur.Store;
+using Murmur.Text;
 
 namespace Murmur.Game;
 
@@ -31,6 +32,7 @@ public sealed unsafe class EmoteBack : IDisposable
     private readonly List<(string Name, string World, uint Emote, DateTime When)> silent = [];
     private readonly Dictionary<string, DateTime> heard = [];
     private readonly Dictionary<(string, uint), DateTime> shown = [];
+    private bool any;
     private readonly Hook<EmoteController.Delegates.PlayEmote>? hook;
     public Func<DateTime> Now = () => DateTime.Now;
 
@@ -130,7 +132,8 @@ public sealed unsafe class EmoteBack : IDisposable
         if (shown.Count > 50)
             shown.Clear();
         shown[(name, plain)] = Now();
-        var text = $"{name} does {known.Name} to you without a message.";
+        var line = Svc.Data.GetExcelSheet<LogMessage>().GetRowOrDefault(log)?.Text;
+        var text = (line is { } l ? EmoteText.AtYou(l, name, plugin.PlayerName) : null) ?? $"{name} does {known.Name} to you.";
         plugin.Listener.Put(
             new ChatMessage
             {
@@ -217,10 +220,13 @@ public sealed unsafe class EmoteBack : IDisposable
         {
             if (near.Count > 50)
                 near.Clear();
+            any = GameActions.AnyEmote;
             near[(m.Name, m.World)] = n = (IsNear(m.Name, m.World), DateTime.Now.AddSeconds(0.5));
         }
 
-        return n.Near && plugin.Actions.Emotes().FirstOrDefault(e => e.Id == m.EmoteAtMe) is { } e2 && GameActions.Unlocked(e2) ? e2 : null;
+        return n.Near && plugin.Actions.Emotes().FirstOrDefault(e => e.Id == m.EmoteAtMe) is { } e2 && (GameActions.Unlocked(e2) || any)
+            ? e2
+            : null;
     }
 
     public void Do(ChatMessage m, EmoteInfo e)

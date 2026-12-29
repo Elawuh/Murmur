@@ -2127,6 +2127,117 @@ Ok("counts read well", (ModCost.Count(950), ModCost.Count(240_400), ModCost.Coun
 }
 
 {
+    var all = new List<TabFolder>();
+    var tabs = new List<string> { "a", "b", "c", "d", "e" };
+    string Show(List<string> t) =>
+        string.Join(
+            " ",
+            TabFolders
+                .Rows(t, all)
+                .Select(r =>
+                    r.IsHead
+                        ? $"[{r.Folder!.Name}]"
+                        : (
+                            r.Folder is null ? ""
+                            : r.Hidden ? "-"
+                            : "."
+                        ) + r.Conv
+                )
+        );
+    var one = TabFolders.Add(all, "One", "b");
+    TabFolders.Put(all, one, "d");
+    Ok("folders: at the goal of its first tab", Show(tabs) == "a [One] .b .d c e", Show(tabs));
+    one.Folded = true;
+    Ok("folders: closed, its tabs are hidden", Show(tabs) == "a [One] -b -d c e", Show(tabs));
+    Ok("folders: without any of its tabs it isn't shown", Show(["a", "c"]) == "a c", Show(["a", "c"]));
+    one.Folded = false;
+    TabFolders.Put(all, one, "a", ["b", "d"], 1);
+    Ok("folders: into the middle", one.Tabs.SequenceEqual(["b", "a", "d"]), string.Join(" ", one.Tabs));
+    TabFolders.Put(all, one, "c", ["d"], 0);
+    Ok("folders: next to the ones that can be seen", one.Tabs.SequenceEqual(["b", "a", "c", "d"]), string.Join(" ", one.Tabs));
+    var two = TabFolders.Add(all, "Two", "a");
+    Ok(
+        "folders: a tab is only ever in one",
+        all.Count(x => x.Tabs.Contains("a")) == 1 && two.Id != one.Id && TabFolders.Of(all, "a") == two
+    );
+    TabFolders.Put(all, null, "a");
+    TabFolders.Tidy(all);
+    Ok("folders: an empty one goes away", all.Count == 1 && all[0] == one);
+    one.Tabs = ["b", "d"];
+    // Lines of 10 each: a 0, folder 10, b 20, d 30, c 40, e 50.
+    TabFolders.Spot At(string conv, float y)
+    {
+        var rows = TabFolders.Rows(tabs, all);
+        var spots = new Dictionary<string, float>();
+        var line = 0;
+        foreach (var r in rows)
+            spots[r.IsHead ? "folder" : r.Conv] = ((r.Hidden ? line - 1 : line++) * 10) + 5;
+        return TabFolders.Where(rows, r => spots[r.IsHead ? "folder" : r.Conv], 5, conv, y);
+    }
+
+    Ok("folders: dragged onto its name, it goes first", At("a", 12) == new TabFolders.Spot(one, 0, false), At("a", 12));
+    Ok("folders: between two", At("e", 27) == new TabFolders.Spot(one, 1, false), At("e", 27));
+    Ok("folders: at the end", At("e", 37) == new TabFolders.Spot(one, 2, false), At("e", 37));
+    Ok("folders: out again below it", At("d", 42) == new TabFolders.Spot(null, 2, false), At("d", 42));
+    Ok("folders: and above it", At("d", 3) == new TabFolders.Spot(null, 0, false), At("d", 3));
+    one.Folded = true;
+    Ok("folders: a closed one waits until you let go", At("a", 12) is { Closed: true } held && held.Folder == one);
+    one.Folded = false;
+    TabFolders.Put(all, null, "d");
+    var shifted = TabFolders.Move(tabs, all, "d", 0);
+    Ok("folders: the others keep their places", Show(shifted) == "d a [One] .b c e", Show(shifted));
+    var random = new Random(4);
+    var kept = true;
+    for (var i = 0; i < 5000 && kept; i++)
+    {
+        var conv = tabs[random.Next(tabs.Count)];
+        if (all.Count < 3 && random.Next(5) == 0)
+            TabFolders.Add(all, "N", conv);
+        TabFolders.Tidy(all);
+        foreach (var x in all)
+            x.Folded = random.Next(3) == 0;
+        var goal = At2(conv, random.Next(-10, 100));
+        var others = TabFolders
+            .Rows(tabs, all)
+            .Where(r => r.Folder == goal.Folder && r.Folder is not null && !r.IsHead && r.Conv != conv)
+            .Select(r => r.Conv)
+            .ToList();
+        TabFolders.Put(all, goal.Folder, conv, others, goal.Closed ? others.Count : goal.At);
+        if (goal.Folder is null)
+            tabs = TabFolders.Move(tabs, all, conv, goal.At);
+        TabFolders.Tidy(all);
+        kept =
+            tabs.Order().SequenceEqual(["a", "b", "c", "d", "e"])
+            && TabFolders.Rows(tabs, all).Where(r => !r.IsHead).Select(r => r.Conv).Order().SequenceEqual(["a", "b", "c", "d", "e"]);
+    }
+
+    TabFolders.Spot At2(string conv, float y)
+    {
+        var rows = TabFolders.Rows(tabs, all);
+        var line = 0;
+        var spots = rows.ToDictionary(r => r.IsHead ? r.Folder!.Key() : r.Conv, r => (float)((r.Hidden ? line - 1 : line++) * 10) + 5);
+        return TabFolders.Where(rows, r => spots[r.IsHead ? r.Folder!.Key() : r.Conv], 5, conv, y);
+    }
+
+    Ok("folders: no tab is ever lost or doubled", kept, Show(tabs));
+    foreach (
+        var (how, to) in new[]
+        {
+            (NameStyle.Full, "Juno Farrow"),
+            (NameStyle.Surname, "Juno F."),
+            (NameStyle.Forename, "J. Farrow"),
+            (NameStyle.Initials, "J. F."),
+        }
+    )
+        Ok($"short name: {how}", ShortName.Of("Juno Farrow", how) == to, ShortName.Of("Juno Farrow", how));
+    Ok(
+        "short name: only for players",
+        ShortName.Of("Merchant", NameStyle.Initials) == "Merchant"
+            && ShortName.Of("The Old Merchant", NameStyle.Initials) == "The Old Merchant"
+    );
+}
+
+{
     var root = Path.Combine(Path.GetTempPath(), "murmur-old-" + Guid.NewGuid().ToString("N"));
     Directory.CreateDirectory(Path.Combine(root, "ChatTwo"));
     Directory.CreateDirectory(Path.Combine(root, "Messenger"));

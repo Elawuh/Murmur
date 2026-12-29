@@ -142,6 +142,9 @@ public sealed unsafe class GameActions(Plugin plugin)
 
     public static bool Unlocked(EmoteInfo e) => Safe(() => UIState.Instance()->IsEmoteUnlocked((ushort)e.Id), true);
 
+    // Bypass Emote plays the others, when their command is used as usual.
+    public static bool AnyEmote => OtherPlugins.IsOn(OtherPlugins.BypassEmote);
+
     public IReadOnlyList<CommandEntry> Commands()
     {
         gameCommands ??= TextCommands();

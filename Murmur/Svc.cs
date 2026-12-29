@@ -40,6 +40,9 @@ public sealed class Svc
     public static IFramework Framework { get; private set; } = null!;
 
     [PluginService]
+    public static IGameConfig GameConfig { get; private set; } = null!;
+
+    [PluginService]
     public static IGameGui GameGui { get; private set; } = null!;
 
     [PluginService]

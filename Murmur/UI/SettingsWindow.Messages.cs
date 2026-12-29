@@ -1,10 +1,56 @@
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility.Raii;
+using Murmur.Core;
 
 namespace Murmur.UI;
 
 public sealed partial class SettingsWindow
 {
+    private static readonly string[] Lengths = ["Same as the game", "Full name", "Short surname", "Short first name", "Initials"];
+
+    private static readonly (Relation, string)[] Relations =
+    [
+        (Relation.You, "You"),
+        (Relation.Party, "Party"),
+        (Relation.Alliance, "Alliance"),
+        (Relation.Friend, "Friends"),
+        (Relation.Company, "Free Company"),
+        (Relation.Other, "Everyone else"),
+    ];
+
+    private void NameLength(Configuration c)
+    {
+        Label("Name length");
+        var used = Relations.Select(r => c.NameStyles.GetValueOrDefault(r.Item1)).Distinct().ToList();
+        ImGui.SetNextItemWidth(UI.Draw.Px(180));
+        using var combo = ImRaii.Combo("##length", used.Count == 1 ? Lengths[(int)used[0]] : "Different for each");
+        if (!combo)
+            return;
+        Kind("Everyone", used.Count == 1 ? used[0] : null, [.. Relations.Select(r => r.Item1)]);
+        ImGui.Separator();
+        foreach (var (relation, who) in Relations)
+            Kind(who, c.NameStyles.GetValueOrDefault(relation), [relation]);
+
+        void Kind(string who, NameStyle? now, Relation[] all)
+        {
+            using var menu = ImRaii.Menu(now is { } n ? $"{who}: {Lengths[(int)n]}###{who}" : $"{who}###{who}");
+            if (!menu)
+                return;
+            for (var i = 0; i < Lengths.Length; i++)
+            {
+                if (!ImGui.MenuItem(Lengths[i], "", (int?)now == i))
+                    continue;
+                foreach (var relation in all)
+                    if (i == 0)
+                        c.NameStyles.Remove(relation);
+                    else
+                        c.NameStyles[relation] = (NameStyle)i;
+                plugin.NameLengths.Refresh();
+                plugin.Save();
+            }
+        }
+    }
+
     private void Messages(Configuration c)
     {
         Section("Names");
@@ -17,6 +63,7 @@ public sealed partial class SettingsWindow
         {
             Cell("Job icons", ref c.JobIcons, "In party, alliance and battle chat.");
             Cell("Friend icons", ref c.FriendIcon);
+            Cell("Free Company icons", ref c.CompanyIcon, "On members of your own, outside its chat.");
             Cell("Sync icons", ref c.SyncIcon, "Your Lightless and PlayerSync pairs.");
             Cell("World icons", ref c.WorldIcon, "On players from other worlds.");
             Cell("World names", ref c.ShowWorlds, "On players from other worlds.");
@@ -24,6 +71,7 @@ public sealed partial class SettingsWindow
             ImGui.EndTable();
         }
 
+        NameLength(c);
         Check("Hide player names", ref c.HideNames, "For screenshots. You can also use /murmur names.");
         if (c.HideNames || c.HideTells)
         {

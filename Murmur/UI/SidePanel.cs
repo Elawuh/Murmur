@@ -483,6 +483,8 @@ public sealed partial class SidePanel : Window
             Mark(SyncLook.Finder, t.Lightless);
         if (c.FriendIcon && plugin.People.IsFriend(p.Name, p.World))
             Mark(FontAwesomeIcon.UserFriends, t.Colour(Convs.Party));
+        if (c.CompanyIcon && plugin.People.IsCompany(p.Name, p.World))
+            Mark(FontAwesomeIcon.Flag, t.Colour(Convs.Company));
         Moods(p.Name, p.World, from, h, ref x);
         NameArt.Text(
             from + new Vector2(UI.Draw.Px(6), UI.Draw.Px(2)),

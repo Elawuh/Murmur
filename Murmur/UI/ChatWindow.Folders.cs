@@ -1,0 +1,112 @@
+using System.Numerics;
+using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
+using Dalamud.Interface.Utility.Raii;
+using Murmur.Core;
+
+namespace Murmur.UI;
+
+public sealed partial class ChatWindow
+{
+    private string folderName = "";
+
+    // In front of its tabs, or instead of them while it is closed.
+    private void FolderButton(TabFolder folder, List<string> inside, float side)
+    {
+        var t = plugin.Theme;
+        var dl = ImGui.GetWindowDrawList();
+        var at = ImGui.GetCursorScreenPos();
+        middles[folder.Key()] = at.Y + (side / 2);
+        if (ImGui.InvisibleButton(folder.Key(), new Vector2(side)))
+        {
+            folder.Folded = !folder.Folded;
+            plugin.Save();
+        }
+
+        var hover = ImGui.IsItemHovered() && !onArrow;
+        var closed = folder.Folded;
+        if (hover)
+            UI.Draw.Tip(folder.Name + "\n" + (inside.Count == 1 ? "1 tab" : $"{inside.Count} tabs"));
+        FolderOptions(folder);
+        var into = plugin.Panels.Into == folder;
+        if (!closed && inside.Count > 0)
+            // Holds its tabs together.
+            dl.AddRectFilled(at, at + new Vector2(side, side * (inside.Count + 1)), Theme.Alpha(t.Ink, 0.07f * fade), UI.Draw.Px(8));
+        if (hover || into || (closed && inside.Contains(View) && !Search.Finding))
+            dl.AddRectFilled(
+                at,
+                at + new Vector2(side),
+                into ? Theme.Alpha(t.Accent, 0.4f * fade) : Theme.Alpha(t.Raise, (hover ? 0.6f : 1) * fade),
+                UI.Draw.Px(8)
+            );
+        var flash = closed && inside.Exists(plugin.Flashes);
+        if (flash)
+            Theme.Soft(dl, at, at + new Vector2(side), t.Blink(true), UI.Draw.Px(8));
+        var middle = at + new Vector2(side / 2);
+        UI.Draw.Icon(FontAwesomeIcon.Folder, middle, Theme.Alpha(flash ? t.On : t.Dim, fade), UI.Draw.Px(17));
+        // Which one it is.
+        if (folder.Name.Length > 0)
+            UI.Draw.Centred(
+                at + new Vector2(0, UI.Draw.Px(1)),
+                new Vector2(side),
+                Theme.Alpha(flash ? t.Accent : t.Side, fade),
+                System.Globalization.StringInfo.GetNextTextElement(folder.Name).ToUpperInvariant(),
+                true
+            );
+        if (closed)
+            Badge(plugin, inside.Sum(plugin.Unseen), flash, at, side);
+    }
+
+    // Which folder a tab is in, in its menu.
+    public void FolderMenu(string conv)
+    {
+        using var menu = ImRaii.Menu("Folder");
+        if (!menu)
+            return;
+        var folders = plugin.Config.Folders;
+        var now = TabFolders.Of(folders, conv);
+        foreach (var f in folders.ToList())
+        {
+            using var id = ImRaii.PushId(f.Id);
+            if (!ImGui.MenuItem(f.Name, "", f == now))
+                continue;
+            TabFolders.Put(folders, f == now ? null : f, conv);
+            TabFolders.Tidy(folders);
+            plugin.Save();
+        }
+
+        ImGui.SetNextItemWidth(UI.Draw.Px(130));
+        var done = ImGui.InputTextWithHint("##new", "New folder", ref folderName, 24, ImGuiInputTextFlags.EnterReturnsTrue);
+        ImGui.SameLine();
+        done |= ImGui.Button("Add");
+        if (!done || folderName.Trim() is not { Length: > 0 } name)
+            return;
+        folderName = "";
+        NewFolder(name, conv);
+        ImGui.CloseCurrentPopup();
+    }
+
+    // Right-click on the folder itself.
+    public void FolderOptions(TabFolder folder)
+    {
+        using var pad = ImRaii
+            .PushStyle(ImGuiStyleVar.WindowPadding, new Vector2(UI.Draw.Px(8)))
+            .Push(ImGuiStyleVar.ItemSpacing, new Vector2(UI.Draw.Px(6), UI.Draw.Px(4)));
+        using var menu = ImRaii.ContextPopupItem("options" + folder.Key());
+        if (!menu)
+            return;
+        ImGui.SetNextItemWidth(UI.Draw.Px(140));
+        ImGui.InputTextWithHint("##name", "Name", ref folder.Name, 24);
+        if (ImGui.IsItemDeactivatedAfterEdit())
+            plugin.Save();
+        if (!ImGui.Selectable("Remove folder"))
+            return;
+        // Its tabs stay. Not now: they are being drawn.
+        Svc.Framework.RunOnTick(() =>
+        {
+            plugin.Config.Folders.Remove(folder);
+            plugin.Config.TabOrder.Remove(folder.Key());
+            plugin.Save();
+        });
+    }
+}

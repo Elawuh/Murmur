@@ -152,10 +152,12 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             TestRenames();
             TestMacros();
             TestTablesAnywhere();
+            TestNameLengths();
             TestLinedUp();
             TestClickThrough();
             TestReopen();
             TestTabStyles();
+            TestFolders();
             TestPins();
         }
         if (part is "" or "docking")
@@ -538,6 +540,7 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             )
         );
         Set(Fake.Of<ICondition>(("get_Item", a => loading && a![0] is Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas)));
+        Set(Fake.Of<IGameConfig>());
         Set(Fake.Of<IGameGui>());
         Set(Fake.Of<IAddonLifecycle>());
         Set(Fake.Of<IKeyState>());

@@ -9,7 +9,8 @@ public enum PluginState
 
 public static class OtherPlugins
 {
-    public const string ChatTwo = "ChatTwo";
+    public const string ChatTwo = "ChatTwo",
+        BypassEmote = "BypassEmote";
 
     public static Func<string, PluginState> State = Find;
 

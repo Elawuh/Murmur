@@ -124,7 +124,8 @@ public sealed class Picker(Plugin plugin, ChatInput input)
                 emoji = q.Length == 0 ? [.. FrontEmoji(), .. Emoji.All] : Emoji.Search(q).ToList();
                 break;
             case 1:
-                emotes = plugin.Actions.Emotes().Where(e => (Has(e.Name) || Has(e.Command)) && GameActions.Unlocked(e)).ToList();
+                var any = GameActions.AnyEmote;
+                emotes = plugin.Actions.Emotes().Where(e => (Has(e.Name) || Has(e.Command)) && (any || GameActions.Unlocked(e))).ToList();
                 heads.Clear();
                 if (q.Length == 0)
                     FrontEmotes();

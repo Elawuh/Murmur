@@ -8,6 +8,7 @@ public sealed unsafe partial class WindowTests
     {
         var (config, before) = (plugin.Config, H);
         H = 900;
+        plugin.Save();
         var open = Newtonsoft.Json.JsonConvert.SerializeObject(config);
         plugin.Settings.IsOpen = true;
         Frames(4);

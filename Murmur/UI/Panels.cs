@@ -222,14 +222,29 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
         }
     }
 
+    // The closed folder a tab goes into if it is let go now.
+    public TabFolder? Into { get; set; }
+
     public void Down(Dock dock, string conv)
     {
         if (!dock.Locked)
-            press = new Press(dock.Id, conv, ImGui.GetMousePos());
+            press = new Press(dock.Id, conv, ImGui.GetMousePos(), null, InFolders());
+    }
+
+    private Dictionary<string, List<string>> InFolders() => plugin.Config.Folders.ToDictionary(f => f.Id, f => f.Tabs.ToList());
+
+    // It may have passed through some on its way out.
+    private void PutBackInFolders(Press p)
+    {
+        foreach (var f in plugin.Config.Folders)
+            if (p.Folders!.TryGetValue(f.Id, out var tabs))
+                f.Tabs = tabs;
+        Into = null;
     }
 
     // On a tab of the main window.
-    public void Down(string conv) => (press, Sliding) = (new Press(null, conv, ImGui.GetMousePos(), plugin.Config.TabOrder), false);
+    public void Down(string conv) =>
+        (press, Sliding) = (new Press(null, conv, ImGui.GetMousePos(), plugin.Config.TabOrder, InFolders()), false);
 
     // A tab of the main window was put somewhere else. Stays on while letting go, so that doesn't open it.
     public bool Sliding { get; private set; }
@@ -245,7 +260,18 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
         {
             if (Moving.Length > 0 && c.Docks.Find(d => d.Id == Moving) is { } done)
                 Finish(done);
-            (press, Pick, Moving, Over, OverMain) = (null, null, "", null, null);
+            if (press is not null)
+            {
+                if (Into is { } folder)
+                    TabFolders.Put(c.Folders, folder, press.Conv);
+                if (Into is not null || c.Folders.Exists(f => f.Tabs.Count == 0))
+                {
+                    TabFolders.Tidy(c.Folders);
+                    plugin.Save();
+                }
+            }
+
+            (press, Pick, Moving, Over, OverMain, Into) = (null, null, "", null, null, null);
             Unpush();
             return;
         }
@@ -259,6 +285,7 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
             {
                 // It may have passed others on its way out.
                 plugin.Config.TabOrder = tab.Order!;
+                PutBackInFolders(tab);
                 press = null;
                 PullOut(tab.Conv);
             }
@@ -272,6 +299,7 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
                 (Pick, press) = ((dock.Id, null), null);
             else if (!Reorder(leaf, p.Conv, ImGui.GetMousePos()))
             {
+                PutBackInFolders(p);
                 var hold = new Vector2(Math.Min(UI.Draw.Px(40), leaf.Size.X / 2), Head / 2);
                 var own = dock.Alone() ? Loose(dock) : TakeOut(dock, p.Conv);
                 if (windows.TryGetValue(own.Id, out var w))
@@ -429,6 +457,8 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
             || mouse.X > leaf.At.X + (leaf.List > 0 ? leaf.List : leaf.Size.X) + slack
         )
             return false;
+        if (leaf.Style == TabStyle.Side && plugin.Config.Folders is { Count: > 0 } folders)
+            return Refile(leaf, folders, conv, mouse.Y);
         var y = Math.Clamp(mouse.Y, leaf.At.Y + UI.Draw.Px(4), leaf.At.Y + Math.Max(Head, leaf.Head) - UI.Draw.Px(4));
         bool Before((Vector2 From, Vector2 To) spot) =>
             leaf.Style switch
@@ -442,6 +472,43 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
             return true;
         leaf.Tabs.Remove(conv);
         leaf.Tabs.Insert(Math.Min(to, leaf.Tabs.Count), conv);
+        plugin.Save();
+        return true;
+    }
+
+    // In a list with folders, into and out of them as well.
+    private bool Refile(DockPart leaf, List<TabFolder> folders, string conv, float y)
+    {
+        var rows = TabFolders.Rows(leaf.Tabs.Where(Visible), folders);
+        float Middle(TabFolders.Row r) =>
+            spots.TryGetValue(r.IsHead ? r.Folder!.Key() : r.Conv, out var s) ? (s.From.Y + s.To.Y) / 2 : float.MaxValue;
+        var spot = TabFolders.Where(rows, Middle, UI.Draw.Px(12), conv, y);
+        Into = spot.Closed ? spot.Folder : null;
+        if (spot.Closed)
+            return true;
+        if (spot.Folder is { } folder)
+        {
+            var inside = rows.Where(r => r.Folder == folder && !r.IsHead).Select(r => r.Conv).ToList();
+            if (inside.IndexOf(conv) == spot.At)
+                return true;
+            var others = inside.Where(c => c != conv).ToList();
+            TabFolders.Put(folders, folder, conv, others, spot.At);
+            // The folder stays where it is, also when this was the first of its tabs in here.
+            if (others.Count > 0)
+            {
+                leaf.Tabs.Remove(conv);
+                leaf.Tabs.Insert(leaf.Tabs.FindIndex(others.Contains) + 1, conv);
+            }
+        }
+        else
+        {
+            TabFolders.Put(folders, null, conv);
+            var next = TabFolders.Move(leaf.Tabs, folders, conv, spot.At);
+            if (next.SequenceEqual(leaf.Tabs))
+                return true;
+            leaf.Tabs = next;
+        }
+
         plugin.Save();
         return true;
     }
@@ -578,5 +645,11 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
         plugin.Save();
     }
 
-    private sealed record Press(string? Dock, string Conv, Vector2 At, List<string>? Order = null);
+    private sealed record Press(
+        string? Dock,
+        string Conv,
+        Vector2 At,
+        List<string>? Order = null,
+        Dictionary<string, List<string>>? Folders = null
+    );
 }

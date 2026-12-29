@@ -17,12 +17,14 @@ public sealed class EmojiRenderer : IDisposable
         SyncMark = "\uF8F1",
         WorldMark = "\uF8F2",
         LightlessMark = "\uF8F3",
-        BothSyncsMark = "\uF8F4";
+        BothSyncsMark = "\uF8F4",
+        CompanyMark = "\uF8F5";
     private const char FirstPlugin = '\uF700',
         LastPlugin = '\uF7FF';
     public const float BigLine = 2.4f;
 
     public uint FriendColour,
+        CompanyColour,
         SyncColour,
         LightlessColour;
     public Func<PluginIcon, Vector2, float, float, bool> DrawPlugin = (_, _, _, _) => true;
@@ -138,6 +140,10 @@ public sealed class EmojiRenderer : IDisposable
                 return Sync(state, SyncInside.Lightless);
             if (rest.StartsWith("\uF8F4"u8))
                 return Sync(state, SyncInside.Lightless + SyncInside.PlayerSync);
+            if (rest.StartsWith("\uF8F5"u8))
+                return Mark(state, (centre, px, alpha) =>
+                    UI.Draw.Icon(FontAwesomeIcon.Flag, centre, Theme.Alpha(CompanyColour, alpha), px)
+                );
             if (rest.Length > 2)
             {
                 var c = (char)(((rest[0] & 0xF) << 12) | ((rest[1] & 0x3F) << 6) | (rest[2] & 0x3F));

@@ -130,6 +130,14 @@ public sealed class NameChanges(Plugin plugin)
             written = $"{written} {panel.Input.Take(from)}".Trim();
         Move(c.ClosedTells, was, now);
         Move(c.NoAnswer, was, now);
+        if (TabFolders.Of(c.Folders, was) is { } folder)
+        {
+            var at = folder.Tabs.IndexOf(was);
+            folder.Tabs.RemoveAt(at);
+            if (TabFolders.Of(c.Folders, now) is null)
+                folder.Tabs.Insert(at, now);
+        }
+
         plugin.Store.Rename(was, now);
         plugin.Older.Forget();
         if (plugin.Window.View == was)

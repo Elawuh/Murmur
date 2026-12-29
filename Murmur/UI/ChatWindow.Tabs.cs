@@ -45,10 +45,20 @@ public sealed partial class ChatWindow
                     Jump(from, false, above);
                 if (down is { } below)
                     Jump(from + new Vector2(0, tall), true, below);
-                foreach (var c in tabs)
+                foreach (var row in TabFolders.Rows(tabs, plugin.Config.Folders))
                 {
+                    if (row.Hidden)
+                    {
+                        // Its folder stands in for it.
+                        middles[row.Conv] = middles[row.Folder!.Key()];
+                        continue;
+                    }
+
                     ImGui.SetCursorPosX(x);
-                    RailButton(c, side);
+                    if (row.IsHead)
+                        FolderButton(row.Folder!, tabs.Where(row.Folder!.Tabs.Contains).ToList(), side);
+                    else
+                        RailButton(row.Conv, side);
                 }
 
                 ImGui.SetCursorPosX(x);
@@ -141,19 +151,66 @@ public sealed partial class ChatWindow
         if (plugin.Config.TabOrder.Count == 0)
             return Every();
         var all = Every().ToList();
-        var order = TabOrder.Of(plugin.Config.TabOrder, all.Select(TabOrder.Key));
-        return all.OrderBy(c => order.IndexOf(TabOrder.Key(c)));
+        var order = TabOrder.Of(plugin.Config.TabOrder, all.Select(KeyOf));
+        return all.OrderBy(c => order.IndexOf(KeyOf(c)));
+    }
+
+    private string KeyOf(string conv) => TabFolders.Of(plugin.Config.Folders, conv)?.Key() ?? TabOrder.Key(conv);
+
+    public void NewFolder(string name, string conv)
+    {
+        var c = plugin.Config;
+        var at = c.TabOrder.IndexOf(KeyOf(conv));
+        var folder = TabFolders.Add(c.Folders, name, conv);
+        if (at >= 0)
+            c.TabOrder.Insert(at, folder.Key());
+        TabFolders.Tidy(c.Folders);
+        plugin.Save();
     }
 
     public bool Slide(string conv, float y)
     {
-        var key = TabOrder.Key(conv);
-        var seen = Rail().GroupBy(TabOrder.Key).ToList();
+        var folders = plugin.Config.Folders;
+        var rows = TabFolders.Rows(Rail(), folders);
+        var from = TabFolders.Of(folders, conv);
+        plugin.Panels.Into = null;
+        if (conv != Convs.Home && rows.Exists(r => r.IsHead))
+        {
+            var spot = TabFolders.Where(rows, r => middles.GetValueOrDefault(r.IsHead ? r.Folder!.Key() : r.Conv), UI.Draw.Px(14), conv, y);
+            if (spot is { Folder: { } closed, Closed: true })
+            {
+                plugin.Panels.Into = closed;
+                return true;
+            }
+
+            if (spot.Folder is { } folder)
+            {
+                var beside = rows.Where(r => r.Folder == folder && !r.IsHead && r.Conv != conv).Select(r => r.Conv).ToList();
+                var was = rows.Where(r => r.Folder == folder && !r.IsHead).Select(r => r.Conv).ToList().IndexOf(conv);
+                if (was == spot.At)
+                    return false;
+                TabFolders.Put(folders, folder, conv, beside, spot.At);
+                plugin.Save();
+                return true;
+            }
+
+            if (from is not null)
+            {
+                TabFolders.Put(folders, null, conv);
+                plugin.Save();
+            }
+        }
+
+        // All tells move as one, which taking one of them out of a folder shouldn't do.
+        if (from is not null && Convs.IsTell(conv))
+            return true;
+        var key = KeyOf(conv);
+        var seen = Rail().GroupBy(KeyOf).ToList();
         var others = seen.Where(g => g.Key != key).ToList();
         var to = others.Count(g => g.Average(c => middles.GetValueOrDefault(c)) < y);
         if (others.Count == 0 || seen.FindIndex(g => g.Key == key) is var now && (now < 0 || now == to))
             return false;
-        var all = TabOrder.Of(plugin.Config.TabOrder, Every().Select(TabOrder.Key));
+        var all = TabOrder.Of(plugin.Config.TabOrder, Every().Select(KeyOf));
         plugin.Config.TabOrder = TabOrder.Move(all, key, others.ConvertAll(g => g.Key), to);
         plugin.Save();
         return true;
@@ -210,25 +267,35 @@ public sealed partial class ChatWindow
     private bool Wanted(string conv) => View == conv || !plugin.Config.HiddenTabs.Contains(conv);
 
     // What a chat looks like as a button: its icon and colour, or someone's first letter.
-    public static void Face(Plugin plugin, string conv, Vector2 at, float side, float alpha, bool flash)
+    public static void Face(Plugin plugin, string conv, Vector2 at, float side, float alpha, bool flash, bool little = false)
     {
         var t = plugin.Theme;
         var mid = at + new Vector2(side / 2);
         if (Convs.IsTell(conv))
         {
-            var half = new Vector2(UI.Draw.Px(19) / 2);
+            var half = new Vector2(UI.Draw.Px(little ? 15 : 19) / 2);
             var name = Convs.ReplyTarget(conv)!.Name;
             var colour = plugin.Config.NameColours ? t.NameColour(name) : t.Colour(conv);
             ImGui
                 .GetWindowDrawList()
-                .AddRectFilled(UI.Draw.Round(mid - half), UI.Draw.Round(mid + half), Theme.Alpha(colour, alpha), UI.Draw.Px(6));
+                .AddRectFilled(
+                    UI.Draw.Round(mid - half),
+                    UI.Draw.Round(mid + half),
+                    Theme.Alpha(colour, alpha),
+                    UI.Draw.Px(little ? 5 : 6)
+                );
             var letter = Names.Mask.On ? "" : name[..1];
-            UI.Draw.Centred(UI.Draw.Round(mid - half), half * 2, Theme.Alpha(t.Bg, alpha), letter);
+            UI.Draw.Centred(UI.Draw.Round(mid - half), half * 2, Theme.Alpha(t.Bg, alpha), letter, little);
         }
         else
-            UI.Draw.Icon(Names.Icon(conv), mid, Theme.Alpha(flash ? t.On : t.Colour(Names.ColourOf(conv)), alpha), UI.Draw.Px(14));
+            UI.Draw.Icon(
+                Names.Icon(conv),
+                mid,
+                Theme.Alpha(flash ? t.On : t.Colour(Names.ColourOf(conv)), alpha),
+                UI.Draw.Px(little ? 11 : 14)
+            );
 
-        if (!Convs.IsLinkshell(conv))
+        if (little || !Convs.IsLinkshell(conv))
             return;
         var number = conv[2..];
         var corner = at + new Vector2(side) - UI.Draw.Size(number, true) - new Vector2(UI.Draw.Px(3), UI.Draw.Px(1));
@@ -301,9 +368,12 @@ public sealed partial class ChatWindow
         UI.Draw.Icon(FontAwesomeIcon.Reply, spot, Theme.Alpha(plugin.Theme.Ink, 0.85f * alpha), UI.Draw.Px(8));
     }
 
-    public static void Badge(Plugin plugin, string conv, Vector2 at, float side)
+    public static void Badge(Plugin plugin, string conv, Vector2 at, float side) =>
+        Badge(plugin, plugin.Unseen(conv), plugin.Flashes(conv), at, side);
+
+    private static void Badge(Plugin plugin, int n, bool flash, Vector2 at, float side)
     {
-        if (plugin.Unseen(conv) is not (> 0 and var n))
+        if (n <= 0)
             return;
         var t = plugin.Theme;
         var s = n > 99 ? "99" : n.ToString();
@@ -311,7 +381,7 @@ public sealed partial class ChatWindow
         var h = size.Y + UI.Draw.Px(1);
         var w = Math.Max(h, size.X + UI.Draw.Px(6));
         var o = new Vector2(at.X + side - w + UI.Draw.Px(2), at.Y);
-        var (back, ink) = plugin.Flashes(conv) ? (t.On, t.Accent) : (t.Accent, t.On);
+        var (back, ink) = flash ? (t.On, t.Accent) : (t.Accent, t.On);
         UI.Draw.Count(o, new Vector2(w, h), back, ink, s);
     }
 
@@ -343,6 +413,8 @@ public sealed partial class ChatWindow
             plugin.NeedsNoAnswer(conv);
         if (conv == Convs.Pinned && ImGui.Selectable("Unpin everything"))
             UnpinAll();
+        if (conv != Convs.Home)
+            FolderMenu(conv);
         if (Hideable(conv) && ImGui.Selectable("Hide this tab"))
         {
             plugin.Config.HiddenTabs.Add(conv);

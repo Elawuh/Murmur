@@ -327,7 +327,7 @@ public sealed partial class StreamView
     {
         if (!plugin.Config.NameColours || Names.Mask.On)
         {
-            sb.Append(Names.Mask.Name(name));
+            sb.Append(Names.Mask.On ? Names.Mask.Name(name) : plugin.NameLengths.Of(name, ""));
             return;
         }
 
@@ -335,7 +335,7 @@ public sealed partial class StreamView
         sb.PushColorRgba(paint.Plain ? paint.Colour : paint.Ink);
         if (paint.Glow != 0)
             sb.PushEdgeColorRgba(paint.Edge);
-        sb.Append(name);
+        sb.Append(plugin.NameLengths.Of(name, ""));
         if (paint.Glow != 0)
             sb.PopEdgeColor();
         sb.PopColor();
@@ -396,17 +396,18 @@ public sealed partial class StreamView
             var c = plugin.Config;
             var away = m.World.Length > 0 && m.World != plugin.HomeWorld;
             var paint = t.NamePaint(m.Name, t.Accent);
+            var shown = mask.On ? mask.Name(m.Name) : plugin.NameLengths.Of(m.Name, m.World);
             sb.PushLink(MessageText.SenderLink, 0, 0, 0).PushColorRgba(c.NameColours ? t.NameColour(m.Name) : t.Accent);
             if (c.JobIcons && JobNames.Icon(m.Job) is > 0 and var job)
                 sb.AppendIcon(job).Append(" ");
             if (paint.Plain)
-                sb.Append(mask.Name(m.Name));
+                sb.Append(shown);
             else
             {
                 sb.PushColorRgba(paint.Ink);
                 if (paint.Glow != 0)
                     sb.PushEdgeColorRgba(paint.Edge);
-                sb.Append(mask.Name(m.Name));
+                sb.Append(shown);
                 if (paint.Glow != 0)
                     sb.PopEdgeColor();
                 sb.PopColor();
@@ -426,6 +427,11 @@ public sealed partial class StreamView
                 sb.Append(c.WorldIcon ? m.World : $" ({m.World})");
             var marks =
                 (c.FriendIcon && plugin.People.IsFriend(m.Name, m.World) ? EmojiRenderer.FriendMark : "")
+                + (
+                    c.CompanyIcon && !m.Mine && m.Conv != Convs.Company && plugin.People.IsCompany(m.Name, m.World)
+                        ? EmojiRenderer.CompanyMark
+                        : ""
+                )
                 + (c.SyncIcon ? SyncMarks(plugin.People.SyncedBy(m.Name, m.World)) : "");
             if (marks.Length > 0)
                 sb.Append(away && (c.WorldIcon || c.ShowWorlds) ? marks : " " + marks);

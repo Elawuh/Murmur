@@ -143,6 +143,11 @@ public sealed class PersonCard(Plugin plugin)
         var all = new List<(FontAwesomeIcon Icon, uint Colour, string Text)>();
         if (who.Friend)
             all.Add((FontAwesomeIcon.UserFriends, T.Colour(Convs.Party), "Friend"));
+        // The game writes tags like this too.
+        if (who.Company || who.Tag.Length > 0)
+            all.Add(
+                (FontAwesomeIcon.Flag, who.Company ? T.Colour(Convs.Company) : T.Dim, who.Tag.Length > 0 ? $"«{who.Tag}»" : "Free Company")
+            );
         if (who.Finder)
             all.Add((SyncLook.Finder, T.Lightless, "Lightfinder"));
         if (who.Away && Names.Mask.On)

@@ -76,6 +76,7 @@ public sealed class Configuration : IPluginConfiguration
     public bool NameColours = true;
     public bool WorldIcon = true;
     public bool FriendIcon = true;
+    public bool CompanyIcon = true;
     public bool SyncIcon = true;
     public bool JobIcons = true;
     public bool PluginTags = true;
@@ -194,6 +195,7 @@ public sealed class Configuration : IPluginConfiguration
 
     public int PopoutFade = 10;
     public List<string> TabOrder = [];
+    public List<Core.TabFolder> Folders = [];
 
     // Popouts to read in only.
     public List<string> NoTextBox = [];
@@ -204,6 +206,9 @@ public sealed class Configuration : IPluginConfiguration
     // By character. The ones in the two lists above belong to whoever is logged in.
     public Dictionary<string, OwnTells> TellPopouts = [];
     public bool KeepPopped;
+
+    // Only those that aren't the same as in the game.
+    public Dictionary<Core.Relation, Core.NameStyle> NameStyles = [];
     public bool TellWindow;
     public Core.TabStyle TellTabs;
     public bool FlashTells = true;
