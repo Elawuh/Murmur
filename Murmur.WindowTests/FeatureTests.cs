@@ -717,6 +717,25 @@ public sealed unsafe partial class WindowTests
         );
         logs.IsOpen = true;
         Ready();
+        ClickOn(lx + 530, ly + 356);
+        ticked.Clear();
+        Set("who", null);
+        Set("regex", true);
+        Set("words", "^pulling (in|now)");
+        Ok(
+            "regex finds by pattern",
+            logs.Shown.Messages.Count > 0 && logs.Shown.Messages.TrueForAll(m => m.Text.StartsWith("pulling in")),
+            logs.Shown.Messages.Count
+        );
+        Set("words", "pulling (in");
+        Ok("and says when one isn't finished", Paint.Letters().Contains("Thispatternisn'tfinished"));
+        ImGui.GetIO().AddMousePosEvent(890, 550);
+        Shot("32e-logs-regex");
+        Set("words", "");
+        ClickOn(lx + 265, ly + 45);
+        Ready();
+        Ok("the button turns it off again", typeof(Murmur.UI.LogWindow).GetField("regex", Any)!.GetValue(logs) is false);
+        Set("who", new Murmur.Store.LogReader.Person(Juno, here));
         var opened = links.Count;
         ClickOn(lx + 550, ly + 360);
         Ok(
@@ -734,6 +753,35 @@ public sealed unsafe partial class WindowTests
         );
         ClickOn(lx + 580, ly + 16);
         Ok("and closes", !logs.IsOpen);
+
+        w.Search.Start("half eight");
+        Frames(4);
+        ImGui.GetIO().AddMousePosEvent(890, 550);
+        Frames(2);
+        Shot("32f-search-more");
+        ClickOn(w.At.X + w.Width - 16 - 24, w.At.Y + 14);
+        // Dalamud does this in the game.
+        logs.OnOpen();
+        Ready();
+        Ok(
+            "the chat's search goes on in the logs, on all days",
+            logs.IsOpen
+                && !w.Search.On
+                && typeof(Murmur.UI.LogWindow).GetField("words", Any)!.GetValue(logs) is "half eight"
+                && typeof(Murmur.UI.LogWindow).GetField("day", Any)!.GetValue(logs) is null
+                && logs.Shown.Messages.Count > 0
+                && logs.Shown.Messages.TrueForAll(m => m.Text.Contains("half eight")),
+            (logs.IsOpen, w.Search.On, typeof(Murmur.UI.LogWindow).GetField("words", Any)!.GetValue(logs))
+        );
+        Shot("32g-logs-from-search");
+        logs.IsOpen = false;
+        Frames(3);
+        logs.OpenLogs();
+        logs.OnOpen();
+        Ready();
+        Ok("and opens on today without it the next time", typeof(Murmur.UI.LogWindow).GetField("words", Any)!.GetValue(logs) is "");
+        logs.IsOpen = false;
+        Frames(3);
 
         w.Open(Convs.Near);
         plugin.Store.Close(Convs.Novice);

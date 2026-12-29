@@ -1637,6 +1637,27 @@ Ok(
         );
         Ok("kept: one player", Texts(Look(logs, "", new LogReader.Person("Nell Ashby", "W")).Messages) == "Zucchini festival");
         Ok("kept: one channel", Texts(Look(logs, "", null, Convs.Party).Messages) == "hey Wren");
+        foreach (
+            var (pattern, count) in new[]
+            {
+                ("zuc+hini", 1),
+                ("^day [57] line 3\\d", 20),
+                ("FEST.*al$", 1),
+                ("day 1?3 line 39", 2),
+                ("nell|sela", 2),
+                ("line \\d{3}", 0),
+            }
+        )
+        {
+            logs.Start(new LogReader.Query("W@W", null, "", new HashSet<string>(), null) { Pattern = Pattern.Read(pattern, out _) });
+            LogReader.Result? got = null;
+            while (logs.Busy)
+            {
+                got = logs.Take() ?? got;
+                Thread.Sleep(1);
+            }
+            Ok("kept: the pattern " + pattern, got!.Messages.Count == count, got.Messages.Count);
+        }
         var known = h.Index("W@W", new Filter { Words = "zucchini" }, false, default).Days;
         Ok(
             "kept: only one day has to be read",
@@ -1746,6 +1767,79 @@ Ok(
         a();
         return true;
     }
+
+    string[] patterns =
+    [
+        "sold .* \\d+ gil",
+        "ab?c",
+        "colou?r",
+        "hel+o",
+        "a{0}bcd",
+        "ab{2,3}cd",
+        "[abc]def",
+        "[^]x]yz",
+        "[]a]bc",
+        "(foo)?bar",
+        "foo|bar",
+        "x\\.yes",
+        "\\x41bc",
+        "[a\\]b]cd",
+        "abc*?def",
+        "gil",
+        "a",
+        "",
+        "^the end$",
+        "\\bword\\b",
+        "[a-z-[aeiou]]tok",
+        "ab{",
+        "a.c def",
+        "\\d\\d:\\d\\d",
+    ];
+    string[] said =
+    [
+        "Sold a hat for 500 gil",
+        "ac",
+        "abc",
+        "color",
+        "colour",
+        "helllo",
+        "helo",
+        "bcd",
+        "abbcd",
+        "abbbcd",
+        "adef",
+        "cdef",
+        "qyz",
+        "]bc",
+        "abc",
+        "bar",
+        "foobar",
+        "foo",
+        "x.yes",
+        "Abc",
+        "]cd",
+        "bcd",
+        "abdef",
+        "abcccdef",
+        "the end",
+        "a word here",
+        "ntok",
+        "ab{",
+        "axc def",
+        "20:30",
+    ];
+    var hidden = patterns
+        .SelectMany(p => said.Where(s => Pattern.Read(p, out _)!.IsMatch(s)).Select(s => (p, s)))
+        .Where(m => !Pattern.Sure(m.p).TrueForAll(part => m.s.Contains(part, StringComparison.OrdinalIgnoreCase)))
+        .ToList();
+    Ok("pattern: never leaves out something that matches", hidden.Count == 0, string.Join("; ", hidden));
+    Ok(
+        "pattern: what has to be there",
+        Pattern.Sure("sold .* \\d+ gil").SequenceEqual(["sold ", " gil"]) && Pattern.Sure("colou?r").SequenceEqual(["colo"]),
+        string.Join(",", Pattern.Sure("sold .* \\d+ gil"))
+    );
+    Ok("pattern: a mistake says so", Pattern.Read("(ab", out var why) is null && why.Contains("mistake"), why);
+    Ok("pattern: and what can't be used", Pattern.Read("(?=a)b", out why) is null && why.Contains("Look-arounds"), why);
 
     // The search in the chat puts what was saved in front of what is loaded.
     var (one, two, three) = (At(1, 1, Convs.Near, "A B", "hi"), At(1, 2, Convs.Near, "A B", "hi"), At(0, 5, Convs.Near, "A B", "new"));

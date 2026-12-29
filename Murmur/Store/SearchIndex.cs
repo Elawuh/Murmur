@@ -40,7 +40,7 @@ public static class SearchIndex
     {
         var found = new Found();
         var strings = new Strings();
-        var grams = Grams.Of(filter.Words);
+        var grams = Grams.Of(filter.Sure);
         foreach (var record in Records(folder, found, stop))
         {
             var r = new Reader(record.Span, strings);
@@ -289,10 +289,11 @@ public static class SearchIndex
 
         private readonly HashSet<uint> all = [];
 
-        public static uint[] Of(string words)
+        public static uint[] Of(IEnumerable<string> words)
         {
             var g = new Grams();
-            g.Add(words);
+            foreach (var w in words)
+                g.Add(w);
             return [.. g.all];
         }
 

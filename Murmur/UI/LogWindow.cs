@@ -29,7 +29,10 @@ public sealed class LogWindow : Window, IDisposable
     private string shown = "log:";
     private DateTime readAt = DateTime.MaxValue;
     private bool toToday,
-        narrowed;
+        allDays,
+        narrowed,
+        regex;
+    private string mistake = "";
     private LogReader.Result? foundIn;
     private List<ChatMessage> found = [];
     private List<LogReader.Person>? learned;
@@ -55,9 +58,10 @@ public sealed class LogWindow : Window, IDisposable
     public void Dispose() => reader.Dispose();
 
     // From a popout it opens with that chat picked, which isn't kept for the next time.
-    public void OpenLogs(string conv = "")
+    // With words to look for it opens on all days.
+    public void OpenLogs(string conv = "", string find = "")
     {
-        if (conv.Length > 0 || narrowed)
+        if (conv.Length > 0 || find.Length > 0 || narrowed)
         {
             // Or the first look at another character's logs would clear it again.
             character = plugin.Character;
@@ -70,7 +74,9 @@ public sealed class LogWindow : Window, IDisposable
                 channels.UnionWith(Core.Sources.All.Where(s => Core.Sources.Conv(s) == conv));
         }
 
-        narrowed = conv.Length > 0;
+        words = find.Length > 0 ? find : words;
+        allDays = find.Length > 0;
+        narrowed = conv.Length > 0 || find.Length > 0;
         if (IsOpen)
             Reload();
         IsOpen = true;
@@ -94,7 +100,9 @@ public sealed class LogWindow : Window, IDisposable
         days = plugin.History.Days(character);
         if (toToday || (day is { } d && !days.Contains(d)))
             day = days.Count > 0 ? days[0] : null;
-        toToday = false;
+        if (allDays)
+            day = null;
+        toToday = allDays = false;
         problem = "";
         Read();
     }
@@ -110,7 +118,7 @@ public sealed class LogWindow : Window, IDisposable
 
     private void ClearFilters()
     {
-        words = "";
+        (words, regex) = ("", false);
         channels.Clear();
         who = null;
     }
@@ -150,8 +158,17 @@ public sealed class LogWindow : Window, IDisposable
         if (DateTime.Now >= readAt)
         {
             readAt = DateTime.MaxValue;
-            asked++;
-            reader.Start(new LogReader.Query(character, day, words.Trim(), channels.ToHashSet(), who));
+            mistake = "";
+            var pattern = regex && words.Length > 0 ? Core.Pattern.Read(words, out mistake) : null;
+            if (mistake.Length > 0)
+                reader.Stop();
+            else
+            {
+                asked++;
+                reader.Start(
+                    new LogReader.Query(character, day, regex ? "" : words.Trim(), channels.ToHashSet(), who) { Pattern = pattern }
+                );
+            }
         }
 
         if (reader.Take() is { } r)
@@ -208,9 +225,26 @@ public sealed class LogWindow : Window, IDisposable
     {
         var each = Math.Min(UI.Draw.Px(150), full * 0.3f);
         var gap = ImGui.GetStyle().ItemSpacing.X;
-        ImGui.SetNextItemWidth(full - (2 * (each + gap)));
-        if (ImGui.InputTextWithHint("##words", "Search the logs", ref words, 80))
+        var small = UI.Draw.Px(28);
+        ImGui.SetNextItemWidth(full - (2 * (each + gap)) - small - gap);
+        if (ImGui.InputTextWithHint("##words", regex ? "Search with a pattern" : "Search the logs", ref words, regex ? 300 : 80))
             Read(0.25);
+
+        ImGui.SameLine();
+        using (
+            ImRaii
+                .PushColor(ImGuiCol.Text, regex ? plugin.Theme.On : plugin.Theme.Dim)
+                .Push(ImGuiCol.Button, plugin.Theme.Accent, regex)
+                .Push(ImGuiCol.ButtonHovered, plugin.Theme.Accent, regex)
+        )
+        using (ImRaii.PushStyle(ImGuiStyleVar.FramePadding, new Vector2(0, ImGui.GetStyle().FramePadding.Y)))
+            if (ImGui.Button(".*", new Vector2(small, 0)))
+            {
+                regex = !regex;
+                Read();
+            }
+        if (ImGui.IsItemHovered())
+            UI.Draw.Tip("Regex: search with a pattern\nsold .* \\d+ gil finds \"sold for 500 gil\"");
 
         ImGui.SameLine();
         ImGui.SetNextItemWidth(each);
@@ -329,6 +363,7 @@ public sealed class LogWindow : Window, IDisposable
         var n = Found().Count;
         var text =
             problem.Length > 0 ? problem
+            : mistake.Length > 0 ? mistake
             : Reading ? "Reading…"
             : result.More ? $"The newest {n:N0} messages"
             : n == 1 ? "1 message"

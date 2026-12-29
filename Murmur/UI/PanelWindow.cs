@@ -599,7 +599,11 @@ public sealed class PanelWindow : Window
     {
         yield return p.Search.Button;
         if (p.Search.Finding)
+        {
+            yield return p.Search.More;
             yield break;
+        }
+
         if (corner)
             yield return new("hide", FontAwesomeIcon.Minus, "Minimise", () => Svc.Framework.RunOnTick(Minimise));
         if (!Convs.IsTell(p.Conv) && p.Conv is not (Convs.Log or Convs.Battle))

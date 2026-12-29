@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
 using Murmur.Core;
 
 namespace Murmur.Store;
@@ -49,7 +50,7 @@ public sealed class LogReader(History history) : IDisposable
     private Result? Find(Query q, Search search)
     {
         var token = search.Stop.Token;
-        var filter = (q.Within ?? new Filter()) with { Who = q.Who, Words = q.Words };
+        var filter = (q.Within ?? new Filter()) with { Who = q.Who, Words = q.Words, Pattern = q.Pattern };
         if (q.Channels.Count > 0)
             filter = filter with { Kinds = (conv, type) => q.Channels.Contains(Sources.Of(conv, type)) };
         var index = q.Day is null ? history.Index(q.Character, filter, q.Everyone, token) : new SearchIndex.Found();
@@ -142,6 +143,7 @@ public sealed class LogReader(History history) : IDisposable
 
     public sealed record Query(string Character, DateTime? Day, string Words, IReadOnlySet<string> Channels, Person? Who)
     {
+        public Regex? Pattern { get; init; }
         public Filter? Within { get; init; }
         public Func<ChatMessage, bool>? Wanted { get; init; }
 

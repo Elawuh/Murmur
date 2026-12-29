@@ -12,7 +12,10 @@ public sealed partial class ChatWindow
     {
         yield return Search.Button;
         if (Search.Finding)
+        {
+            yield return Search.More;
             yield break;
+        }
 
         yield return new("hide", FontAwesomeIcon.Minus, "Hide the chat. Enter brings it back", Tuck);
         if (Small)

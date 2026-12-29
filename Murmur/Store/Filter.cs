@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Dalamud.Game.Text;
 using Murmur.Core;
 
@@ -17,6 +18,12 @@ public sealed record Filter
     // The conversation with them, where what you said counts as well.
     public string Tell { get; private init; } = "";
     public string Words { get; init; } = "";
+
+    // Instead of the words.
+    public Regex? Pattern { get; init; }
+
+    // What has to be in a message for it to match.
+    public IReadOnlyList<string> Sure => Pattern is null ? [Words] : Core.Pattern.Sure(Pattern.ToString());
     public bool Mentions { get; init; }
 
     public bool Has(string conv, XivChatType type) => (Convs is null || Convs.Contains(conv)) && (Kinds is null || Kinds(conv, type));
@@ -26,9 +33,11 @@ public sealed record Filter
         && (!Mentions || (l.Mention && !Core.Convs.IsTell(l.Conv)))
         && Is(l.Conv, l.Name, l.World, l.Mine)
         && (
-            Words.Length == 0
-            || l.Name.Contains(Words, StringComparison.OrdinalIgnoreCase)
-            || l.Text.Contains(Words, StringComparison.OrdinalIgnoreCase)
+            Pattern is { } p
+                ? p.IsMatch(l.Name) || p.IsMatch(l.Text)
+                : Words.Length == 0
+                    || l.Name.Contains(Words, StringComparison.OrdinalIgnoreCase)
+                    || l.Text.Contains(Words, StringComparison.OrdinalIgnoreCase)
         );
 
     private bool Is(string conv, string name, string world, bool mine) =>
