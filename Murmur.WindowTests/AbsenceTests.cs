@@ -120,5 +120,26 @@ public sealed unsafe partial class WindowTests
         Say(XivChatType.FreeCompany, plugin.PlayerName, "caught up");
         Frames(4);
         Ok("left off: answering takes the button away", !Shows());
+
+        void Miss(string text)
+        {
+            w.Open(Convs.Near);
+            for (var i = 0; i < 25; i++)
+                Say(XivChatType.FreeCompany, i % 2 == 0 ? Hale : "Juno Farrow", text + i);
+            w.Open(Convs.Company);
+            Park();
+            Frames(6);
+        }
+        Miss("once more, part ");
+        Ok("left off: back for the next ones", Shows());
+        at = LineOf(Button);
+        ClickOn(at.X + Draw.Size("Where you left off").X + 36, at.Y + 8);
+        Park();
+        Ok(
+            "left off: the cross dismisses it, and stays where you are",
+            !Shows() && stream.NewFrom is not null && !Paint.Letters().Contains("part0") && Paint.Letters().Contains("part24")
+        );
+        Miss("and again, part ");
+        Ok("left off: only that one", Shows());
     }
 }

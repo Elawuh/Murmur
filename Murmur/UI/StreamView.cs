@@ -487,7 +487,7 @@ public sealed partial class StreamView(Plugin plugin, string id)
             if (!paint.Plain)
                 NameArt.Shade(dl, before, paint, Shown(l) * ImGui.GetStyle().Alpha);
             plugin.EmojiArt.DrawBars();
-            if (anew && chosen is null && !onButton && !onLeftOff)
+            if (anew && chosen is null && !onButton && !onLeftOff && !onDismiss)
                 Interact(l, r);
             ImGui.PopID();
             y += l.Size.Y;
