@@ -1337,7 +1337,8 @@ public sealed unsafe partial class WindowTests
         Frames(2);
         Shot("b5b-scrolled");
         var last = config.Docks[0].Root.Tabs[^1];
-        ClickOn(675, 33);
+        // The plus is at the very end.
+        ClickOn(650, 33);
         Frames(3);
         Ok("tells: scrolling reaches the last one", config.Docks[0].Root.Open == last, config.Docks[0].Root.Open);
         w.Open(config.Docks[0].Root.Tabs[0]);

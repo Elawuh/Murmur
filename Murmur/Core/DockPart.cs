@@ -17,6 +17,14 @@ public sealed class DockPart
         Size;
 
     [NonSerialized]
+    public TabStyle Style;
+
+    // How tall the tabs are above the chat, or how wide beside it.
+    [NonSerialized]
+    public float Head,
+        List;
+
+    [NonSerialized]
     public float Scroll;
 
     [NonSerialized]

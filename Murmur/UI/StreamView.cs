@@ -92,7 +92,7 @@ public sealed partial class StreamView(Plugin plugin, string id)
         if (bar > 0)
             ChooseBar(at + new Vector2(0, size.Y - bar), new Vector2(size.X, bar), messages, mixed);
         if (said.Length > 0)
-            Say(at, size);
+            Say(at, size - new Vector2(0, bar));
         AskLink();
     }
 
@@ -878,10 +878,11 @@ public sealed partial class StreamView(Plugin plugin, string id)
             Ink;
         public readonly List<Line> Lines = [];
 
-        // Only when the text is lined up: the name by itself, how far in the text starts, and whether that is on the next line.
+        // Only for a table, or when the text is lined up: the name by itself, how far in the text starts, and whether that is on the next line.
         public Line? Head;
         public float Indent;
-        public bool Below;
+        public bool Below,
+            Table;
         public Vector2 Size;
         public bool New,
             Day;

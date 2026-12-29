@@ -8,7 +8,7 @@ using Murmur.Core;
 
 namespace Murmur.UI;
 
-public sealed class PanelWindow : Window
+public sealed partial class PanelWindow : Window
 {
     private readonly Plugin plugin;
     private readonly Panels panels;
@@ -572,6 +572,7 @@ public sealed class PanelWindow : Window
         var t = plugin.Theme;
         var side = UI.Draw.Px(20);
         var x = width - side - UI.Draw.Px(5);
+        leaf.Head = Panels.Head;
         ImGui.SetCursorPos(new Vector2(x, UI.Draw.Px(3)));
         if (!LetsThrough && UI.Draw.IconButton("close", FontAwesomeIcon.Times, "Close", side, UI.Draw.Px(12), t.Dim, t.Raise, Fade))
             plugin.Window.ClosePop(open);
@@ -602,7 +603,12 @@ public sealed class PanelWindow : Window
             through = p.Row.Through;
         if (!p.Search.On)
         {
-            Tabs(leaf, tabs, open, x - UI.Draw.Px(8), side);
+            if (leaf.Style == TabStyle.Stacked)
+                Stacked(leaf, tabs, open, x - UI.Draw.Px(8), side);
+            else if (leaf.Style == TabStyle.Side)
+                Title(leaf, open, x - UI.Draw.Px(8), side);
+            else
+                Tabs(leaf, tabs, open, x - UI.Draw.Px(8), side);
             return;
         }
 
@@ -729,15 +735,37 @@ public sealed class PanelWindow : Window
         );
         if (!child)
             return;
-        using (ImRaii.PushStyle(ImGuiStyleVar.Alpha, ImGui.GetStyle().Alpha * Math.Max(0.001f, Fade)))
-            Top(leaf, tabs, open, leaf.Size.X, fold);
-        using var id = ImRaii.PushId(open);
+        leaf.Style = StyleOf(leaf, tabs, panels.All[open]);
+        leaf.List = leaf.Style == TabStyle.Side ? ListWidth(leaf, tabs) : 0;
         var panel = panels.All[open];
-        panel.Draw(leaf.Size, Panels.Head, Fade);
+        if (leaf.List > 0)
+        {
+            using (ImRaii.PushStyle(ImGuiStyleVar.Alpha, ImGui.GetStyle().Alpha * Math.Max(0.001f, Fade)))
+                List(leaf, tabs, open);
+            ImGui.SetCursorPos(new Vector2(leaf.List, 0));
+            using var rest = ImRaii.Child(
+                "rest",
+                Vector2.Max(leaf.Size - new Vector2(leaf.List, 0), Vector2.One),
+                false,
+                ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse
+            );
+            if (rest)
+                Chat(leaf, tabs, open, leaf.Size - new Vector2(leaf.List, 0), fold);
+        }
+        else
+            Chat(leaf, tabs, open, leaf.Size, fold);
         if (open == Convs.Pinned && panels.Fitting > 0 && --panels.Fitting == 0)
             Fit(panel.Beyond);
         if (panel.Input.Active || ImGui.IsWindowHovered(ImGuiHoveredFlags.ChildWindows))
             plugin.Looking(open, panel.Input.Active);
+    }
+
+    private void Chat(DockPart leaf, List<string> tabs, string open, Vector2 size, bool fold)
+    {
+        using (ImRaii.PushStyle(ImGuiStyleVar.Alpha, ImGui.GetStyle().Alpha * Math.Max(0.001f, Fade)))
+            Top(leaf, tabs, open, size.X, fold);
+        using var id = ImRaii.PushId(open);
+        panels.All[open].Draw(size, leaf.Head, Fade);
     }
 
     // Taller, so that all of what was pinned is in sight: there is no scrolling while clicks go through.
@@ -750,228 +778,6 @@ public sealed class PanelWindow : Window
             Place(At, DrawnSize with { Y = Math.Min(most, DrawnSize.Y + MathF.Ceiling(more)) });
     }
 
-    private void Tabs(DockPart leaf, List<string> tabs, string open, float room, float tall)
-    {
-        var t = plugin.Theme;
-        var folded = Folded;
-        var gap = UI.Draw.Px(3);
-        var pad = UI.Draw.Px(tabs.Count > 1 ? 7 : 6);
-        var x = UI.Draw.Px(4);
-        var plus = !folded && !LetsThrough && !plugin.HidesTells && tabs.Exists(Convs.IsTell) && room > UI.Draw.Px(110);
-        if (plus)
-            room -= tall + gap;
-        bool Counts(string c) => plugin.Unseen(c) > 0 && (folded || c != open || plugin.Waits(c));
-        float Badge(string c) =>
-            Counts(c) ? UI.Draw.Size(Count(c), true).X + UI.Draw.Px(10)
-            : c != open && plugin.Unanswered(c) ? UI.Draw.Px(13)
-            : 0;
-        room -= gap * (tabs.Count - 1);
-        var brief = tabs.Count > 1 && tabs.Sum(c => UI.Draw.Size(Names.Of(c)).X + (pad * 2) + Badge(c)) > room;
-        string Label(string c) => brief && Convs.IsTell(c) && !Names.Mask.On ? Names.Of(c).Split(' ')[0] : Names.Of(c);
-        var wants = tabs.ConvertAll(c => UI.Draw.Size(Label(c)).X + (pad * 2) + Badge(c));
-        var most = room;
-        for (var i = 0; i < 12 && wants.Sum(w => Math.Min(w, most)) > room; i++)
-            most = Math.Max(
-                room / tabs.Count,
-                most - ((wants.Sum(w => Math.Min(w, most)) - room) / Math.Max(1, wants.Count(w => w >= most)))
-            );
-        var widths = tabs.Select((c, n) => Math.Min(wants[n], Math.Max(most, UI.Draw.Px(66) + Badge(c)))).ToList();
-        var view = room + (gap * (tabs.Count - 1));
-        var over = Math.Max(0, widths.Sum() + (gap * (tabs.Count - 1)) - view);
-        var start = ImGui.GetWindowPos() + new Vector2(x, UI.Draw.Px(3));
-        if (over > 0.5f)
-        {
-            if (ImGui.IsWindowHovered() && ImGui.IsMouseHoveringRect(start, start + new Vector2(view, tall)))
-                leaf.Scroll -= ImGui.GetIO().MouseWheel * UI.Draw.Px(50);
-            if (leaf.Sighted != open)
-            {
-                leaf.Sighted = open;
-                var n = tabs.IndexOf(open);
-                var from = widths.Take(n).Sum() + (gap * n);
-                leaf.Scroll = Math.Clamp(
-                    leaf.Scroll,
-                    from + widths[n] + UI.Draw.Px(12) - view,
-                    Math.Max(from + widths[n] + UI.Draw.Px(12) - view, from - UI.Draw.Px(12))
-                );
-            }
-        }
-
-        leaf.Scroll = Math.Clamp(leaf.Scroll, 0, over);
-        x -= leaf.Scroll;
-        ImGui.PushClipRect(start - Vector2.One, start + new Vector2(view, tall) + Vector2.One, true);
-        var (before, after) = (new OutOfView(), new OutOfView());
-        var along = start.X - leaf.Scroll;
-        for (var i = 0; i < tabs.Count; i++)
-        {
-            var middle = along + (widths[i] / 2);
-            if (middle < start.X)
-                before.Add(plugin, tabs[i]);
-            else if (middle > start.X + view)
-                after.Add(plugin, tabs[i]);
-            along += widths[i] + gap;
-        }
-
-        var (left, right) = (start + new Vector2(UI.Draw.Px(6), tall / 2), start + new Vector2(view - UI.Draw.Px(6), tall / 2));
-        var (more, less) = (over > 0.5f && leaf.Scroll < over - 1, over > 0.5f && leaf.Scroll > 1);
-        // Before the tabs under them, so that these get the click.
-        var onArrow = false;
-        if (less)
-            Jump(left, false, before);
-        if (more)
-            Jump(right, true, after);
-        for (var i = 0; i < tabs.Count; i++)
-        {
-            var conv = tabs[i];
-            var w = widths[i];
-
-            ImGui.SetCursorPos(new Vector2(x, UI.Draw.Px(3)));
-            var at = ImGui.GetCursorScreenPos();
-            panels.Middle(conv, at.X + (w / 2));
-            ImGui.InvisibleButton("tab" + conv, new Vector2(w, tall));
-            var hover = ImGui.IsItemHovered() && !onArrow;
-            if (ImGui.IsItemActivated())
-            {
-                leaf.Open = conv;
-                if (Dock.Find(conv) is { } real)
-                    real.Open = conv;
-                plugin.Unnoticed.Opened(conv);
-                panels.Down(Dock, conv);
-            }
-
-            if (hover && ImGui.IsMouseReleased(ImGuiMouseButton.Middle))
-                plugin.Window.ClosePop(conv);
-            if (ImGui.IsItemDeactivated() && hover && panels.Moving.Length == 0)
-            {
-                if (folded)
-                    Svc.Framework.RunOnTick(() => Fold(false));
-                else if (conv == open)
-                    Type(conv);
-            }
-            Menu(conv);
-            var dl = ImGui.GetWindowDrawList();
-            var here = conv == open;
-            if (tabs.Count > 1 && (here || hover))
-                dl.AddRectFilled(at, at + new Vector2(w, tall), Theme.Alpha(t.Raise, here ? 1 : 0.6f), UI.Draw.Px(7));
-            var flash = plugin.Flashes(conv);
-            var faint = ImGui.GetStyle().Alpha;
-            if (flash)
-                Theme.Soft(dl, at, at + new Vector2(w, tall), Theme.Alpha(t.Lit(Theme.Pulse()), faint), UI.Draw.Px(7));
-            var badge = Badge(conv);
-            var name = UI.Draw.Fit(Label(conv), Math.Max(1, w - (pad * 2) - badge));
-            if (hover && plugin.Unanswered(conv))
-                UI.Draw.Tip(Names.Of(conv) + "\nYou haven't answered yet");
-            else if (hover && name != Names.Of(conv))
-                UI.Draw.Tip(Names.Of(conv));
-            UI.Draw.Text(
-                new Vector2(at.X + pad, UI.Draw.Top(at.Y + (tall / 2))),
-                flash ? Theme.Alpha(t.On, faint) : Theme.Alpha(t.Colour(Names.ColourOf(conv)), (here ? 1 : 0.75f) * faint),
-                name
-            );
-            if (badge > 0 && !Counts(conv))
-                UI.Draw.Icon(
-                    FontAwesomeIcon.Reply,
-                    at + new Vector2(w - UI.Draw.Px(10), tall / 2),
-                    Theme.Alpha(t.Dim, faint),
-                    UI.Draw.Px(8)
-                );
-            else if (badge > 0)
-            {
-                var s = Count(conv);
-                var size = UI.Draw.Size(s, true);
-                var (h, bw) = (size.Y + UI.Draw.Px(1), Math.Max(size.Y + UI.Draw.Px(1), size.X + UI.Draw.Px(6)));
-                var o = at + new Vector2(w - bw - UI.Draw.Px(3), (tall - h) / 2);
-                UI.Draw.Count(o, new Vector2(bw, h), flash ? t.On : t.Accent, flash ? t.Accent : t.On, s);
-            }
-
-            x += w + gap;
-        }
-
-        ImGui.PopClipRect();
-        if (plus)
-            Plus(open, new Vector2(Math.Min(x, start.X - ImGui.GetWindowPos().X + view + gap), UI.Draw.Px(3)), tall);
-        if (less)
-            Edge(left, false, before);
-        if (more)
-            Edge(right, true, after);
-
-        void Jump(Vector2 mid, bool on, OutOfView there)
-        {
-            var (from, to) = EdgeSpot(mid, on, there.Count);
-            ImGui.SetCursorScreenPos(from);
-            var hit = ImGui.InvisibleButton(on ? "further" : "back", to - from);
-            if (ImGui.IsItemHovered())
-            {
-                onArrow = true;
-                UI.Draw.Tip(there.Tip(on));
-            }
-            if (!hit)
-                return;
-            if (there.Next(on) is not { } next)
-            {
-                leaf.Scroll += view * (on ? 0.8f : -0.8f);
-                return;
-            }
-
-            leaf.Open = next;
-            if (Dock.Find(next) is { } real)
-                real.Open = next;
-            plugin.Unnoticed.Opened(next);
-            if (folded)
-                Svc.Framework.RunOnTick(() => Fold(false));
-        }
-    }
-
-    // Another tell in here, also one from long ago.
-    private void Plus(string open, Vector2 at, float side)
-    {
-        var t = plugin.Theme;
-        ImGui.SetCursorPos(at);
-        if (UI.Draw.IconButton("plus", FontAwesomeIcon.Plus, "Open a tell", side, UI.Draw.Px(9), t.Dim, t.Raise, Fade))
-        {
-            tells.Ask();
-            ImGui.OpenPopup("tells");
-        }
-
-        using var pad = ImRaii
-            .PushStyle(ImGuiStyleVar.WindowPadding, new Vector2(UI.Draw.Px(10), UI.Draw.Px(8)))
-            .Push(ImGuiStyleVar.ItemSpacing, new Vector2(UI.Draw.Px(6), UI.Draw.Px(5)));
-        using var menu = ImRaii.Popup("tells");
-        if (!menu)
-            return;
-        // Not now: the windows are being drawn.
-        tells.Draw(tells.All(), conv => Svc.Framework.RunOnTick(() => panels.Add(Dock, open, conv)));
-        Screens.KeepMenu();
-    }
-
-    private static (Vector2 From, Vector2 To) EdgeSpot(Vector2 mid, bool right, string count)
-    {
-        var round = UI.Draw.Px(8.5f);
-        var more = count.Length > 0 ? UI.Draw.Size(count, true).X + UI.Draw.Px(3) : 0;
-        return (mid - new Vector2(round + (right ? more : 0), round), mid + new Vector2(round + (right ? 0 : more), round));
-    }
-
-    private void Edge(Vector2 mid, bool right, OutOfView there)
-    {
-        var count = there.Count;
-        var number = UI.Draw.Size(count, true);
-        var round = UI.Draw.Px(8.5f);
-        var (from, to) = EdgeSpot(mid, right, count);
-        var ring = new Vector2(UI.Draw.Px(2));
-        var (back, ink) = there.Colours(plugin.Theme);
-        var dl = ImGui.GetWindowDrawList();
-        // Keeps it apart from a tab of the same colour under it.
-        dl.AddRectFilled(from - ring, to + ring, plugin.Theme.Side, round + ring.X);
-        dl.AddRectFilled(from, to, back, round);
-        UI.Draw.Icon(right ? FontAwesomeIcon.ChevronRight : FontAwesomeIcon.ChevronLeft, mid, ink, UI.Draw.Px(8));
-        if (count.Length > 0)
-            UI.Draw.Text(
-                new Vector2(mid.X + (right ? -UI.Draw.Px(5) - number.X : UI.Draw.Px(5)), UI.Draw.Top(mid.Y, true)),
-                ink,
-                count,
-                true
-            );
-    }
-
     private string Count(string conv) => Math.Min(99, plugin.Unseen(conv)).ToString();
 
     private void Type(string conv)
@@ -980,57 +786,6 @@ public sealed class PanelWindow : Window
             p.Input.Focus();
         else if (Names.ReplyTarget(conv) is { } target)
             plugin.Window.Focus(target, "");
-    }
-
-    private void Menu(string conv)
-    {
-        using var pad = ImRaii
-            .PushStyle(ImGuiStyleVar.WindowPadding, new Vector2(UI.Draw.Px(8)))
-            .Push(ImGuiStyleVar.ItemSpacing, new Vector2(UI.Draw.Px(6), UI.Draw.Px(4)));
-        using var menu = ImRaii.ContextPopupItem("menu" + conv);
-        if (!menu)
-            return;
-        UI.Draw.Words(Names.Of(conv), plugin.Theme.Dim);
-        // Not now: the windows are being drawn.
-        if ((!Dock.Alone() || Glued) && ImGui.Selectable("Move to its own window"))
-            Svc.Framework.RunOnTick(() => panels.Separate(conv));
-        if (panels.All.GetValueOrDefault(conv) is { CanType: true } p && ImGui.Selectable(p.Typing ? "Hide text box" : "Show text box"))
-            p.ToggleBox();
-        if (!Joined && ImGui.Selectable(Dock.Fades ? "Keep it in sight" : "Fade out when quiet"))
-        {
-            Dock.Fades = !Dock.Fades;
-            Stir();
-            plugin.Save();
-        }
-
-        if (!Glued && !Joined && ImGui.Selectable(Dock.OnTop ? "Don't keep on top" : "Keep on top"))
-        {
-            Dock.OnTop = !Dock.OnTop;
-            plugin.Save();
-        }
-
-        var solid = Solid * 100;
-        ImGui.SetNextItemWidth(UI.Draw.Px(150));
-        if (ImGui.SliderFloat("##opacity", ref solid, 0, 100, "Opacity %.0f%%", ImGuiSliderFlags.AlwaysClamp))
-            Dock.Opacity = solid / 100;
-        if (ImGui.IsItemDeactivatedAfterEdit())
-            plugin.Save();
-        if (Dock.Opacity is not null && ImGui.Selectable("Same opacity as the rest"))
-        {
-            Dock.Opacity = null;
-            plugin.Save();
-        }
-
-        if (Convs.IsTab(conv) && ImGui.Selectable("Edit this tab…"))
-            plugin.Settings.EditTab(conv);
-        if (plugin.Unanswered(conv) && ImGui.Selectable("No answer needed"))
-            plugin.NeedsNoAnswer(conv);
-        if (ImGui.Selectable("Back to the main window"))
-            plugin.Window.TogglePop(conv);
-        if (conv == Convs.Pinned && ImGui.Selectable("Unpin everything"))
-            plugin.Window.UnpinAll();
-        if (Convs.IsTell(conv) && ImGui.Selectable("Close this tell"))
-            plugin.Window.ClosePop(conv);
     }
 
     public static void Mark(Plugin plugin, Vector2 at, Vector2 size, DockSide side, string words = "")

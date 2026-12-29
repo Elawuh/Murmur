@@ -2,6 +2,13 @@ using System.Numerics;
 
 namespace Murmur.Core;
 
+public enum TabStyle
+{
+    Row,
+    Stacked,
+    Side,
+}
+
 public enum DockSide
 {
     Middle,

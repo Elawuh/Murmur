@@ -63,15 +63,33 @@ public static class Columns
             // The space in front ends a web address, and is where a line can break.
             to.Append(' ');
             here += space;
+            // And one behind it, so that a line too long for the window goes on with a whole word.
+            var after = there - here > space + Step;
+            if (after)
+                here += space;
             // Wide letters make a grid, and a hair beside it was meant to be on it.
             var goal = MathF.Abs(there - MathF.Round(there)) <= 0.1f ? MathF.Round(there) : there;
             var n = Math.Clamp((int)MathF.Round((goal - here) / Step), 0, Steps - 1);
             if (n > 0)
                 to.Append((char)(First + n));
             here += n * Step;
+            if (after)
+                to.Append(' ');
         }
 
         return to.ToString();
+    }
+
+    // A row with several things next to each other, not just somebody's wide space between two words.
+    public static bool IsRow(string text)
+    {
+        if (!text.Contains(Wide))
+            return false;
+        var gaps = 0;
+        for (var i = 0; i < text.Length; i++)
+            if (Blank(text[i]) && (i == 0 || !Blank(text[i - 1])) && (text[i] == Wide || (i + 1 < text.Length && Blank(text[i + 1]))))
+                gaps++;
+        return gaps > 1;
     }
 
     private static bool Blank(char c) => c is ' ' or Wide;

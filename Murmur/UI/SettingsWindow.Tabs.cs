@@ -82,6 +82,19 @@ public sealed partial class SettingsWindow
             if (c.TellWindow)
                 plugin.Panels.Gather();
         });
+        Label("Tell tabs in popouts");
+        foreach (var (style, name) in PanelWindow.Styles)
+        {
+            if (Choice(name, c.TellTabs == style))
+            {
+                c.TellTabs = style;
+                plugin.Save();
+            }
+
+            ImGui.SameLine();
+        }
+
+        ImGui.NewLine();
         Check("Keep popped out tabs in the main window", ref c.KeepPopped);
         ImGui.TextDisabled("Drag a tab out to pop it out, and back in to return it.");
         ImGui.TextDisabled("Drop it on an edge of a window to dock it. Shift stops it docking.");

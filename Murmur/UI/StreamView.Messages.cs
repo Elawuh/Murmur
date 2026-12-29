@@ -120,7 +120,9 @@ public sealed partial class StreamView
             );
             prev.Back = prev.Right ? plugin.Theme.Mine(m.Conv, m.Type) : plugin.Theme.Bubble(m.Conv);
             prev.Ink = prev.Right ? Theme.InkOn(prev.Back) : 0;
-            if (c.LineUp && !prev.Flat && !prev.Right)
+            // The name would push the first row of a table out of line with the others.
+            prev.Table = !c.LineUp && Columns.IsRow(m.Text);
+            if ((c.LineUp || prev.Table) && !prev.Flat && !prev.Right)
                 prev.Head = HeadOf(m, prev);
         }
 
@@ -569,8 +571,12 @@ public sealed partial class StreamView
                         .SeStringWrapped(head.Bytes, p with { GetEntity = plugin.EmojiArt.Entities, LineHeight = LineHeight(head) })
                         .Size;
                 // Below it when the name would leave too little room.
-                b.Below = head.Size.X > p.WrapWidth / 2;
-                b.Indent = MathF.Round(b.Below ? UI.Draw.Px(10) : head.Size.X + UI.Draw.Px(7));
+                b.Below = b.Table || head.Size.X > p.WrapWidth / 2;
+                b.Indent = MathF.Round(
+                    b.Table ? 0
+                    : b.Below ? UI.Draw.Px(10)
+                    : head.Size.X + UI.Draw.Px(7)
+                );
                 total = b.Below ? head.Size : new Vector2(head.Size.X, 0);
                 p.WrapWidth -= b.Indent;
             }

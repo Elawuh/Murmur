@@ -16,7 +16,7 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
     private readonly Layers layers = new(plugin);
     private Press? press;
     private bool later;
-    private readonly Dictionary<string, float> middles = [];
+    private readonly Dictionary<string, (Vector2 From, Vector2 To)> spots = [];
 
     public string Moving { get; private set; } = "";
 
@@ -300,7 +300,9 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
                 Over = (
                     onto.Dock.Id,
                     l,
-                    onto is { Glued: true, Dock.Folded: true } ? DockSide.Middle : Docks.SideAt(l.At, l.Size, Head, mouse)
+                    onto is { Glued: true, Dock.Folded: true } ? DockSide.Middle
+                    : mouse.X < l.At.X + l.List ? DockSide.Middle
+                    : Docks.SideAt(l.At, l.Size, Math.Max(Head, l.Head), mouse)
                 );
     }
 
@@ -422,12 +424,20 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
         if (
             leaf.Tabs.Count < 2
             || mouse.Y < leaf.At.Y - slack
-            || mouse.Y > leaf.At.Y + Head + slack
+            || mouse.Y > leaf.At.Y + (leaf.List > 0 ? leaf.Size.Y : Math.Max(Head, leaf.Head)) + slack
             || mouse.X < leaf.At.X - slack
-            || mouse.X > leaf.At.X + leaf.Size.X + slack
+            || mouse.X > leaf.At.X + (leaf.List > 0 ? leaf.List : leaf.Size.X) + slack
         )
             return false;
-        var to = leaf.Tabs.Count(c => c != conv && middles.TryGetValue(c, out var x) && x < mouse.X);
+        var y = Math.Clamp(mouse.Y, leaf.At.Y + UI.Draw.Px(4), leaf.At.Y + Math.Max(Head, leaf.Head) - UI.Draw.Px(4));
+        bool Before((Vector2 From, Vector2 To) spot) =>
+            leaf.Style switch
+            {
+                TabStyle.Side => (spot.From.Y + spot.To.Y) / 2 < mouse.Y,
+                TabStyle.Stacked => spot.To.Y <= y || (spot.From.Y <= y && (spot.From.X + spot.To.X) / 2 < mouse.X),
+                _ => (spot.From.X + spot.To.X) / 2 < mouse.X,
+            };
+        var to = leaf.Tabs.Count(c => c != conv && spots.TryGetValue(c, out var spot) && Before(spot));
         if (leaf.Tabs.IndexOf(conv) == to)
             return true;
         leaf.Tabs.Remove(conv);
@@ -515,7 +525,7 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
         plugin.Save();
     }
 
-    public void Middle(string conv, float x) => middles[conv] = x;
+    public void Lies(string conv, Vector2 at, Vector2 size) => spots[conv] = (at, at + size);
 
     private Dock TakeOut(Dock dock, string conv)
     {

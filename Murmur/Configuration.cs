@@ -205,6 +205,7 @@ public sealed class Configuration : IPluginConfiguration
     public Dictionary<string, OwnTells> TellPopouts = [];
     public bool KeepPopped;
     public bool TellWindow;
+    public Core.TabStyle TellTabs;
     public bool FlashTells = true;
 
     // Other chats that flash the way tells do.
