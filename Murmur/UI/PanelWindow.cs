@@ -33,6 +33,9 @@ public sealed class PanelWindow : Window
     private bool Folded => Dock.Folded && !Joined;
     private bool Slim => Folded && Dock.Beside is DockSide.Left or DockSide.Right;
     private DateTime stirred = DateTime.Now;
+    private (Vector2 At, float Side) through;
+
+    private bool LetsThrough => Dock.ClickThrough && !Joined && !Folded && !Dock.Small;
 
     // 1 is there, 0 is faded out.
     public float Shown { get; private set; } = 1;
@@ -312,6 +315,12 @@ public sealed class PanelWindow : Window
             ToBubble();
         if (Shown is > 0 and < 1)
             Shrinker.Fade(WindowName, Shown);
+        if (LetsThrough)
+        {
+            ClickThrough.Apply(WindowName, through.At, through.Side);
+            if (Glued && ClickThrough.Hovers(At, DrawnSize))
+                plugin.Window.Wake();
+        }
         style?.Dispose();
         style = null;
     }
@@ -560,7 +569,7 @@ public sealed class PanelWindow : Window
         var side = UI.Draw.Px(20);
         var x = width - side - UI.Draw.Px(5);
         ImGui.SetCursorPos(new Vector2(x, UI.Draw.Px(3)));
-        if (UI.Draw.IconButton("close", FontAwesomeIcon.Times, "Close", side, UI.Draw.Px(12), t.Dim, t.Raise, Fade))
+        if (!LetsThrough && UI.Draw.IconButton("close", FontAwesomeIcon.Times, "Close", side, UI.Draw.Px(12), t.Dim, t.Raise, Fade))
             plugin.Window.ClosePop(open);
         if (Folded)
         {
@@ -582,9 +591,11 @@ public sealed class PanelWindow : Window
                 Panels.Head,
                 side,
                 Fade,
-                !p.Search.On,
+                !p.Search.On && !LetsThrough,
                 ref plugin.Config.PopToolsFolded
             );
+        if (fold)
+            through = p.Row.Through;
         if (!p.Search.On)
         {
             Tabs(leaf, tabs, open, x - UI.Draw.Px(8), side);
@@ -597,6 +608,13 @@ public sealed class PanelWindow : Window
 
     private IEnumerable<Tool> Tools(Panel p, bool corner)
     {
+        if (LetsThrough)
+        {
+            if (corner)
+                yield return p.Row.ClickThrough(Dock);
+            yield break;
+        }
+
         yield return p.Search.Button;
         if (p.Search.Finding)
         {
@@ -621,6 +639,8 @@ public sealed class PanelWindow : Window
             };
         foreach (var o in p.Row.Shared(p.Conv, p.Input, () => plugin.Logs.OpenLogs(p.Conv), Dock))
             yield return o;
+        if (corner && !Joined)
+            yield return p.Row.ClickThrough(Dock);
     }
 
     private static unsafe bool OnlyPanels(ImGuiDockNodePtr node)

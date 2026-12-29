@@ -51,6 +51,7 @@ public sealed class Plugin : IDalamudPlugin
     public History History { get; }
 
     public Older Older { get; }
+    public OldChat OldChat { get; }
 
     public AutoTranslate Phrases { get; }
 
@@ -234,6 +235,9 @@ public sealed class Plugin : IDalamudPlugin
         NameChanges = new NameChanges(this);
         Alts = new Alts(Config.Alts, Renames);
         Favourites = new Favourites(Config.Favourites, Alts);
+        OldChat = new OldChat(Path.GetDirectoryName(pi.GetPluginConfigDirectory()) ?? "", History, (e, what) =>
+            Svc.Log.Error(e, "{What}", what)
+        );
         Older = new Older(Store, History, Renames, () => Config.SaveHistory ? Character : "", id => Config.Tabs.Find(t => t.Id == id));
         UI.Theme.Main = Alts.Main;
         UI.Theme.Use(Config);
@@ -309,7 +313,7 @@ public sealed class Plugin : IDalamudPlugin
             new CommandInfo((_, args) => OnCommand(args))
             {
                 HelpMessage =
-                    "Show or hide Murmur. \"/murmur config\" opens the settings, \"/murmur logs\" your saved chat, \"/murmur names\" hides or shows player names, \"/murmur reset\" brings its windows back on screen, \"/murmur layout\" and a name switches your popouts, \"/murmur roll\" a death roll with your target.",
+                    "Show or hide Murmur. \"/murmur config\" opens the settings, \"/murmur logs\" your saved chat, \"/murmur names\" hides or shows player names, \"/murmur through\" lets the mouse through its windows or stops that, \"/murmur reset\" brings its windows back on screen, \"/murmur layout\" and a name switches your popouts, \"/murmur roll\" a death roll with your target.",
             }
         );
         Svc.Framework.Update += OnUpdate;
@@ -319,6 +323,30 @@ public sealed class Plugin : IDalamudPlugin
         // Whether anything shows in group pose is decided in ShouldDraw, so that Enter can still bring it up.
         pi.UiBuilder.DisableGposeUiHide = true;
         History.Prune(Config.HistoryDays);
+    }
+
+    // What other chat plugins saved for whoever is logged in.
+    public void ImportOldChat()
+    {
+        if (Character.Length == 0)
+            return;
+        var worlds = Svc.Data.GetExcelSheet<Lumina.Excel.Sheets.World>();
+        OldChat.Start(
+            new OldChat.Me(Svc.Player.ContentId, PlayerName, HomeWorld)
+            {
+                WorldName = id => worlds.GetRowOrDefault(id)?.Name.ExtractText() ?? "",
+                Resolve = body =>
+                    MessageText.Resolve(body, s => Svc.Framework.RunOnFrameworkThread(() => Svc.Evaluator.Evaluate(s)).Result),
+                From = Config.HistoryDays > 0 ? DateTime.Today.AddDays(-Config.HistoryDays) : default,
+            }
+        );
+    }
+
+    public void CloseSearches()
+    {
+        Window.Search.Close();
+        foreach (var p in Panels.All.Values)
+            p.Search.Close();
     }
 
     public void Dispose()
@@ -345,10 +373,9 @@ public sealed class Plugin : IDalamudPlugin
         Spelling.Dispose();
         native.Dispose();
         windows.RemoveAllWindows();
-        Window.Search.Close();
-        foreach (var p in Panels.All.Values)
-            p.Search.Close();
+        CloseSearches();
         Logs.Dispose();
+        OldChat.Dispose();
         History.Dispose();
         PluginArt.Dispose();
         EmojiArt.Dispose();
@@ -582,6 +609,11 @@ public sealed class Plugin : IDalamudPlugin
             Settings.Toggle();
         else if (args.Trim() is "names")
             HideNames(!Config.HideNames);
+        else if (args.Trim() is "through")
+        {
+            Config.ClickThroughAll(!Config.ClickThrough && Config.Docks.TrueForAll(d => !d.ClickThrough));
+            SaveQuietly();
+        }
         else if (args.Trim() is "start")
             Start.IsOpen = true;
         else if (args.Trim() is "reset")
@@ -930,7 +962,11 @@ public sealed class Plugin : IDalamudPlugin
         UI.Theme.Assigned.Forget();
         Window.Reset();
         foreach (var p in Panels.All.Values)
+        {
             p.Input.Reset();
+            p.Search.Close();
+        }
+
         if (Config.SaveHistory && Config.Drafts.TryGetValue(now, out var unsent))
         {
             Window.Input.Import(unsent);

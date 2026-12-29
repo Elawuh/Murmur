@@ -119,6 +119,9 @@ public sealed partial class ChatWindow : Window
         ShowCloseButton = false;
     }
 
+    // Inside another plugin's window the mouse belongs to that one.
+    private bool LetsThrough => plugin.Config.ClickThrough && !docked;
+
     public void Wake() => lastHover = DateTime.Now;
 
     // Hidden, or on its way to or from there.
@@ -248,6 +251,13 @@ public sealed partial class ChatWindow : Window
 
     public override void PostDraw()
     {
+        if (LetsThrough)
+        {
+            ClickThrough.Apply(WindowName, row.Through.At, row.Through.Side);
+            if (ClickThrough.Hovers(At, new Vector2(Width, height)))
+                Wake();
+        }
+
         if (shrink.Step(WindowName, plugin.Bubble.Spot + new Vector2(UI.Draw.Px(17), UI.Draw.Px(25))))
             Hide();
         style?.Dispose();

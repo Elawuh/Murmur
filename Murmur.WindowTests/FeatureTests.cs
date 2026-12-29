@@ -822,7 +822,7 @@ public sealed unsafe partial class WindowTests
         standing = default;
         Settle();
         var before = sent.Count;
-        ClickOn(Button(8), w.At.Y + 14);
+        ClickOn(Button(9), w.At.Y + 14);
         Settle();
         Ok(
             "no leave button without a party",

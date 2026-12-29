@@ -1,4 +1,6 @@
+using System.Globalization;
 using Dalamud;
+using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.FontIdentifier;
 using Dalamud.Interface.GameFonts;
 using Dalamud.Interface.ManagedFontAtlas;
@@ -51,7 +53,7 @@ public sealed class Fonts : IDisposable
             {
                 if (!smooth)
                 {
-                    tk.AddDalamudDefaultFont(px);
+                    AddLetters(tk, tk.AddDalamudDefaultFont(px), px);
                     return;
                 }
 
@@ -62,8 +64,24 @@ public sealed class Fonts : IDisposable
                 }.AddToBuildToolkit(tk);
                 // Dalamud's default font already has the game's symbols.
                 tk.AddGameSymbol(new SafeFontConfig { SizePx = px, MergeFont = font });
+                AddLetters(tk, font, px);
             })
         );
+    }
+
+    // Letters that neither font has, from the ones that come with Windows.
+    private static void AddLetters(IFontAtlasBuildToolkitPreBuild tk, ImFontPtr font, float px)
+    {
+        foreach (var language in new[] { "th", "lo", "hy", "ka", "pl", "uk" })
+            try
+            {
+                tk.AttachWindowsDefaultFont(CultureInfo.GetCultureInfo(language), new SafeFontConfig { SizePx = px, MergeFont = font });
+            }
+            catch (Exception e)
+            {
+                // Not every computer has them.
+                Svc.Log.Information(e, "No letters for {Language}", language);
+            }
     }
 
     public IFontHandle Icons(int px)

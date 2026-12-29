@@ -21,15 +21,34 @@ public sealed unsafe class Outbox(AutoTranslate phrases)
     public int Budget(Target t) => Splitter.Limit - Encoding.UTF8.GetByteCount(t.Prefix);
 
     public List<string> Parts(string text, Target t, int alreadySent = 0) =>
-        IsCommand(text)
-            ? [text.Replace(SoftWrap.Break.ToString(), "").Trim()]
-            : Splitter.Split(Emoji.ToShortcodes(text), Budget(t), phrases.Measure, alreadySent);
+        IsCommand(text) ? Commands(text) : Splitter.Split(Emoji.ToShortcodes(text), Budget(t), phrases.Measure, alreadySent);
+
+    // One for each line that starts with a command, as in a macro.
+    private static List<string> Commands(string text)
+    {
+        var parts = new List<string>();
+        foreach (var line in text.Split(SoftWrap.Break).Select(l => l.Trim()).Where(l => l.Length > 0))
+            if (parts.Count == 0 || IsCommand(line))
+                parts.Add(line);
+            else
+                parts[^1] += " " + line;
+        return parts;
+    }
+
+    // The game only knows a command with an ordinary space after it. Macros often have a wide one, or none before a 【.
+    public static string Spaced(string line)
+    {
+        var end = 1;
+        while (end < line.Length && char.IsAsciiLetterOrDigit(line[end]))
+            end++;
+        return end > 1 && end < line.Length && line[0] == '/' && line[end] > 127 ? $"{line[..end]} {line[end..]}" : line;
+    }
 
     public static bool IsCommand(string text) => text.TrimStart().StartsWith('/');
 
     public byte[] Ready(string line, Target t, out string? problem)
     {
-        line = Emoji.ToShortcodes(line);
+        line = Spaced(Emoji.ToShortcodes(line));
         var typed = phrases.Encode(line, Clean);
         byte[] bytes = IsCommand(line) ? typed : [.. Encoding.UTF8.GetBytes(t.Prefix), .. typed];
         problem =

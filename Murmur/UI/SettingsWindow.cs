@@ -244,12 +244,45 @@ public sealed partial class SettingsWindow : Window
         used += w;
     }
 
+    private string? oldChat;
+    private bool importing;
+
+    private void ImportPart(Configuration c)
+    {
+        oldChat ??= string.Join(" and ", plugin.OldChat.Found());
+        if (oldChat.Length == 0 || !c.SaveHistory || plugin.Character.Length == 0)
+            return;
+        ImGui.Spacing();
+        using (ImRaii.Disabled(plugin.OldChat.Busy))
+            if (Button("Import older chat"))
+                plugin.ImportOldChat();
+        if (ImGui.IsItemHovered())
+            UI.Draw.Tip(
+                $"From {oldChat}: what they saved for this character before Murmur did.\nTheir own files stay as they are."
+                    + (c.HistoryDays > 0 ? $"\nOnly the last {c.HistoryDays} days, as set above." : "")
+            );
+        if (plugin.OldChat.Status is { Length: > 0 } status)
+        {
+            ImGui.SameLine();
+            ImGui.TextDisabled(status);
+        }
+
+        // The new days can be scrolled to and searched at once.
+        if (importing && !plugin.OldChat.Busy)
+        {
+            plugin.Older.Forget();
+            plugin.Logs.Reload();
+        }
+        importing = plugin.OldChat.Busy;
+    }
+
     private void HistoryPage(Configuration c)
     {
         Check("Save chat", ref c.SaveHistory, "Saved on this PC only, including unsent drafts.");
         Number("Keep for", ref c.HistoryDays, 3650, 1, "days (0 = forever)");
         Number("Load at login", ref c.LoadLines, 10000, 100, "messages");
 
+        ImportPart(c);
         ImGui.Spacing();
         if (Button("Open chat logs"))
             plugin.Logs.OpenLogs();
@@ -265,8 +298,10 @@ public sealed partial class SettingsWindow : Window
         ImGui.TextUnformatted("Delete saved chat for all characters? This can't be undone.");
         if (Choice("Delete", true))
         {
+            plugin.OldChat.Cancel();
             plugin.History.DeleteAll();
             plugin.Store.Clear();
+            plugin.CloseSearches();
             c.Drafts.Clear();
             plugin.Save();
             plugin.Logs.Reload();

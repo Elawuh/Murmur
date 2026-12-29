@@ -22,6 +22,9 @@ public sealed class MessageStore
     public Action<string> Talks = _ => { };
     public Dictionary<string, DateTime> Closed = [];
 
+    // Brought back by hand. There may be nothing loaded for them.
+    private readonly Dictionary<string, DateTime> reopened = [];
+
     private int numbers;
 
     public int Epoch { get; private set; }
@@ -34,9 +37,16 @@ public sealed class MessageStore
 
     public IEnumerable<string> Tells =>
         convs
-            .Where(c => Convs.IsTell(c.Key) && c.Value.Count > 0 && !Closed.ContainsKey(c.Key))
-            .OrderByDescending(c => c.Value[^1].Time)
-            .Select(c => c.Key);
+            .Where(c => Convs.IsTell(c.Key) && c.Value.Count > 0)
+            .Select(c => c.Key)
+            .Concat(reopened.Keys)
+            .Distinct()
+            .Where(c => !Closed.ContainsKey(c))
+            .OrderByDescending(c =>
+            {
+                var said = Get(c) is [.., var last] ? last.Time : default;
+                return reopened.TryGetValue(c, out var at) && at > said ? at : said;
+            });
 
     public IEnumerable<string> Linkshells =>
         convs.Where(c => Convs.IsLinkshell(c.Key) && c.Value.Count > 0).Select(c => c.Key).Order(StringComparer.Ordinal);
@@ -237,15 +247,24 @@ public sealed class MessageStore
     {
         MarkRead(conv);
         Closed[conv] = now;
+        reopened.Remove(conv);
         if (Closed.Count > MostClosed)
             Closed.Remove(Closed.MinBy(c => c.Value).Key);
     }
 
     public void ShowTell(string conv) => Closed.Remove(conv);
 
+    public void Reopen(string conv, DateTime now)
+    {
+        Closed.Remove(conv);
+        reopened[conv] = now;
+    }
+
     // A tell with someone who has another name now.
     public void Rename(string was, string now)
     {
+        if (reopened.Remove(was, out var at))
+            reopened[now] = at;
         if (!convs.Remove(was, out var old))
             return;
         foreach (var m in old)
@@ -278,6 +297,7 @@ public sealed class MessageStore
     public void Clear()
     {
         convs.Clear();
+        reopened.Clear();
         unread.Clear();
         firstUnread.Clear();
         home.Clear();

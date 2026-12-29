@@ -17,7 +17,11 @@ public sealed class History : IDisposable
     private readonly BlockingCollection<(string File, string Json)> queue = new(4096);
     private readonly Thread writer;
     private readonly Lock gate = new();
-    private readonly HashSet<string> leave = [];
+
+    // How often something couldn't be tidied. Another program can have the file open for a moment.
+    private const int Tries = 3;
+
+    private readonly Dictionary<string, int> failed = [];
     private volatile bool paused;
     private DateTime tidied;
     private static readonly string[] Busy = [Convs.Near, Convs.Log, Convs.Alerts, Convs.Battle];
@@ -64,17 +68,28 @@ public sealed class History : IDisposable
 
     private void Write(string file, string json)
     {
-        try
+        for (var i = 1; ; i++)
         {
-            lock (gate)
+            try
             {
-                Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-                File.AppendAllText(file, json + "\n");
+                lock (gate)
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+                    File.AppendAllText(file, json + "\n");
+                }
+
+                return;
             }
-        }
-        catch (Exception e)
-        {
-            fail(e, "Could not save chat history");
+            catch (IOException) when (i < 5)
+            {
+                // A virus scanner or a backup can be reading it.
+                Thread.Sleep(50 * i);
+            }
+            catch (Exception e)
+            {
+                fail(e, "Could not save chat history");
+                return;
+            }
         }
     }
 
@@ -85,19 +100,38 @@ public sealed class History : IDisposable
         {
             if (paused || !Directory.Exists(root) || tidied == DateTime.Today)
                 return false;
+            using var only = Alone();
+            if (only is null)
+                return false;
             foreach (var folder in Directory.GetDirectories(root))
-                if (!leave.Contains(folder) && TidyOne(folder))
+                if (!Leave(folder) && TidyOne(folder))
                     return true;
 
-            leave.Clear();
+            failed.Clear();
             tidied = DateTime.Today;
             return false;
         }
     }
 
+    // Two games on one computer share these files, and only one of them can tidy at a time. The other tries again later.
+    private FileStream? Alone()
+    {
+        try
+        {
+            var file = Path.Combine(root, "tidying");
+            return new FileStream(file, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    private bool Leave(string what) => failed.GetValueOrDefault(what) >= Tries;
+
     private bool TidyOne(string folder)
     {
-        // What goes wrong is left alone until tomorrow.
+        // What keeps going wrong is left alone until tomorrow.
         var at = folder;
         try
         {
@@ -105,8 +139,9 @@ public sealed class History : IDisposable
         }
         catch (Exception e)
         {
-            leave.Add(at);
-            fail(e, "Could not tidy chat history");
+            failed[at] = failed.GetValueOrDefault(at) + 1;
+            if (Leave(at))
+                fail(e, "Could not tidy chat history");
             return true;
         }
     }
@@ -126,12 +161,12 @@ public sealed class History : IDisposable
         {
             var (known, pack) = (index.Days.ContainsKey(day), size >= 0 && day <= DateTime.Today.AddDays(-PackAfter));
             at = SavedDay.Path(folder, day, SavedDay.Plain);
-            if ((known && !pack) || leave.Contains(at))
+            if ((known && !pack) || Leave(at))
                 continue;
             using var lines = new SavedDay();
             lines.Read(folder, day);
             if (lines.Length == 0)
-                leave.Add(at);
+                failed[at] = Tries;
             else
             {
                 if (!known)
@@ -279,6 +314,22 @@ public sealed class History : IDisposable
         }
     }
 
+    // Everyone there are saved tells with, and the last day of each.
+    public Dictionary<string, DateTime> Tells(string character, CancellationToken stop)
+    {
+        var index = Index(character, new Filter(), true, stop);
+        var tells = new Filter { Kinds = (conv, _) => Convs.IsTell(conv) };
+        foreach (var day in Days(character).Where(d => !index.Days.ContainsKey(d)))
+        {
+            stop.ThrowIfCancellationRequested();
+            foreach (var conv in Read(character, day, tells).Select(m => m.Conv).Distinct())
+                if (day > index.Tells.GetValueOrDefault(conv))
+                    index.Tells[conv] = day;
+        }
+
+        return index.Tells;
+    }
+
     public List<DateTime> Days(string character)
     {
         try
@@ -292,6 +343,40 @@ public sealed class History : IDisposable
         }
 
         return [];
+    }
+
+    // The first message there is, or now.
+    public DateTime Since(string character) =>
+        Days(character) is [.., var first] && Read(character, first, new Filter()) is { Count: > 0 } day
+            ? day.Min(m => m.Time)
+            : DateTime.Now;
+
+    // Puts messages from one day in front of what there is of it.
+    public bool Import(string character, IReadOnlyList<ChatMessage> messages)
+    {
+        var (folder, day) = (Folder(character), messages[0].Time.Date);
+        var (file, temporary) = (SavedDay.Path(folder, day, SavedDay.Plain), SavedDay.Path(folder, day, ".tmp"));
+        lock (gate)
+        {
+            if (paused || File.Exists(SavedDay.Path(folder, day, SavedDay.Packed)))
+                return false;
+            Directory.CreateDirectory(folder);
+            using (var to = File.Create(temporary))
+            {
+                foreach (var m in messages)
+                    to.Write(System.Text.Encoding.UTF8.GetBytes(SavedLine.Write(m) + "\n"));
+                if (File.Exists(file))
+                    using (var from = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                        from.CopyTo(to);
+                to.Flush(true);
+            }
+
+            File.Move(temporary, file, true);
+            // There is something to tidy again, and more to load.
+            tidied = default;
+            LoadedAll = false;
+            return true;
+        }
     }
 
     public string WriteText(IEnumerable<string> lines)

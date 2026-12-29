@@ -22,6 +22,26 @@ public static partial class MessageText
     [GeneratedRegex(@"\b(?:https?://|www\.)[^\s<>""«»]+[^\s<>""«».,;:!?')\]]", RegexOptions.IgnoreCase)]
     private static partial Regex Url();
 
+    // The player a name links to. Unlike Dalamud's own reader this works on any thread.
+    public static (string Name, uint World)? Player(ReadOnlySpan<byte> sender)
+    {
+        foreach (var p in new ReadOnlySeStringSpan(sender))
+            if (
+                p.Type == ReadOnlySePayloadType.Macro
+                && p.MacroCode == MacroCode.Link
+                && p.TryGetExpression(out var kind, out _, out var at, out _, out var who)
+                && kind.TryGetUInt(out var type)
+                && type == (uint)LinkMacroPayloadType.Character
+                && at.TryGetUInt(out var world)
+                && who.TryGetString(out var name)
+            )
+                return (name.ExtractText(), world);
+        return null;
+    }
+
+    // A name without the icons the game puts around it.
+    public static string CleanName(string s) => new string(s.Where(c => char.IsLetter(c) || c is ' ' or '\'' or '-').ToArray()).Trim();
+
     public static byte[] Resolve(ReadOnlySpan<byte> raw, Func<ReadOnlySeString, ReadOnlySeString> evaluate)
     {
         var sb = new SeStringBuilder();

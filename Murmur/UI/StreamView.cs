@@ -470,50 +470,63 @@ public sealed partial class StreamView(Plugin plugin, string id)
                 2
             );
 
+        var wrap = width - timeSpace - (pad.X * 2);
         var y = pad.Y;
+        if (b.Head is { } head)
+        {
+            // Big emoji make the first line taller.
+            var lower = b.Below ? 0 : MathF.Round((LineHeight(b.Lines[0]) - LineHeight(head)) * ImGui.GetFontSize() / 2);
+            Put(head, -1, new Vector2(pad.X, y + lower), wrap, true);
+            if (b.Below)
+                y += head.Size.Y;
+        }
+
         for (var i = 0; i < b.Lines.Count; i++)
         {
             var l = b.Lines[i];
-            var paint =
-                i == 0 && !b.Right && (l.Message.HasSender || l.Message.IsOwnEmote) ? t.NamePaint(l.Message.Name, t.Accent) : default;
+            var (over, under) = (i == 0 ? y : 0, i == b.Lines.Count - 1 ? b.Size.Y - y - l.Size.Y : 0);
+            if (chosen is not null && !picture)
+                ChooseLine(l, new Vector2(UI.Draw.Px(3), local.Y + y - over), new Vector2(width + UI.Draw.Px(8), l.Size.Y + over + under));
+            Put(l, i, new Vector2(pad.X + b.Indent, y), wrap - b.Indent, i == 0 && b.Head is null);
+            y += l.Size.Y;
+        }
+
+        void Put(Line l, int id, Vector2 to, float room, bool named)
+        {
+            var paint = named && Named(l.Message, b) ? t.NamePaint(l.Message.Name, t.Accent) : default;
             var before = dl.VtxBuffer.Size;
             if (picture)
             {
                 ImGuiHelpers.SeStringWrapped(
                     l.Bytes,
-                    Params(b, l, width - timeSpace - (pad.X * 2)) with
+                    Params(b, l, room) with
                     {
                         Opacity = 1,
                         TargetDrawList = dl,
                         Font = ImGui.GetFont(),
                         FontSize = ImGui.GetFontSize(),
-                        ScreenOffset = at + new Vector2(pad.X, y),
+                        ScreenOffset = at + to,
                     }
                 );
                 if (!paint.Plain)
                     NameArt.Shade(dl, before, paint, 1);
                 plugin.EmojiArt.DrawBars();
-                y += l.Size.Y;
-                continue;
+                return;
             }
 
-            ImGui.PushID(i);
-            var (over, under) = (i == 0 ? pad.Y : 0, i == b.Lines.Count - 1 ? b.Size.Y - y - l.Size.Y : 0);
-            if (chosen is not null)
-                ChooseLine(l, new Vector2(UI.Draw.Px(3), local.Y + y - over), new Vector2(width + UI.Draw.Px(8), l.Size.Y + over + under));
-            ImGui.SetCursorPos(local + new Vector2(pad.X, y));
-            var anew = DrawText(b, l, dl, Params(b, l, width - timeSpace - (pad.X * 2), Shown(l)), out var r);
+            ImGui.PushID(id);
+            ImGui.SetCursorPos(local + to);
+            var anew = DrawText(b, l, dl, Params(b, l, room, Shown(l)), out var r);
             if (!paint.Plain)
                 NameArt.Shade(dl, before, paint, Shown(l) * ImGui.GetStyle().Alpha);
             plugin.EmojiArt.DrawBars();
             if (anew && chosen is null && !onButton && !onLeftOff && !onDismiss)
                 Interact(l, r);
             ImGui.PopID();
-            y += l.Size.Y;
         }
 
         if (b.First.Rolls is { } rolls)
-            DrawRolls(rolls, at + new Vector2(pad.X, y + UI.Draw.Px(5)));
+            DrawRolls(rolls, at + new Vector2(pad.X + b.Indent, y + UI.Draw.Px(5)));
 
         if (reply is not null)
             DrawCorner(FontAwesomeIcon.Reply, t.Colour(reply), at + corner, replyHover);
@@ -851,11 +864,17 @@ public sealed partial class StreamView(Plugin plugin, string id)
             Kept = false;
             foreach (var l in Lines)
                 l.Kept = null;
+            Head?.Kept = null;
         }
 
         public uint Back,
             Ink;
         public readonly List<Line> Lines = [];
+
+        // Only when the text is lined up: the name by itself, how far in the text starts, and whether that is on the next line.
+        public Line? Head;
+        public float Indent;
+        public bool Below;
         public Vector2 Size;
         public bool New,
             Day;

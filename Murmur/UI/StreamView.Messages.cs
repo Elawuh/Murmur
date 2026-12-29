@@ -77,6 +77,7 @@ public sealed partial class StreamView
             && l.Message.Type == m.Type
             && l.Message.Time.Date == m.Time.Date
             && m.Rolls is null
+            && !IsRule(m)
         )
         {
             l.Count++;
@@ -118,6 +119,8 @@ public sealed partial class StreamView
             );
             prev.Back = prev.Right ? plugin.Theme.Mine(m.Conv, m.Type) : plugin.Theme.Bubble(m.Conv);
             prev.Ink = prev.Right ? Theme.InkOn(prev.Back) : 0;
+            if (c.LineUp && !prev.Flat && !prev.Right)
+                prev.Head = HeadOf(m, prev);
         }
 
         var urls = new List<string>();
@@ -137,6 +140,9 @@ public sealed partial class StreamView
         prev.Messages++;
         prev.Size = default;
     }
+
+    // Macros and plugins draw lines between things. Two of those are the end of one thing and the start of the next.
+    private static bool IsRule(ChatMessage m) => m.Type == XivChatType.Echo && !m.Text.Any(char.IsLetterOrDigit);
 
     private bool Fold(ChatMessage m)
     {
@@ -353,6 +359,77 @@ public sealed partial class StreamView
         return m.Mine ? "To " + (target is null ? Names.Of(m.Conv) : Names.Mask.FirstName(target.Name)) : "Tell";
     }
 
+    private Line HeadOf(ChatMessage m, Block b)
+    {
+        var sb = new SeStringBuilder();
+        if (Names.Mask.On)
+            Names.Mask.Learn(m.Name, true);
+        Header(sb, m, b);
+        return new Line
+        {
+            Message = m,
+            Urls = [],
+            Places = [],
+            Bytes = sb.ToArray(),
+            Born = fresh ? ImGui.GetTime() : 0,
+        };
+    }
+
+    private static bool Named(ChatMessage m, Block b) => (m.HasSender && !b.Right) || m.IsOwnEmote;
+
+    // The channel and the name in front of a message.
+    private void Header(SeStringBuilder sb, ChatMessage m, Block b)
+    {
+        var (t, on, mask) = (plugin.Theme, b.Ink, Names.Mask);
+        if (b.Tag.Length > 0)
+            sb.PushLink(MessageText.ChannelLink, 0, 0, 0)
+                .PushColorRgba(on != 0 ? on : t.Colour(m.Conv, m.Type))
+                .Append(b.Tag)
+                .PopColor()
+                .PopLink()
+                .Append("   ");
+        if (Named(m, b))
+        {
+            var c = plugin.Config;
+            var away = m.World.Length > 0 && m.World != plugin.HomeWorld;
+            var paint = t.NamePaint(m.Name, t.Accent);
+            sb.PushLink(MessageText.SenderLink, 0, 0, 0).PushColorRgba(c.NameColours ? t.NameColour(m.Name) : t.Accent);
+            if (c.JobIcons && JobNames.Icon(m.Job) is > 0 and var job)
+                sb.AppendIcon(job).Append(" ");
+            if (paint.Plain)
+                sb.Append(mask.Name(m.Name));
+            else
+            {
+                sb.PushColorRgba(paint.Ink);
+                if (paint.Glow != 0)
+                    sb.PushEdgeColorRgba(paint.Edge);
+                sb.Append(mask.Name(m.Name));
+                if (paint.Glow != 0)
+                    sb.PopEdgeColor();
+                sb.PopColor();
+            }
+
+            if (
+                c.AltNames
+                && !mask.On
+                && plugin.Alts.Main(m.Name) is var main
+                && main != m.Name
+                && plugin.Alts.Of(m.Name, m.World) is not null
+            )
+                sb.PushColorRgba(t.Dim).Append($" ({main.Split(' ')[0]})").PopColor();
+            if (away && c.WorldIcon)
+                sb.Append(" " + EmojiRenderer.WorldMark);
+            if (away && c.ShowWorlds && !mask.On)
+                sb.Append(c.WorldIcon ? m.World : $" ({m.World})");
+            var marks =
+                (c.FriendIcon && plugin.People.IsFriend(m.Name, m.World) ? EmojiRenderer.FriendMark : "")
+                + (c.SyncIcon ? SyncMarks(plugin.People.SyncedBy(m.Name, m.World)) : "");
+            if (marks.Length > 0)
+                sb.Append(away && (c.WorldIcon || c.ShowWorlds) ? marks : " " + marks);
+            sb.PopColor().PopLink();
+        }
+    }
+
     private byte[] Compose(ChatMessage m, Block b, bool first, List<string> urls, List<Place> places, int count)
     {
         var t = plugin.Theme;
@@ -367,55 +444,11 @@ public sealed partial class StreamView
                     mask.Learn(f.Text, false);
         }
 
-        if (first)
+        if (first && b.Head is null)
         {
-            if (b.Tag.Length > 0)
-                sb.PushLink(MessageText.ChannelLink, 0, 0, 0)
-                    .PushColorRgba(on != 0 ? on : t.Colour(m.Conv, m.Type))
-                    .Append(b.Tag)
-                    .PopColor()
-                    .PopLink()
-                    .Append("   ");
-            if ((m.HasSender && !b.Right) || m.IsOwnEmote)
-            {
-                var c = plugin.Config;
-                var away = m.World.Length > 0 && m.World != plugin.HomeWorld;
-                var paint = t.NamePaint(m.Name, t.Accent);
-                sb.PushLink(MessageText.SenderLink, 0, 0, 0).PushColorRgba(c.NameColours ? t.NameColour(m.Name) : t.Accent);
-                if (c.JobIcons && JobNames.Icon(m.Job) is > 0 and var job)
-                    sb.AppendIcon(job).Append(" ");
-                if (paint.Plain)
-                    sb.Append(mask.Name(m.Name));
-                else
-                {
-                    sb.PushColorRgba(paint.Ink);
-                    if (paint.Glow != 0)
-                        sb.PushEdgeColorRgba(paint.Edge);
-                    sb.Append(mask.Name(m.Name));
-                    if (paint.Glow != 0)
-                        sb.PopEdgeColor();
-                    sb.PopColor();
-                }
-
-                if (
-                    c.AltNames
-                    && !mask.On
-                    && plugin.Alts.Main(m.Name) is var main
-                    && main != m.Name
-                    && plugin.Alts.Of(m.Name, m.World) is not null
-                )
-                    sb.PushColorRgba(t.Dim).Append($" ({main.Split(' ')[0]})").PopColor();
-                if (away && c.WorldIcon)
-                    sb.Append(" " + EmojiRenderer.WorldMark);
-                if (away && c.ShowWorlds && !mask.On)
-                    sb.Append(c.WorldIcon ? m.World : $" ({m.World})");
-                var marks =
-                    (c.FriendIcon && plugin.People.IsFriend(m.Name, m.World) ? EmojiRenderer.FriendMark : "")
-                    + (c.SyncIcon ? SyncMarks(plugin.People.SyncedBy(m.Name, m.World)) : "");
-                if (marks.Length > 0)
-                    sb.Append(away && (c.WorldIcon || c.ShowWorlds) ? marks : " " + marks);
-                sb.PopColor().PopLink().Append(m.IsOwnEmote ? " " : "  ");
-            }
+            Header(sb, m, b);
+            if (Named(m, b))
+                sb.Append(m.IsOwnEmote ? " " : "  ");
         }
 
         urls.Clear();
@@ -528,6 +561,19 @@ public sealed partial class StreamView
                 ScreenOffset = Vector2.Zero,
             };
             var total = Vector2.Zero;
+            if (b.Head is { } head)
+            {
+                if (!same || head.Size.Y == 0)
+                    head.Size = ImGuiHelpers
+                        .SeStringWrapped(head.Bytes, p with { GetEntity = plugin.EmojiArt.Entities, LineHeight = LineHeight(head) })
+                        .Size;
+                // Below it when the name would leave too little room.
+                b.Below = head.Size.X > p.WrapWidth / 2;
+                b.Indent = MathF.Round(b.Below ? UI.Draw.Px(10) : head.Size.X + UI.Draw.Px(7));
+                total = b.Below ? head.Size : new Vector2(head.Size.X, 0);
+                p.WrapWidth -= b.Indent;
+            }
+
             foreach (var l in b.Lines)
             {
                 if (!same || l.Size.Y == 0)
@@ -546,11 +592,11 @@ public sealed partial class StreamView
                     }
                 }
 
-                total = new Vector2(Math.Max(total.X, l.Size.X), total.Y + l.Size.Y);
+                total = new Vector2(Math.Max(total.X, b.Indent + l.Size.X), total.Y + l.Size.Y);
             }
 
             if (b.First.Rolls is { } r)
-                total = new Vector2(Math.Max(total.X, r.Length * UI.Draw.Px(37)), total.Y + UI.Draw.Px(56));
+                total = new Vector2(Math.Max(total.X, b.Indent + (r.Length * UI.Draw.Px(37))), total.Y + UI.Draw.Px(56));
             b.Size = total + (pad * 2);
         }
 

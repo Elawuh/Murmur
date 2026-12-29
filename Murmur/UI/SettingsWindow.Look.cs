@@ -39,6 +39,8 @@ public sealed partial class SettingsWindow
             plugin.Save();
         }
         Check("Colour text by channel", ref c.Layout == Layout.Rows ? ref c.RowColours : ref c.BlockColours);
+        if (c.Layout == Layout.Blocks)
+            Check("Line up text after the name", ref c.LineUp, "Longer messages and the ones after it start below the first word.");
 
         Label("Font");
         if (Choice("Dalamud", !c.SmoothFont))
@@ -94,6 +96,13 @@ public sealed partial class SettingsWindow
         Check("Fade when idle", ref c.FadeWhenIdle, "Only the background fades.");
         var locked = c.Locked && c.Docks.TrueForAll(d => d.Locked);
         Check("Lock every window", ref locked, "The lock button along the top only locks its own window.", () => c.LockAll(locked));
+        var through = c.ClickThrough && c.Docks.TrueForAll(d => d.ClickThrough);
+        Check(
+            "Click through every window",
+            ref through,
+            "The mouse only reaches the game. The button along the top does it for one window, and switches it off again.",
+            () => c.ClickThroughAll(through)
+        );
         Check("Show in group pose", ref c.ShowInGpose, "When off, Enter still opens it.");
         Check("Hide the game's chat", ref c.HideNative);
         NeedsChat2Off();

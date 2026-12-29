@@ -227,7 +227,7 @@ public sealed class LogWindow : Window, IDisposable
         var gap = ImGui.GetStyle().ItemSpacing.X;
         var small = UI.Draw.Px(28);
         ImGui.SetNextItemWidth(full - (2 * (each + gap)) - small - gap);
-        if (ImGui.InputTextWithHint("##words", regex ? "Search with a pattern" : "Search the logs", ref words, regex ? 300 : 80))
+        if (ImGui.InputTextWithHint("##words", regex ? "Search with a pattern" : "Search the logs", ref words, 300))
             Read(0.25);
 
         ImGui.SameLine();

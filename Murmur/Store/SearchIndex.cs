@@ -12,7 +12,7 @@ namespace Murmur.Store;
 public static class SearchIndex
 {
     // Change the last digit when what is in it changes, or how messages become text.
-    private static readonly byte[] Start = "MURIDX01"u8.ToArray();
+    private static readonly byte[] Start = "MURIDX02"u8.ToArray();
 
     private const string Name = "search.idx";
 
@@ -24,6 +24,9 @@ public static class SearchIndex
         public Dictionary<DateTime, bool> Days { get; } = [];
         public HashSet<(string Conv, XivChatType Type)> Kinds { get; } = [];
         public HashSet<(string Name, string World)> People { get; } = [];
+
+        // Who there are tells with, and the last day of each.
+        public Dictionary<string, DateTime> Tells { get; } = [];
         public bool Mine { get; set; }
 
         // Something in it is damaged or out of date.
@@ -60,6 +63,8 @@ public static class SearchIndex
                 who |= filter.Tell.Length > 0 && conv == filter.Tell;
                 if (everyone)
                     found.Kinds.Add((conv, type));
+                if (everyone && Convs.IsTell(conv) && day > found.Tells.GetValueOrDefault(conv))
+                    found.Tells[conv] = day;
             }
 
             if (everyone || !who)
@@ -302,7 +307,8 @@ public static class SearchIndex
             var (a, b, c) = ('\0', '\0', '\0');
             for (var i = 0; i < text.Length; i++)
             {
-                var d = char.ToUpperInvariant(text[i]);
+                // To a pattern the Kelvin sign is a K as well.
+                var d = text[i] == '\u212A' ? 'K' : char.ToUpperInvariant(text[i]);
                 if (i > 0)
                     all.Add(Mix('\0', '\0', c, d));
                 if (i > 1)

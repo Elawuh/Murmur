@@ -44,11 +44,12 @@ public sealed partial class ChatInput
                 asked = true;
                 closed = false;
                 list = completer.Find(head, true);
-                selected = -1;
+                // Asked for, so Enter takes the first one. A list that opens by itself leaves Enter for sending.
+                selected = 0;
                 if (list.Items.Count == 1)
                     Accept(0);
                 else if (list.Items.Count == 0)
-                    asked = false;
+                    (asked, selected) = (false, -1);
             }
 
             return;
@@ -126,13 +127,9 @@ public sealed partial class ChatInput
                     if (!ImGui.IsItemVisible())
                         continue;
                     var hover = ImGui.IsMouseHoveringRect(at, at + new Vector2(w, rh)) && ImGui.IsWindowHovered();
-                    if (i == Math.Max(0, selected) || hover)
-                        dl.AddRectFilled(
-                            at,
-                            at + new Vector2(w, rh),
-                            Theme.Alpha(t.Raise, i == selected || hover ? 1 : 0.55f),
-                            UI.Draw.Px(6)
-                        );
+                    // Only what Enter would take is lit.
+                    if (i == selected || hover)
+                        dl.AddRectFilled(at, at + new Vector2(w, rh), t.Raise, UI.Draw.Px(6));
                     if (i == selected && move != 0)
                         ImGui.SetScrollHereY(0.5f);
                     if (hover && ImGui.IsMouseClicked(ImGuiMouseButton.Left))
@@ -173,7 +170,7 @@ public sealed partial class ChatInput
                         x += e + UI.Draw.Px(6);
                     }
 
-                    var kind = Kind(s.Kind);
+                    var kind = i == 0 && selected < 0 ? "Tab · " + Kind(s.Kind) : Kind(s.Kind);
                     var kw = UI.Draw.Size(kind, true).X;
                     var room = at.X + w - kw - UI.Draw.Px(16) - x;
                     label = UI.Draw.Fit(label, room);

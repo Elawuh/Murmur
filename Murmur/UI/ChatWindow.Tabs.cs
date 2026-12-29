@@ -52,8 +52,10 @@ public sealed partial class ChatWindow
                 }
 
                 ImGui.SetCursorPosX(x);
-                if (UI.Draw.IconButton("new", FontAwesomeIcon.Plus, "Make your own tab", side, UI.Draw.Px(10), t.Dim, t.Raise, fade))
-                    plugin.Settings.NewTab();
+                if (
+                    UI.Draw.IconButton("new", FontAwesomeIcon.Plus, "New tab, or reopen a tell", side, UI.Draw.Px(10), t.Dim, t.Raise, fade)
+                )
+                    AskNew();
 
                 if (up is { } a)
                     More(from, false, a);

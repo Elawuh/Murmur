@@ -146,16 +146,28 @@ public sealed unsafe partial class WindowTests
         Type("oh hello");
         Press(ImGuiKey.Tab);
         Ok("Tab on a word opens a list", List() > 1, List() + " in \"" + Text() + "\"");
-        if (List() > 0)
-        {
-            Press(ImGuiKey.DownArrow);
-            Press(ImGuiKey.Enter);
-        }
+        Press(ImGuiKey.Enter);
         Ok("picked with Enter, not sent", Text().Contains('«') && sent.Count == 0, Text() + sent.Count);
         Ok("still in the box", plugin.Window.Input.Active);
         Press(ImGuiKey.Enter);
         Ok("sent as a real phrase", sent is [var s0] && s0.StartsWith("/say oh <fixed("), string.Join('|', sent));
         Ok("box is empty and ready", Text() == "" && plugin.Window.Input.Active, Text());
+        Type("a :hear");
+        Ok("a list that opens by itself says what Tab does", List() > 1 && Paint.Letters().Contains(":heart:Tab"), List() + Paint.Letters());
+        Shot("3c-by-itself");
+        Press(ImGuiKey.DownArrow);
+        Shot("3d-picked");
+        Press(ImGuiKey.Enter);
+        Ok(
+            "Enter takes the one picked there",
+            Text().StartsWith("a :hear") && Text().TrimEnd().EndsWith(':') && sent.Count == 1,
+            Text() + sent.Count
+        );
+        Clear();
+        Type("a :hear");
+        Press(ImGuiKey.Enter);
+        Ok("and sends when none is picked", sent.Count == 2 && Text() == "", Text() + sent.Count);
+        sent.RemoveAt(1);
 
         plugin.Window.Focus(null, "/");
         Frames(2);

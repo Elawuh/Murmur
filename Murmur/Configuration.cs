@@ -63,6 +63,7 @@ public sealed class Configuration : IPluginConfiguration
     public float Opacity = 0.82f;
     public float BlockOpacity = 0.8f;
     public bool Locked;
+    public bool ClickThrough;
     public bool LocksApart;
 
     // Where the bubble was dragged to. Until then it stays at the corner of the chat.
@@ -103,6 +104,9 @@ public sealed class Configuration : IPluginConfiguration
     public float SideWidth = 200;
     public bool ShowWorlds;
     public bool CollapseRepeats = true;
+
+    // In blocks: everything someone says starts below the first word, not below their name.
+    public bool LineUp;
     public bool TidyLog = true;
     public bool EmoteBack = true;
     public bool SilentEmotes = true;
@@ -222,6 +226,12 @@ public sealed class Configuration : IPluginConfiguration
     {
         Locked = on;
         Docks.ForEach(d => d.Locked = on);
+    }
+
+    public void ClickThroughAll(bool on)
+    {
+        ClickThrough = on;
+        Docks.ForEach(d => d.ClickThrough = on);
     }
 
     // There used to be one lock for every window.

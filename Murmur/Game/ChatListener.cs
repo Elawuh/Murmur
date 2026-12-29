@@ -81,7 +81,7 @@ public sealed partial class ChatListener : IDisposable
             return null;
 
         var player = e.Sender.Payloads.OfType<PlayerPayload>().FirstOrDefault();
-        var name = player?.PlayerName ?? CleanName(e.Sender.TextValue);
+        var name = player?.PlayerName ?? MessageText.CleanName(e.Sender.TextValue);
         var world =
             player is not null ? player.World.ValueNullable?.Name.ExtractText() ?? ""
             : name.Length > 0 ? plugin.HomeWorld
@@ -174,6 +174,4 @@ public sealed partial class ChatListener : IDisposable
     private static bool Mine(XivChatRelationKind k) => k is XivChatRelationKind.LocalPlayer or XivChatRelationKind.PetOrCompanion;
 
     private static bool Party(XivChatRelationKind k) => k is XivChatRelationKind.PartyMember or XivChatRelationKind.PetOrCompanionParty;
-
-    private static string CleanName(string s) => new string(s.Where(c => char.IsLetter(c) || c is ' ' or '\'' or '-').ToArray()).Trim();
 }

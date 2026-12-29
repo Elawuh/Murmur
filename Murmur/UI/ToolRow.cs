@@ -18,11 +18,37 @@ public sealed record Tool(string Id, FontAwesomeIcon Icon, string Tip, System.Ac
 public sealed class ToolRow(Plugin plugin)
 {
     // What a narrow window goes without, first to last.
-    private static readonly string[] Spare = ["lock", "logs", "names", "afk", "duel", "fold", "pop", "only"];
+    private static readonly string[] Spare = ["through", "lock", "logs", "names", "afk", "duel", "fold", "pop", "only"];
 
     private string dragged = "";
 
     private List<string> Pinned => plugin.Config.PinnedTools ??= ["find", "hide"];
+
+    // Where the button for clicking through was drawn, and how big.
+    public (Vector2 At, float Side) Through { get; private set; }
+
+    public Tool ClickThrough(Dock? popout)
+    {
+        var on = popout?.ClickThrough ?? plugin.Config.ClickThrough;
+        return new(
+            "through",
+            FontAwesomeIcon.MousePointer,
+            on ? "The mouse goes through this window. Click to stop that" : "Let the mouse through to the game",
+            () =>
+            {
+                if (popout is null)
+                    plugin.Config.ClickThrough = !on;
+                else
+                    popout.ClickThrough = !on;
+                plugin.SaveQuietly();
+            }
+        )
+        {
+            Lit = on,
+            Colour = on ? plugin.Theme.Accent : plugin.Theme.Dim,
+            Px = 11,
+        };
+    }
 
     // The ones that do the same wherever they are.
     public IEnumerable<Tool> Shared(string conv, ChatInput input, System.Action logs, Dock? popout = null)
@@ -101,6 +127,8 @@ public sealed class ToolRow(Plugin plugin)
         foreach (var o in tools)
         {
             ImGui.SetCursorPos(new Vector2(x, y));
+            if (o.Id == "through")
+                Through = (ImGui.GetCursorScreenPos(), side);
             var pinned = Pinned.Contains(o.Id);
             var tip = folds ? $"{o.Tip}\nRight-click to {(pinned ? "unpin" : "pin")}, drag to move" : o.Tip;
             var hit = UI.Draw.IconButton(o.Id, o.Icon, tip, side, UI.Draw.Px(o.Px), o.Colour ?? t.Dim, t.Raise, fade);

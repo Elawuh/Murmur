@@ -17,7 +17,7 @@ public static class Pattern
         }
         catch (NotSupportedException)
         {
-            problem = "Look-arounds and back-references can't be used here";
+            problem = "Too big, or it has look-arounds or back-references";
         }
         catch (ArgumentException)
         {

@@ -24,6 +24,7 @@ public sealed partial class ChatWindow
             .Push(ImGuiStyleVar.ItemSpacing, new Vector2(UI.Draw.Px(6), UI.Draw.Px(5)));
         Menu("player", PlayerMenu);
         Menu("people", PeopleMenu);
+        Menu("new", NewMenu);
         Menu("leave", () =>
         {
             if (ImGui.Selectable("Leave the Novice Network"))

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Numerics;
 using System.Text;
 using Dalamud.Game.Text;
@@ -1574,6 +1575,8 @@ Ok(
                 h.Add("W@W", At(d, i, Convs.Near, i % 2 == 0 ? "Juno Farrow" : "K'aila Tia", $"day {d} line {i} + \"quoted\" ♥ さくら"));
             if (d == 25)
                 h.Add("W@W", At(d, 50, "tell:Nell Ashby@W", "Nell Ashby", "Zucchini festival"));
+            if (d == 26)
+                h.Add("W@W", At(d, 50, Convs.Near, "Juno Farrow", "\u212Aelvin"));
             if (d == 27)
                 h.Add("W@W", At(d, 50, Convs.Party, "Sela Marsh", "hey Wren", true));
         }
@@ -1646,6 +1649,7 @@ Ok(
                 ("day 1?3 line 39", 2),
                 ("nell|sela", 2),
                 ("line \\d{3}", 0),
+                ("kelvin", 1),
             }
         )
         {
@@ -1839,7 +1843,8 @@ Ok(
         string.Join(",", Pattern.Sure("sold .* \\d+ gil"))
     );
     Ok("pattern: a mistake says so", Pattern.Read("(ab", out var why) is null && why.Contains("mistake"), why);
-    Ok("pattern: and what can't be used", Pattern.Read("(?=a)b", out why) is null && why.Contains("Look-arounds"), why);
+    Ok("pattern: and what can't be used", Pattern.Read("(?=a)b", out why) is null && why.Contains("look-arounds"), why);
+    Ok("pattern: or is too big", Pattern.Read(@"(\w{500}){500}", out why) is null && why.Contains("Too big"), why);
 
     // The search in the chat puts what was saved in front of what is loaded.
     var (one, two, three) = (At(1, 1, Convs.Near, "A B", "hi"), At(1, 2, Convs.Near, "A B", "hi"), At(0, 5, Convs.Near, "A B", "new"));
@@ -2024,6 +2029,102 @@ Ok(
     (ModCost.Size(0), ModCost.Size(5000), ModCost.Size(186 * Mb), ModCost.Size(2150 * Mb)) == ("0 MB", "<1 MB", "186 MB", "2.1 GB")
 );
 Ok("counts read well", (ModCost.Count(950), ModCost.Count(240_400), ModCost.Count(1_240_000)) == ("950", "240k", "1.2M"));
+{
+    var root = Path.Combine(Path.GetTempPath(), "murmur-old-" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(Path.Combine(root, "ChatTwo"));
+    Directory.CreateDirectory(Path.Combine(root, "Messenger"));
+    var wrong = new List<string>();
+    var h = new History(Path.Combine(root, "history"), (e, w) => wrong.Add(w + e.Message));
+    var old = new OldChat(root, h, (e, w) => wrong.Add(w + e.Message));
+    var me = new OldChat.Me(5, "Wren Halloway", "Gilgamesh") { WorldName = id => id == 63 ? "Phoenix" : "?", Resolve = b => b };
+    Ok("import: nothing to offer without the others", !old.Found().Any());
+    Ok("import: and nothing goes wrong", old.Run(me, default) == (0, true));
+    var day = DateTime.Today.AddDays(-20);
+    byte[] Player(string name) =>
+        new Dalamud.Game.Text.SeStringHandling.SeString(
+            new Dalamud.Game.Text.SeStringHandling.Payloads.PlayerPayload(name, 63),
+            new Dalamud.Game.Text.SeStringHandling.Payloads.TextPayload(name),
+            Dalamud.Game.Text.SeStringHandling.Payloads.RawPayload.LinkTerminator
+        ).Encode();
+    var helloTam = Encoding.UTF8.GetBytes("hello Tam");
+    ChatTwoFile.Make(
+        Path.Combine(root, "ChatTwo", "chat-sqlite.db"),
+        [
+            (5, day.AddHours(9), 13, Player("Tam Reed"), helloTam, false),
+            (5, day.AddHours(10), 10, "Wren Halloway"u8.ToArray(), "mine"u8.ToArray(), false),
+            (5, day.AddHours(11), 56, [], "【Towers】"u8.ToArray(), false),
+            (5, day.AddHours(12), 41, [], "a hit"u8.ToArray(), false),
+            (5, day.AddHours(13), 10, Player("Tam Reed"), "removed"u8.ToArray(), true),
+            (6, day.AddHours(14), 10, Player("Tam Reed"), "an alt's"u8.ToArray(), false),
+            (5, day.AddDays(1).AddHours(9), 14, Player("Tam Reed"), "before"u8.ToArray(), false),
+            (5, day.AddDays(1).AddHours(11), 14, Player("Tam Reed"), "Murmur has this"u8.ToArray(), false),
+        ]
+    );
+    string At(DateTime t) => new DateTimeOffset(t).ToUniversalTime().ToString("yyyy.MM.dd HH:mm:ss zzz", CultureInfo.InvariantCulture);
+    File.WriteAllLines(
+        Path.Combine(root, "Messenger", "Tam Reed@Phoenix.txt"),
+        [
+            $"[{At(day.AddDays(-3).AddHours(8))}] From Tam Reed@Phoenix: older: still",
+            $"[{At(day.AddDays(-3).AddHours(9))}] From Wren Halloway@Gilgamesh: yes",
+            $"[{At(day.AddDays(-2).AddHours(9))}] From Hazel Frost@Gilgamesh: from an alt",
+            $"[{At(day.AddDays(-2).AddHours(10))}] From Tam Reed@Phoenix: to the alt",
+            "something else",
+            $"[{At(day.AddDays(-2).AddHours(11))}] From Wren Halloway@Gilgamesh: ok",
+            $"[{At(day.AddHours(9))}] From Tam Reed@Phoenix: hello Tam",
+        ]
+    );
+    ChatMessage Mine(DateTime t, string text) =>
+        new()
+        {
+            Time = t,
+            Type = XivChatType.Say,
+            Conv = Convs.Near,
+            Name = "Tam Reed",
+            World = "Phoenix",
+            Body = Encoding.UTF8.GetBytes(text),
+            Text = text,
+        };
+    h.Import(me.Character, [Mine(day.AddDays(1).AddHours(10), "first here")]);
+    Ok("import: both are found", string.Join(",", old.Found()) == "Chat 2,XIV Messenger");
+    var (count, whole) = old.Run(me, default);
+    List<ChatMessage> All() =>
+        h.Days(me.Character).AsEnumerable().Reverse().SelectMany(d => h.Read(me.Character, d, new Filter())).ToList();
+    var all = string.Join(" | ", All().Select(m => m.Text));
+    Ok(
+        "import: everything older, once and in order",
+        all == "older: still | yes | ok | hello Tam | mine | 【Towers】 | before | first here" && (count, whole) == (7, true),
+        $"{count} {all}"
+    );
+    var got = All();
+    Ok(
+        "import: tells keep who they were with",
+        got.Where(m => m.Conv == Convs.Tell("Tam Reed", "Phoenix")).Select(m => m.Mine).SequenceEqual([false, true, true, false]),
+        string.Join(" ", got.Select(m => m.Conv))
+    );
+    Ok("import: and which were yours", got[1].Name == "Wren Halloway" && got[4] is { Mine: true, World: "Gilgamesh" });
+    Ok("import: a second time adds nothing", old.Run(me, default) == (0, true) && All().Count == 8, All().Count);
+    while (h.TidyOne()) { }
+    Ok(
+        "import: can be searched",
+        h.Index(me.Character, new Filter { Words = "older: still" }, false, default).Days.Count(d => d.Value) == 1 && All().Count == 8
+    );
+    var only = me with { Id = 6, Name = "Hazel Frost", From = day.AddDays(-2) };
+    Ok(
+        "import: an alt gets its own, no older than asked",
+        old.Run(only, default) == (3, true),
+        string.Join(" ", h.Days(only.Character).Count)
+    );
+    File.WriteAllText(Path.Combine(root, "ChatTwo", "chat-sqlite.db"), "not a database, but something else entirely");
+    var broken = me with { Id = 7, Name = "Nell Ashby" };
+    Ok(
+        "import: a broken database is only that",
+        wrong.Count == 0 && old.Run(broken, default) is (0, false) && wrong.Count == 1,
+        string.Join("\n", wrong)
+    );
+    h.Dispose();
+    Directory.Delete(root, true);
+}
+
 Console.WriteLine(fails == 0 ? $"All {passes} checks passed" : $"{fails} failed, {passes} passed");
 return fails;
 

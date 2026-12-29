@@ -43,13 +43,15 @@ public static class SoftWrap
         while (tail < now.Length - head && tail < before.Length - head && now[^(tail + 1)] == before[^(tail + 1)])
             tail++;
 
+        // Several commands at once, like a pasted macro, stay on lines of their own.
+        var commands = now.AsSpan().TrimStart().StartsWith("/");
         var sb = new System.Text.StringBuilder(now.Length + 8);
         var at = caret;
         for (var i = 0; i < now.Length; i++)
         {
             var c = now[i];
             var typed = i >= head && i < now.Length - tail;
-            if (c == '\n' && typed && breaks)
+            if (c == '\n' && typed && (breaks || (commands && i + 1 < now.Length && now[i + 1] == '/')))
             {
                 sb.Append(Break).Append(' ');
                 if (i < caret)

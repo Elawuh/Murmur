@@ -150,6 +150,10 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             TestPageLinks();
             TestDamagedSettings();
             TestRenames();
+            TestMacros();
+            TestLinedUp();
+            TestClickThrough();
+            TestReopen();
         }
         if (part is "" or "docking")
         {
@@ -447,6 +451,12 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             null,
             (ushort*)hb.AddrOfPinnedObject()
         );
+        // Thai, from Windows, the way Dalamud adds it.
+        ushort[] thai = [0x0E01, 0x0E5B, 0];
+        var ht = System.Runtime.InteropServices.GCHandle.Alloc(thai, System.Runtime.InteropServices.GCHandleType.Pinned);
+        var more = ImGui.ImFontConfig();
+        more.MergeMode = true;
+        io.Fonts.AddFontFromFileTTF(@"C:\Windows\Fonts\LeelawUI.ttf", textPx, more, (ushort*)ht.AddrOfPinnedObject());
         var small = io.Fonts.AddFontFromFileTTF(
             Path.Combine(assets, @"UIRes\NotoSansCJKjp-Medium.otf"),
             MathF.Round(textPx * 0.85f),

@@ -281,7 +281,7 @@ public sealed partial class ChatInput
     // Enter after a bare /p switches as well, as it does in the game.
     private bool SwitchChannel(bool entered = false)
     {
-        if (!(entered || plugin.Config.SwitchAsTyped) || !text.StartsWith('/'))
+        if (!(entered || plugin.Config.SwitchAsTyped) || !text.StartsWith('/') || text.Contains(SoftWrap.Break))
             return false;
         var r = CommandParser.Parse(entered ? text.Trim() + " " : text);
         if (r.Kind == CommandParser.Kind.None || r.Target?.Chan == Chan.Echo || (entered && r.Rest.Length > 0))
@@ -341,7 +341,7 @@ public sealed partial class ChatInput
             return;
         }
 
-        var line = plugin.Config.NumberParts ? Splitter.Number(parts[0], partsSent + 1, partsSent + parts.Count) : parts[0];
+        var line = plugin.Config.NumberParts && !Outbox() ? Splitter.Number(parts[0], partsSent + 1, partsSent + parts.Count) : parts[0];
         if (plugin.Outbox.Send(line, Target) is { } problem)
         {
             Fail(problem);

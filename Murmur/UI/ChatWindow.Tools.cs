@@ -10,6 +10,12 @@ public sealed partial class ChatWindow
 
     private IEnumerable<Tool> Tools()
     {
+        if (LetsThrough)
+        {
+            yield return row.ClickThrough(null);
+            yield break;
+        }
+
         yield return Search.Button;
         if (Search.Finding)
         {
@@ -36,9 +42,20 @@ public sealed partial class ChatWindow
             yield return new("pop", FontAwesomeIcon.ExternalLinkAlt, "Pop out", () => TogglePop(View));
         foreach (var o in row.Shared(View, Input, () => plugin.Logs.OpenLogs()))
             yield return o;
+        if (!docked)
+            yield return row.ClickThrough(null);
     }
 
     // Returns where the row starts.
     private float DrawTools(Vector2 origin, float width, float height) =>
-        row.Draw(Tools().ToList(), origin, width, height, UI.Draw.Px(22), fade, !Search.On && !Small, ref plugin.Config.ToolsFolded);
+        row.Draw(
+            Tools().ToList(),
+            origin,
+            width,
+            height,
+            UI.Draw.Px(22),
+            fade,
+            !Search.On && !Small && !LetsThrough,
+            ref plugin.Config.ToolsFolded
+        );
 }

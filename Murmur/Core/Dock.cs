@@ -10,6 +10,7 @@ public sealed class Dock
     public bool Tells;
     public bool Folded;
     public bool Locked;
+    public bool ClickThrough;
 
     // Out of sight while nothing new is said.
     public bool Fades;
