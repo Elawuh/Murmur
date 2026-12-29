@@ -1529,6 +1529,237 @@ Ok(
 }
 
 {
+    // Chat that is kept for good: older days are packed, and an index tells which ones a search can skip.
+    var dir = Path.Combine(Path.GetTempPath(), "murmur-kept-" + Guid.NewGuid().ToString("N"));
+    var folder = Path.Combine(dir, "W@W");
+    var today = DateTime.Today;
+    var errors = new List<string>();
+    void Fail(Exception e, string what) => errors.Add(what + ": " + e.Message);
+    ChatMessage At(int daysAgo, int second, string conv, string name, string text, bool mention = false) =>
+        new()
+        {
+            Time = today.AddDays(-daysAgo).AddHours(12).AddSeconds(second),
+            Type = Convs.IsTell(conv) ? XivChatType.TellIncoming : XivChatType.Say,
+            Conv = conv,
+            Name = name,
+            World = "W",
+            Body = Encoding.UTF8.GetBytes(text),
+            Text = text,
+            Mention = mention,
+        };
+    string Day(int daysAgo, string ending) => SavedDay.Path(folder, today.AddDays(-daysAgo), ending);
+    void Tidy(History h)
+    {
+        for (var i = 0; h.TidyOne(); i++)
+            if (i > 500)
+                throw new TimeoutException("It never gets done");
+    }
+    LogReader.Result Look(LogReader logs, string words, LogReader.Person? who = null, params string[] from)
+    {
+        logs.Start(new LogReader.Query("W@W", null, words, from.ToHashSet(), who));
+        LogReader.Result? last = null;
+        while (logs.Busy)
+        {
+            last = logs.Take() ?? last;
+            Thread.Sleep(1);
+        }
+        return last!;
+    }
+    string Texts(IEnumerable<ChatMessage> all) => string.Join("|", all.Select(m => m.Text));
+
+    using (var h = new History(dir, Fail))
+        for (var d = 0; d < 30; d++)
+        {
+            for (var i = 0; i < 40; i++)
+                h.Add("W@W", At(d, i, Convs.Near, i % 2 == 0 ? "Juno Farrow" : "K'aila Tia", $"day {d} line {i} + \"quoted\" ♥ さくら"));
+            if (d == 25)
+                h.Add("W@W", At(d, 50, "tell:Nell Ashby@W", "Nell Ashby", "Zucchini festival"));
+            if (d == 27)
+                h.Add("W@W", At(d, 50, Convs.Party, "Sela Marsh", "hey Wren", true));
+        }
+    var before = Directory.GetFiles(folder).ToDictionary(f => Path.GetFileName(f), File.ReadAllBytes);
+    Ok("kept: a file for each day", before.Count == 30, before.Count);
+
+    string[] searches =
+    [
+        "zucchini",
+        "FESTIVAL",
+        "day 3 line",
+        "さくら",
+        "くら",
+        "♥",
+        "juno",
+        "K'AILA",
+        "line 39",
+        "x",
+        "ay",
+        "nothing like it",
+        "\"quoted\"",
+    ];
+    var plain = new List<string>();
+    var whole = "";
+    using (var h = new History(dir, Fail))
+    using (var logs = new LogReader(h))
+    {
+        whole = Texts(h.Load("W@W", 5000));
+        plain.AddRange(searches.Select(w => Texts(Look(logs, w).Messages)));
+        Ok("kept: found without an index", plain[0] == "Zucchini festival" && plain[1] == plain[0] && plain[^2] == "", plain[0]);
+        Tidy(h);
+        Ok(
+            "kept: older days are packed",
+            Directory.GetFiles(folder, "*.gz").Length == 30 - History.PackAfter,
+            Directory.GetFiles(folder, "*.gz").Length
+        );
+        Ok(
+            "kept: recent ones aren't",
+            File.Exists(Day(History.PackAfter - 1, SavedDay.Plain)) && !File.Exists(Day(History.PackAfter, SavedDay.Plain))
+        );
+        Ok("kept: nothing is left over", Directory.GetFiles(folder, "*.tmp").Length == 0 && !h.TidyOne());
+        Ok(
+            "kept: each day is the same as it was",
+            before.All(b =>
+            {
+                using var read = new SavedDay();
+                read.Read(folder, SavedDay.Of(b.Key)!.Value);
+                return read.Bytes.SequenceEqual(b.Value);
+            })
+        );
+        Ok("kept: all of it loads the same", Texts(h.Load("W@W", 5000)) == whole && h.Days("W@W").Count == 30);
+        for (var i = 0; i < searches.Length; i++)
+            Ok("kept: the index finds the same for " + searches[i], Texts(Look(logs, searches[i]).Messages) == plain[i]);
+
+        var all = Look(logs, "zucchini");
+        Ok(
+            "kept: every player and channel can be picked",
+            all.People.Select(p => p.Name).SequenceEqual(["Juno Farrow", "K'aila Tia", "Nell Ashby", "Sela Marsh"])
+                && all.Channels.SequenceEqual([Sources.Say, Convs.Party, Sources.Tells]),
+            string.Join(",", all.People.Select(p => p.Name)) + " " + string.Join(",", all.Channels)
+        );
+        Ok("kept: one player", Texts(Look(logs, "", new LogReader.Person("Nell Ashby", "W")).Messages) == "Zucchini festival");
+        Ok("kept: one channel", Texts(Look(logs, "", null, Convs.Party).Messages) == "hey Wren");
+        var known = h.Index("W@W", new Filter { Words = "zucchini" }, false, default).Days;
+        Ok(
+            "kept: only one day has to be read",
+            known.Count == 29 && known.Count(d => d.Value) == 1,
+            (known.Count, known.Count(d => d.Value))
+        );
+
+        string Back(Filter f) => Texts(h.Before("W@W", DateTime.Now, 0, f, _ => true, 300, default).Found);
+        Ok("kept: an old tell", Back(new Filter { Convs = ["tell:Nell Ashby@W"] }) == "Zucchini festival");
+        Ok("kept: an old mention", Back(new Filter { Mentions = true }) == "hey Wren");
+        Ok("kept: an old kind", Back(new Filter { Kinds = (c, t) => Kind.MayHave([Convs.Party], c, t) }) == "hey Wren");
+    }
+
+    // The game closed between packing a day and removing the text.
+    File.WriteAllBytes(Day(20, SavedDay.Plain), before[Path.GetFileName(Day(20, SavedDay.Plain))]);
+    // Something was added to a day that is packed.
+    File.AppendAllText(Day(21, SavedDay.Plain), SavedLine.Write(At(21, 90, Convs.Near, "Tam Reed", "a late one")) + "\n");
+    // And packing one was cut short.
+    File.WriteAllText(Day(22, ".tmp"), "half");
+    using (var h = new History(dir, Fail))
+    using (var logs = new LogReader(h))
+    {
+        Ok(
+            "kept: a day that is there twice counts once",
+            Look(logs, "day 20 line").Messages.Count == 40,
+            Look(logs, "day 20 line").Messages.Count
+        );
+        Ok("kept: what was added later is found", Texts(Look(logs, "late one").Messages) == "a late one");
+        Tidy(h);
+        Ok(
+            "kept: and still after tidying",
+            Texts(Look(logs, "late one").Messages) == "a late one" && Look(logs, "day 21 line").Messages.Count == 40
+        );
+        Ok(
+            "kept: with one file for each day again",
+            Directory.GetFiles(folder, "*.tmp").Length == 0
+                && !File.Exists(Day(20, SavedDay.Plain))
+                && !File.Exists(Day(21, SavedDay.Plain))
+                && Look(logs, "day 20 line").Messages.Count == 40
+        );
+    }
+
+    var index = SearchIndex.Path(folder);
+    var good = File.ReadAllBytes(index);
+    foreach (
+        var (what, broken) in new (string, byte[])[]
+        {
+            ("cut short", good[..(good.Length / 2)]),
+            ("damaged", [.. good.Select((b, i) => i == good.Length / 2 ? (byte)(b ^ 0xFF) : b)]),
+            ("something else", Encoding.UTF8.GetBytes("not an index at all")),
+            ("empty", []),
+        }
+    )
+    {
+        File.WriteAllBytes(index, broken);
+        using var h = new History(dir, Fail);
+        using var logs = new LogReader(h);
+        Ok(
+            $"kept: found with an index that is {what}",
+            Texts(Look(logs, "zucchini").Messages) == "Zucchini festival" && Look(logs, "ay").Messages.Count == plain[10].Split('|').Length
+        );
+        Tidy(h);
+        Ok(
+            $"kept: an index that is {what} is made again",
+            h.Index("W@W", new Filter(), false, default) is { Untidy: false, Days.Count: 29 }
+        );
+    }
+
+    Ok("kept: nothing went wrong until here", errors.Count == 0, string.Join("; ", errors));
+    var packed = Day(25, SavedDay.Packed);
+    File.WriteAllBytes(packed, [.. File.ReadAllBytes(packed).Select((b, i) => i > 60 && i < 90 ? (byte)0 : b)]);
+    using (var h = new History(dir, Fail))
+    using (var logs = new LogReader(h))
+    {
+        Ok(
+            "kept: a damaged day doesn't stop the others",
+            Look(logs, "line 39").Messages.Count >= 29 && errors.Count > 0,
+            Look(logs, "line 39").Messages.Count
+        );
+        File.Delete(index);
+        Tidy(h);
+        Ok("kept: nor the index", h.Index("W@W", new Filter(), false, default).Days.Count == 28 && File.Exists(packed));
+        h.Prune(10);
+        Ok(
+            "kept: old days are deleted when asked",
+            h.Days("W@W").Count == 11 && Directory.GetFiles(folder, "*.gz").Length == 3,
+            h.Days("W@W").Count
+        );
+        Ok("kept: 0 days is forever", Run(() => h.Prune(0)) && h.Days("W@W").Count == 11);
+    }
+    using (var h = new History(dir, Fail))
+    {
+        Tidy(h);
+        Ok("kept: and the index forgets them", h.Index("W@W", new Filter(), false, default) is { Untidy: false, Days.Count: 10 });
+        File.WriteAllText(Path.Combine(folder, "mine.txt"), "not Murmur's");
+        h.DeleteAll();
+        Ok(
+            "kept: deleting takes everything of Murmur's",
+            Directory.GetFiles(folder).Select(Path.GetFileName).SequenceEqual(["mine.txt"]),
+            string.Join(",", Directory.GetFiles(folder).Select(Path.GetFileName))
+        );
+    }
+    Directory.Delete(dir, true);
+
+    bool Run(System.Action a)
+    {
+        a();
+        return true;
+    }
+
+    // The search in the chat puts what was saved in front of what is loaded.
+    var (one, two, three) = (At(1, 1, Convs.Near, "A B", "hi"), At(1, 2, Convs.Near, "A B", "hi"), At(0, 5, Convs.Near, "A B", "new"));
+    ChatMessage Saved(ChatMessage m) =>
+        At((today - m.Time.Date).Days, (int)(m.Time - m.Time.Date.AddHours(12)).TotalSeconds, m.Conv, m.Name, m.Text);
+    var both = LogReader.Together([Saved(one), Saved(two), Saved(two), Saved(three)], [two, three]);
+    Ok(
+        "together: none twice, none missing",
+        both.Count == 4 && both[0].Text == "hi" && ReferenceEquals(both[^1], three) && both.Contains(two),
+        both.Count
+    );
+}
+
+{
     string Tree(DockPart p) => p.IsSplit() ? $"({Tree(p.A!)}{(p.Down ? "/" : "|")}{Tree(p.B!)})" : string.Join("+", p.Tabs);
     string All(List<Dock> d) => string.Join(" ", d.Select(x => Tree(x.Root)));
     var d = new List<Dock>();

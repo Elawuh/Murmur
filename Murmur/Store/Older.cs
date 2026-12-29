@@ -141,24 +141,35 @@ public sealed class Older(MessageStore store, History history, Renames renames, 
         }
 
         var (who, from, skip, token) = (character(), p.From, p.Skip, stop.Token);
-        var sources = tab(view)?.From.ToHashSet();
+        var (filter, wanted) = Of(view);
+        p.Reading = Task.Run(() => history.Before(who, from, skip, filter, wanted, Page, token), token);
+    }
+
+    // What belongs in a view, for looking through the saved chat.
+    public (Filter Filter, Func<ChatMessage, bool> Wanted) Of(string view)
+    {
         Func<ChatMessage, bool> wanted =
             view == Convs.Home ? m => store.InHome(m.Kind)
             : view == Convs.Mentions ? MessageStore.IsMention
-            : sources is not null ? m => Kind.Has(sources, m.Kind)
+            : tab(view)?.From.ToHashSet() is { } sources ? m => Kind.Has(sources, m.Kind)
             : Convs.IsEvents(view) ? m => m.Own.Length == 0
             : _ => true;
-        var only =
-            IsMixed(view) ? null
-            : Convs.IsTell(view) ? Names(view)
-            : [view];
-        p.Reading = Task.Run(() => history.Before(who, from, skip, only, Wanted, Page, token), token);
+        return (Filter(view), Wanted);
 
         bool Wanted(ChatMessage m)
         {
             store.Claim(m);
             return wanted(m);
         }
+    }
+
+    private Filter Filter(string view)
+    {
+        if (view == Convs.Mentions)
+            return new Filter { Mentions = true };
+        if ((view == Convs.Home ? store.HomeFrom : tab(view)?.From.ToHashSet()) is { } from)
+            return new Filter { Kinds = (conv, type) => Kind.MayHave(from, conv, type) };
+        return new Filter { Convs = Convs.IsTell(view) ? Names(view) : [view] };
     }
 
     private List<string> Names(string tell)

@@ -100,7 +100,10 @@ public sealed partial class StreamView(Plugin plugin, string id)
             plugin.Older.Opened(conv);
         }
         Seek(conv, messages);
-        var older = plugin.Older.Version(conv);
+        if (Grown != grown && conv == key.Conv && !atEnd)
+            keepFromBottom = most - scrolled;
+        grown = Grown;
+        var older = plugin.Older.Version(conv) + Grown;
         if (asked && older != key.Older)
         {
             asked = false;
@@ -166,7 +169,8 @@ public sealed partial class StreamView(Plugin plugin, string id)
         {
             (atEnd, behind, pull) = (true, 0, -1);
             UI.Draw.Text(ImGui.GetCursorScreenPos() + new Vector2(pad, UI.Draw.Px(4)), plugin.Theme.Dim, empty);
-            Earlier(conv, false, new Vector2(pad, UI.Draw.Px(8) + ImGui.GetTextLineHeight()));
+            if (Above.Length == 0)
+                Earlier(conv, false, new Vector2(pad, UI.Draw.Px(8) + ImGui.GetTextLineHeight()));
             return;
         }
 
@@ -346,13 +350,26 @@ public sealed partial class StreamView(Plugin plugin, string id)
     }
 
     private bool asked;
+    private int grown;
+
+    // Goes up when messages were put in front of the others.
+    public int Grown { get; set; }
+
+    // Above the first message.
+    public string Above { get; set; } = "";
 
     // First what is loaded already, then what was saved before that.
     private bool Earlier(string conv, bool loaded, Vector2 local)
     {
-        if (!loaded && !plugin.Older.Can(conv))
+        if (!loaded && Above.Length == 0 && !plugin.Older.Can(conv))
             return false;
         ImGui.SetCursorPos(local);
+        if (!loaded && Above.Length > 0)
+        {
+            ImGui.TextDisabled(Above);
+            return true;
+        }
+
         if (!loaded && plugin.Older.Reading(conv))
             ImGui.TextDisabled("Looking for earlier messages...");
         else if (ImGui.SmallButton("Show earlier messages"))

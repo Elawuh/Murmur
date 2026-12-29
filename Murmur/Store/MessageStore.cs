@@ -55,6 +55,8 @@ public sealed class MessageStore
 
     public bool InHome(string kind) => Kind.Has(homeFrom, kind);
 
+    public IReadOnlyCollection<string> HomeFrom => homeFrom;
+
     public void SetHome(IEnumerable<string> sources)
     {
         homeFrom = sources.ToHashSet();

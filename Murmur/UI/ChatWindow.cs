@@ -635,7 +635,7 @@ public sealed partial class ChatWindow : Window
         ImGui.SetCursorPos(new Vector2(left, line));
         if (Search.On)
         {
-            Search.DrawTitle(x - left - UI.Draw.Px(6), View == Convs.Battle ? "Search the battle log" : "Search all loaded messages", fade);
+            Search.DrawTitle(x - left - UI.Draw.Px(6), View == Convs.Battle ? "Search the battle log" : "Search all your chat", fade);
             return;
         }
 

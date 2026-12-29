@@ -345,6 +345,9 @@ public sealed class Plugin : IDalamudPlugin
         Spelling.Dispose();
         native.Dispose();
         windows.RemoveAllWindows();
+        Window.Search.Close();
+        foreach (var p in Panels.All.Values)
+            p.Search.Close();
         Logs.Dispose();
         History.Dispose();
         PluginArt.Dispose();

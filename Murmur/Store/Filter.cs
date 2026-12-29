@@ -1,0 +1,36 @@
+using Dalamud.Game.Text;
+using Murmur.Core;
+
+namespace Murmur.Store;
+
+// What to look for in the saved chat. Good for a line, and for what the index knows about a whole day.
+public sealed record Filter
+{
+    public IReadOnlyCollection<string>? Convs { get; init; }
+    public Func<string, XivChatType, bool>? Kinds { get; init; }
+    public LogReader.Person? Who
+    {
+        get;
+        init => (field, Tell) = (value, value is { Me: false } p ? Core.Convs.Tell(p.Name, p.World) : "");
+    }
+
+    // The conversation with them, where what you said counts as well.
+    public string Tell { get; private init; } = "";
+    public string Words { get; init; } = "";
+    public bool Mentions { get; init; }
+
+    public bool Has(string conv, XivChatType type) => (Convs is null || Convs.Contains(conv)) && (Kinds is null || Kinds(conv, type));
+
+    public bool Has(SavedLine l) =>
+        Has(l.Conv, l.Type)
+        && (!Mentions || (l.Mention && !Core.Convs.IsTell(l.Conv)))
+        && Is(l.Conv, l.Name, l.World, l.Mine)
+        && (
+            Words.Length == 0
+            || l.Name.Contains(Words, StringComparison.OrdinalIgnoreCase)
+            || l.Text.Contains(Words, StringComparison.OrdinalIgnoreCase)
+        );
+
+    private bool Is(string conv, string name, string world, bool mine) =>
+        Who is not { } p || (p.Me ? mine : (!mine && name == p.Name && world == p.World) || conv == Tell);
+}

@@ -9,13 +9,21 @@ namespace Murmur.UI;
 // Searching, and showing only one player: in every chat for the main window, in its own for a popout.
 public sealed class ChatSearch(Plugin plugin, string? conv = null)
 {
-    private const int Most = 500;
+    // Typing goes on for a moment before the saved chat is read.
+    private const double Pause = 0.25;
+
+    private readonly LogReader saved = new(plugin.History);
 
     private string query = "",
         searched = "";
     private bool focus;
-    private List<ChatMessage> found = [];
-    private int foundVersion;
+    private List<ChatMessage> loaded = [],
+        found = [];
+    private List<ChatMessage>? learned;
+    private int foundVersion,
+        grown;
+    private double readAt = -1;
+    private bool more;
     private int theirsAt = -1;
 
     public bool Finding { get; private set; }
@@ -52,7 +60,9 @@ public sealed class ChatSearch(Plugin plugin, string? conv = null)
         query = searched = "";
         Only = null;
         Theirs = [];
-        found = [];
+        loaded = found = [];
+        saved.Stop();
+        readAt = -1;
     }
 
     public Tool Button =>
@@ -106,22 +116,81 @@ public sealed class ChatSearch(Plugin plugin, string? conv = null)
         {
             if (theirsAt != plugin.Store.Total)
                 (Theirs, theirsAt) = (From(plugin.Alts.Everyone(p.Name, p.World)), plugin.Store.Total);
+            stream.Above = "";
             stream.Draw(area, $"only:{p.Name}@{p.World}", Theirs, theirsAt, conv is null || Convs.IsTab(conv), "Nothing from them yet");
             return true;
         }
 
         var q = query.Trim();
         if (!Finding || q.Length == 0)
+        {
+            stream.Above = "";
             return false;
+        }
+
         if (q != searched)
         {
             searched = q;
-            found = conv is null ? plugin.Store.Search(q, Most, battle) : MessageStore.Search(plugin.Store.Get(conv), q, Most);
+            loaded = found = conv is null
+                ? plugin.Store.Search(q, LogReader.Most, battle)
+                : MessageStore.Search(plugin.Store.Get(conv), q, LogReader.Most);
             foundVersion++;
+            more = false;
+            saved.Stop();
+            // The battle log isn't saved.
+            readAt = !battle && plugin.Config.SaveHistory && plugin.Character.Length > 0 ? ImGui.GetTime() + Pause : -1;
         }
 
-        stream.Draw(area, "find:" + searched, found, foundVersion, conv is null || Convs.IsTab(conv), "No messages match");
+        Saved(battle);
+        if (Names.Mask.On && !ReferenceEquals(learned, found))
+        {
+            learned = found;
+            foreach (var name in found.Where(m => m.HasSender).Select(m => m.Name).Distinct())
+                Names.Mask.Learn(name, true);
+        }
+
+        var busy = saved.Busy || readAt >= 0;
+        stream.Grown = grown;
+        stream.Above =
+            busy ? "Looking further back..."
+            : more ? $"These are the newest {LogReader.Most:N0}. Add a word to find older ones"
+            : "";
+        stream.Draw(
+            area,
+            "find:" + searched,
+            found,
+            foundVersion,
+            conv is null || Convs.IsTab(conv),
+            busy ? "Looking through your saved chat..." : "No messages match"
+        );
         return true;
+    }
+
+    private void Saved(bool battle)
+    {
+        if (battle)
+            return;
+        if (readAt >= 0 && ImGui.GetTime() >= readAt)
+        {
+            readAt = -1;
+            var (within, wanted) = conv is null ? (null, null) : plugin.Older.Of(conv);
+            saved.Start(
+                new LogReader.Query(plugin.Character, null, searched, new HashSet<string>(), null)
+                {
+                    Within = within,
+                    Wanted = wanted,
+                    Everyone = false,
+                }
+            );
+        }
+
+        if (saved.Take() is not { } r)
+            return;
+        foreach (var m in r.Messages)
+            m.Conv = plugin.Renames.Conv(m.Conv);
+        (found, more) = (LogReader.Together(r.Messages, loaded), r.More);
+        foundVersion++;
+        grown++;
     }
 
     private List<ChatMessage> From(IReadOnlyList<(string Name, string World)> who) =>

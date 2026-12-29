@@ -237,7 +237,75 @@ public sealed unsafe partial class WindowTests
             )
         );
 
+        List<ChatMessage> Results(ChatSearch s) => (List<ChatMessage>)typeof(ChatSearch).GetField("found", Any)!.GetValue(s)!;
+        bool Looking() => stream.Above.StartsWith("Looking");
+        w.Open(Convs.Party);
+        Frames(3);
+        w.Search.Start("weeks AGO");
+        Frames(2);
+        Ok(
+            "search: what is loaded first",
+            Results(w.Search).Count == 0 && Looking() && Paint.Letters().Contains("Lookingthroughyoursavedchat")
+        );
+        Until(() => !Looking());
+        Ok(
+            "search: finds what was saved weeks ago",
+            Results(w.Search).Select(m => m.Text).SequenceEqual(["three weeks ago 0", "three weeks ago 1", "three weeks ago 2"])
+                && Paint.Letters().Contains("threeweeksago2"),
+            Results(w.Search).Count
+        );
+        Shot("94-search-saved");
+        // The box keeps its own text while it has the keyboard.
+        w.Search.Close();
+        Frames(2);
+        w.Search.Start("nobody ever said this");
+        Frames(2);
+        Until(() => !Looking());
+        Ok("search: says so when there is nothing", Paint.Letters().Contains("Nomessagesmatch"));
+
+        w.Search.Close();
+        Frames(2);
+        w.Search.Start("say");
+        Frames(2);
+        var had = Results(w.Search).Count;
+        Ok("search: starts with the loaded ones", had is > 99 and < 760 && Looking(), had);
+        ImGui.GetIO().AddMousePosEvent(w.At.X + 200, w.At.Y + 150);
+        Frames(2);
+        ImGui.GetIO().AddMouseWheelEvent(0, 8);
+        Frames(3);
+        var inView = Paint.Letters().Split('\n').Where(l => l.StartsWith("say")).ToList();
+        var line = inView[inView.Count / 2];
+        var y = LineOf(line).Y;
+        Until(() => !Looking());
+        Ok(
+            "search: all of them, none missing or twice",
+            Results(w.Search).Count(m => m.Text.StartsWith("say ")) == 760
+                && Results(w.Search).Distinct().Count() == Results(w.Search).Count,
+            (had, Results(w.Search).Count)
+        );
+        Ok("search: you stay where you were when older ones come", Math.Abs(LineOf(line).Y - y) < 2, (line, y, LineOf(line).Y));
+        Shot("95-search-grown");
+
+        w.TogglePop(Convs.Company);
+        Frames(4);
+        var panel = plugin.Panels.All[Convs.Company];
+        panel.Search.Start("a");
+        Until(() => Results(panel.Search).Count > 0);
+        Thread.Sleep(400);
+        Frames(5);
+        Ok("search: a popout only finds its own", Results(panel.Search) is [{ Text: "company" }], Results(panel.Search).Count);
+        panel.Search.Close();
+        w.TogglePop(Convs.Company);
+        Frames(4);
+
         plugin.Config.SaveHistory = false;
+        w.Search.Start("weeks ago");
+        Frames(3);
+        Ok("search: only what is loaded when chat isn't saved", !Looking() && Results(w.Search).Count is 0 or 3, Results(w.Search).Count);
+        w.Search.Close();
+        w.Open(Convs.Home);
+        Frames(3);
+        Ok("search: nothing is left of it afterwards", stream.Above == "" && !Paint.Letters().Contains("Looking"));
         Ok("older: nothing is offered when chat isn't saved", !plugin.Older.Can(Convs.Company));
         plugin.Config.SaveHistory = true;
         plugin.Config.LoadLines = lines;

@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using Murmur.Core;
 
 namespace Murmur.Store;
@@ -6,73 +8,117 @@ public sealed class LogReader(History history) : IDisposable
 {
     public const int Most = 5000;
 
-    private CancellationTokenSource? stop;
-    private Task<Result?>? work;
+    // How often what was found so far is passed on.
+    private const int Every = 300;
 
-    public bool Busy => work is not null;
+    private Search? now;
+
+    private sealed class Search
+    {
+        public readonly CancellationTokenSource Stop = new();
+        public Task<Result?>? Work;
+        public Result? SoFar;
+    }
+
+    public bool Busy => now is not null;
 
     public void Start(Query q)
     {
-        stop?.Cancel();
-        stop = new CancellationTokenSource();
-        var token = stop.Token;
-        work = Task.Run(() => Find(q, token));
+        Stop();
+        var search = now = new Search();
+        search.Work = Task.Run(() => Find(q, search));
     }
 
+    public void Stop()
+    {
+        now?.Stop.Cancel();
+        now = null;
+    }
+
+    // The newest first: as long as it is busy there can be more.
     public Result? Take()
     {
-        if (work is not { IsCompleted: true })
+        if (now is not { Work: { } work } search)
             return null;
-        var done = work.IsCompletedSuccessfully ? work.Result : null;
-        work = null;
-        return done ?? new Result([], [], [], false);
+        if (!work.IsCompleted)
+            return Interlocked.Exchange(ref search.SoFar, null);
+        now = null;
+        return (work.IsCompletedSuccessfully ? work.Result : null) ?? new Result([], [], [], false);
     }
 
-    private Result? Find(Query q, CancellationToken token)
+    private Result? Find(Query q, Search search)
     {
-        var channels = new HashSet<string>();
-        var people = new HashSet<Person>();
+        var token = search.Stop.Token;
+        var filter = (q.Within ?? new Filter()) with { Who = q.Who, Words = q.Words };
+        if (q.Channels.Count > 0)
+            filter = filter with { Kinds = (conv, type) => q.Channels.Contains(Sources.Of(conv, type)) };
+        var index = q.Day is null ? history.Index(q.Character, filter, q.Everyone, token) : new SearchIndex.Found();
         var days = new List<List<ChatMessage>>();
-        var count = 0;
-        foreach (var day in history.ReadDays(q.Character, q.Day, token))
+        var people = new List<Person>();
+        var (count, passed, at) = (0, 0, Environment.TickCount64);
+        foreach (var day in q.Day is { } one ? [one] : history.Days(q.Character))
         {
-            foreach (var m in day)
-            {
-                channels.Add(m.Source);
-                if (m.Mine)
-                    people.Add(new Person("", "", true));
-                else if (m.Name.Length > 0 && !Convs.IsEvents(m.Conv))
-                    people.Add(new Person(m.Name, m.World));
-            }
-
-            var hits = day.Where(m => Matches(m, q)).ToList();
-            days.Add(hits);
-            if ((count += hits.Count) > Most)
-                break;
+            if (token.IsCancellationRequested)
+                return null;
+            if (count > Most || !index.Days.GetValueOrDefault(day, true))
+                continue;
+            var hits = history.Read(q.Character, day, filter, !q.Everyone || index.Days.ContainsKey(day) ? null : Meet);
+            if (q.Wanted is { } wanted)
+                hits.RemoveAll(m => !wanted(m));
+            if (hits.Count > 0)
+                days.Add(hits);
+            count += hits.Count;
+            if (count == passed || Environment.TickCount64 - at < Every)
+                continue;
+            search.SoFar = Everything();
+            (passed, at) = (count, Environment.TickCount64);
         }
 
-        if (token.IsCancellationRequested)
-            return null;
-        days.Reverse();
-        return new Result(
-            days.SelectMany(d => d).Skip(Math.Max(0, count - Most)).ToList(),
-            Sources.All.Where(channels.Contains).ToList(),
-            people.OrderBy(p => p.Me ? 0 : 1).ThenBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ToList(),
-            count > Most
-        );
+        return Everything();
+
+        Result Everything()
+        {
+            if (people.Count != index.People.Count + (index.Mine ? 1 : 0))
+            {
+                people = [.. index.People.Select(p => new Person(p.Name, p.World)).OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase)];
+                if (index.Mine)
+                    people.Insert(0, new Person("", "", true));
+            }
+
+            var channels = index.Kinds.Select(k => Sources.Of(k.Conv, k.Type)).ToHashSet();
+            return new Result(
+                [.. Enumerable.Reverse(days).SelectMany(d => d).Skip(Math.Max(0, count - Most))],
+                [.. Sources.All.Where(channels.Contains)],
+                people,
+                count > Most
+            );
+        }
+
+        void Meet(SavedLine l)
+        {
+            index.Kinds.Add((l.Conv, l.Type));
+            index.Mine |= l.Mine;
+            if (!l.Mine && l.Name.Length > 0 && !Convs.IsEvents(l.Conv))
+                index.People.Add((l.Name, l.World));
+        }
     }
 
-    public static bool Matches(ChatMessage m, Query q) =>
-        (q.Channels.Count == 0 || q.Channels.Contains(m.Source))
-        && (
-            q.Who is not { } p
-            || (p.Me ? m.Mine : (!m.Mine && m.Name == p.Name && m.World == p.World) || m.Conv == Convs.Tell(p.Name, p.World))
-        )
-        && (
-            q.Words.Length == 0
-            || m.Text.Contains(q.Words, StringComparison.OrdinalIgnoreCase)
-            || m.Name.Contains(q.Words, StringComparison.OrdinalIgnoreCase)
-        );
+    // What was saved, and what is loaded in place of the same messages. Both have the oldest first.
+    public static List<ChatMessage> Together(IReadOnlyList<ChatMessage> saved, IReadOnlyList<ChatMessage> loaded)
+    {
+        var had = new Dictionary<(long, string, string, string), int>();
+        foreach (var m in loaded)
+            CollectionsMarshal.GetValueRefOrAddDefault(had, Key(m), out _)++;
+        var rest = saved.Where(m =>
+        {
+            ref var n = ref CollectionsMarshal.GetValueRefOrNullRef(had, Key(m));
+            return Unsafe.IsNullRef(ref n) || n-- <= 0;
+        });
+        return [.. rest.Concat(loaded).OrderBy(m => Seconds(m.Time))];
+
+        static long Seconds(DateTime t) => t.Ticks / TimeSpan.TicksPerSecond;
+        static (long, string, string, string) Key(ChatMessage m) => (Seconds(m.Time), m.Name, m.World, m.Text);
+    }
 
     public static string AsText(ChatMessage m, string channel)
     {
@@ -83,7 +129,8 @@ public sealed class LogReader(History history) : IDisposable
 
     public void Dispose()
     {
-        stop?.Cancel();
+        var work = now?.Work;
+        Stop();
         try
         {
             work?.Wait(1000);
@@ -93,7 +140,14 @@ public sealed class LogReader(History history) : IDisposable
 
     public sealed record Person(string Name, string World, bool Me = false);
 
-    public sealed record Query(string Character, DateTime? Day, string Words, IReadOnlySet<string> Channels, Person? Who);
+    public sealed record Query(string Character, DateTime? Day, string Words, IReadOnlySet<string> Channels, Person? Who)
+    {
+        public Filter? Within { get; init; }
+        public Func<ChatMessage, bool>? Wanted { get; init; }
+
+        // Whether to list every channel and player there is.
+        public bool Everyone { get; init; } = true;
+    }
 
     public sealed record Result(List<ChatMessage> Messages, List<string> Channels, List<Person> People, bool More);
 }

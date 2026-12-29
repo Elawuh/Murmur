@@ -1,6 +1,4 @@
 using System.Collections.Concurrent;
-using System.Text.Json;
-using Dalamud.Game.Text;
 using Murmur.Core;
 
 namespace Murmur.Store;
@@ -11,12 +9,18 @@ public sealed class History : IDisposable
     private const int Quiet = 200,
         QuietDays = 7;
 
+    // After this long a day is packed. Until then it is read at every login.
+    public const int PackAfter = QuietDays + 1;
+
     private readonly string root;
     private readonly Action<Exception, string> fail;
     private readonly BlockingCollection<(string File, string Json)> queue = new(4096);
     private readonly Thread writer;
+    private readonly Lock gate = new();
+    private readonly HashSet<string> leave = [];
     private volatile bool paused;
-    private static readonly string[] Busy = [.. new[] { Convs.Near, Convs.Log, Convs.Alerts, Convs.Battle }.Select(c => $"\"C\":\"{c}\"")];
+    private DateTime tidied;
+    private static readonly string[] Busy = [Convs.Near, Convs.Log, Convs.Alerts, Convs.Battle];
 
     private string TextFile => Path.Combine(root, "Chat log.txt");
 
@@ -25,7 +29,12 @@ public sealed class History : IDisposable
         this.root = root;
         this.fail = fail;
         DeleteText();
-        writer = new Thread(Run) { IsBackground = true, Name = "Murmur history" };
+        writer = new Thread(Run)
+        {
+            IsBackground = true,
+            Name = "Murmur history",
+            Priority = ThreadPriority.BelowNormal,
+        };
         writer.Start();
     }
 
@@ -36,36 +45,105 @@ public sealed class History : IDisposable
     {
         if (character.Length == 0 || paused)
             return;
-        var line = new Line(
-            new DateTimeOffset(m.Time).ToUnixTimeSeconds(),
-            (int)m.Type,
-            m.Conv,
-            m.Name,
-            m.World,
-            m.Mine,
-            Convert.ToBase64String(m.Body),
-            m.Rolls,
-            m.Mention,
-            m.Job
-        );
         // If the disk can't keep up, drop the line rather than block the game.
-        queue.TryAdd((Path.Combine(Folder(character), m.Time.ToString("yyyy-MM-dd") + ".jsonl"), JsonSerializer.Serialize(line)));
+        queue.TryAdd((Path.Combine(Folder(character), m.Time.ToString("yyyy-MM-dd") + SavedDay.Plain), SavedLine.Write(m)));
     }
 
     private void Run()
     {
-        foreach (var (file, json) in queue.GetConsumingEnumerable())
+        // Older days wait until the game has started, and are done one at a time.
+        var next = Environment.TickCount64 + 20_000;
+        while (!queue.IsCompleted)
         {
-            try
+            if (queue.TryTake(out var line, (int)Math.Max(0, next - Environment.TickCount64)))
+                Write(line.File, line.Json);
+            else if (!queue.IsAddingCompleted)
+                next = Environment.TickCount64 + (TidyOne() ? 250 : 600_000);
+        }
+    }
+
+    private void Write(string file, string json)
+    {
+        try
+        {
+            lock (gate)
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(file)!);
                 File.AppendAllText(file, json + "\n");
             }
-            catch (Exception e)
-            {
-                fail(e, "Could not save chat history");
-            }
         }
+        catch (Exception e)
+        {
+            fail(e, "Could not save chat history");
+        }
+    }
+
+    // One day that is over goes into the index, or is packed if it is old enough. False when there is nothing left to do.
+    public bool TidyOne()
+    {
+        lock (gate)
+        {
+            if (paused || !Directory.Exists(root) || tidied == DateTime.Today)
+                return false;
+            foreach (var folder in Directory.GetDirectories(root))
+                if (!leave.Contains(folder) && TidyOne(folder))
+                    return true;
+
+            leave.Clear();
+            tidied = DateTime.Today;
+            return false;
+        }
+    }
+
+    private bool TidyOne(string folder)
+    {
+        // What goes wrong is left alone until tomorrow.
+        var at = folder;
+        try
+        {
+            return TidyOne(folder, ref at);
+        }
+        catch (Exception e)
+        {
+            leave.Add(at);
+            fail(e, "Could not tidy chat history");
+            return true;
+        }
+    }
+
+    private bool TidyOne(string folder, ref string at)
+    {
+        RemoveUnfinished(folder);
+        var days = SavedDay.All(folder);
+        var index = SearchIndex.Read(folder, days, new Filter(), false);
+        if (index.Untidy)
+        {
+            SearchIndex.Tidy(folder, days);
+            return true;
+        }
+
+        foreach (var (day, size) in days.Reverse().Where(d => d.Key < DateTime.Today))
+        {
+            var (known, pack) = (index.Days.ContainsKey(day), size >= 0 && day <= DateTime.Today.AddDays(-PackAfter));
+            at = SavedDay.Path(folder, day, SavedDay.Plain);
+            if ((known && !pack) || leave.Contains(at))
+                continue;
+            using var lines = new SavedDay();
+            lines.Read(folder, day);
+            if (lines.Length == 0)
+                leave.Add(at);
+            else
+            {
+                if (!known)
+                    SearchIndex.Add(folder, day, lines);
+                if (pack)
+                    lines.Pack(folder, day);
+            }
+
+            return true;
+        }
+
+        return false;
     }
 
     // Since when everything was loaded, and whether that is all there is.
@@ -80,22 +158,15 @@ public sealed class History : IDisposable
             return [];
         var days = new List<List<ChatMessage>>();
         var (count, files) = (0, 0);
+        var (everything, quiet) = (new Filter(), new Filter { Kinds = (conv, _) => !Busy.Contains(conv) });
         try
         {
-            var dir = Folder(character);
-            if (!Directory.Exists(dir))
-                return [];
-            foreach (var f in Directory.GetFiles(dir, "*.jsonl").OrderDescending())
+            foreach (var d in Days(character))
             {
                 if (count >= max && files >= QuietDays)
                     break;
                 files++;
-                var rest = count >= max;
-                var day = Lines(f)
-                    .Where(l => !rest || !Busy.Any(b => l.Contains(b, StringComparison.Ordinal)))
-                    .Select(Read)
-                    .OfType<ChatMessage>()
-                    .ToList();
+                var day = Read(character, d, count >= max ? quiet : everything);
                 days.Add(day);
                 count += day.Count;
             }
@@ -131,27 +202,24 @@ public sealed class History : IDisposable
         string character,
         DateTime from,
         int skip,
-        IReadOnlyList<string>? convs,
+        Filter filter,
         Func<ChatMessage, bool> wanted,
         int max,
         CancellationToken stop
     )
     {
-        var marks = convs?.Select(c => "\"C\":" + JsonSerializer.Serialize(c)).ToList();
         var found = new List<List<ChatMessage>>();
         var count = 0;
         try
         {
+            Dictionary<DateTime, bool>? known = null;
             foreach (var d in Days(character).Where(d => d <= from.Date))
             {
                 stop.ThrowIfCancellationRequested();
-                var day = Lines(Path.Combine(Folder(character), d.ToString("yyyy-MM-dd") + ".jsonl"))
-                    .Where(l => marks is null || marks.Exists(m => l.Contains(m, StringComparison.Ordinal)))
-                    .Select(Read)
-                    .OfType<ChatMessage>()
-                    .Where(m => m.Time <= from && wanted(m))
-                    .OrderBy(m => m.Time)
-                    .ToList();
+                // Usually it was in the last few days, and then the index isn't needed.
+                if (d < from.Date.AddDays(-2) && !(known ??= Index(character, filter, false, stop).Days).GetValueOrDefault(d, true))
+                    continue;
+                var day = Read(character, d, filter).Where(m => m.Time <= from && wanted(m)).OrderBy(m => m.Time).ToList();
                 var same = day.Count(m => m.Time == from);
                 if (same > 0)
                     day = day.Where(m => m.Time < from || same-- > skip).ToList();
@@ -170,31 +238,53 @@ public sealed class History : IDisposable
         return (found.SelectMany(d => d).TakeLast(max).ToList(), count > max);
     }
 
-    private static IEnumerable<string> Lines(string file)
+    public List<ChatMessage> Read(string character, DateTime day, Filter filter, Action<SavedLine>? each = null)
     {
-        using var s = new StreamReader(new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
-        while (s.ReadLine() is { } line)
-            yield return line;
+        var found = new List<ChatMessage>();
+        var line = new SavedLine();
+        using var lines = new SavedDay();
+        try
+        {
+            lines.Read(Folder(character), day);
+        }
+        catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            // What was read before that is still good.
+            fail(e, "Could not read all of a day in the chat history");
+        }
+
+        foreach (var bytes in lines)
+        {
+            if (!line.Read(bytes))
+                continue;
+            each?.Invoke(line);
+            if (filter.Has(line))
+                found.Add(line.Message());
+        }
+
+        return found;
     }
 
-    private static DateTime? DayOf(string file) =>
-        DateTime.TryParseExact(
-            Path.GetFileNameWithoutExtension(file),
-            "yyyy-MM-dd",
-            null,
-            System.Globalization.DateTimeStyles.None,
-            out var d
-        )
-            ? d
-            : null;
+    public SearchIndex.Found Index(string character, Filter filter, bool everyone, CancellationToken stop)
+    {
+        try
+        {
+            return SearchIndex.Read(Folder(character), SavedDay.All(Folder(character)), filter, everyone, stop);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // Then every day is read.
+            fail(e, "Could not read the index of the chat history");
+            return new SearchIndex.Found();
+        }
+    }
 
     public List<DateTime> Days(string character)
     {
         try
         {
-            var dir = Folder(character);
-            if (character.Length > 0 && Directory.Exists(dir))
-                return Directory.GetFiles(dir, "????-??-??.jsonl").Select(DayOf).OfType<DateTime>().OrderDescending().ToList();
+            if (character.Length > 0)
+                return [.. SavedDay.All(Folder(character)).Keys.Reverse()];
         }
         catch (Exception e)
         {
@@ -202,32 +292,6 @@ public sealed class History : IDisposable
         }
 
         return [];
-    }
-
-    public IEnumerable<List<ChatMessage>> ReadDays(string character, DateTime? day, CancellationToken stop)
-    {
-        foreach (var d in day is { } one ? [one] : Days(character))
-        {
-            if (stop.IsCancellationRequested)
-                yield break;
-            var read = new List<ChatMessage>();
-            try
-            {
-                foreach (var line in Lines(Path.Combine(Folder(character), d.ToString("yyyy-MM-dd") + ".jsonl")))
-                {
-                    if (stop.IsCancellationRequested)
-                        yield break;
-                    if (Read(line) is { } m)
-                        read.Add(m);
-                }
-            }
-            catch (IOException e)
-            {
-                fail(e, "Could not read chat history");
-            }
-
-            yield return read;
-        }
     }
 
     public string WriteText(IEnumerable<string> lines)
@@ -250,36 +314,6 @@ public sealed class History : IDisposable
         }
     }
 
-    private static ChatMessage? Read(string line)
-    {
-        try
-        {
-            var l = JsonSerializer.Deserialize<Line>(line);
-            if (l is null)
-                return null;
-            var body = Convert.FromBase64String(l.B);
-            return new ChatMessage
-            {
-                Time = DateTimeOffset.FromUnixTimeSeconds(l.T).LocalDateTime,
-                Type = (XivChatType)l.K,
-                Conv = l.C,
-                Name = l.N,
-                World = l.W,
-                Mine = l.M,
-                Body = body,
-                Text = Text.MessageText.Plain(body),
-                Rolls = l.R,
-                Mention = l.H,
-                Job = l.J,
-                Old = true,
-            };
-        }
-        catch (Exception)
-        {
-            return null;
-        }
-    }
-
     public void Prune(int days)
     {
         if (days <= 0)
@@ -288,18 +322,9 @@ public sealed class History : IDisposable
         {
             if (!Directory.Exists(root))
                 return;
-            var cut = DateTime.Now.Date.AddDays(-days);
-            foreach (var f in Directory.GetFiles(root, "????-??-??.jsonl", SearchOption.AllDirectories))
-                if (
-                    DateTime.TryParseExact(
-                        Path.GetFileNameWithoutExtension(f),
-                        "yyyy-MM-dd",
-                        null,
-                        System.Globalization.DateTimeStyles.None,
-                        out var d
-                    )
-                    && d < cut
-                )
+            var cut = DateTime.Today.AddDays(-days);
+            lock (gate)
+                foreach (var f in Saved().Where(f => SavedDay.Of(Path.GetFileName(f)) is { } d && d < cut))
                     File.Delete(f);
         }
         catch (Exception e)
@@ -308,18 +333,36 @@ public sealed class History : IDisposable
         }
     }
 
+    // From when the game closed halfway through.
+    private static void RemoveUnfinished(string folder)
+    {
+        foreach (var f in Directory.GetFiles(folder, "????-??-??.tmp"))
+            File.Delete(f);
+        File.Delete(SearchIndex.Path(folder) + ".tmp");
+    }
+
+    // Only files this class writes, never anything else that may be in the folder.
+    private List<string> Saved() => [.. Directory.GetFiles(root, "????-??-??.jsonl*", SearchOption.AllDirectories)];
+
     public void DeleteAll()
     {
         paused = true;
         try
         {
             while (queue.TryTake(out _)) { }
-            DeleteText();
-            if (!Directory.Exists(root))
-                return;
-            // Only files this class writes, never anything else that may be in the folder.
-            foreach (var f in Directory.GetFiles(root, "????-??-??.jsonl", SearchOption.AllDirectories))
-                File.Delete(f);
+            lock (gate)
+            {
+                DeleteText();
+                if (!Directory.Exists(root))
+                    return;
+                foreach (var f in Saved().Where(f => SavedDay.Of(Path.GetFileName(f)) is not null))
+                    File.Delete(f);
+                foreach (var folder in Directory.GetDirectories(root))
+                {
+                    File.Delete(SearchIndex.Path(folder));
+                    RemoveUnfinished(folder);
+                }
+            }
         }
         catch (Exception e)
         {
@@ -337,6 +380,4 @@ public sealed class History : IDisposable
         writer.Join(1500);
         queue.Dispose();
     }
-
-    private sealed record Line(long T, int K, string C, string N, string W, bool M, string B, int[]? R, bool H, byte J = 0);
 }

@@ -24,12 +24,17 @@ public sealed class LogWindow : Window, IDisposable
     private readonly HashSet<string> channels = [];
     private LogReader.Person? who;
     private LogReader.Result result = new([], [], [], false);
-    private int version;
+    private int asked,
+        version;
+    private string shown = "log:";
     private DateTime readAt = DateTime.MaxValue;
     private bool toToday,
         narrowed;
     private LogReader.Result? foundIn;
     private List<ChatMessage> found = [];
+    private List<LogReader.Person>? learned;
+    private (List<LogReader.Person> From, string Find) listedFor;
+    private List<LogReader.Person> listed = [];
 
     public LogReader.Result Shown => result;
 
@@ -145,15 +150,22 @@ public sealed class LogWindow : Window, IDisposable
         if (DateTime.Now >= readAt)
         {
             readAt = DateTime.MaxValue;
+            asked++;
             reader.Start(new LogReader.Query(character, day, words.Trim(), channels.ToHashSet(), who));
         }
 
         if (reader.Take() is { } r)
         {
             result = r;
-            foreach (var p in r.People)
-                Names.Mask.Learn(p.Name, true);
+            shown = (words.Length > 0 ? "find:log:" : "log:") + asked;
             version++;
+        }
+
+        if (Names.Mask.On && !ReferenceEquals(learned, result.People))
+        {
+            learned = result.People;
+            foreach (var p in learned)
+                Names.Mask.Learn(p.Name, true);
         }
 
         var t = plugin.Theme;
@@ -176,15 +188,9 @@ public sealed class LogWindow : Window, IDisposable
             if (list)
                 Days();
         ImGui.SameLine();
+        stream.Grown = version;
         using (ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, Vector2.Zero))
-            stream.Draw(
-                new Vector2(full - wide - UI.Draw.Px(6), tall),
-                (words.Length > 0 ? "find:log:" : "log:") + version,
-                Found(),
-                version,
-                true,
-                Empty()
-            );
+            stream.Draw(new Vector2(full - wide - UI.Draw.Px(6), tall), shown, Found(), version, true, Empty());
 
         Footer(full, foot);
     }
@@ -253,26 +259,42 @@ public sealed class LogWindow : Window, IDisposable
                     who = null;
                     Read();
                 }
-                foreach (
-                    var p in result.People.Where(p =>
-                        (p.Me ? "You" : p.Name).Contains(findPerson.Trim(), StringComparison.OrdinalIgnoreCase)
-                    )
-                )
+                var find = findPerson.Trim();
+                if (listedFor != (result.People, find))
                 {
-                    if (UI.Draw.Option(NameOf(p), p.Name + p.World, who == p))
-                    {
-                        who = p;
-                        Read();
-                    }
-                    if (Names.Mask.On || p.World.Length == 0 || p.World == plugin.HomeWorld)
-                        continue;
-                    ImGui.SameLine();
-                    ImGui.TextDisabled(p.World);
+                    listedFor = (result.People, find);
+                    listed = result.People.FindAll(p => (p.Me ? "You" : p.Name).Contains(find, StringComparison.OrdinalIgnoreCase));
                 }
+
+                OnlySeen(listed, One);
             }
 
         if (Names.Mask.On)
             UI.Draw.Text(at, plugin.Theme.Ink, chosen);
+    }
+
+    private void One(LogReader.Person p)
+    {
+        if (UI.Draw.Option(NameOf(p), p.Name + p.World, who == p))
+        {
+            who = p;
+            Read();
+        }
+        if (Names.Mask.On || p.World.Length == 0 || p.World == plugin.HomeWorld)
+            return;
+        ImGui.SameLine();
+        ImGui.TextDisabled(p.World);
+    }
+
+    // Years of chat have more players and days in them than can be drawn every frame.
+    private static void OnlySeen<T>(List<T> all, Action<T> draw)
+    {
+        var clip = new ImGuiListClipper();
+        clip.Begin(all.Count, ImGui.GetTextLineHeightWithSpacing());
+        while (clip.Step())
+            for (var i = clip.DisplayStart; i < clip.DisplayEnd; i++)
+                draw(all[i]);
+        clip.End();
     }
 
     private static string NameOf(LogReader.Person p) => p.Me ? "You" : Names.Mask.Name(p.Name);
@@ -284,12 +306,16 @@ public sealed class LogWindow : Window, IDisposable
             day = null;
             Read();
         }
-        foreach (var d in days)
+        OnlySeen(days, One);
+
+        void One(DateTime d)
+        {
             if (ImGui.Selectable($"{DayName(d, DateTime.Today)}##{d:yyyyMMdd}", day == d))
             {
                 day = d;
                 Read();
             }
+        }
     }
 
     public static string DayName(DateTime d, DateTime today) =>

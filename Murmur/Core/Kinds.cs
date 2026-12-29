@@ -44,6 +44,10 @@ public sealed record Kind(string Id, string Name, params XivChatType[] Types)
     public static bool Has(IReadOnlyCollection<string> from, string kind) =>
         from.Contains(kind) || (Whole(kind) is { } source && from.Contains(source));
 
+    // Whether it can be among them. Only the text of a message tells which plugin it is from.
+    public static bool MayHave(IReadOnlyCollection<string> from, string conv, XivChatType type) =>
+        Has(from, Of(Sources.Of(conv, type), type)) || (conv is Convs.Alerts or Convs.Log && from.Any(IsPlugin));
+
     public static bool HasSome(IEnumerable<string> from, string source) => from.Any(f => f == source || IsIn(f, source));
 
     public static List<string> Switch(IReadOnlyCollection<string> from, string what, bool on)
