@@ -45,7 +45,7 @@ public sealed partial class SettingsWindow
             EditOne(c, tab);
         }
 
-        ImGui.TextDisabled("Drag the icons in the main window to reorder them.");
+        ImGui.TextDisabled("Drag the icons in the main window to reorder them. Right-click one to put it in a folder.");
         Section("Home");
         SourceBoxes("home", c.HomeFrom!, plugin.ShowInHome);
         ImGui.TextDisabled("Leaving out a chat channel also turns off its previews.");
