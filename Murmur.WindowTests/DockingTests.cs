@@ -30,12 +30,56 @@ public sealed unsafe partial class WindowTests
         plugin.Previews.Drop(_ => true);
         var name = Convs.ReplyTarget(open)!.Name;
         var before = dock.Tabs().Sum(plugin.Store.Unread);
+        var clock = DateTime.Now;
+        plugin.Previews.Now = () => clock;
+        void Moment()
+        {
+            for (var i = 0; i < 6; i++)
+            {
+                clock = clock.AddSeconds(0.1);
+                Frames(1);
+            }
+        }
         Say(XivChatType.TellIncoming, name, "are you around?");
-        Frames(30);
+        Moment();
         Shot("c3-minimised-tell");
         Ok("minimise: a tell counts on it and doesn't open it", dock.Small && dock.Tabs().Sum(plugin.Store.Unread) == before + 1);
-        Ok("minimise: and pops up", plugin.Previews.Up == 1, plugin.Previews.Up);
+        var bubbles = plugin.Previews.Spoken(dock.Id);
+        Ok(
+            "speech: a tell shows next to the button, not above the chat",
+            plugin.Previews.Up == 0 && bubbles is [{ Message.Text: "are you around?" }] && Paint.Letters().Contains("areyouaround?"),
+            $"{plugin.Previews.Up} {bubbles.Count}"
+        );
+        Say(XivChatType.TellIncoming, name, "or later?");
+        Moment();
+        Shot("c4-speech-more");
+        Ok("speech: the next one takes its place", plugin.Previews.Spoken(dock.Id) is [{ Message.Text: "or later?", More: 1 }]);
+        config.SpeechBubbles = false;
+        Frames(3);
+        Ok("speech: can be off", plugin.Previews.Spoken(dock.Id).Count == 0 && !Paint.Letters().Contains("orlater?"));
+        Say(XivChatType.TellIncoming, name, "hello again");
+        Frames(4);
+        Ok("speech: then a tell shows above the chat", plugin.Previews.Up == 1, plugin.Previews.Up);
+        config.SpeechBubbles = true;
         plugin.Previews.Drop(_ => true);
+        dock.BubbleAt = new Vector2(W - 60, 300);
+        pane.Place(dock.BubbleAt.Value, Murmur.UI.Bubble.Room);
+        Frames(3);
+        Say(XivChatType.TellIncoming, name, "at the other side");
+        Moment();
+        Shot("c5-speech-left");
+        var said = Paint.Find("attheotherside") ?? new Vector2(-1);
+        Ok("speech: to the left when there's no room at the right", said.X > 0 && said.X < pane.At.X, $"{said} {pane.At}");
+        for (var i = 0; i < 40 && plugin.Previews.Spoken(dock.Id).Count > 0; i++)
+        {
+            clock = clock.AddSeconds(0.4);
+            Frames(1);
+        }
+        Ok("speech: goes by itself", plugin.Previews.Spoken(dock.Id).Count == 0);
+        plugin.Previews.Now = () => DateTime.Now;
+        dock.BubbleAt = null;
+        pane.Place(spot, Murmur.UI.Bubble.Room);
+        Frames(3);
         Bubble();
         Frames(5);
         Ok(

@@ -258,8 +258,100 @@ public sealed unsafe partial class WindowTests
         After(8);
         Ok("reapply: also for a pause made elsewhere", again is ["PJ"], string.Join(",", again));
         paused.Clear();
+
+        // Another plugin that keeps the other one of the two: it pauses the preferred one as soon as both are on.
+        config.PreferSync = SyncInside.Lightless;
+        sync.Changed();
+        After(4);
+        Sent();
+        var swaps = 0;
+        for (var i = 0; i < 12; i++)
+        {
+            paused.Add("LJ");
+            After(14);
+            After(14);
+            swaps += Sent().Length > 0 ? 1 : 0;
+            paused.Remove("LJ");
+            After(14);
+            swaps += Sent().Length > 0 ? 1 : 0;
+        }
+        Ok("prefer: doesn't fight another plugin that pauses", swaps <= 4 && !paused.Contains("PJ"), $"{swaps} {string.Join(",", paused)}");
+        config.PreferSync = "";
+        sync.Changed();
+        After(4);
+        Sent();
+        TestPairRequests(who[Juno]);
         (stats.Between, stats.Quiet) = usual;
         TestOwnShells();
+    }
+
+    private void TestPairRequests(nint juno)
+    {
+        const string Juno = "Juno Farrow";
+        var (stats, here, w) = (plugin.PairStats, plugin.HomeWorld, plugin.Window);
+        List<string> cycled = [],
+            asked = [];
+        stats.SendCycle = s =>
+        {
+            cycled.Add(s.Uid);
+            return true;
+        };
+        var works = true;
+        stats.SendRequest = (sync, player) =>
+        {
+            asked.Add(sync + (player == juno ? "" : " to someone else"));
+            return works;
+        };
+        void Menu(string name)
+        {
+            ClickOn(5, 5);
+            w.OpenPlayer(name, here);
+            Frames(3);
+            Thread.Sleep(550);
+            Frames(4);
+        }
+        void Click(string word, int down = 0)
+        {
+            var at = Paint.Find(word) ?? new Vector2(5, 5);
+            ClickOn(at.X + 4, at.Y + 5 + down);
+            Frames(3);
+        }
+        w.Open(Convs.Near);
+        Menu(Juno);
+        Shot("sync-menu");
+        Ok("pair request: for someone who is only a syncshell pair", Paint.Letters().Contains("Sendpairrequest"), Paint.Letters());
+        Click("Sendpairrequest");
+        Thread.Sleep(350);
+        Frames(4);
+        Shot("pair-request");
+        var both = Paint.Find("Sendpairrequest") ?? Vector2.Zero;
+        ImGui.GetIO().AddMousePosEvent(both.X + 60, both.Y + 5);
+        Frames(3);
+        ClickOn(both.X + 230, both.Y + 5);
+        Frames(3);
+        Ok("pair request: sent once, to them", asked is [SyncInside.Lightless or SyncInside.PlayerSync], string.Join(",", asked));
+        Ok("pair request: and says so", plugin.Store.Get(Convs.Near)[^1].Text.EndsWith("pair request sent to Juno Farrow."));
+        works = false;
+        Menu("Sela Marsh");
+        Ok("cycle pause: for someone in one", Paint.Letters().Contains("CyclepauseinPlayerSync"), Paint.Letters());
+        Click("CyclepauseinPlayerSync");
+        Ok("cycle pause: asked once", cycled is ["PS"], string.Join(",", cycled));
+        ClickOn(5, 5);
+        var read = stats.ReadSyncs!;
+        stats.ReadSyncs = r => read(r).ConvertAll(s => s with { Kind = PairKind.Direct });
+        Menu(Juno);
+        Ok("pair request: not for a direct pair", !Paint.Letters().Contains("Sendpairrequest"), Paint.Letters());
+        stats.ReadSyncs = read;
+        Menu("Hale Winter");
+        Ok("pair request: for someone nearby who is no pair", Paint.Letters().Contains("Sendpairrequest"), Paint.Letters());
+        Menu("Nell Ashby");
+        Ok(
+            "pair request: not for someone who isn't here",
+            Paint.Letters().Contains("Sendatell") && !Paint.Letters().Contains("Sendpairrequest"),
+            Paint.Letters()
+        );
+        ClickOn(5, 5);
+        plugin.Side.Show(SidePanel.Pairs);
     }
 
     private void TestOwnShells()

@@ -182,11 +182,26 @@ public static class Draw
         if (text.Length == 0)
             return;
         using var f = small ? Small() : null;
+        Text(at + (box / 2) - Middle(text), colour, text);
+    }
+
+    // A number on a round back. Text only goes on whole pixels, so the back moves to where the number ends up.
+    public static void Count(Vector2 at, Vector2 box, uint back, uint colour, string text)
+    {
+        using var f = Small();
+        var middle = Middle(text);
+        var spot = Round(at + (box / 2) - middle);
+        var from = spot + middle - (box / 2);
+        List.AddRectFilled(from, from + box, back, box.Y / 2);
+        Text(spot, colour, text);
+    }
+
+    private static Vector2 Middle(string text)
+    {
         var font = ImGui.GetFont();
         var tall = Shape(font, char.IsDigit(text[0]) ? '0' : 'H');
         var from = new Vector2(Shape(font, text[0]).Min.X, tall.Min.Y);
-        var to = new Vector2(Width(text[..^1]) + Shape(font, text[^1]).Max.X, tall.Max.Y);
-        Text(at + ((box - from - to) / 2), colour, text);
+        return (from + new Vector2(Width(text[..^1]) + Shape(font, text[^1]).Max.X, tall.Max.Y)) / 2;
     }
 
     public static void Icon(FontAwesomeIcon icon, Vector2 centre, uint colour, float px, ImDrawListPtr? on = null)

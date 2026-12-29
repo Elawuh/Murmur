@@ -38,6 +38,8 @@ public sealed class PairStats(Plugin plugin) : IDisposable
     public Func<string, string>? ReadState;
     public Func<string, string>? ReadSelf;
     public Func<SyncPair, bool>? SendReapply;
+    public Func<SyncPair, bool>? SendCycle;
+    public Func<string, nint, bool>? SendRequest;
     public Func<Finder, bool>? SendFinderProfile;
     public Func<string, bool>? SendOpenShells;
     public Func<string, bool>? SendOpenWindow;
@@ -142,6 +144,20 @@ public sealed class PairStats(Plugin plugin) : IDisposable
         foreach (var s in who.Syncs.Where(s => s.Off.HasFlag(part) != off))
             (SendSwitch ?? inside.Switch)(s, part, off);
     }
+
+    public bool Cycle(SyncPair who) => (SendCycle ?? inside.Cycle)(who);
+
+    // The sync plugins where someone isn't a direct pair yet.
+    public List<string> CanAsk(string name, string world)
+    {
+        var (has, paired) = (Of(name, world)?.Syncs ?? [], plugin.People.SyncedBy(name, world));
+        return plugin
+            .People.Syncs.Where(s => Connected(s) == true)
+            .Where(s => has.FirstOrDefault(p => p.Plugin == s) is { } p ? p.Kind != PairKind.Direct : !paired.Contains(s))
+            .ToList();
+    }
+
+    public bool AskToPair(string sync, nint player) => (SendRequest ?? inside.AskToPair)(sync, player);
 
     public bool Reapply(SyncPair who) => (SendReapply ?? inside.Reapply)(who);
 

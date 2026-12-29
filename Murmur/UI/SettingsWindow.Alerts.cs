@@ -58,7 +58,8 @@ public sealed partial class SettingsWindow
 
         Section("Previews");
         Check("Show message previews", ref c.Previews, "Above the chat, for tabs you don't have open.");
-        if (c.Previews)
+        Check("Speech bubbles on minimised popouts", ref c.SpeechBubbles, "What's said there shows next to the button.");
+        if (c.Previews || c.SpeechBubbles)
         {
             using var indent = ImRaii.PushIndent();
             var seconds = (int)c.PreviewSeconds;

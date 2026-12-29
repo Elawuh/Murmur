@@ -86,10 +86,13 @@ public sealed partial class ChatWindow
                 plugin.PairStats.OpenProfile(only);
             if (ImGui.Selectable($"{(only.Paused ? "Resume" : "Pause")} in {only.Plugin}"))
                 plugin.PairStats.Pause(only, !only.Paused);
+            if (!only.Paused && CyclePause(ImGui.Selectable($"Cycle pause in {only.Plugin}")))
+                plugin.PairStats.Cycle(only);
         }
         else
             foreach (var s in pair?.Syncs ?? [])
                 SyncMenu(s);
+        PairRequests();
 
         if (pair is { Syncs.Count: > 0, Paused: false })
             PartsMenu(pair);
@@ -248,8 +251,46 @@ public sealed partial class ChatWindow
             plugin.PairStats.OpenProfile(s);
         if (ImGui.MenuItem(s.Paused ? "Resume" : "Pause"))
             plugin.PairStats.Pause(s, !s.Paused);
+        if (!s.Paused && CyclePause(ImGui.MenuItem("Cycle pause")))
+            plugin.PairStats.Cycle(s);
         if (ImGui.MenuItem("Copy ID"))
             UI.Draw.Copy(s.Id);
+    }
+
+    private static bool CyclePause(bool clicked)
+    {
+        if (ImGui.IsItemHovered())
+            UI.Draw.Tip("Pauses and resumes them, so that their mods load again.");
+        return clicked;
+    }
+
+    private void PairRequests()
+    {
+        if (!plugin.Side.HasPairs || Svc.ClientState.IsGPosing || who.Name == plugin.PlayerName)
+            return;
+        var to = plugin.PairStats.CanAsk(who.Name, who.World);
+        if (to.Count == 0 || plugin.People.AddressOf(who.Name, who.World) == 0)
+            return;
+        if (to is [var only])
+        {
+            if (ImGui.Selectable($"Send {only} pair request"))
+                AskToPair(only);
+            return;
+        }
+        using var menu = ImRaii.Menu("Send pair request");
+        if (!menu)
+            return;
+        foreach (var sync in to)
+            if (ImGui.MenuItem(sync))
+                AskToPair(sync);
+    }
+
+    private void AskToPair(string sync)
+    {
+        var there = plugin.People.AddressOf(who.Name, who.World);
+        var sent = there != 0 && plugin.PairStats.AskToPair(sync, there);
+        var name = Names.Mask.Name(who.Name);
+        plugin.Listener.Note(sent ? $"{sync} pair request sent to {name}." : $"Could not send {name} a {sync} pair request.");
     }
 
     private void PartsMenu(PairStats.Pair pair)

@@ -308,8 +308,7 @@ public sealed partial class ChatWindow
         var w = Math.Max(h, size.X + UI.Draw.Px(6));
         var o = new Vector2(at.X + side - w + UI.Draw.Px(2), at.Y);
         var (back, ink) = plugin.Flashes(conv) ? (t.On, t.Accent) : (t.Accent, t.On);
-        ImGui.GetWindowDrawList().AddRectFilled(o, o + new Vector2(w, h), back, h / 2);
-        UI.Draw.Centred(o, new Vector2(w, h), ink, s, true);
+        UI.Draw.Count(o, new Vector2(w, h), back, ink, s);
     }
 
     private (Presence Is, DateTime At, bool Fresh) Dot(string conv) =>

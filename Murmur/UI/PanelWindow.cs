@@ -815,12 +815,6 @@ public sealed class PanelWindow : Window
                 Theme.Soft(dl, at, at + new Vector2(w, tall), Theme.Alpha(t.Lit(Theme.Pulse()), faint), UI.Draw.Px(7));
             var badge = Badge(conv);
             var name = UI.Draw.Fit(Label(conv), Math.Max(1, w - (pad * 2) - badge));
-            if (flash && here && tabs.Count > 1)
-                dl.AddRectFilled(
-                    at + new Vector2(pad, tall - UI.Draw.Px(3)),
-                    at + new Vector2(pad + UI.Draw.Size(name).X, tall - UI.Draw.Px(1.5f)),
-                    Theme.Alpha(t.On, faint)
-                );
             if (hover && plugin.Unanswered(conv))
                 UI.Draw.Tip(Names.Of(conv) + "\nYou haven't answered yet");
             else if (hover && name != Names.Of(conv))
@@ -843,8 +837,7 @@ public sealed class PanelWindow : Window
                 var size = UI.Draw.Size(s, true);
                 var (h, bw) = (size.Y + UI.Draw.Px(1), Math.Max(size.Y + UI.Draw.Px(1), size.X + UI.Draw.Px(6)));
                 var o = at + new Vector2(w - bw - UI.Draw.Px(3), (tall - h) / 2);
-                dl.AddRectFilled(o, o + new Vector2(bw, h), flash ? t.On : t.Accent, h / 2);
-                UI.Draw.Centred(o, new Vector2(bw, h), flash ? t.Accent : t.On, s, true);
+                UI.Draw.Count(o, new Vector2(bw, h), flash ? t.On : t.Accent, flash ? t.Accent : t.On, s);
             }
 
             x += w + gap;

@@ -42,6 +42,20 @@ public sealed partial class ChatListener : IDisposable
         }
     }
 
+    // Something Murmur itself has to say. Not saved.
+    public void Note(string text) =>
+        Put(
+            new ChatMessage
+            {
+                Time = DateTime.Now,
+                Type = XivChatType.Echo,
+                Conv = Convs.Near,
+                Body = System.Text.Encoding.UTF8.GetBytes(text),
+                Text = text,
+            },
+            false
+        );
+
     public void Put(ChatMessage m, bool keep = true)
     {
         plugin.Store.Add(m);

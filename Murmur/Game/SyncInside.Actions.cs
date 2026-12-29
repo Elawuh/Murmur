@@ -35,6 +35,32 @@ public sealed unsafe partial class SyncInside
                 f.Publish("MareSynchronos.Services.Mediator.UnPauseMessage", user, false);
         });
 
+    // Their own way to load someone anew: paused, and resumed as soon as the server has it.
+    public bool Cycle(SyncPair who) => Try(who.Plugin, "cycle someone's pause", () =>
+        {
+            var f = Needed(who.Plugin);
+            f.Publish(Root(who.Plugin) + ".Services.Mediator.CyclePauseMessage", Get(PairOf(f, who), "UserData")!);
+        });
+
+    // What "Send Pair Request" in the game's own menu does.
+    public bool AskToPair(string plugin, nint player) => Try(plugin, "send a pair request", () =>
+        {
+            var f = Needed(plugin);
+            if (plugin == PlayerSync)
+            {
+                var ident = Call(f.Service("MareSynchronos.Services.DalamudUtilService"), "GetHashedCIDFromPlayerPointer", player);
+                Call(f.Service("MareSynchronos.PlayerData.Pairs.PairInviteManager"), "SendPairRequest", Known(ident));
+                return;
+            }
+            var actors = f.Service("LightlessSync.Services.ActorTracking.ActorObjectService");
+            var id = Known(OutOf(actors, "TryGetHashedCidFromAddressSnapshot", player));
+            Watch(plugin, "send a pair request", Call(f.Service("LightlessSync.WebAPI.ApiController"), "TryPairWithContentId", id));
+            Call(f.Service("LightlessSync.Services.PairRequestService"), "RemoveRequest", id);
+        });
+
+    private static string Known(object? id) =>
+        id is string { Length: > 0 } known ? known : throw new InvalidOperationException("It does not know them.");
+
     public bool Reapply(SyncPair who) => Try(who.Plugin, "reapply someone's mods", () =>
         {
             var pair = PairOf(Needed(who.Plugin), who);

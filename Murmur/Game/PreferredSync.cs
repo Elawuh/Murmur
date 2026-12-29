@@ -11,12 +11,14 @@ public sealed class PreferredSync(Plugin plugin)
         Lost = TimeSpan.FromSeconds(10),
         Settles = TimeSpan.FromSeconds(10),
         Loads = TimeSpan.FromSeconds(30),
+        Quick = TimeSpan.FromMinutes(1),
         Between = TimeSpan.FromSeconds(0.25);
     private static readonly string[] Both = [SyncInside.Lightless, SyncInside.PlayerSync];
 
     private readonly List<(string Key, bool Pause)> todo = [];
     private readonly Dictionary<string, DateTime> sent = [];
     private readonly HashSet<string> yours = [];
+    private readonly Dictionary<string, int> clashes = [];
     private Dictionary<string, DateTime> lost = [];
     private Dictionary<string, DateTime> seen = [];
     private bool? up;
@@ -48,6 +50,7 @@ public sealed class PreferredSync(Plugin plugin)
     {
         (up, picked) = (null, true);
         yours.Clear();
+        clashes.Clear();
         lost.Clear();
         todo.RemoveAll(t => t.Pause && Kept.Remove(t.Key));
     }
@@ -117,7 +120,13 @@ public sealed class PreferredSync(Plugin plugin)
                 return;
             var gone = lost.GetValueOrDefault(key, now);
             if (now - gone >= Lost)
+            {
+                // Another plugin can prefer the other one. Without this, both would pause and resume for ever.
+                if (main is { Paused: true } && gone - sent.GetValueOrDefault(key) < Quick)
+                    if ((clashes[key] = clashes.GetValueOrDefault(key) + 1) > 1)
+                        yours.Add(key);
                 Ask(key, false);
+            }
             else
                 stillLost[key] = gone;
         }

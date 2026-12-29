@@ -12,6 +12,7 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
 
     private readonly Dictionary<string, Panel> all = [];
     private readonly Dictionary<string, PanelWindow> windows = [];
+    private readonly Dictionary<string, SpeechWindow> speech = [];
     private readonly Layers layers = new(plugin);
     private Press? press;
     private bool later;
@@ -65,6 +66,14 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
         plugin.Config.Docks.Exists(d =>
             (d.Small || (d.Beside != DockSide.Middle && (d.Folded || plugin.Window.Tucked))) && d.Find(conv) is not null
         );
+
+    // The popout with it that is only a button right now.
+    public string? SmallWith(ChatMessage m) =>
+        plugin
+            .Config.Docks.Find(d =>
+                d.Small && d.Beside == DockSide.Middle && d.Tabs().Any(t => Visible(t) && plugin.Store.Covers(t, m.Conv, m.Kind))
+            )
+            ?.Id;
 
     public bool Raise(string conv)
     {
@@ -143,12 +152,18 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
         foreach (var id in windows.Where(w => !plugin.Config.Docks.Contains(w.Value.Dock)).Select(w => w.Key).ToList())
         {
             system.RemoveWindow(windows[id]);
+            system.RemoveWindow(speech[id]);
             windows.Remove(id);
+            speech.Remove(id);
+            plugin.Previews.Silent(id);
         }
 
         foreach (var d in plugin.Config.Docks)
             if (!windows.ContainsKey(d.Id))
+            {
                 system.AddWindow(windows[d.Id] = new PanelWindow(plugin, this, d, windows.Count));
+                system.AddWindow(speech[d.Id] = new SpeechWindow(plugin, windows[d.Id]));
+            }
     }
 
     private void Shrink(Dock d)

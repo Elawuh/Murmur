@@ -15,15 +15,21 @@ public sealed class PreviewWindow : Window
     private const int MaxWaiting = 20;
 
     private readonly Plugin plugin;
-    private readonly List<Note> notes = [];
+    private readonly List<Note> notes = [],
+        spoken = [];
     private DateTime lastDraw;
     public Func<DateTime> Now = () => DateTime.Now;
     private IDisposable? style;
     private readonly List<Call> calls = [];
 
+    public static float Tall => UI.Draw.Px(27);
+
     public int Up => notes.Count(n => n.Up);
 
     public int Waiting => notes.Count(n => !n.Up);
+
+    // What a minimised popout says next to its button, oldest first.
+    public List<Note> Spoken(string dock) => spoken.FindAll(n => n.Dock == dock);
 
     public PreviewWindow(Plugin plugin)
         : base(
@@ -49,13 +55,16 @@ public sealed class PreviewWindow : Window
     {
         var talk = !Convs.IsTell(m.Conv) && !m.Mention;
         var small = plugin.Panels.Minimised(m.Conv);
+        if (m.Mine || m.Quiet || (plugin.HidesTells && Convs.IsTell(m.Conv)) || m.Conv is Convs.Log or Convs.Battle)
+            return;
+        if (plugin.Config.SpeechBubbles && plugin.Panels.SmallWith(m) is { } dock)
+        {
+            Speak(dock, m);
+            return;
+        }
         if (
             !plugin.Config.Previews
-            || m.Mine
-            || m.Quiet
-            || (plugin.HidesTells && Convs.IsTell(m.Conv))
             || (plugin.Config.TellWindow && Convs.IsTell(m.Conv) && !small)
-            || m.Conv is Convs.Log or Convs.Battle
             || plugin.Window.Shows(m)
             || plugin.IsPopped(m)
             || (talk && (small || plugin.Window.Tucked || (Sources.AtFirst.Contains(m.Source) && !plugin.Store.InHome(m.Kind))))
@@ -76,6 +85,27 @@ public sealed class PreviewWindow : Window
         notes.Add(new Note { Message = m, Added = Now() });
         if (Waiting > MaxWaiting)
             notes.Remove(notes.FirstOrDefault(n => !n.Up && !n.Tell) ?? notes.First(n => !n.Up));
+    }
+
+    private void Speak(string dock, ChatMessage m)
+    {
+        if (plugin.IsPopped(m) || (!plugin.Window.Tucked && plugin.Window.View == m.Conv))
+            return;
+        var had = spoken.Find(n => n.Dock == dock && n.Message.Conv == m.Conv);
+        spoken.RemoveAll(n => n == had);
+        spoken.Add(
+            new Note
+            {
+                Message = m,
+                Added = Now(),
+                Dock = dock,
+                Left = plugin.Config.PreviewSeconds,
+                Shown = had?.Shown ?? 0,
+                More = had is null ? 0 : had.More + 1,
+            }
+        );
+        if (Spoken(dock) is var all && all.Count > Math.Clamp(plugin.Config.PreviewMax, 1, 8))
+            spoken.Remove(all[0]);
     }
 
     public void Ring(string id, FontAwesomeIcon icon, Func<string> text, double seconds)
@@ -118,12 +148,22 @@ public sealed class PreviewWindow : Window
             calls.Remove(c);
     }
 
-    public void DropTells() => notes.RemoveAll(n => n.Tell);
+    private void Forget(Predicate<Note> which)
+    {
+        notes.RemoveAll(which);
+        spoken.RemoveAll(which);
+    }
 
-    public void Drop(Func<ChatMessage, bool> which) => notes.RemoveAll(n => which(n.Message));
+    public void DropTells() => Forget(n => n.Tell);
+
+    public void Drop(Func<ChatMessage, bool> which) => Forget(n => which(n.Message));
+
+    public void Drop(string dock) => spoken.RemoveAll(n => n.Dock == dock && n.Left <= 0);
+
+    public void Silent(string dock) => spoken.RemoveAll(n => n.Dock == dock);
 
     public void Seen(string conv) =>
-        notes.RemoveAll(n =>
+        Forget(n =>
             plugin.Store.Covers(conv, n.Message.Conv, n.Message.Kind) || (conv == Convs.Mentions && MessageStore.IsMention(n.Message))
         );
 
@@ -156,8 +196,7 @@ public sealed class PreviewWindow : Window
     {
         var t = plugin.Theme;
         var dl = ImGui.GetWindowDrawList();
-        var h = UI.Draw.Px(27);
-        var x = UI.Draw.Px(24);
+        var (h, x) = (Tall, UI.Draw.Px(24));
         using var gap = ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, new Vector2(0, UI.Draw.Px(4)));
         var now = Now();
         var since = now - lastDraw is var d && d > TimeSpan.Zero && d < TimeSpan.FromSeconds(0.5) ? d.TotalSeconds : 0;
@@ -167,71 +206,86 @@ public sealed class PreviewWindow : Window
         foreach (var c in calls.ToArray())
             DrawCall(c, h, x);
         foreach (var note in notes.Where(n => n.Up && n.Tell).Reverse().Concat(notes.Where(n => n.Up && !n.Tell)).ToArray())
-        {
-            var m = note.Message;
-            note.Shown += since;
-            note.Left -= since;
-            var alpha = (float)Math.Clamp(Math.Min(note.Shown / FadeIn, note.Left / FadeOut), 0, 1);
-            alpha = alpha * alpha * (3 - (2 * alpha));
-            var who = m.HasSender || m.IsOwnEmote ? Names.Mask.FirstName(m.Name) : "";
-            var c = t.Colour(m.Conv, m.Type);
-            var ww = who.Length > 0 ? UI.Draw.Size(who).X + UI.Draw.Px(6) : 0;
-            var more = note.More > 0 ? $"+{note.More}" : "";
-            var ms = UI.Draw.Size(more, true);
-            var mw = more.Length > 0 ? ms.X + UI.Draw.Px(6) : 0;
-            var text = UI.Draw.Fit(StreamView.TextOf(m), plugin.Window.Width - UI.Draw.Px(26) - ww - mw - x);
-            var tw = UI.Draw.Size(text).X;
-            var w = UI.Draw.Px(26) + ww + tw + mw;
-            var at = ImGui.GetCursorScreenPos();
-            ImGui.PushID(m.Conv);
-            if (ImGui.InvisibleButton("open", new Vector2(w, h)))
-            {
-                plugin.Window.Answer(plugin.PlaceOf(m));
-            }
-
-            var hover = ImGui.IsItemHovered();
-            ImGui.SameLine(0, 0);
-            var close = ImGui.InvisibleButton("close", new Vector2(x, h));
-            var hoverClose = ImGui.IsItemHovered();
-            ImGui.PopID();
-            if (hover || hoverClose)
-            {
-                note.Left = Math.Max(note.Left + since, FadeOut);
-            }
-
-            dl.AddRectFilled(at, at + new Vector2(w + x, h), Theme.Alpha(hover ? t.Raise : t.Bg, 0.92f * alpha), h / 2);
-            dl.AddCircleFilled(at + new Vector2(UI.Draw.Px(14), h / 2), UI.Draw.Px(4), Theme.Alpha(c, alpha));
-            var span = (float)(Math.Clamp(note.Left / Math.Max(1, plugin.Config.PreviewSeconds), 0, 1) * (w + x - h));
-            var foot = MathF.Round(at.Y + h - UI.Draw.Px(3));
-            if (span >= 1)
-                dl.AddRectFilled(
-                    new Vector2(at.X + (h / 2), foot),
-                    new Vector2(at.X + (h / 2) + span, foot + Math.Max(1, MathF.Round(UI.Draw.Px(1.5f)))),
-                    Theme.Alpha(c, 0.75f * alpha)
-                );
-            var y = UI.Draw.Top(at.Y + (h / 2));
-            if (who.Length > 0)
-                NameArt.Text(new Vector2(at.X + UI.Draw.Px(24), y), t.NamePaint(m.Name, c), who, alpha);
-            UI.Draw.Text(new Vector2(at.X + UI.Draw.Px(24) + ww, y), Theme.Alpha(t.Ink, alpha), text);
-            if (more.Length > 0)
-                UI.Draw.Text(
-                    new Vector2(at.X + UI.Draw.Px(30) + ww + tw, UI.Draw.Top(at.Y + (h / 2), true)),
-                    Theme.Alpha(t.Dim, alpha),
-                    more,
-                    true
-                );
-            UI.Draw.Icon(
-                FontAwesomeIcon.Times,
-                at + new Vector2(w + (x / 2) - UI.Draw.Px(2), h / 2),
-                Theme.Alpha(hoverClose ? t.Ink : t.Dim, alpha),
-                UI.Draw.Px(11)
-            );
-            if (close)
-                notes.RemoveAll(n => ReferenceEquals(n.Message, m));
-        }
+            DrawNote(note, plugin.Window.Width, since);
 
         if (Waiting > 0)
             DrawWaiting(h, x);
+    }
+
+    // With a tip it is a speech bubble that points there. Returns how wide it is.
+    public float DrawNote(Note note, float most, double since, float? right = null, Vector2? tip = null)
+    {
+        var (t, dl, h, x) = (plugin.Theme, ImGui.GetWindowDrawList(), Tall, UI.Draw.Px(24));
+        var m = note.Message;
+        note.Shown += since;
+        note.Left -= since;
+        var alpha = (float)Math.Clamp(Math.Min(note.Shown / FadeIn, note.Left / FadeOut), 0, 1);
+        alpha = alpha * alpha * (3 - (2 * alpha));
+        var who = m.HasSender || m.IsOwnEmote ? Names.Mask.FirstName(m.Name) : "";
+        var c = t.Colour(m.Conv, m.Type);
+        var ww = who.Length > 0 ? UI.Draw.Size(who).X + UI.Draw.Px(6) : 0;
+        var more = note.More > 0 ? $"+{note.More}" : "";
+        var ms = UI.Draw.Size(more, true);
+        var mw = more.Length > 0 ? ms.X + UI.Draw.Px(6) : 0;
+        var text = UI.Draw.Fit(StreamView.TextOf(m), most - UI.Draw.Px(26) - ww - mw - x);
+        var tw = UI.Draw.Size(text).X;
+        var w = UI.Draw.Px(26) + ww + tw + mw;
+        var at = ImGui.GetCursorScreenPos();
+        if (right is { } end)
+            ImGui.SetCursorScreenPos(at = new Vector2(MathF.Round(end - w - x), at.Y));
+        ImGui.PushID(m.Conv);
+        if (ImGui.InvisibleButton("open", new Vector2(w, h)))
+            plugin.Window.Answer(plugin.PlaceOf(m));
+
+        var hover = ImGui.IsItemHovered();
+        ImGui.SameLine(0, 0);
+        var close = ImGui.InvisibleButton("close", new Vector2(x, h));
+        var hoverClose = ImGui.IsItemHovered();
+        ImGui.PopID();
+        if (hover || hoverClose)
+        {
+            note.Left = Math.Max(note.Left + since, FadeOut);
+        }
+
+        var back = Theme.Alpha(hover ? t.Raise : t.Bg, 0.92f * alpha);
+        dl.AddRectFilled(at, at + new Vector2(w + x, h), back, h / 2);
+        if (tip is { } to)
+        {
+            // Up to where the round end is, so that they don't overlap.
+            var half = UI.Draw.Px(6);
+            var edge = (h / 2) - MathF.Sqrt((h * h / 4) - (half * half));
+            var from = to.X < at.X ? at.X + edge : at.X + w + x - edge;
+            dl.AddTriangleFilled(to, new Vector2(from, to.Y - half), new Vector2(from, to.Y + half), back);
+        }
+        dl.AddCircleFilled(at + new Vector2(UI.Draw.Px(14), h / 2), UI.Draw.Px(4), Theme.Alpha(c, alpha));
+        var span = (float)(Math.Clamp(note.Left / Math.Max(1, plugin.Config.PreviewSeconds), 0, 1) * (w + x - h));
+        var foot = MathF.Round(at.Y + h - UI.Draw.Px(3));
+        if (span >= 1)
+            dl.AddRectFilled(
+                new Vector2(at.X + (h / 2), foot),
+                new Vector2(at.X + (h / 2) + span, foot + Math.Max(1, MathF.Round(UI.Draw.Px(1.5f)))),
+                Theme.Alpha(c, 0.75f * alpha)
+            );
+        var y = UI.Draw.Top(at.Y + (h / 2));
+        if (who.Length > 0)
+            NameArt.Text(new Vector2(at.X + UI.Draw.Px(24), y), t.NamePaint(m.Name, c), who, alpha);
+        UI.Draw.Text(new Vector2(at.X + UI.Draw.Px(24) + ww, y), Theme.Alpha(t.Ink, alpha), text);
+        if (more.Length > 0)
+            UI.Draw.Text(
+                new Vector2(at.X + UI.Draw.Px(30) + ww + tw, UI.Draw.Top(at.Y + (h / 2), true)),
+                Theme.Alpha(t.Dim, alpha),
+                more,
+                true
+            );
+        UI.Draw.Icon(
+            FontAwesomeIcon.Times,
+            at + new Vector2(w + (x / 2) - UI.Draw.Px(2), h / 2),
+            Theme.Alpha(hoverClose ? t.Ink : t.Dim, alpha),
+            UI.Draw.Px(11)
+        );
+        if (close)
+            Forget(n => n == note);
+        return w + x;
     }
 
     private void FillPlaces()
@@ -285,10 +339,11 @@ public sealed class PreviewWindow : Window
             notes.Clear();
     }
 
-    private sealed class Note
+    public sealed class Note
     {
         public required ChatMessage Message;
         public required DateTime Added;
+        public string Dock = "";
         public double Left,
             Shown;
         public bool Up;

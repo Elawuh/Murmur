@@ -34,6 +34,10 @@ public sealed unsafe class People
 
     public bool IsFriend(string name, string world) => friends.Contains((name, world));
 
+    // Only good for this frame.
+    public nint AddressOf(string name, string world) =>
+        ReadNearby().Where(p => p.Name == name && p.World == world).Select(p => p.Address).FirstOrDefault();
+
     public string SyncedBy(string name, string world) => pairs.GetValueOrDefault((name, world), "");
 
     public bool Refresh()

@@ -113,6 +113,7 @@ public sealed class Configuration : IPluginConfiguration
     public float PreviewSeconds = 12;
     public int PreviewMax = 3;
     public bool CallPreviews = true;
+    public bool SpeechBubbles = true;
     public bool KeepFocus = true;
     public SendKey OtherSend;
     public bool PanelInput = true;
