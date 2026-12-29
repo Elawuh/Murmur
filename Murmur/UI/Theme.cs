@@ -299,17 +299,18 @@ public sealed class Theme
         return 0xFF000000 | ((v & 0xFF) << 16) | (v & 0xFF00) | (v >> 16);
     }
 
-    public static float Pulse() => 0.5f - (0.5f * MathF.Cos((float)(Environment.TickCount64 % 1200) / 1200 * MathF.Tau));
+    private const int Breath = 2400;
 
-    // Behind a name that flashes. It only moves away from On, so the name stays readable.
-    public uint Lit(float pulse) =>
-        Mix(Accent, Contrast(On, 0xFFFFFFFF) > Contrast(On, 0xFF000000) ? 0xFFFFFFFF : 0xFF000000, 0.45f * pulse);
+    public static float Pulse() => 0.5f - (0.5f * MathF.Cos((float)(Environment.TickCount64 % Breath) / Breath * MathF.Tau));
+
+    // Behind a name that flashes. Any further from the accent and the name gets hard to read.
+    public uint Lit(float pulse) => Mix(Accent, Bg, 0.2f * (1 - pulse));
 
     // Behind the square of a tell, which has a colour of its own. An icon would be lost on anything in between.
-    public uint Blink(bool icon) => icon ? Lit(Pulse()) : Alpha(Lit(Pulse()), 0.25f + (0.75f * Pulse()));
+    public uint Blink(bool icon) => icon ? Lit(Pulse()) : Alpha(Accent, 0.2f + (0.5f * Pulse()));
 
     // The most a window is coloured in, with what is in it still easy to read.
-    public const float Tint = 0.3f;
+    public const float Tint = 0.18f;
 
     public void Flash(TellFlash how, ImDrawListPtr dl, Vector2 from, Vector2 to, float fade, float round, ImDrawFlags corners)
     {
@@ -319,7 +320,7 @@ public sealed class Theme
             return;
         var thick = UI.Draw.Px(2.5f);
         var half = new Vector2(thick / 2);
-        dl.AddRect(from + half, to - half, Alpha(Accent, (0.2f + (0.8f * Pulse())) * fade), round - half.X, corners, thick);
+        dl.AddRect(from + half, to - half, Alpha(Accent, (0.2f + (0.55f * Pulse())) * fade), round - half.X, corners, thick);
     }
 
     public static uint Alpha(uint c, float a) => (c & 0xFFFFFF) | ((uint)(Math.Clamp(a, 0, 1) * (c >> 24)) << 24);

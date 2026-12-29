@@ -26,7 +26,8 @@ public sealed unsafe partial class WindowTests
         arrow.Add(plugin, last);
         var (back, ink) = arrow.Colours(plugin.Theme);
         Ok("arrows: tells out of view are counted", plugin.Unseen(last) >= 2 && arrow.Count == plugin.Unseen(last).ToString(), arrow.Count);
-        Ok("arrows: and flash", back != plugin.Theme.Accent && ink == plugin.Theme.On);
+        SpinWait.SpinUntil(() => Theme.Pulse() < 0.1f, 2600);
+        Ok("arrows: and flash", back != arrow.Colours(plugin.Theme).Back && ink == plugin.Theme.On);
         // Which tabs fit depends on their names.
         var sums = Enumerable.Range(3, 5).Select(n => dock.Root.Tabs.Skip(n).Sum(plugin.Unseen)).ToList();
         Ok(

@@ -378,7 +378,7 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
     }
 
     // Waits until what flashes is at its brightest, for a picture.
-    private static void Bright() => SpinWait.SpinUntil(() => Murmur.UI.Theme.Pulse() > 0.97f, 1300);
+    private static void Bright() => SpinWait.SpinUntil(() => Murmur.UI.Theme.Pulse() > 0.97f, 2600);
 
     private void Shot(string name, Func<float, float, Vector3>? behind = null)
     {
