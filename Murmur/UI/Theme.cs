@@ -341,7 +341,8 @@ public sealed class Theme
         const int Steps = 4;
         for (var i = 1; i <= Steps; i++)
         {
-            var inset = new Vector2((i - 1) * UI.Draw.Px(0.8f));
+            // Starts a little outside, so that it looks as big as one that doesn't flash.
+            var inset = new Vector2((i - 2) * Math.Max(1, UI.Draw.Px(0.8f)));
             // Each lies on the ones before it, so that together they go up evenly.
             dl.AddRectFilled(from + inset, to - inset, Alpha(colour, 1f / (Steps + 1 - i)), Math.Max(1, round - inset.X));
         }

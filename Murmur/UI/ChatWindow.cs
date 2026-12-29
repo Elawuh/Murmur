@@ -611,7 +611,7 @@ public sealed partial class ChatWindow : Window
         var y = origin.Y + ((height - side) / 2);
         var x = DrawTools(origin, width, height);
         var left = origin.X + UI.Draw.Px(10);
-        var line = origin.Y + ((height - ImGui.GetTextLineHeight()) / 2);
+        var line = UI.Draw.Top(origin.Y + (height / 2));
         if (Small && !Search.On && View != plugin.Config.DutyView)
         {
             ImGui.SetCursorPos(new Vector2(origin.X + UI.Draw.Px(4), y));

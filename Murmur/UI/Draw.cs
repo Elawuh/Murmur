@@ -158,6 +158,37 @@ public static class Draw
         return g == null ? default : (new Vector2(g->X0, g->Y0), new Vector2(g->X1, g->Y1));
     }
 
+    // How far the letters of a line are below its middle.
+    public static float Low() => -Top(ImGui.GetTextLineHeight() / 2);
+
+    // Where the letters of a line stand.
+    public static float Foot(bool small = false)
+    {
+        using var f = small ? Small() : null;
+        return Shape(ImGui.GetFont(), 'H').Max.Y;
+    }
+
+    // Where a line starts for its letters to have their middle here. The line itself has more room above them than below.
+    public static float Top(float middle, bool small = false)
+    {
+        using var f = small ? Small() : null;
+        var (min, max) = Shape(ImGui.GetFont(), 'H');
+        return MathF.Floor(middle - ((min.Y + max.Y) / 2) + 0.5f);
+    }
+
+    // A letter or a number in the middle of a box, going by its shape.
+    public static void Centred(Vector2 at, Vector2 box, uint colour, string text, bool small = false)
+    {
+        if (text.Length == 0)
+            return;
+        using var f = small ? Small() : null;
+        var font = ImGui.GetFont();
+        var tall = Shape(font, char.IsDigit(text[0]) ? '0' : 'H');
+        var from = new Vector2(Shape(font, text[0]).Min.X, tall.Min.Y);
+        var to = new Vector2(Width(text[..^1]) + Shape(font, text[^1]).Max.X, tall.Max.Y);
+        Text(at + ((box - from - to) / 2), colour, text);
+    }
+
     public static void Icon(FontAwesomeIcon icon, Vector2 centre, uint colour, float px, ImDrawListPtr? on = null)
     {
         using var f = IconFontOf(ref px);

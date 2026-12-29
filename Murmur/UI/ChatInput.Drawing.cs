@@ -236,7 +236,7 @@ public sealed partial class ChatInput
                 UI.Draw.Tip(command ? "This runs as a command" : "Sends to " + Names.Of(Target));
             var colour = command ? t.Dim : t.Colour(Target);
             dl.AddRectFilled(at + new Vector2(in3), at + new Vector2(in3 + lw, in3 + bh), Theme.Alpha(colour, alpha), UI.Draw.Px(7));
-            UI.Draw.Text(at + new Vector2(in3 + UI.Draw.Px(8), (h - ImGui.GetTextLineHeight()) / 2), Theme.Alpha(t.Bg, alpha), label);
+            UI.Draw.Text(new Vector2(at.X + in3 + UI.Draw.Px(8), UI.Draw.Top(at.Y + (h / 2))), Theme.Alpha(t.Bg, alpha), label);
         }
 
         DrawChannels();
@@ -267,7 +267,7 @@ public sealed partial class ChatInput
             );
             if (send.Length > 0)
                 UI.Draw.Text(
-                    at + new Vector2(right + UI.Draw.Px(narrow ? 5 : 8), (h - ImGui.GetTextLineHeight()) / 2),
+                    new Vector2(at.X + right + UI.Draw.Px(narrow ? 5 : 8), UI.Draw.Top(at.Y + (h / 2))),
                     Theme.Alpha(t.On, alpha),
                     send
                 );
@@ -359,14 +359,7 @@ public sealed partial class ChatInput
 
         var x = in3 + lw + UI.Draw.Px(6);
         shortWidth = Math.Max(UI.Draw.Px(30), right - x - UI.Draw.Px(4));
-        ImGui.SetCursorPos(
-            origin
-                + (
-                    tall
-                        ? new Vector2(UI.Draw.Px(8), UI.Draw.Px(6) - over)
-                        : new Vector2(x, MathF.Round((h - ImGui.GetTextLineHeight()) / 2))
-                )
-        );
+        ImGui.SetCursorPos(origin + (tall ? new Vector2(UI.Draw.Px(8), UI.Draw.Px(6) - over) : new Vector2(x, UI.Draw.Top(h / 2))));
         if (Big)
         {
             var room = shortWidth;

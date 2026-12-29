@@ -74,19 +74,10 @@ public sealed partial class ChatWindow
         var size = new Vector2(UI.Draw.Px(28), count.Length > 0 ? number.Y + UI.Draw.Px(2) : UI.Draw.Px(11));
         var at = edge + new Vector2(UI.Draw.Px(4), down ? -size.Y : 0);
         var (back, ink) = there.Colours(plugin.Theme);
-        var ring = new Vector2(0, UI.Draw.Px(2));
-        ImGui
-            .GetWindowDrawList()
-            .AddRectFilled(at - (down ? ring : default), at + size + (down ? default : ring), Theme.Alpha(plugin.Theme.Side, fade));
-        ImGui
-            .GetWindowDrawList()
-            .AddRectFilled(
-                at,
-                at + size,
-                Theme.Alpha(back, fade),
-                UI.Draw.Px(5),
-                down ? ImDrawFlags.RoundCornersTop : ImDrawFlags.RoundCornersBottom
-            );
+        var ring = new Vector2(UI.Draw.Px(2));
+        var dl = ImGui.GetWindowDrawList();
+        dl.AddRectFilled(at - ring, at + size + ring, Theme.Alpha(plugin.Theme.Side, fade));
+        dl.AddRectFilled(at, at + size, Theme.Alpha(back, fade), UI.Draw.Px(5));
         var arrow = UI.Draw.Px(8);
         var gap = count.Length > 0 ? UI.Draw.Px(3) : 0;
         var x = at.X + ((size.X - arrow - gap - number.X) / 2);
@@ -97,7 +88,7 @@ public sealed partial class ChatWindow
             arrow
         );
         if (count.Length > 0)
-            UI.Draw.Text(new Vector2(x + arrow + gap, at.Y + ((size.Y - number.Y) / 2)), Theme.Alpha(ink, fade), count, true);
+            UI.Draw.Text(new Vector2(x + arrow + gap, UI.Draw.Top(at.Y + (size.Y / 2), true)), Theme.Alpha(ink, fade), count, true);
     }
 
     private IEnumerable<string> Rail() => Ordered().Where(c => c == View || plugin.Config.KeepPopped || plugin.Panels.For(c) is null);
@@ -187,7 +178,7 @@ public sealed partial class ChatWindow
                 .GetWindowDrawList()
                 .AddRectFilled(UI.Draw.Round(mid - half), UI.Draw.Round(mid + half), Theme.Alpha(colour, alpha), UI.Draw.Px(6));
             var letter = Names.Mask.On ? "" : name[..1];
-            UI.Draw.Text(mid - (ImGui.CalcTextSize(letter) / 2), Theme.Alpha(t.Bg, alpha), letter);
+            UI.Draw.Centred(UI.Draw.Round(mid - half), half * 2, Theme.Alpha(t.Bg, alpha), letter);
         }
         else
             UI.Draw.Icon(Names.Icon(conv), mid, Theme.Alpha(flash ? t.On : t.Colour(Names.ColourOf(conv)), alpha), UI.Draw.Px(14));
@@ -262,7 +253,7 @@ public sealed partial class ChatWindow
         var o = new Vector2(at.X + side - w + UI.Draw.Px(2), at.Y);
         var (back, ink) = plugin.Flashes(conv) ? (t.On, t.Accent) : (t.Accent, t.On);
         ImGui.GetWindowDrawList().AddRectFilled(o, o + new Vector2(w, h), back, h / 2);
-        UI.Draw.Text(o + ((new Vector2(w, h) - size) / 2), ink, s, true);
+        UI.Draw.Centred(o, new Vector2(w, h), ink, s, true);
     }
 
     private (Presence Is, DateTime At, bool Fresh) Dot(string conv) =>

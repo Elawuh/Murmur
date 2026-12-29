@@ -25,7 +25,7 @@ public static class PluginFace
         var colour = plugin.Theme.NameColour(from.Name);
         dl.AddRectFilled(at, at + new Vector2(size), Theme.Alpha(colour, 0.22f * alpha), round);
         var letter = from.Name[..Math.Min(1, from.Name.Length)].ToUpperInvariant();
-        UI.Draw.Text(at + ((new Vector2(size) - UI.Draw.Size(letter, true)) / 2), Theme.Alpha(colour, alpha), letter, true);
+        UI.Draw.Centred(at, new Vector2(size), Theme.Alpha(colour, alpha), letter, true);
         return false;
     }
 }

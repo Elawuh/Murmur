@@ -150,7 +150,7 @@ public sealed class Bubble : Window
             var wide = Math.Max(tall, size.X + UI.Draw.Px(7));
             var corner = at + new Vector2(side - wide + UI.Draw.Px(6), y);
             dl.AddRectFilled(corner, corner + new Vector2(wide, tall), back, tall / 2);
-            UI.Draw.Text(corner + ((new Vector2(wide, tall) - size) / 2), ink, count, true);
+            UI.Draw.Centred(corner, new Vector2(wide, tall), ink, count, true);
         }
     }
 }

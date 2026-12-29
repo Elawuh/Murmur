@@ -589,7 +589,7 @@ public sealed class PanelWindow : Window
             return;
         }
 
-        ImGui.SetCursorPos(new Vector2(UI.Draw.Px(10), (Panels.Head - ImGui.GetTextLineHeight()) / 2));
+        ImGui.SetCursorPos(new Vector2(UI.Draw.Px(10), UI.Draw.Top(Panels.Head / 2)));
         p.Search.DrawTitle(x - UI.Draw.Px(16), "Search this chat", Fade);
     }
 
@@ -750,7 +750,7 @@ public sealed class PanelWindow : Window
 
         leaf.Scroll = Math.Clamp(leaf.Scroll, 0, over);
         x -= leaf.Scroll;
-        ImGui.PushClipRect(start, start + new Vector2(view, tall), true);
+        ImGui.PushClipRect(start - Vector2.One, start + new Vector2(view, tall) + Vector2.One, true);
         var (before, after) = (new OutOfView(), new OutOfView());
         for (var i = 0; i < tabs.Count; i++)
         {
@@ -794,18 +794,18 @@ public sealed class PanelWindow : Window
             var faint = ImGui.GetStyle().Alpha;
             if (flash)
                 Theme.Soft(dl, at, at + new Vector2(w, tall), Theme.Alpha(t.Lit(Theme.Pulse()), faint), UI.Draw.Px(7));
+            var badge = Badge(conv);
+            var name = UI.Draw.Fit(Label(conv), Math.Max(1, w - (pad * 2) - badge));
             if (flash && here && tabs.Count > 1)
                 dl.AddRectFilled(
                     at + new Vector2(pad, tall - UI.Draw.Px(3)),
-                    at + new Vector2(w - pad, tall - UI.Draw.Px(1.5f)),
+                    at + new Vector2(pad + UI.Draw.Size(name).X, tall - UI.Draw.Px(1.5f)),
                     Theme.Alpha(t.On, faint)
                 );
-            var badge = Badge(conv);
-            var name = UI.Draw.Fit(Label(conv), Math.Max(1, w - (pad * 2) - badge));
             if (hover && name != Names.Of(conv))
                 UI.Draw.Tip(Names.Of(conv));
             UI.Draw.Text(
-                at + new Vector2(pad, (tall - ImGui.GetTextLineHeight()) / 2),
+                new Vector2(at.X + pad, UI.Draw.Top(at.Y + (tall / 2))),
                 flash ? Theme.Alpha(t.On, faint) : Theme.Alpha(t.Colour(Names.ColourOf(conv)), (here ? 1 : 0.75f) * faint),
                 name
             );
@@ -816,7 +816,7 @@ public sealed class PanelWindow : Window
                 var (h, bw) = (size.Y + UI.Draw.Px(1), Math.Max(size.Y + UI.Draw.Px(1), size.X + UI.Draw.Px(6)));
                 var o = at + new Vector2(w - bw - UI.Draw.Px(3), (tall - h) / 2);
                 dl.AddRectFilled(o, o + new Vector2(bw, h), flash ? t.On : t.Accent, h / 2);
-                UI.Draw.Text(o + ((new Vector2(bw, h) - size) / 2), flash ? t.Accent : t.On, s, true);
+                UI.Draw.Centred(o, new Vector2(bw, h), flash ? t.Accent : t.On, s, true);
             }
 
             x += w + gap;
@@ -847,7 +847,12 @@ public sealed class PanelWindow : Window
         dl.AddRectFilled(from, to, back, round);
         UI.Draw.Icon(right ? FontAwesomeIcon.ChevronRight : FontAwesomeIcon.ChevronLeft, mid, ink, UI.Draw.Px(8));
         if (count.Length > 0)
-            UI.Draw.Text(mid + new Vector2(right ? -UI.Draw.Px(5) - number.X : UI.Draw.Px(5), -number.Y / 2), ink, count, true);
+            UI.Draw.Text(
+                new Vector2(mid.X + (right ? -UI.Draw.Px(5) - number.X : UI.Draw.Px(5)), UI.Draw.Top(mid.Y, true)),
+                ink,
+                count,
+                true
+            );
     }
 
     private string Count(string conv) => Math.Min(99, plugin.Unseen(conv)).ToString();

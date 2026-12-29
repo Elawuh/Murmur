@@ -209,12 +209,17 @@ public sealed class PreviewWindow : Window
                     new Vector2(at.X + (h / 2) + span, foot + Math.Max(1, MathF.Round(UI.Draw.Px(1.5f)))),
                     Theme.Alpha(c, 0.75f * alpha)
                 );
-            var y = at.Y + ((h - ImGui.GetTextLineHeight()) / 2);
+            var y = UI.Draw.Top(at.Y + (h / 2));
             if (who.Length > 0)
                 NameArt.Text(new Vector2(at.X + UI.Draw.Px(24), y), t.NamePaint(m.Name, c), who, alpha);
             UI.Draw.Text(new Vector2(at.X + UI.Draw.Px(24) + ww, y), Theme.Alpha(t.Ink, alpha), text);
             if (more.Length > 0)
-                UI.Draw.Text(new Vector2(at.X + UI.Draw.Px(30) + ww + tw, at.Y + ((h - ms.Y) / 2)), Theme.Alpha(t.Dim, alpha), more, true);
+                UI.Draw.Text(
+                    new Vector2(at.X + UI.Draw.Px(30) + ww + tw, UI.Draw.Top(at.Y + (h / 2), true)),
+                    Theme.Alpha(t.Dim, alpha),
+                    more,
+                    true
+                );
             UI.Draw.Icon(
                 FontAwesomeIcon.Times,
                 at + new Vector2(w + (x / 2) - UI.Draw.Px(2), h / 2),

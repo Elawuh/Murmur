@@ -417,6 +417,8 @@ public sealed partial class StreamView(Plugin plugin, string id)
         var t = plugin.Theme;
         var dl = UI.Draw.List;
         var pad = b.Flat ? new Vector2(UI.Draw.Px(2), 0) : inner;
+        if (!b.Flat && !(b.Lines[0].Big && plugin.Config.BigEmoji))
+            pad.Y = Math.Max(0, pad.Y - UI.Draw.Low());
         if (b.Right)
             local.X += width - b.Size.X;
         var seen = Shown(b.Lines[0]);
@@ -541,7 +543,14 @@ public sealed partial class StreamView(Plugin plugin, string id)
         var x = b.Right
             ? at.X - size.X - UI.Draw.Px(6)
             : at.X + b.Size.X + UI.Draw.Px(6 + (b.Flat && looking ? 10 : 0) + (b.Flat && (reply is not null || go) ? 12 : 0));
-        UI.Draw.Text(new Vector2(x, at.Y + b.Size.Y - size.Y - UI.Draw.Px(b.Flat ? 1 : 4)), Theme.Alpha(t.Dim, 0.85f * seen), b.Time, true);
+        var font = ImGui.GetFontSize();
+        var last = b.Lines[^1];
+        // On the same line as the last words.
+        var top =
+            b.First.Rolls is not null || (last.Big && plugin.Config.BigEmoji)
+                ? b.Size.Y - size.Y - UI.Draw.Px(b.Flat ? 1 : 4)
+                : y - (LineHeight(last) * font) + MathF.Round((LineHeight(last) - 1) * font / 2) + UI.Draw.Foot() - UI.Draw.Foot(true);
+        UI.Draw.Text(new Vector2(x, at.Y + top), Theme.Alpha(t.Dim, 0.85f * seen), b.Time, true);
     }
 
     private void DrawTag(Block b, Vector2 at, float seen)
@@ -551,7 +560,7 @@ public sealed partial class StreamView(Plugin plugin, string id)
         var size = new Vector2(UI.Draw.Size(b.Tag).X + (room * 2), ImGui.GetFontSize() + UI.Draw.Px(1));
         if (size.X > b.Size.X)
             return;
-        var from = UI.Draw.Round(at + new Vector2(-room, ((LineHeight(b.Lines[0]) * ImGui.GetFontSize()) - size.Y) / 2));
+        var from = UI.Draw.Round(at + new Vector2(-room, (((LineHeight(b.Lines[0]) * ImGui.GetFontSize()) - size.Y) / 2) + UI.Draw.Low()));
         UI.Draw.List.AddRectFilled(from, from + size, Theme.Alpha(ink, 0.18f * seen), UI.Draw.Px(5));
     }
 
