@@ -2366,6 +2366,17 @@ Ok("counts read well", (ModCost.Count(950), ModCost.Count(240_400), ModCost.Coun
             );
         System.Globalization.CultureInfo.CurrentCulture = was;
     }
+    foreach (var culture in new[] { "en-GB", "en-US", "de-DE", "ja-JP" })
+    {
+        var was = System.Globalization.CultureInfo.CurrentCulture;
+        System.Globalization.CultureInfo.CurrentCulture = new(culture);
+        Ok(
+            $"period: numbers only ({culture})",
+            Typed("28/12") == "2026-12-28 00:00" && Typed("2024-05-03") == "2024-05-03 00:00",
+            Typed("28/12")
+        );
+        System.Globalization.CultureInfo.CurrentCulture = was;
+    }
     Ok("period: a leap day", Typed("29 Feb") == "2024-02-29 00:00", Typed("29 Feb"));
     Ok("period: only a time", Typed("20:00") == "2026-12-29 20:00" && Typed("23:00") == "2026-12-28 23:00");
     Ok(
@@ -2376,7 +2387,7 @@ Ok("counts read well", (ModCost.Count(950), ModCost.Count(240_400), ModCost.Coun
     Ok("period: nothing means open", Typed("") == "open" && Typed("now", true) == "open");
     Ok(
         "period: and the rest isn't a date",
-        new[] { "soon", "40 Dec", "31/12/9999", "1 Jan 1999" }.All(t => Typed(t) == "no" && Typed(t, true) == "no")
+        new[] { "soon", "1", "40 Dec", "31/12/9999", "1 Jan 1999" }.All(t => Typed(t) == "no" && Typed(t, true) == "no")
     );
     var hours = new Period { Last = 3 }.At(today);
     Ok(

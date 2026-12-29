@@ -65,6 +65,7 @@ public sealed partial class SettingsWindow
         }
 
         Check("Duty pops and ready checks", ref c.CallPreviews);
+        Check("What's new after an update", ref c.UpdateNotes, "In Alerts.");
 
         Section("Missed messages");
         Check("Mark tells you haven't answered", ref c.MarkUnanswered, "Right-click the tab if no answer is needed.");

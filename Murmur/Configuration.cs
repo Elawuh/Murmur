@@ -181,6 +181,8 @@ public sealed class Configuration : IPluginConfiguration
     public Dictionary<string, string> PluginNames = [];
     public List<string> HiddenTabs = [];
     public bool Welcome;
+    public bool UpdateNotes = true;
+    public string LastVersion = "";
     public List<string>? HomeFrom;
 
     // Only read once, for settings from before HomeFrom.

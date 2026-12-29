@@ -1026,15 +1026,30 @@ public sealed class Plugin : IDalamudPlugin
             }
         }
 
-        if (!Config.SaveHistory)
-            return;
-        foreach (var m in History.Load(now, Config.LoadLines))
+        if (Config.SaveHistory)
         {
-            m.Conv = Renames.Conv(m.Conv);
-            Store.Add(m);
+            foreach (var m in History.Load(now, Config.LoadLines))
+            {
+                m.Conv = Renames.Conv(m.Conv);
+                Store.Add(m);
+            }
+
+            Panels.Forget();
         }
 
-        Panels.Forget();
+        SayWhatsNew();
+    }
+
+    // Once for each version, and not to someone who only just started using it.
+    private void SayWhatsNew()
+    {
+        var news = WhatsNew.Read();
+        if (Config.LastVersion == news.Version)
+            return;
+        if (Config.UpdateNotes && !Config.Welcome)
+            Listener.Put(news.Message());
+        Config.LastVersion = news.Version;
+        Save();
     }
 
     public void PrepareDraw()

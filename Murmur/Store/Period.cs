@@ -124,11 +124,14 @@ public readonly partial record struct Period(DateTime? From, DateTime? Until)
     // Without a year it is the last time that day came round.
     private static bool ReadDay(string text, DateTime latest, out DateTime day)
     {
-        // Names of months are in English here, 5/12 is up to the computer.
+        day = default;
+        if (text.All(char.IsDigit))
+            return false;
+        // Names of months are in English here. 5/12 is up to the computer, and 28/12 can only be one thing.
         var words = text.Any(char.IsLetter);
         var (first, second) = words
             ? (CultureInfo.InvariantCulture, CultureInfo.CurrentCulture)
-            : (CultureInfo.CurrentCulture, CultureInfo.InvariantCulture);
+            : (CultureInfo.CurrentCulture, CultureInfo.GetCultureInfo("en-GB"));
         if (!Year().IsMatch(text))
         {
             var mark = words ? ' ' : text.FirstOrDefault(c => !char.IsDigit(c), ' ');

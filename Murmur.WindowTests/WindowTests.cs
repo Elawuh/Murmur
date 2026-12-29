@@ -88,6 +88,7 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
         (firstStart, plugin.Config.Welcome, plugin.Start.IsOpen) = (plugin.Start.IsOpen, false, false);
         plugin.Config.Animate = false; // still pictures, except where this is what is tested
         plugin.Config.TakeKeys = false; // needs the game's keyboard
+        plugin.Config.LastVersion = Murmur.Game.WhatsNew.Read().Version;
         plugin.EmojiArt.MakeTexture = (n, b) =>
         {
             for (var i = 0; i < b.Length; i += 4)
@@ -156,6 +157,7 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             TestLinedUp();
             TestClickThrough();
             TestReopen();
+            TestWhatsNew();
             TestTabStyles();
             TestFolders();
             TestTellsAtHome();

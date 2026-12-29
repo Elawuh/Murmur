@@ -13,6 +13,7 @@
       <HintPath>$(DalamudLibPath)TerraFX.Interop.Windows.dll</HintPath><Private>false</Private>
     </Reference>
     <EmbeddedResource Include="Resources\emoji.txt" LogicalName="Murmur.emoji.txt" />
+    <EmbeddedResource Include="..\repo.json" LogicalName="Murmur.repo.json" />
     <Content Include="Emoji\*.png" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="images\icon.png" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\NOTICE.md" CopyToOutputDirectory="PreserveNewest" />
