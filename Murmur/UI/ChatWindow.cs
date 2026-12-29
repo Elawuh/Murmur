@@ -35,6 +35,7 @@ public sealed partial class ChatWindow : Window
     private bool leftDuty;
     private DateTime keepUntil;
     private string fullView = Convs.Home;
+    private readonly Dictionary<string, float> middles = [];
     private readonly ImGuiWindowClass own = new() { ClassId = 0x4D740000, DockingAllowUnclassed = 1 };
     public Func<bool> InDuty = () =>
         Svc.Condition[ConditionFlag.BoundByDuty]

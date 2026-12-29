@@ -72,7 +72,40 @@ public sealed partial class ChatWindow
         UI.Draw.Icon(arrow, at + (size / 2), Theme.Alpha(plugin.Theme.Ink, fade), UI.Draw.Px(8));
     }
 
-    private IEnumerable<string> Rail() => Every().Where(c => c == View || plugin.Config.KeepPopped || plugin.Panels.For(c) is null);
+    private IEnumerable<string> Rail() => Ordered().Where(c => c == View || plugin.Config.KeepPopped || plugin.Panels.For(c) is null);
+
+    private IEnumerable<string> Ordered()
+    {
+        if (plugin.Config.TabOrder.Count == 0)
+            return Every();
+        var all = Every().ToList();
+        var order = TabOrder.Of(plugin.Config.TabOrder, all.Select(TabOrder.Key));
+        return all.OrderBy(c => order.IndexOf(TabOrder.Key(c)));
+    }
+
+    public bool Slide(string conv, float y)
+    {
+        var key = TabOrder.Key(conv);
+        var seen = Rail().GroupBy(TabOrder.Key).ToList();
+        var others = seen.Where(g => g.Key != key).ToList();
+        var to = others.Count(g => g.Average(c => middles.GetValueOrDefault(c)) < y);
+        if (others.Count == 0 || seen.FindIndex(g => g.Key == key) is var now && (now < 0 || now == to))
+            return false;
+        var all = TabOrder.Of(plugin.Config.TabOrder, Every().Select(TabOrder.Key));
+        plugin.Config.TabOrder = TabOrder.Move(all, key, others.ConvertAll(g => g.Key), to);
+        plugin.Save();
+        return true;
+    }
+
+    private static void ScrollAlong()
+    {
+        var (from, y) = (ImGui.GetWindowPos().Y, ImGui.GetMousePos().Y);
+        var (edge, step) = (UI.Draw.Px(14), UI.Draw.Px(240) * ImGui.GetIO().DeltaTime);
+        if (y < from + edge)
+            ImGui.SetScrollY(Math.Max(0, ImGui.GetScrollY() - step));
+        else if (y > from + ImGui.GetWindowHeight() - edge)
+            ImGui.SetScrollY(Math.Min(ImGui.GetScrollMaxY(), ImGui.GetScrollY() + step));
+    }
 
     private IEnumerable<string> Every()
     {
@@ -144,10 +177,13 @@ public sealed partial class ChatWindow
         var dl = ImGui.GetWindowDrawList();
         var at = ImGui.GetCursorScreenPos();
         var here = conv == View && !Search.Finding;
-        if (ImGui.InvisibleButton(conv, new Vector2(side)))
+        middles[conv] = at.Y + (side / 2);
+        if (ImGui.InvisibleButton(conv, new Vector2(side)) && !plugin.Panels.Sliding)
             Open(conv);
-        if (ImGui.IsItemActivated() && CanPop(conv))
+        if (ImGui.IsItemActivated())
             plugin.Panels.Down(conv);
+        if (ImGui.IsItemActive() && plugin.Panels.Sliding)
+            ScrollAlong();
         var hover = ImGui.IsItemHovered();
         if (hover)
             UI.Draw.Tip(
@@ -257,13 +293,19 @@ public sealed partial class ChatWindow
                 Open(Convs.Home);
         }
 
+        if (plugin.Config.TabOrder.Count > 0 && ImGui.Selectable("Reset the order"))
+        {
+            plugin.Config.TabOrder.Clear();
+            plugin.Save();
+        }
+
         if (ImGui.Selectable("New tab…"))
             plugin.Settings.NewTab();
         if (plugin.Config.HiddenTabs.Count > 0 && ImGui.Selectable("Hidden tabs…"))
             plugin.Settings.EditTab("");
     }
 
-    private static bool CanPop(string conv) => conv is not (Convs.Home or Convs.Mentions or Convs.Log or Convs.Battle);
+    public static bool CanPop(string conv) => conv is not (Convs.Home or Convs.Mentions or Convs.Log or Convs.Battle);
 
     public bool OnTabs(Vector2 at, float slack = 0) =>
         !Small && at.X >= At.X - slack && at.X < At.X + UI.Draw.Px(36) + slack && at.Y >= At.Y - slack && at.Y < At.Y + height + slack;

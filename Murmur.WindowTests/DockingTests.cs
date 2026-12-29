@@ -363,6 +363,7 @@ public sealed unsafe partial class WindowTests
 
         TestTabDragging();
         TestSides();
+        TestTabOrder();
 
         foreach (var c in new[] { Convs.Company, Convs.Near })
             w.TogglePop(c);
@@ -461,6 +462,63 @@ public sealed unsafe partial class WindowTests
             for (var i = 0; i < 300; i++)
                 Say(XivChatType.Party, i % 2 == 0 ? Sela : Miri, "line number " + i);
             Frames(30);
+        }
+
+        void TestTabOrder()
+        {
+            string All() => string.Join(" ", Rail().Select(c => Convs.IsTell(c) ? "tell" : c));
+            Vector2 Icon(int n) => w.At + new Vector2(18, 18 + (n * 28));
+            Ok("tab order: dragging tabs out never changed it", config.TabOrder.Count == 0, string.Join(" ", config.TabOrder));
+            var usual = Rail();
+            w.Open(Convs.Home);
+            Say(XivChatType.TellIncoming, Juno, "you there?");
+            Frames(3);
+            Ok("tab order: two tells to start with", Rail().Count(Convs.IsTell) == 2, All());
+            var (company, party) = (Rail().IndexOf(Convs.Company), Rail().IndexOf(Convs.Party));
+            Drag(Icon(party), Icon(company) - new Vector2(0, 6), "g0-reorder");
+            Ok(
+                "tab order: dragged above another",
+                Rail().IndexOf(Convs.Party) == company && Rail().IndexOf(Convs.Company) == company + 1,
+                All()
+            );
+            Ok("tab order: letting go opens nothing", w.View == Convs.Home && config.Popouts.Count == 0, w.View);
+            Drag(Icon(0), Icon(2) + new Vector2(0, 6));
+            Ok("tab order: Home moves too", Rail().IndexOf(Convs.Home) == 2, All());
+            Drag(Icon(Rail().FindIndex(Convs.IsTell)), Icon(0) - new Vector2(0, 6));
+            Ok("tab order: tells move together", Convs.IsTell(Rail()[0]) && Convs.IsTell(Rail()[1]) && !Convs.IsTell(Rail()[2]), All());
+            Shot("g1-reordered");
+            var order = All();
+            var from = Icon(Rail().IndexOf(Convs.Party));
+            io.AddMousePosEvent(from.X, from.Y);
+            Frames(2);
+            io.AddMouseButtonEvent(0, true);
+            Frames(2);
+            foreach (var to in new[] { from + new Vector2(5, 40), from + new Vector2(8, 70), new Vector2(560, 120) })
+            {
+                io.AddMousePosEvent(to.X, to.Y);
+                Frames(3);
+            }
+            io.AddMouseButtonEvent(0, false);
+            Frames(5);
+            Ok("tab order: out at an angle pops it out", config.Popouts.Contains(Convs.Party), Look());
+            config.Popouts.Clear();
+            plugin.SyncPopouts();
+            Frames(4);
+            Ok("tab order: and leaves the order alone", All() == order, All() + " was " + order);
+            var at = Icon(Rail().IndexOf(Convs.Company));
+            Drag(at, at + new Vector2(3, 8));
+            Ok("tab order: a slip while clicking still opens it", w.View == Convs.Company && All() == order, w.View);
+            w.TogglePop(Convs.Company);
+            Frames(5);
+            w.TogglePop(Convs.Company);
+            Frames(5);
+            Ok("tab order: a popout comes back to its place", All() == order, All());
+            var json = Newtonsoft.Json.JsonConvert.SerializeObject(config.TabOrder);
+            Ok("tab order: names nobody", !json.Contains("Juno") && !json.Contains("Hale"), json);
+            config.TabOrder.Clear();
+            Ok("tab order: and reset", Rail().Where(c => !Convs.IsTell(c)).SequenceEqual(usual.Where(c => !Convs.IsTell(c))), All());
+            w.Open(Convs.Home);
+            Frames(3);
         }
 
         void TestSides()

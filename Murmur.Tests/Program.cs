@@ -65,6 +65,27 @@ void Ok(string what, bool good, object? got = null)
 }
 
 {
+    string[] usual = ["home", "say", "fc", "tells", "alerts"];
+    string Order(params string[] own) => string.Join(" ", TabOrder.Of(own, usual));
+    Ok("tab order: as usual without one", Order() == "home say fc tells alerts", Order());
+    Ok(
+        "tab order: a new tab comes after its neighbour",
+        Order("alerts", "fc", "home", "say") == "alerts fc tells home say",
+        Order("alerts", "fc", "home", "say")
+    );
+    Ok(
+        "tab order: hidden ones keep their place",
+        Order("say", "party", "home", "fc", "tells", "alerts") == "say party home fc tells alerts"
+    );
+    var all = new List<string> { "home", "say", "party", "fc", "tells", "alerts" };
+    string Moved(string key, int to) => string.Join(" ", TabOrder.Move(all, key, usual.Where(k => k != key).ToList(), to));
+    Ok("tab order: to the top", Moved("alerts", 0) == "alerts home say party fc tells", Moved("alerts", 0));
+    Ok("tab order: to the end", Moved("home", 4) == "say party fc tells alerts home", Moved("home", 4));
+    Ok("tab order: in between", Moved("home", 2) == "say party fc home tells alerts", Moved("home", 2));
+    Ok("tab order: all tells are one", TabOrder.Key(Convs.Tell("Juno Farrow", "Omega")) == TabOrder.Tells && TabOrder.Key("fc") == "fc");
+}
+
+{
     List<string> from = ["say", "log"];
     Ok("kinds: a whole one has them all", Kind.Has(from, "log:loot") && Kind.Has(from, "log") && !Kind.Has(from, "alerts:echo"));
     from = Kind.Switch(from, "log:loot", false);

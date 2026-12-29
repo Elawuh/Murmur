@@ -45,6 +45,7 @@ public sealed partial class SettingsWindow
             EditOne(c, tab);
         }
 
+        ImGui.TextDisabled("Drag the icons in the main window to reorder them.");
         Section("Popouts");
         Check("All tells in one window", ref c.TellWindow, "New tells open there as tabs.", () =>
         {

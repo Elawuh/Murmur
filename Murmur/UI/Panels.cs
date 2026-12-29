@@ -163,7 +163,10 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
     }
 
     // On a tab of the main window.
-    public void Down(string conv) => press = new Press(null, conv, ImGui.GetMousePos());
+    public void Down(string conv) => (press, Sliding) = (new Press(null, conv, ImGui.GetMousePos(), plugin.Config.TabOrder), false);
+
+    // A tab of the main window was put somewhere else. Stays on while letting go, so that doesn't open it.
+    public bool Sliding { get; private set; }
 
     public unsafe void Update()
     {
@@ -178,10 +181,18 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
             return;
         }
 
-        if (press is { Dock: null } tab && ImGui.IsMousePosValid() && !plugin.Window.OnTabs(ImGui.GetMousePos(), UI.Draw.Px(10)))
+        if (press is { Dock: null } tab && ImGui.IsMousePosValid())
         {
-            press = null;
-            PullOut(tab.Conv);
+            var at = ImGui.GetMousePos();
+            if (plugin.Window.OnTabs(at, UI.Draw.Px(12)))
+                Sliding |= (Sliding || Math.Abs(at.Y - tab.At.Y) >= UI.Draw.Px(5)) && plugin.Window.Slide(tab.Conv, at.Y);
+            else if (ChatWindow.CanPop(tab.Conv))
+            {
+                // It may have passed others on its way out.
+                plugin.Config.TabOrder = tab.Order!;
+                press = null;
+                PullOut(tab.Conv);
+            }
         }
 
         if (press is { Dock: not null } p && ImGui.IsMousePosValid() && Vector2.Distance(ImGui.GetMousePos(), p.At) >= UI.Draw.Px(5))
@@ -444,5 +455,5 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
         plugin.Save();
     }
 
-    private sealed record Press(string? Dock, string Conv, Vector2 At);
+    private sealed record Press(string? Dock, string Conv, Vector2 At, List<string>? Order = null);
 }

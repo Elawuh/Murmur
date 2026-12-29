@@ -161,6 +161,8 @@ public sealed class Configuration : IPluginConfiguration
     public System.Numerics.Vector2? PushedFrom,
         PushedTo;
 
+    public List<string> TabOrder = [];
+
     // Popouts to read in only.
     public List<string> NoTextBox = [];
     public Dictionary<string, DateTime> ClosedTells = [];

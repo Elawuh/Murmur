@@ -628,6 +628,7 @@ public sealed class Plugin : IDalamudPlugin
         Older.Forget();
         Config.Popouts.RemoveAll(id => Convs.IsTab(id) && Names.Tab(id) is null);
         Config.NoTextBox.RemoveAll(id => Convs.IsTab(id) && Names.Tab(id) is null);
+        Config.TabOrder.RemoveAll(id => Convs.IsTab(id) && Names.Tab(id) is null);
         if (Convs.IsTab(Window.View) && Names.Tab(Window.View) is null)
             Window.Open(Convs.Home);
         Save();
