@@ -105,6 +105,7 @@ public sealed class Configuration : IPluginConfiguration
     public bool CollapseRepeats = true;
     public bool TidyLog = true;
     public bool EmoteBack = true;
+    public bool SilentEmotes = true;
     public bool PartyChanges = true;
     public bool FadeWhenIdle;
     public float IdleSeconds = 8;
@@ -165,6 +166,9 @@ public sealed class Configuration : IPluginConfiguration
     public Dictionary<string, int> NamePlaces = [];
     public OwnTheme MyTheme = new();
     public List<CustomTab> Tabs = [];
+
+    // What the plugins in those tabs are called, by their internal name.
+    public Dictionary<string, string> PluginNames = [];
     public List<string> HiddenTabs = [];
     public bool Welcome;
     public List<string>? HomeFrom;
@@ -186,6 +190,7 @@ public sealed class Configuration : IPluginConfiguration
     public List<string> NoTextBox = [];
     public Dictionary<string, DateTime> ClosedTells = [];
     public List<Core.Dock> Docks = [];
+    public List<SavedLayout> Layouts = [];
 
     // By character. The ones in the two lists above belong to whoever is logged in.
     public Dictionary<string, OwnTells> TellPopouts = [];
@@ -195,6 +200,17 @@ public sealed class Configuration : IPluginConfiguration
 
     // Other chats that flash the way tells do.
     public List<string> FlashFor = [];
+
+    // People who flash in any chat, as Name@World.
+    public List<string> Favourites = [];
+
+    // Not during a fight or a cutscene, but afterwards.
+    public bool CalmFlash = true;
+    public bool MarkUnanswered = true;
+
+    // Tells that need no answer, up to that time.
+    public Dictionary<string, DateTime> NoAnswer = [];
+    public bool CatchUp = true;
     public TellFlash FlashWindow;
     public bool CountHome = true;
     public bool FlashTaskbar;

@@ -32,8 +32,11 @@ public sealed class ChatMessage
     // The name a plugin put in front of it, if that is what it looks like.
     public string PluginTag => field ??= Name.Length == 0 && Conv is Convs.Alerts or Convs.Log ? Murmur.Text.PluginTag.Read(Text) : "";
 
+    // Set when that plugin has a tab of its own.
+    public string Own { get; set; } = "";
+
     public string Source => Sources.Of(Conv, Type);
-    public string Kind => Core.Kind.Of(Source, Type);
+    public string Kind => Own.Length > 0 ? Own : Core.Kind.Of(Source, Type);
     public bool IsEmote => Convs.IsEmote(Type);
 
     // The text of /em is only what someone does. The game leaves putting the name in front to the chat window.

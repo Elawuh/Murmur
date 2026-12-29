@@ -1,14 +1,22 @@
+using System.Text;
 using Dalamud.Game.Chat;
 using Dalamud.Game.Text;
+using Dalamud.Hooking;
+using FFXIVClientStructs.FFXIV.Client.Game.Character;
+using FFXIVClientStructs.FFXIV.Client.Game.Control;
+using FFXIVClientStructs.FFXIV.Client.Game.Object;
 using Lumina.Excel.Sheets;
+using Murmur.Core;
 using Murmur.Store;
 
 namespace Murmur.Game;
 
-public sealed class EmoteBack : IDisposable
+public sealed unsafe class EmoteBack : IDisposable
 {
     private static readonly TimeSpan Together = TimeSpan.FromSeconds(3),
-        Fresh = TimeSpan.FromMinutes(5);
+        Fresh = TimeSpan.FromMinutes(5),
+        Report = TimeSpan.FromSeconds(1.5),
+        Again = TimeSpan.FromSeconds(10);
 
     private readonly Plugin plugin;
     private Dictionary<uint, uint>? emotes;
@@ -18,6 +26,13 @@ public sealed class EmoteBack : IDisposable
     private readonly List<(string Name, uint Emote, bool AtMe, DateTime When)> reports = [];
     private readonly List<(ChatMessage Message, DateTime When)> lines = [];
     private readonly Dictionary<(string, string), (bool Near, DateTime Until)> near = [];
+
+    // Done to you, and not in chat yet. One that stays here was done without a message.
+    private readonly List<(string Name, string World, uint Emote, DateTime When)> silent = [];
+    private readonly Dictionary<string, DateTime> heard = [];
+    private readonly Dictionary<(string, uint), DateTime> shown = [];
+    private readonly Hook<EmoteController.Delegates.PlayEmote>? hook;
+    public Func<DateTime> Now = () => DateTime.Now;
 
     public Func<string, string, bool> IsNear = (name, world) => GameActions.Nearby(name, world) is not null;
     public Action<string, string> Target = (name, world) =>
@@ -30,24 +45,125 @@ public sealed class EmoteBack : IDisposable
     {
         this.plugin = plugin;
         Svc.Chat.LogMessage += OnLog;
+        var address = (nint)EmoteController.MemberFunctionPointers.PlayEmote;
+        if (address == 0)
+            return;
+        hook = Svc.Hooks.HookFromAddress<EmoteController.Delegates.PlayEmote>(address, OnPlay);
+        hook.Enable();
     }
 
-    public void Dispose() => Svc.Chat.LogMessage -= OnLog;
+    public void Dispose()
+    {
+        Svc.Chat.LogMessage -= OnLog;
+        hook?.Dispose();
+    }
+
+    // The game does this for every emote of another player.
+    private bool OnPlay(EmoteController* who, uint emote, EmoteController.PlayEmoteOption* how)
+    {
+        try
+        {
+            if (
+                plugin.Config is { EmoteBack: true, SilentEmotes: true }
+                && how != null
+                && who != null
+                && who->OwnerObject != null
+                && who->OwnerObject->ObjectKind == ObjectKind.Pc
+                && Svc.Objects.LocalPlayer is { } me
+                && (ulong)how->TargetId == me.GameObjectId
+                && who->OwnerObject->EntityId != me.EntityId
+                && !Svc.ClientState.IsPvP
+            )
+                AtMe(
+                    who->OwnerObject->NameString,
+                    Svc.Data.GetExcelSheet<World>().GetRowOrDefault(((Character*)who->OwnerObject)->HomeWorld)?.Name.ExtractText() ?? "",
+                    emote
+                );
+        }
+        catch (Exception e)
+        {
+            Svc.Log.Error(e, "Could not read who did an emote");
+        }
+
+        return hook!.Original(who, emote, how);
+    }
+
+    public void AtMe(string name, string world, uint emote)
+    {
+        if (name.Length == 0 || (heard.TryGetValue(name, out var at) && Now() - at < Report))
+            return;
+        silent.RemoveAll(s => s.Name == name);
+        silent.Add((name, world, emote, Now()));
+    }
+
+    private void Heard(string name)
+    {
+        if (silent.RemoveAll(s => s.Name == name) > 0)
+            return;
+        if (heard.Count > 50)
+            heard.Clear();
+        heard[name] = Now();
+    }
+
+    public void Update()
+    {
+        if (silent.Count == 0)
+            return;
+        foreach (var s in silent.Where(s => Now() - s.When >= Report).ToList())
+        {
+            silent.Remove(s);
+            Tell(s.Name, s.World, s.Emote);
+        }
+    }
+
+    private void Tell(string name, string world, uint emote)
+    {
+        // Some have several versions, like a hug for someone taller. The one with a command is the one to do.
+        var log = Svc.Data.GetExcelSheet<Emote>().GetRowOrDefault(emote)?.LogMessageTargeted.RowId ?? 0;
+        if (log == 0 || !ByMessage().TryGetValue(log, out var plain))
+            return;
+        if (plugin.Actions.Emotes().FirstOrDefault(e => e.Id == plain) is not { } known)
+            return;
+        // Some people don't stop at one.
+        if (shown.TryGetValue((name, plain), out var last) && Now() - last < Again)
+            return;
+        if (shown.Count > 50)
+            shown.Clear();
+        shown[(name, plain)] = Now();
+        var text = $"{name} does {known.Name} to you without a message.";
+        plugin.Listener.Put(
+            new ChatMessage
+            {
+                Time = Now(),
+                Type = XivChatType.StandardEmote,
+                Conv = Convs.Near,
+                Name = name,
+                World = world,
+                Body = Encoding.UTF8.GetBytes(text),
+                Text = text,
+                EmoteAtMe = plain,
+            },
+            false
+        );
+    }
+
+    private Dictionary<uint, uint> ByMessage() =>
+        emotes ??= Svc
+            .Data.GetExcelSheet<Emote>()
+            .Where(x => x.LogMessageTargeted.RowId != 0 && x.TextCommand.RowId != 0)
+            .GroupBy(x => x.LogMessageTargeted.RowId)
+            .ToDictionary(g => g.Key, g => g.First().RowId);
 
     private void OnLog(ILogMessage e)
     {
         try
         {
-            emotes ??= Svc
-                .Data.GetExcelSheet<Emote>()
-                .Where(x => x.LogMessageTargeted.RowId != 0 && x.TextCommand.RowId != 0)
-                .GroupBy(x => x.LogMessageTargeted.RowId)
-                .ToDictionary(g => g.Key, g => g.First().RowId);
-            if (!emotes.TryGetValue(e.LogMessageId, out var emote) || e.SourceEntity is not { IsPlayer: true } from)
+            if (!ByMessage().TryGetValue(e.LogMessageId, out var emote) || e.SourceEntity is not { IsPlayer: true } from)
                 return;
             var name = from.Name.ExtractText();
             if (name.Length == 0 || name == plugin.PlayerName)
                 return;
+            Heard(name);
             var atMe =
                 e.TargetEntity is { IsPlayer: true } to
                 && to.Name.ExtractText() == plugin.PlayerName
@@ -71,8 +187,9 @@ public sealed class EmoteBack : IDisposable
 
     public void OnReceived(ChatMessage m)
     {
-        if (m.Type != XivChatType.StandardEmote || m.Mine || m.Name.Length == 0)
+        if (m.Type != XivChatType.StandardEmote || m.Mine || m.Name.Length == 0 || m.EmoteAtMe > 0)
             return;
+        Heard(m.Name);
         Forget();
         var at = reports.FindIndex(r => r.Name == m.Name);
         if (at < 0)

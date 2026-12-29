@@ -42,14 +42,14 @@ public sealed partial class ChatListener : IDisposable
         }
     }
 
-    public void Put(ChatMessage m)
+    public void Put(ChatMessage m, bool keep = true)
     {
         plugin.Store.Add(m);
         if (m.Name.Length == 0 && Convs.IsEvents(m.Conv))
             plugin.PairStats.OnNotice(m.Text);
         if (m.Name.Length == 0)
             plugin.NameChanges.OnNotice(m.Text);
-        if (plugin.Config.SaveHistory && m.Conv != Convs.Battle)
+        if (keep && plugin.Config.SaveHistory && m.Conv != Convs.Battle)
             plugin.History.Add(plugin.Character, m);
         if (!plugin.IsMuted(m))
             Received?.Invoke(m);

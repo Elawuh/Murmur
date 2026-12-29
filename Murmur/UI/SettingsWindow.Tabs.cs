@@ -87,6 +87,82 @@ public sealed partial class SettingsWindow
         ImGui.TextDisabled("Drop it on an edge of a window to dock it. Shift stops it docking.");
         Slider("Fade after", ref c.PopoutFade, 3, 60, "%d seconds");
         ImGui.TextDisabled("For popouts set to fade. Right-click a popout's name to choose that.");
+        Layouts(c);
+    }
+
+    private string layout = "";
+
+    private void Layouts(Configuration c)
+    {
+        Section("Popout layouts");
+        foreach (var l in c.Layouts.ToList())
+        {
+            using var id = ImRaii.PushId("layout" + l.Name);
+            UI.Draw.Words(UI.Draw.Fit(l.Name, UI.Draw.Px(150)));
+            ImGui.SameLine(UI.Draw.Px(160));
+            if (ImGui.SmallButton("Use"))
+                plugin.UseLayout(l.Name);
+            ImGui.SameLine();
+            if (ImGui.SmallButton("Update"))
+                plugin.SaveLayout(l.Name);
+            if (ImGui.IsItemHovered())
+                UI.Draw.Tip("Replaces it with how your popouts are now.");
+            ImGui.SameLine();
+            if (ImGui.SmallButton("Remove"))
+            {
+                c.Layouts.Remove(l);
+                plugin.Save();
+            }
+        }
+
+        ImGui.SetNextItemWidth(UI.Draw.Px(180));
+        var enter = ImGui.InputTextWithHint("##layout", "Name, like Raids", ref layout, 30, ImGuiInputTextFlags.EnterReturnsTrue);
+        ImGui.SameLine();
+        var name = layout.Trim();
+        using (ImRaii.Disabled(name.Length == 0))
+            enter |= Button("Save current layout");
+        if (enter && name.Length > 0)
+        {
+            plugin.SaveLayout(name);
+            layout = "";
+        }
+
+        ImGui.TextDisabled("Which popouts are open, and where. Tells that are open stay open.");
+        ImGui.TextDisabled("To switch: right-click Home, or /murmur layout and its name.");
+    }
+
+    private void PluginsIn(CustomTab tab)
+    {
+        Label("Plugins");
+        ImGui.SetNextItemWidth(UI.Draw.Px(220));
+        var on = tab.From.Where(Kind.IsPlugin).ToList();
+        var chosen = on.Count == 0 ? "None" : string.Join(", ", on.Select(Names.Source));
+        using (var combo = ImRaii.Combo("##plugins", UI.Draw.Fit(chosen, UI.Draw.Px(180)), ImGuiComboFlags.HeightLargest))
+            if (combo)
+            {
+                var seen = plugin.PluginTags.In(plugin.Store.Written());
+                var all = seen.Select(p => (Id: Kind.FromPlugin + p.Id, p.Name))
+                    .Concat(on.Select(f => (Id: f, Name: Names.Source(f))))
+                    .DistinctBy(p => p.Id)
+                    .OrderBy(p => p.Name)
+                    .ToList();
+                if (all.Count == 0)
+                    ImGui.TextDisabled("None has written anything yet");
+                foreach (var (from, name) in all)
+                {
+                    var has = on.Contains(from);
+                    if (!ImGui.Checkbox($"{name}##{from}", ref has))
+                        continue;
+                    if (seen.Find(p => Kind.FromPlugin + p.Id == from) is { } known)
+                        plugin.KnowPlugin(known);
+                    tab.From = Kind.Switch(tab.From, from, has);
+                    plugin.TabsChanged();
+                    if (plugin.Window.View == tab.Id)
+                        plugin.Window.Open(tab.Id);
+                }
+            }
+
+        ImGui.TextDisabled("What they write moves here, out of Alerts and Home.");
     }
 
     private void BuiltIn(Configuration c)
@@ -207,6 +283,8 @@ public sealed partial class SettingsWindow
             if (plugin.Window.View == tab.Id)
                 plugin.Window.Open(tab.Id);
         });
+
+        PluginsIn(tab);
 
         Label("Send to");
         ImGui.SetNextItemWidth(UI.Draw.Px(220));

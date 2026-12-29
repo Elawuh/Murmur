@@ -690,6 +690,91 @@ Ok("/r answers the last person to write, not me", st.LastTeller == ("Miri Ashdow
 Ok("home leaves tells out", st.Get(Convs.Home).Count == 1);
 Ok("people list", st.People[0].Name == "Juno Farrow" && st.People.All(p => p.Name != "Wren Halloway"));
 
+{
+    ChatMessage Put(string conv, string name = "Juno Farrow", bool mine = false, string text = "x") =>
+        new()
+        {
+            Time = new DateTime(2026, 1, 1),
+            Type = Convs.IsEvents(conv) ? XivChatType.Debug : XivChatType.Say,
+            Conv = conv,
+            Name = name,
+            World = "Kujata",
+            Mine = mine,
+            Body = [],
+            Text = text,
+        };
+    var juno = Convs.Tell("Juno Farrow", "Kujata");
+    var start = new DateTime(2026, 1, 1, 12, 0, 0);
+
+    var u = new Unnoticed();
+    u.Add(Put(Convs.Company), start, true);
+    u.Add(Put(Convs.Company, "Hale Winter"), start);
+    Ok("unnoticed: a favourite stays one after others", u.Starred(Convs.Company) && u.Count(Convs.Company) == 2);
+    u.Add(Put(Convs.Company, mine: true), start);
+    Ok("unnoticed: until you answer", !u.Starred(Convs.Company) && !u.Stars.Any());
+
+    var f = new Favourites([], new Alts([new AltGroup { Who = ["Juno Farrow@Kujata", "Second Farrow@Kujata"] }]));
+    f.Set("Second Farrow", "Kujata", true);
+    Ok("favourites: all of their characters", f.Has("Juno Farrow", "Kujata") && !f.Has("Juno Farrow", "Gilgamesh"));
+    f.Set("Juno Farrow", "Kujata", false);
+    Ok("favourites: removed by any of them", f.All.Count == 0);
+
+    var c = new CatchUp();
+    c.Add(Put(juno), start);
+    c.Add(Put(juno), start.AddMinutes(10));
+    c.Update(true, () => start.AddMinutes(5));
+    c.Add(Put(Convs.Company, "Hale Winter"), start.AddMinutes(90));
+    c.Add(Put(juno), start.AddMinutes(95));
+    Ok("catch-up: nothing yet", c.Rows.Count == 0);
+    c.Update(false, () => start);
+    Ok("catch-up: tells first and together", c.Rows is [{ Count: 2 }, { Last.Name: "Hale Winter" }], c.Rows.Count);
+    c.Answered(juno);
+    Ok("catch-up: not what you answered", c.Rows.Count == 1);
+
+    Dock One(string id, bool tells, params string[] tabs) =>
+        new()
+        {
+            Id = id,
+            Tells = tells,
+            Root = new DockPart { Tabs = [.. tabs], Open = tabs[^1] },
+        };
+    var other = Convs.Tell("Hale Winter", "Kujata");
+    List<string> popouts = [Convs.Party, juno, "tab:9"];
+    List<Dock> docks = [One("party", false, Convs.Party, "tab:9"), One("tells", true, juno)];
+    var saved = SavedLayout.Of("x", popouts, docks);
+    Ok("layout: no names of people in it", !saved.Popouts.Concat(saved.Docks.SelectMany(d => d.Tabs())).Any(Convs.IsTell));
+    popouts = [other, Convs.Company];
+    docks = [One(Convs.Company, false, Convs.Company, other)];
+    saved.Use(popouts, docks, id => id != "tab:9");
+    Docks.Sync(docks, popouts);
+    Ok(
+        "layout: tells of now go where tells were",
+        popouts.SequenceEqual([Convs.Party, other]) && docks.Find(d => d.Tells) is { } shared && shared.Tabs().SequenceEqual([other]),
+        string.Join(",", popouts)
+    );
+    Ok("layout: without a deleted tab", docks.Count == 2 && docks[0].Tabs().SequenceEqual([Convs.Party]));
+    saved = SavedLayout.Of("y", [Convs.Party], [One("party", false, Convs.Party)]);
+    saved.Use(popouts, docks, _ => true);
+    Docks.Sync(docks, popouts);
+    Ok("layout: tells keep their window when it has none", docks.Exists(d => d.Tabs().SequenceEqual([other])) && docks.Count == 2);
+
+    Ok(
+        "kinds: a plugin next to the rest",
+        Kind.Switch(["say", "alerts"], "plugin:Quill", true) is ["say", "alerts", "plugin:Quill"]
+            && Kind.Switch(["say", "plugin:Quill", "plugin:Other"], "plugin:Quill", false) is ["say", "plugin:Other"]
+            && Kind.Switch(["plugin:Quill", "alerts"], "alerts", false) is ["plugin:Quill"]
+    );
+    var s = new MessageStore { NamesOf = id => [id, "Quill & Work"] };
+    s.SetHome(["alerts"]);
+    s.Add(Put(Convs.Alerts, "", text: "[quill work] one"));
+    s.Add(Put(Convs.Alerts, "", text: "[Other] two"));
+    s.SetTabs([new CustomTab { Id = "tab:1", From = ["plugin:Quill"] }]);
+    s.Add(Put(Convs.Alerts, "", text: "[Quill] three"));
+    Ok("own tab: has what the plugin wrote", s.Get("tab:1").Count == 2 && s.Get(Convs.Alerts).Count == 1 && s.Get(Convs.Home).Count == 1);
+    s.SetTabs([]);
+    Ok("own tab: all back without it", s.Get(Convs.Alerts).Count == 3 && s.Get(Convs.Home).Count == 3, s.Get(Convs.Alerts).Count);
+}
+
 var pics = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../Murmur/Emoji"));
 using (var raster = new EmojiRaster())
 {

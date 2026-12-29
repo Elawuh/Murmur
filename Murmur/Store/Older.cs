@@ -146,12 +146,19 @@ public sealed class Older(MessageStore store, History history, Renames renames, 
             view == Convs.Home ? m => store.InHome(m.Kind)
             : view == Convs.Mentions ? MessageStore.IsMention
             : sources is not null ? m => Kind.Has(sources, m.Kind)
+            : Convs.IsEvents(view) ? m => m.Own.Length == 0
             : _ => true;
         var only =
             IsMixed(view) ? null
             : Convs.IsTell(view) ? Names(view)
             : [view];
-        p.Reading = Task.Run(() => history.Before(who, from, skip, only, wanted, Page, token), token);
+        p.Reading = Task.Run(() => history.Before(who, from, skip, only, Wanted, Page, token), token);
+
+        bool Wanted(ChatMessage m)
+        {
+            store.Claim(m);
+            return wanted(m);
+        }
     }
 
     private List<string> Names(string tell)

@@ -108,6 +108,35 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
         Windows();
     }
 
+    public SavedLayout Layout(string name)
+    {
+        var l = SavedLayout.Of(name, plugin.Config.Popouts, plugin.Config.Docks);
+        foreach (var d in l.Docks)
+            if (windows.TryGetValue(d.Id, out var w) && !w.Fixed && w.DrawnSize.X >= 1)
+                l.Spots.Add(
+                    new SavedLayout.Spot
+                    {
+                        Id = d.Id,
+                        At = w.At,
+                        Size = w.DrawnSize,
+                    }
+                );
+        return l;
+    }
+
+    public void Use(SavedLayout layout)
+    {
+        var c = plugin.Config;
+        layout.Use(c.Popouts, c.Docks, id => !Convs.IsTab(id) || Names.Tab(id) is not null);
+        if (c.Popouts.Contains(plugin.Window.View))
+            plugin.Window.Open(Convs.Home);
+        Sync();
+        foreach (var s in layout.Spots)
+            if (windows.TryGetValue(s.Id, out var w) && !w.Glued)
+                w.Place(s.At, s.Size);
+        plugin.Save();
+    }
+
     private void Windows()
     {
         // Also the ones whose dock was replaced, as when another character logs in.

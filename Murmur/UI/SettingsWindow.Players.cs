@@ -45,6 +45,14 @@ public sealed partial class SettingsWindow
         if (c.PreferSync.Length > 0 || People.SyncPlugins.All(s => OtherPlugins.IsOn(s.Plugin)))
             Preferred(c);
 
+        Section("Favourites");
+        ImGui.TextDisabled(
+            plugin.Favourites.All.Count == 0
+                ? "They flash in any chat. Right-click a name to add someone."
+                : "What they say flashes in any chat."
+        );
+        LongList("favourites", Favourites);
+
         if (plugin.Alts.All.Count == 0)
             return;
         Section("Linked characters");
@@ -80,6 +88,19 @@ public sealed partial class SettingsWindow
             "Also pauses people in Lightless who are only in PlayerSync through ZoneSync. They resume when you meet without it.",
             plugin.PreferredSync.Changed
         );
+    }
+
+    private void Favourites()
+    {
+        foreach (var key in plugin.Favourites.All.ToList())
+        {
+            using var id = ImRaii.PushId(key);
+            var (name, world) = Alts.Split(key);
+            UI.Draw.Words(Names.Mask.On || world.Length == 0 ? Names.Mask.Name(name) : $"{name}, {world}");
+            ImGui.SameLine();
+            if (ImGui.SmallButton("Remove"))
+                plugin.SetFavourite(name, world, false);
+        }
     }
 
     private void Linked()

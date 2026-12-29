@@ -35,6 +35,16 @@ public sealed partial class ChatWindow
             if (list)
             {
                 var tabs = Rail().ToList();
+                var (from, tall) = (ImGui.GetWindowPos(), ImGui.GetWindowHeight());
+                OutOfView? up = ImGui.GetScrollY() > 1 ? Beyond(tabs, y => y < from.Y + UI.Draw.Px(11)) : null;
+                OutOfView? down =
+                    ImGui.GetScrollY() < ImGui.GetScrollMaxY() - 1 ? Beyond(tabs, y => y > from.Y + tall - UI.Draw.Px(11)) : null;
+                // Before the tabs under them, so that these get the click.
+                onArrow = false;
+                if (up is { } above)
+                    Jump(from, false, above);
+                if (down is { } below)
+                    Jump(from + new Vector2(0, tall), true, below);
                 foreach (var c in tabs)
                 {
                     ImGui.SetCursorPosX(x);
@@ -45,11 +55,10 @@ public sealed partial class ChatWindow
                 if (UI.Draw.IconButton("new", FontAwesomeIcon.Plus, "Make your own tab", side, UI.Draw.Px(10), t.Dim, t.Raise, fade))
                     plugin.Settings.NewTab();
 
-                var (from, tall) = (ImGui.GetWindowPos(), ImGui.GetWindowHeight());
-                if (ImGui.GetScrollY() > 1)
-                    More(from, false, Beyond(tabs, y => y < from.Y + UI.Draw.Px(11)));
-                if (ImGui.GetScrollY() < ImGui.GetScrollMaxY() - 1)
-                    More(from + new Vector2(0, tall), true, Beyond(tabs, y => y > from.Y + tall - UI.Draw.Px(11)));
+                if (up is { } a)
+                    More(from, false, a);
+                if (down is { } b)
+                    More(from + new Vector2(0, tall), true, b);
             }
         }
 
@@ -62,17 +71,49 @@ public sealed partial class ChatWindow
     {
         var there = new OutOfView();
         foreach (var c in tabs)
-            if (hidden(middles[c]))
+            if (middles.TryGetValue(c, out var y) && hidden(y))
                 there.Add(plugin, c);
         return there;
     }
+
+    private static (Vector2 At, Vector2 Size) ArrowSpot(Vector2 edge, bool down, string count)
+    {
+        var size = new Vector2(UI.Draw.Px(28), count.Length > 0 ? UI.Draw.Size(count, true).Y + UI.Draw.Px(2) : UI.Draw.Px(11));
+        return (edge + new Vector2(UI.Draw.Px(4), down ? -size.Y : 0), size);
+    }
+
+    // To the next tab where something waits, or else just further along.
+    private void Jump(Vector2 edge, bool down, OutOfView there)
+    {
+        var before = ImGui.GetCursorPos();
+        var (at, size) = ArrowSpot(edge, down, there.Count);
+        ImGui.SetCursorScreenPos(at);
+        var hit = ImGui.InvisibleButton(down ? "further" : "back", size);
+        if (ImGui.IsItemHovered())
+        {
+            onArrow = true;
+            UI.Draw.Tip(there.Tip(down));
+        }
+        ImGui.SetCursorPos(before);
+        if (!hit)
+            return;
+        if (there.Next(down) is { } next)
+        {
+            Open(next);
+            reveal = next;
+        }
+        else
+            ImGui.SetScrollY(Math.Clamp(ImGui.GetScrollY() + (ImGui.GetWindowHeight() * (down ? 0.8f : -0.8f)), 0, ImGui.GetScrollMaxY()));
+    }
+
+    private string reveal = "";
+    private bool onArrow;
 
     private void More(Vector2 edge, bool down, OutOfView there)
     {
         var count = there.Count;
         var number = UI.Draw.Size(count, true);
-        var size = new Vector2(UI.Draw.Px(28), count.Length > 0 ? number.Y + UI.Draw.Px(2) : UI.Draw.Px(11));
-        var at = edge + new Vector2(UI.Draw.Px(4), down ? -size.Y : 0);
+        var (at, size) = ArrowSpot(edge, down, count);
         var (back, ink) = there.Colours(plugin.Theme);
         var ring = new Vector2(UI.Draw.Px(2));
         var dl = ImGui.GetWindowDrawList();
@@ -199,16 +240,22 @@ public sealed partial class ChatWindow
         middles[conv] = at.Y + (side / 2);
         if (ImGui.InvisibleButton(conv, new Vector2(side)) && !plugin.Panels.Sliding)
             Open(conv);
+        if (reveal == conv)
+        {
+            ImGui.SetScrollHereY();
+            reveal = "";
+        }
         if (ImGui.IsItemActivated())
             plugin.Panels.Down(conv);
         if (ImGui.IsItemActive() && plugin.Panels.Sliding)
             ScrollAlong();
-        var hover = ImGui.IsItemHovered();
+        var hover = ImGui.IsItemHovered() && !onArrow;
         if (hover)
             UI.Draw.Tip(
                 Names.Of(conv)
                     + (Dot(conv) is { Is: not Presence.Unknown } o ? "\n" + OnlineText(o) : "")
                     + (!here && Input.HasDraft(conv) ? "\nSomething unsent is waiting here" : "")
+                    + (plugin.Unanswered(conv) ? "\nYou haven't answered yet" : "")
             );
         RailMenu(conv);
         if (here || hover)
@@ -237,8 +284,17 @@ public sealed partial class ChatWindow
             ImGui.GetWindowDrawList().AddCircleFilled(spot, UI.Draw.Px(6.5f), Theme.Alpha(t.Side, fade));
             UI.Draw.Icon(FontAwesomeIcon.Pen, spot, Theme.Alpha(t.Accent, fade), UI.Draw.Px(8));
         }
+        else if (!here && plugin.Unanswered(conv))
+            ReplyMark(plugin, at, side, fade);
 
         Badge(plugin, conv, at, side);
+    }
+
+    public static void ReplyMark(Plugin plugin, Vector2 at, float side, float alpha)
+    {
+        var spot = at + new Vector2(UI.Draw.Px(5), side - UI.Draw.Px(6));
+        ImGui.GetWindowDrawList().AddCircleFilled(spot, UI.Draw.Px(6.5f), Theme.Alpha(plugin.Theme.Side, alpha));
+        UI.Draw.Icon(FontAwesomeIcon.Reply, spot, Theme.Alpha(plugin.Theme.Ink, 0.85f * alpha), UI.Draw.Px(8));
     }
 
     public static void Badge(Plugin plugin, string conv, Vector2 at, float side)
@@ -280,6 +336,8 @@ public sealed partial class ChatWindow
             TogglePop(conv);
         if (Convs.IsTab(conv) && ImGui.Selectable("Edit this tab…"))
             plugin.Settings.EditTab(conv);
+        if (plugin.Unanswered(conv) && ImGui.Selectable("No answer needed"))
+            plugin.NeedsNoAnswer(conv);
         if (Hideable(conv) && ImGui.Selectable("Hide this tab"))
         {
             plugin.Config.HiddenTabs.Add(conv);
@@ -290,6 +348,8 @@ public sealed partial class ChatWindow
 
         if (conv == Convs.Home && ImGui.Selectable("Choose what it shows…"))
             plugin.Settings.EditTab("");
+        if (conv == Convs.Home && plugin.Config.Layouts.Count > 0)
+            LayoutMenu();
         if (Sources.In(conv).ToList() is { Count: > 0 } sources)
         {
             var shown = sources.Exists(s => Kind.HasSome(plugin.Config.HomeFrom!, s));
@@ -378,6 +438,16 @@ public sealed partial class ChatWindow
                     Math.Max(1, UI.Draw.Px(1.5f))
                 );
         }
+    }
+
+    private void LayoutMenu()
+    {
+        using var menu = ImRaii.Menu("Popout layout");
+        if (!menu)
+            return;
+        foreach (var l in plugin.Config.Layouts)
+            if (UI.Draw.Option(l.Name, "layout" + l.Name))
+                plugin.UseLayout(l.Name);
     }
 
     public static bool Hideable(string conv) => !Convs.IsTab(conv) && !Convs.IsTell(conv) && conv is not (Convs.Home or Convs.Battle);

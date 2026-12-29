@@ -1,5 +1,6 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.Command;
 using Dalamud.Interface.Windowing;
 using Dalamud.Plugin;
@@ -38,6 +39,8 @@ public sealed class Plugin : IDalamudPlugin
     private DateTime draftsSaved;
     public ChatInput? Typed;
     public Unnoticed Unnoticed { get; } = new();
+    public CatchUp CatchUp { get; } = new();
+    public Favourites Favourites { get; }
 
     public Action FlashGame = () => Dalamud.Utility.Util.FlashWindow();
 
@@ -96,6 +99,7 @@ public sealed class Plugin : IDalamudPlugin
     public ChatWindow Window { get; }
 
     public PreviewWindow Previews { get; }
+    public CatchUpWindow CatchUpWindow { get; }
 
     public SettingsWindow Settings { get; }
 
@@ -229,6 +233,7 @@ public sealed class Plugin : IDalamudPlugin
         Renames = new Renames(Config.Renames);
         NameChanges = new NameChanges(this);
         Alts = new Alts(Config.Alts, Renames);
+        Favourites = new Favourites(Config.Favourites, Alts);
         Older = new Older(Store, History, Renames, () => Config.SaveHistory ? Character : "", id => Config.Tabs.Find(t => t.Id == id));
         UI.Theme.Main = Alts.Main;
         UI.Theme.Use(Config);
@@ -237,6 +242,8 @@ public sealed class Plugin : IDalamudPlugin
         Names.Mask.On = Config.HideNames;
         UI.Draw.BarColour = c => Config.NameColours ? Theme.NameColour(Names.Mask.Who(c)) : Theme.Accent;
         Names.Tab = id => Config.Tabs.Find(t => t.Id == id);
+        Names.PluginName = id => Config.PluginNames.GetValueOrDefault(id, id);
+        Store.NamesOf = id => [id, Names.PluginName(id)];
         Store.SetTabs(Config.Tabs);
         Config.HomeFrom ??= Sources.FromBefore(Config.HomeWithout, Config.HomeTells);
         Store.SetHome(Config.HomeFrom);
@@ -244,6 +251,7 @@ public sealed class Plugin : IDalamudPlugin
         ServerBar = new ServerBar(this);
         Window = new ChatWindow(this);
         Previews = new PreviewWindow(this);
+        CatchUpWindow = new CatchUpWindow(this);
         Settings = new SettingsWindow(this);
         Start = new StartWindow(this);
         Duel = new DuelWindow(this);
@@ -263,6 +271,7 @@ public sealed class Plugin : IDalamudPlugin
         windows.AddWindow(Side);
         windows.AddWindow(WatchPopup);
         windows.AddWindow(Previews);
+        windows.AddWindow(CatchUpWindow);
         windows.AddWindow(Settings);
         windows.AddWindow(Start);
         windows.AddWindow(Duel);
@@ -300,7 +309,7 @@ public sealed class Plugin : IDalamudPlugin
             new CommandInfo((_, args) => OnCommand(args))
             {
                 HelpMessage =
-                    "Show or hide Murmur. \"/murmur config\" opens the settings, \"/murmur logs\" your saved chat, \"/murmur names\" hides or shows player names, \"/murmur reset\" brings its windows back on screen, \"/murmur roll\" a death roll with your target.",
+                    "Show or hide Murmur. \"/murmur config\" opens the settings, \"/murmur logs\" your saved chat, \"/murmur names\" hides or shows player names, \"/murmur reset\" brings its windows back on screen, \"/murmur layout\" and a name switches your popouts, \"/murmur roll\" a death roll with your target.",
             }
         );
         Svc.Framework.Update += OnUpdate;
@@ -578,6 +587,11 @@ public sealed class Plugin : IDalamudPlugin
             Logs.OpenLogs();
         else if (args.Trim() is "roll" or "deathroll")
             Duel.Open();
+        else if (args.Trim().StartsWith("layout ", StringComparison.OrdinalIgnoreCase))
+        {
+            if (!UseLayout(args.Trim()[7..]))
+                Window.Input.Fail("There is no layout with that name");
+        }
         else
             ToggleShown();
     }
@@ -625,22 +639,114 @@ public sealed class Plugin : IDalamudPlugin
     // Whether it flashes when something is said there.
     public bool CanFlash(string conv) => Convs.IsTell(conv) ? Config.FlashTells : Config.FlashFor.Contains(conv);
 
-    public bool Flashes(string conv)
+    public bool Flashes(string conv) => !(Config.CalmFlash && Busy()) && Waits(conv);
+
+    public Func<bool> Busy = () =>
+        Svc.Condition[ConditionFlag.InCombat]
+        || Svc.Condition[ConditionFlag.OccupiedInCutSceneEvent]
+        || Svc.Condition[ConditionFlag.WatchingCutscene]
+        || Svc.Condition[ConditionFlag.WatchingCutscene78];
+
+    // Something there would flash, if not right now.
+    public bool Waits(string conv)
     {
-        if (CanFlash(conv))
-            return Waits(conv);
+        if ((CanFlash(conv) && New(conv)) || Unnoticed.Starred(conv))
+            return true;
         // A tab of your own flashes for what is in it.
         if (Convs.IsTab(conv))
+        {
             foreach (var c in Config.FlashFor)
-                if (Waits(c) && Sources.In(c).Any(kind => Store.Covers(conv, c, kind)))
+                if (New(c) && Sources.In(c).Any(kind => Store.Covers(conv, c, kind)))
+                    return true;
+            foreach (var (c, kind) in Unnoticed.Stars)
+                if (Store.Covers(conv, c, kind))
+                    return true;
+        }
+
+        // For a favourite in a chat without a tab.
+        if (conv == Convs.Home)
+            foreach (var (c, kind) in Unnoticed.Stars)
+                if (Config.HiddenTabs.Contains(c) && Store.InHome(kind))
                     return true;
         return false;
 
-        bool Waits(string c) => Store.Unread(c) > 0 || Unnoticed.Has(c);
+        bool New(string c) => Store.Unread(c) > 0 || Unnoticed.Has(c);
+    }
+
+    // Whether anything flashes in the main window, for while it is minimised.
+    public bool AnyFlashes() =>
+        Store
+            .Tells.Where(_ => !HidesTells)
+            .Concat(Config.FlashFor)
+            .Concat(Unnoticed.Stars.Select(s => s.Conv))
+            .Any(c => !IsPopped(c) && Flashes(c));
+
+    // The last word in that tell is theirs, and it isn't long ago.
+    public bool Unanswered(string conv)
+    {
+        if (!Config.MarkUnanswered || !Convs.IsTell(conv) || Unseen(conv) > 0)
+            return false;
+        var all = Store.Get(conv);
+        for (var i = all.Count - 1; i >= 0; i--)
+            if (all[i].Mine || all[i].Type == Dalamud.Game.Text.XivChatType.TellIncoming)
+                return !all[i].Mine
+                    && DateTime.Now - all[i].Time < TimeSpan.FromDays(1)
+                    && !(Config.NoAnswer.TryGetValue(conv, out var until) && all[i].Time <= until)
+                    && !IsMuted(conv);
+        return false;
+    }
+
+    public void NeedsNoAnswer(string conv)
+    {
+        foreach (var old in Config.NoAnswer.Where(n => DateTime.Now - n.Value > TimeSpan.FromDays(1)).Select(n => n.Key).ToList())
+            Config.NoAnswer.Remove(old);
+        Config.NoAnswer[conv] = DateTime.Now;
+        Save();
+    }
+
+    public void SetFavourite(string name, string world, bool on)
+    {
+        Favourites.Set(name, world, on);
+        Save();
+    }
+
+    // Where to read it: alerts of a plugin with a tab of its own are only there.
+    public string PlaceOf(ChatMessage m) => m.Own.Length > 0 && Config.Tabs.Find(t => t.Has(m.Own)) is { } tab ? tab.Id : m.Conv;
+
+    public void KnowPlugin(Text.PluginIcon from) => Config.PluginNames[from.Id] = from.Name;
+
+    public void OwnTab(Text.PluginIcon from)
+    {
+        KnowPlugin(from);
+        var tab = CustomTab.New(Config.Tabs);
+        (tab.Name, tab.Icon, tab.From) = (from.Name, 0xf0f3, [Kind.FromPlugin + from.Id]);
+        Config.Tabs.Add(tab);
+        TabsChanged();
+        Window.Open(tab.Id);
+    }
+
+    public void SaveLayout(string name)
+    {
+        var now = Panels.Layout(name);
+        var at = Config.Layouts.FindIndex(l => l.Name == name);
+        if (at < 0)
+            Config.Layouts.Add(now);
+        else
+            Config.Layouts[at] = now;
+        Save();
+    }
+
+    public bool UseLayout(string name)
+    {
+        if (Config.Layouts.Find(l => l.Name.Equals(name.Trim(), StringComparison.OrdinalIgnoreCase)) is not { } layout)
+            return false;
+        // Not now: the windows may be being drawn.
+        Svc.Framework.RunOnTick(() => Panels.Use(layout));
+        return true;
     }
 
     // Unread, or in an open tab you haven't looked at yet.
-    public int Unseen(string conv) => Math.Max(Store.Unread(conv), CanFlash(conv) ? Unnoticed.Count(conv) : 0);
+    public int Unseen(string conv) => Math.Max(Store.Unread(conv), CanFlash(conv) || Unnoticed.Starred(conv) ? Unnoticed.Count(conv) : 0);
 
     public void Looking(string view, bool typing)
     {
@@ -651,8 +757,14 @@ public sealed class Plugin : IDalamudPlugin
 
     private void OnTell(ChatMessage m)
     {
-        if (Convs.IsTell(m.Conv) || CanFlash(m.Conv))
-            Unnoticed.Add(m, DateTime.Now);
+        var favourite =
+            !m.Mine && m.Name.Length > 0 && m.Type != Dalamud.Game.Text.XivChatType.StandardEmote && Favourites.Has(m.Name, m.World);
+        if (Convs.IsTell(m.Conv) || CanFlash(m.Conv) || favourite || m.Mine)
+            Unnoticed.Add(m, DateTime.Now, favourite);
+        if (m.Mine)
+            CatchUp.Answered(m.Conv);
+        else if (!m.Quiet && (favourite || m.Mention || Convs.IsTell(m.Conv)))
+            CatchUp.Add(m, DateTime.Now);
         if (!Convs.IsTell(m.Conv))
             return;
         if (Config.FlashTaskbar && !m.Mine && !m.Quiet)
@@ -759,6 +871,8 @@ public sealed class Plugin : IDalamudPlugin
                 sides && Side.Tab == SidePanel.Pairs
             );
             Standing.Update();
+            CatchUp.Update(Config.CatchUp && Standing.Now.Away, Absence.Seen);
+            EmoteBack.Update();
             Calls.Update();
             GameActions.PlaceGameMenu();
             if (!ChatWindow.GameReady)
@@ -803,6 +917,7 @@ public sealed class Plugin : IDalamudPlugin
         PairStats.Clear();
         Online.Clear();
         Unsent.Clear();
+        CatchUp.Clear();
         Jobs.Names.Clear();
         Names.Mask.Clear();
         Watchers.Reset();

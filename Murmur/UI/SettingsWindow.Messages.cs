@@ -41,6 +41,15 @@ public sealed partial class SettingsWindow
         Check("Clickable addresses and coordinates", ref c.Places, "Lifestream is needed to travel to an address.");
         Check("Ask before opening links", ref c.AskLinks, "Shows which site it goes to first.");
         Check("Return emote button", ref c.EmoteBack, "Targets the player and does the same emote.");
+        if (c.EmoteBack)
+        {
+            using var indent = ImRaii.PushIndent();
+            Check(
+                "Silent emotes too",
+                ref c.SilentEmotes,
+                "Shows a line when someone does an emote to you without a chat message. Only you see it."
+            );
+        }
 
         Section("Highlighted words");
         if (ImGui.Checkbox("My first name", ref c.HighlightMyName))

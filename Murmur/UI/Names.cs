@@ -8,6 +8,8 @@ public static class Names
 {
     public static Func<string, CustomTab?> Tab = _ => null;
 
+    public static Func<string, string> PluginName = id => id;
+
     public static Func<string, string> LinkshellName = GameActions.LinkshellName;
 
     public static readonly Mask Mask = new();
@@ -54,6 +56,7 @@ public static class Names
             Sources.Emote => "Emotes",
             Sources.Alliance => "Alliance",
             Sources.Tells => "Tells",
+            _ when Kind.IsPlugin(source) => PluginName(source[Kind.FromPlugin.Length..]),
             _ => Of(source),
         };
 

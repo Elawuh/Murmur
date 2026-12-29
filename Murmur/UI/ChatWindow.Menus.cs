@@ -99,6 +99,14 @@ public sealed partial class ChatWindow
         if (plugin.Config.NameColours)
             ColourMenu();
         AltMenu();
+        if (who.Name != plugin.PlayerName)
+        {
+            var favourite = plugin.Favourites.Has(who.Name, who.World);
+            if (ImGui.Selectable(favourite ? "Remove from favourites" : "Add to favourites"))
+                plugin.SetFavourite(who.Name, who.World, !favourite);
+            if (ImGui.IsItemHovered())
+                UI.Draw.Tip("What favourites say flashes in any chat.");
+        }
         if (ImGui.Selectable("Show only this player"))
             ShowOnly(who.Name, who.World);
         if (ImGui.Selectable("Death roll"))
@@ -437,7 +445,14 @@ public sealed partial class ChatWindow
             Focus(t, "");
         if (m.Name.Length > 0 && !m.Mine && UI.Draw.Option(Names.Mask.Name(m.Name) + "…", "who"))
             OpenPlayer(m.Name, m.World);
-        if (plugin.PluginTags.Of(m) is { } from && UI.Draw.Option("Mute " + from.Name, "muteplugin"))
+        if (plugin.PluginTags.Of(m) is not { } from)
+            return;
+        ImGui.Separator();
+        if (Game.PluginTags.CanOpen(from.Id) && UI.Draw.Option("Open " + from.Name, "openplugin"))
+            Svc.Framework.RunOnTick(() => Game.PluginTags.Open(from.Id));
+        if (m.Own.Length == 0 && UI.Draw.Option($"Give {from.Name} its own tab", "ownplugin"))
+            Svc.Framework.RunOnTick(() => plugin.OwnTab(from));
+        if (UI.Draw.Option("Mute " + from.Name, "muteplugin"))
         {
             plugin.MutePlugin(from.Id, true);
             stream.Mention("Muted. The filter button can undo it");

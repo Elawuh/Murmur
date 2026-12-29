@@ -485,8 +485,9 @@ public sealed partial class ChatWindow : Window
     // To where a message was said, also if that is in a popout.
     public void GoTo(ChatMessage m)
     {
-        Open(m.Conv);
-        if (plugin.Panels.For(m.Conv) is { } panel)
+        var place = plugin.PlaceOf(m);
+        Open(place);
+        if (plugin.Panels.For(place) is { } panel)
             panel.GoTo(m);
         else
             stream.GoTo(m);
@@ -498,7 +499,7 @@ public sealed partial class ChatWindow : Window
             newFrom = null;
         else if (Shows(m) && stream.Missed(m))
             newFrom = m;
-        if (m.Mine || m.Quiet || Shows(m) || plugin.IsPopped(m) || m.Conv is Convs.Log or Convs.Battle)
+        if (m.Mine || m.Quiet || Shows(m) || plugin.IsPopped(m) || (m.Conv is Convs.Log or Convs.Battle && m.Own.Length == 0))
             return;
         plugin.Store.MarkUnread(m);
         if (Tucked && plugin.Store.InHome(m.Kind) && !Convs.IsTell(m.Conv))

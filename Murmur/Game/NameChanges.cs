@@ -84,6 +84,7 @@ public sealed class NameChanges(Plugin plugin)
             .PeopleColours.Keys.Concat(c.PeopleLooks.Keys)
             .Concat(plugin.Alts.All.SelectMany(g => g.Who))
             .Concat(plugin.Mutes.All.Select(m => Alts.Key(m.Name, m.World)))
+            .Concat(plugin.Favourites.All)
             .Concat(tells.Select(t => Alts.Key(t!.Name, t.World)))
             .Where(k => k != plugin.Character && Alts.Split(k).World.Length > 0 && plugin.Renames.Follows(k));
     }
@@ -109,6 +110,7 @@ public sealed class NameChanges(Plugin plugin)
         Move(c.PeopleLooks, was, now);
         plugin.Alts.Rename(was, now);
         plugin.Mutes.Rename(Alts.Split(was), Alts.Split(now));
+        plugin.Favourites.Rename(was, now);
         plugin.Renames.Add(was, now);
         plugin.Alts.Changed();
         if (Alts.Split(was).Name is var old && old != Alts.Split(now).Name)
@@ -127,6 +129,7 @@ public sealed class NameChanges(Plugin plugin)
         if (plugin.Panels.All.GetValueOrDefault(was) is { } panel)
             written = $"{written} {panel.Input.Take(from)}".Trim();
         Move(c.ClosedTells, was, now);
+        Move(c.NoAnswer, was, now);
         plugin.Store.Rename(was, now);
         plugin.Older.Forget();
         if (plugin.Window.View == was)

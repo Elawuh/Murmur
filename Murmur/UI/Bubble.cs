@@ -73,17 +73,23 @@ public sealed class Bubble : Window
         var tells = plugin.Store.Tells.Sum(plugin.Store.Unread);
         var home = plugin.Config.CountHome ? plugin.Window.Missed : 0;
         var tip = "Show the chat" + (tells > 0 ? $"\n{tells} unread in tells" : "") + (home > 0 ? $"\n{home} new in Home" : "");
+        var flash = plugin.AnyFlashes();
         var hit = Button(
             plugin,
             tells,
-            false,
+            flash,
             true,
             tip,
             (at, side, alpha) =>
                 UI.Draw.Icon(
                     FontAwesomeIcon.CommentDots,
                     at + new Vector2(side / 2),
-                    Theme.Alpha(tells > 0 ? t.Accent : t.Ink, alpha),
+                    Theme.Alpha(
+                        flash ? t.On
+                            : tells > 0 ? t.Accent
+                            : t.Ink,
+                        alpha
+                    ),
                     UI.Draw.Px(15)
                 ),
             home

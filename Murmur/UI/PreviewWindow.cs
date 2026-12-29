@@ -139,7 +139,7 @@ public sealed class PreviewWindow : Window
     public override void PreDraw()
     {
         var above = plugin.Window.Tucked ? plugin.Bubble.At : plugin.Window.At - new Vector2(0, plugin.Panels.Beside(DockSide.Above));
-        ImGui.SetNextWindowPos(above - new Vector2(0, UI.Draw.Px(6)), ImGuiCond.Always, new Vector2(0, 1));
+        ImGui.SetNextWindowPos(above - new Vector2(0, UI.Draw.Px(6) + plugin.CatchUpWindow.Above), ImGuiCond.Always, new Vector2(0, 1));
         style = new ChatWindow.Stack2(
             plugin.Theme.Push(UI.Draw.Scale),
             ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, Vector2.Zero).Push(ImGuiStyleVar.WindowMinSize, Vector2.One)
@@ -186,7 +186,7 @@ public sealed class PreviewWindow : Window
             ImGui.PushID(m.Conv);
             if (ImGui.InvisibleButton("open", new Vector2(w, h)))
             {
-                plugin.Window.Answer(m.Conv);
+                plugin.Window.Answer(plugin.PlaceOf(m));
             }
 
             var hover = ImGui.IsItemHovered();

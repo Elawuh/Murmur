@@ -113,14 +113,57 @@ public sealed class MessageStore
     }
 
     public bool Covers(string view, string conv, string kind) =>
-        view == conv
+        (view == conv && !(Kind.IsPlugin(kind) && Convs.IsEvents(conv)))
         || (view == Convs.Home && InHome(kind))
         || (Convs.IsTab(view) && tabs.FirstOrDefault(t => t.Id == view) is { } t && t.Has(kind));
+
+    public IEnumerable<ChatMessage> Written() =>
+        (convs.GetValueOrDefault(Convs.Alerts) ?? []).Concat(convs.GetValueOrDefault(Convs.Log) ?? []);
+
+    // The names a plugin goes by in front of what it writes.
+    public Func<string, IEnumerable<string>> NamesOf = id => [id];
+
+    // By those names. Never changed in place, because it is read in the background as well.
+    private Dictionary<string, string> own = [];
+
+    public void Claim(ChatMessage m) =>
+        m.Own = own is { Count: > 0 } o && m.PluginTag.Length > 0 ? o.GetValueOrDefault(Text.PluginTag.Key(m.PluginTag), "") : "";
+
+    private void ClaimAll()
+    {
+        var before = own;
+        own = tabs.SelectMany(t => t.From)
+            .Where(Kind.IsPlugin)
+            .Distinct()
+            .SelectMany(f => NamesOf(f[Kind.FromPlugin.Length..]).Select(n => (Name: Text.PluginTag.Key(n), From: f)))
+            .DistinctBy(f => f.Name)
+            .ToDictionary(f => f.Name, f => f.From);
+        if (before.Count == 0 && own.Count == 0)
+            return;
+        foreach (var conv in new[] { Convs.Alerts, Convs.Log })
+        {
+            var all = convs.GetValueOrDefault(conv) ?? [];
+            all.ForEach(Claim);
+            versions[conv] = Version(conv) + 1;
+            if (own.Count > 0)
+                mixed[conv] = all.Where(m => m.Own.Length == 0).ToList();
+        }
+
+        foreach (var k in unread.Keys.Where(k => Kind.IsPlugin(k.Kind) && !own.ContainsValue(k.Kind)).ToList())
+        {
+            unread.Remove(k);
+            firstUnread.Remove(k);
+        }
+
+        // Home may have had some of them, or gets them back.
+        SetHome(homeFrom);
+    }
 
     public void SetTabs(IReadOnlyList<CustomTab> now)
     {
         tabs = now;
         mixed.Clear();
+        ClaimAll();
         foreach (var t in tabs)
         {
             mixed[t.Id] = InOrder(convs.SelectMany(c => c.Value).Where(m => t.Has(m.Kind))).TakeLast(MaxPerConv).ToList();
@@ -133,6 +176,7 @@ public sealed class MessageStore
     public void Add(ChatMessage m)
     {
         m.Number = ++numbers;
+        Claim(m);
         if (m.Conv != Convs.Battle)
             Total++;
         if (Closed.TryGetValue(m.Conv, out var until) && (!m.Old || m.Time > until))
@@ -140,6 +184,8 @@ public sealed class MessageStore
         if (!convs.TryGetValue(m.Conv, out var list))
             convs[m.Conv] = list = [];
         Push(list, m);
+        if (m.Own.Length == 0 && mixed.TryGetValue(m.Conv, out var rest))
+            Push(rest, m);
         versions[m.Conv] = Version(m.Conv) + 1;
         if (InHome(m.Kind))
         {

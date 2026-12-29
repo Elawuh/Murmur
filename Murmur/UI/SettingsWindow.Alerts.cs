@@ -48,6 +48,11 @@ public sealed partial class SettingsWindow
             ImGui.NewLine();
         }
 
+        Check(
+            "Wait until a fight or cutscene is over",
+            ref c.CalmFlash,
+            "Numbers still show. The flashing starts afterwards, if you haven't looked yet."
+        );
         Check("Flash taskbar on tell", ref c.FlashTaskbar, "When you're in another program.");
         Check("Count Home while minimised", ref c.CountHome, "On the minimised button. Tells are always counted.");
 
@@ -63,6 +68,18 @@ public sealed partial class SettingsWindow
         }
 
         Check("Duty pops and ready checks", ref c.CallPreviews);
+
+        Section("Missed messages");
+        Check(
+            "Mark tells you haven't answered",
+            ref c.MarkUnanswered,
+            "A small arrow on their tab, for a day. Right-click it if no answer is needed."
+        );
+        Check("Show what you missed after being AFK", ref c.CatchUp, "Tells, mentions and favourites, in a list above the chat.", () =>
+        {
+            if (!c.CatchUp)
+                plugin.CatchUp.Clear();
+        });
 
         Section("Party");
         Check("Show when someone joins or leaves", ref c.PartyChanges, "In the Party tab.");

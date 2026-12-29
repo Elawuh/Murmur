@@ -24,6 +24,11 @@ public sealed record Kind(string Id, string Name, params XivChatType[] Types)
         new("log:other", "The rest"),
     ];
 
+    // A plugin in a tab of your own. What it writes then isn't in Alerts or the game log.
+    public const string FromPlugin = "plugin:";
+
+    public static bool IsPlugin(string kind) => kind.StartsWith(FromPlugin, StringComparison.Ordinal);
+
     private static readonly Dictionary<XivChatType, string> byType = All.SelectMany(k => k.Types.Select(t => (t, k.Id)))
         .ToDictionary(k => k.t, k => k.Id);
 
@@ -43,6 +48,8 @@ public sealed record Kind(string Id, string Name, params XivChatType[] Types)
 
     public static List<string> Switch(IReadOnlyCollection<string> from, string what, bool on)
     {
+        if (IsPlugin(what))
+            return [.. from.Where(f => f != what), .. on ? [what] : Array.Empty<string>()];
         var source = Whole(what) ?? what;
         var kinds = In(source).Select(k => k.Id).ToList();
         var now = what == source ? (on ? kinds : []) : kinds.Where(k => k == what ? on : Has(from, k)).ToList();

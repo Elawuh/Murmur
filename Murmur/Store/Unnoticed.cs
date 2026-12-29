@@ -4,19 +4,31 @@ namespace Murmur.Store;
 public sealed class Unnoticed
 {
     private const double Least = 2;
-    private readonly Dictionary<string, (DateTime At, string Kind, int Count)> waiting = [];
+
+    // Star is the kind of the last message from a favourite, if there is one.
+    private readonly record struct Wait(DateTime At, string Kind, int Count, string? Star);
+
+    private readonly Dictionary<string, Wait> waiting = [];
     private (Func<string, string, bool> Covers, DateTime At)? typed;
 
     public bool Has(string conv) => waiting.ContainsKey(conv);
 
     public int Count(string conv) => waiting.GetValueOrDefault(conv).Count;
 
-    public void Add(ChatMessage m, DateTime now)
+    public bool Starred(string conv) => waiting.GetValueOrDefault(conv).Star is not null;
+
+    public IEnumerable<(string Conv, string Kind)> Stars =>
+        waiting.Where(w => w.Value.Star is not null).Select(w => (w.Key, w.Value.Star!));
+
+    public void Add(ChatMessage m, DateTime now, bool favourite = false)
     {
         if (m.Mine)
             waiting.Remove(m.Conv);
         else if (!m.Quiet && !(typed is { } t && (now - t.At).TotalSeconds < 0.1 && t.Covers(m.Conv, m.Kind)))
-            waiting[m.Conv] = (now, m.Kind, Count(m.Conv) + 1);
+        {
+            var was = waiting.GetValueOrDefault(m.Conv);
+            waiting[m.Conv] = new Wait(now, m.Kind, was.Count + 1, favourite ? m.Kind : was.Star);
+        }
     }
 
     public void Opened(string conv) => waiting.Remove(conv);
