@@ -6,6 +6,7 @@ using Dalamud.Interface.Textures;
 using Dalamud.Interface.Textures.TextureWraps;
 using Murmur.Core;
 using Murmur.Game;
+using Murmur.Text;
 
 namespace Murmur.UI;
 
@@ -17,11 +18,15 @@ public sealed class EmojiRenderer : IDisposable
         WorldMark = "\uF8F2",
         LightlessMark = "\uF8F3",
         BothSyncsMark = "\uF8F4";
+    private const char FirstPlugin = '\uF700',
+        LastPlugin = '\uF7FF';
     public const float BigLine = 2.4f;
 
     public uint FriendColour,
         SyncColour,
         LightlessColour;
+    public Func<PluginIcon, Vector2, float, float, bool> DrawPlugin = (_, _, _, _) => true;
+    private readonly List<PluginIcon> plugins = [];
     public Func<int, byte[], IDalamudTextureWrap> MakeTexture = (px, bytes) =>
         Svc.Textures.CreateFromRaw(RawImageSpecification.Bgra32(px, px), bytes, "Murmur emoji");
     private readonly Dictionary<(string File, int Size), IDalamudTextureWrap?> cache = [];
@@ -63,6 +68,18 @@ public sealed class EmojiRenderer : IDisposable
             if (text[i] == 0xEF || Emoji.Match(text[i..], out _) > 0)
                 return true;
         return false;
+    }
+
+    public string MarkOf(PluginIcon p)
+    {
+        var at = plugins.IndexOf(p);
+        if (at < 0)
+        {
+            at = plugins.Count;
+            plugins.Add(p);
+        }
+
+        return FirstPlugin + at > LastPlugin ? "" : ((char)(FirstPlugin + at)).ToString();
     }
 
     // An emoji by its file name, or any other picture by its whole path without ".png".
@@ -121,12 +138,14 @@ public sealed class EmojiRenderer : IDisposable
                 return Sync(state, SyncInside.Lightless);
             if (rest.StartsWith("\uF8F4"u8))
                 return Sync(state, SyncInside.Lightless + SyncInside.PlayerSync);
-            if (
-                rest.Length > 2
-                && (char)(((rest[0] & 0xF) << 12) | ((rest[1] & 0x3F) << 6) | (rest[2] & 0x3F)) is var bar
-                && Names.Mask.IsBar(bar)
-            )
-                return Name(state, bar, on);
+            if (rest.Length > 2)
+            {
+                var c = (char)(((rest[0] & 0xF) << 12) | ((rest[1] & 0x3F) << 6) | (rest[2] & 0x3F));
+                if (Names.Mask.IsBar(c))
+                    return Name(state, c, on);
+                if (c is >= FirstPlugin and <= LastPlugin && c - FirstPlugin < plugins.Count)
+                    return FromPlugin(state, plugins[c - FirstPlugin]);
+            }
         }
 
         if (broken)
@@ -149,6 +168,23 @@ public sealed class EmojiRenderer : IDisposable
                 var y = MathF.Round(big ? (s.LineHeight - size) / 2 : s.LineHeight - size);
                 var alpha = (uint)(Math.Clamp(s.Opacity, 0, 1) * 255) << 24;
                 s.Draw(tex.Handle, offset + new Vector2(0, y), new Vector2(size), Vector2.Zero, Vector2.One, alpha | 0xFFFFFF);
+            }
+        );
+    }
+
+    private SeStringReplacementEntity FromPlugin(scoped in SeStringDrawState state, PluginIcon from)
+    {
+        var size = MathF.Round(state.FontSize * 1.05f);
+        return new SeStringReplacementEntity(
+            3,
+            new Vector2(size + 1, state.LineHeight),
+            (scoped in SeStringDrawState s, int _, Vector2 offset) =>
+            {
+                if (s.DrawList.IsNull)
+                    return;
+                var y = MathF.Round(LetterMiddle(s) - (size / 2));
+                if (!DrawPlugin(from, s.ScreenOffset + offset + new Vector2(0, y), size, Math.Clamp(s.Opacity, 0, 1)))
+                    Misses++;
             }
         );
     }

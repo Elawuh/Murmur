@@ -33,6 +33,7 @@ public sealed partial class SettingsWindow
 
         Section("Messages");
         Check("24-hour clock", ref c.Clock24);
+        Check("Plugin icons", ref c.PluginTags, "Instead of [Plugin] in front of what a plugin says.");
         Check("Big emoji", ref c.BigEmoji, "When a message is only emoji.");
         Check("Small animations", ref c.Animate, "New messages fade in, and the chat shrinks when you hide it.");
         Check("Combine repeated messages", ref c.CollapseRepeats);

@@ -301,6 +301,24 @@ Ok(
 );
 Ok("own highlight still works after it", Macro(outAlert).Split("<color(").Length == 3, Macro(outAlert));
 Ok("text is the same", MessageText.Plain(outAlert) == "hey Wren and Wren");
+
+foreach (
+    var (said, tag, rest) in new[]
+    {
+        ("[Lifestream] Done", "Lifestream", "Done"),
+        ("[Oh Teacup!]: hi", "Oh Teacup!", "hi"),
+        ("[Lifestream]", "", ""),
+        ("Done [Lifestream]", "", ""),
+        ("[] hm", "", ""),
+        ("[" + new string('a', 60) + "] long", "", ""),
+    }
+)
+{
+    Ok("plugin tag: " + said, PluginTag.Read(said) == tag, PluginTag.Read(said));
+    if (tag.Length > 0)
+        Ok("plugin tag taken off: " + said, MessageText.Plain(PluginTag.Remove(Encoding.UTF8.GetBytes(said))) == rest);
+}
+Ok("plugin names are matched loosely", PluginTag.Key("Oh Teacup!") == PluginTag.Key("OhTeacup"));
 var glow = new Dalamud.Game.Text.SeStringHandling.SeStringBuilder().AddUiGlow("glow", 37).AddText(" x").Build().Encode();
 Ok("glow survives", Macro(Body(glow, out _)) == Macro(glow), Macro(Body(glow, out _)));
 Body("see https://example.com/a?b=1. ok"u8, out var urls1);

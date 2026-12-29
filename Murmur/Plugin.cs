@@ -91,6 +91,7 @@ public sealed class Plugin : IDalamudPlugin
     public EmojiRenderer EmojiArt { get; }
 
     public BorrowedIcons PluginArt { get; }
+    public PluginTags PluginTags { get; } = new();
 
     public ChatWindow Window { get; }
 
@@ -218,6 +219,7 @@ public sealed class Plugin : IDalamudPlugin
         PreferredSync = new PreferredSync(this);
         EmojiArt = new EmojiRenderer(Path.Combine(pi.AssemblyLocation.DirectoryName!, "Emoji"));
         PluginArt = new BorrowedIcons(Path.Combine(pi.GetPluginConfigDirectory(), "plugin-icons"));
+        EmojiArt.DrawPlugin = (from, at, size, alpha) => PluginFace.Draw(this, from, at, size, alpha);
         Fonts = new Fonts(Config);
         HoverFocus = new HoverFocus(() => Config.HoverFocus);
         Watchers = new Watchers(() => Config.Watchers && Character.Length > 0, () => Config.WatchParty);
@@ -366,7 +368,21 @@ public sealed class Plugin : IDalamudPlugin
         return summoned;
     }
 
-    public bool IsMuted(ChatMessage m) =>
+    public bool IsMuted(ChatMessage m) => IsMutedPlugin(m) || IsMutedPerson(m);
+
+    private bool IsMutedPlugin(ChatMessage m) =>
+        Config.MutedPlugins.Count > 0 && PluginTags.Of(m) is { } from && Config.MutedPlugins.Contains(from.Id);
+
+    public void MutePlugin(string id, bool on)
+    {
+        Config.MutedPlugins.RemoveAll(p => p == id);
+        if (on)
+            Config.MutedPlugins.Add(id);
+        Previews.Drop(IsMuted);
+        Save();
+    }
+
+    private bool IsMutedPerson(ChatMessage m) =>
         Mutes.All.Count > 0 && m.Conv != Convs.Battle && ((!m.Mine && m.Name.Length > 0 && Mutes.Has(m.Name, m.World)) || IsMuted(m.Conv));
 
     public bool IsMuted(string conv) =>

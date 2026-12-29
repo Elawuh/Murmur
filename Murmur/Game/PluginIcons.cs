@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using Dalamud.Game.Command;
+using Dalamud.Plugin;
 using Murmur.Text;
 
 namespace Murmur.Game;
@@ -32,12 +33,15 @@ public static class PluginIcons
             return new("Dalamud", "Dalamud", InFolder(Path.Combine(Svc.Interface.DalamudAssetDirectory.FullName, "UIRes"), ["logo.png"]));
         if (Svc.Interface.GetPlugin(owner) is not { } plugin)
             return null;
-        var id = plugin.InternalName;
-        string[] files = ["icon.png", $"{id}.png", $"{id}_icon.png", "icon-small.png"];
-        var picture = InFolder(Path.GetDirectoryName(owner.Location), files)
-            ?? InFolder(Path.Combine(Installed(), id, plugin.Version.ToString()), files);
-        return new(id, plugin.Name, picture);
+        return new(plugin.InternalName, plugin.Name, InFolder(Path.GetDirectoryName(owner.Location), Files(plugin)) ?? Kept(plugin));
     }
+
+    public static PluginIcon Of(IExposedPlugin plugin) => new(plugin.InternalName, plugin.Name, Kept(plugin));
+
+    private static string[] Files(IExposedPlugin p) =>
+        ["icon.png", $"{p.InternalName}.png", $"{p.InternalName}_icon.png", "icon-small.png"];
+
+    private static string? Kept(IExposedPlugin p) => InFolder(Path.Combine(Installed(), p.InternalName, p.Version.ToString()), Files(p));
 
     private static string? InFolder(string? folder, string[] files) =>
         string.IsNullOrEmpty(folder)

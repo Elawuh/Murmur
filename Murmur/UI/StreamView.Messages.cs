@@ -442,6 +442,12 @@ public sealed partial class StreamView
                         WriteName(to, name);
                 }
             );
+        if (plugin.Config.PluginTags && plugin.PluginTags.Of(m) is { } from)
+        {
+            body = PluginTag.Remove(body);
+            sb.Append(plugin.EmojiArt.MarkOf(from) + " ").PushColorRgba(t.NameColour(from.Name)).Append(from.Name).PopColor().Append("  ");
+        }
+
         var aside = m.Conv == Convs.Party && m.Name.Length == 0;
         if (aside)
             sb.PushColorRgba(t.Dim);

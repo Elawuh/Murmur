@@ -303,7 +303,7 @@ public sealed class Picker(Plugin plugin, ChatInput input)
         if (from is not null)
         {
             var s = UI.Draw.Px(20);
-            input.DrawIcon(from, new Vector2(x, MathF.Round(at.Y + ((h - s) / 2))), s);
+            PluginFace.Draw(plugin, from, new Vector2(x, MathF.Round(at.Y + ((h - s) / 2))), s);
             x += s + UI.Draw.Px(8);
         }
 

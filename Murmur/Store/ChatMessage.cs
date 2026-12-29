@@ -29,6 +29,9 @@ public sealed class ChatMessage
     // On the report of a message that wasn't sent: what it said, until that has been put back in the text box.
     public (Target To, string Text)? Unsent { get; set; }
 
+    // The name a plugin put in front of it, if that is what it looks like.
+    public string PluginTag => field ??= Name.Length == 0 && Conv is Convs.Alerts or Convs.Log ? Murmur.Text.PluginTag.Read(Text) : "";
+
     public string Source => Sources.Of(Conv, Type);
     public string Kind => Core.Kind.Of(Source, Type);
     public bool IsEmote => Convs.IsEmote(Type);

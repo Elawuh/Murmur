@@ -77,6 +77,8 @@ public sealed class Configuration : IPluginConfiguration
     public bool FriendIcon = true;
     public bool SyncIcon = true;
     public bool JobIcons = true;
+    public bool PluginTags = true;
+    public List<string> MutedPlugins = [];
     public bool Animate = true;
     public bool HideNames;
     public bool HideTells;

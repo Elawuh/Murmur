@@ -33,7 +33,11 @@ public sealed unsafe partial class WindowTests
         Ok("arrows: and flash", back != plugin.Theme.Accent && ink == plugin.Theme.On);
         // Which tabs fit depends on their names.
         var sums = Enumerable.Range(3, 5).Select(n => dock.Root.Tabs.Skip(n).Sum(plugin.Unseen)).ToList();
-        Ok("arrows: the number is on the screen", sums.Exists(n => n > 2 && Paint.Letters().Contains(n.ToString())), string.Join(" ", sums));
+        Ok(
+            "arrows: the number is on the screen",
+            sums.Exists(n => n > 2 && Paint.Letters().Contains(n.ToString())),
+            string.Join(" ", sums)
+        );
 
         var keep = config.KeepPopped;
         config.KeepPopped = true;

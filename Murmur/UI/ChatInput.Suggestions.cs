@@ -167,7 +167,7 @@ public sealed partial class ChatInput
                         var e = MathF.Round(ImGui.GetTextLineHeight() * 1.1f);
                         var corner = new Vector2(x, MathF.Round(at.Y + ((rh - e) / 2)));
                         if (s.From is { } from)
-                            DrawIcon(from, corner, e);
+                            PluginFace.Draw(plugin, from, corner, e);
                         else if (s.Icon != 0)
                             UI.Draw.GameIcon(s.Icon, corner, new Vector2(e));
                         x += e + UI.Draw.Px(6);
@@ -194,27 +194,6 @@ public sealed partial class ChatInput
         }
 
         ImGui.SetCursorPosY(ImGui.GetCursorPosY() + UI.Draw.Px(2));
-    }
-
-    public void DrawIcon(PluginIcon from, Vector2 at, float size)
-    {
-        var dl = ImGui.GetWindowDrawList();
-        var round = UI.Draw.Px(4);
-        if (
-            (from.Picture ?? plugin.PluginArt.Of(from.Id)) is { } file
-            && plugin.EmojiArt.Get(Path.ChangeExtension(file, null), size) is { } tex
-        )
-        {
-            dl.AddImageRounded(tex.Handle, at, at + new Vector2(size), Vector2.Zero, Vector2.One, 0xFFFFFFFF, round);
-            return;
-        }
-
-        if (from.Picture is null)
-            plugin.PluginArt.Want(from.Id);
-        var colour = plugin.Theme.NameColour(from.Name);
-        dl.AddRectFilled(at, at + new Vector2(size), Theme.Alpha(colour, 0.22f), round);
-        var letter = from.Name[..Math.Min(1, from.Name.Length)].ToUpperInvariant();
-        UI.Draw.Text(at + ((new Vector2(size) - UI.Draw.Size(letter, true)) / 2), colour, letter, true);
     }
 
     private static string Kind(SuggestKind k) =>

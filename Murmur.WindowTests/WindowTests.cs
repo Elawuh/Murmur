@@ -126,6 +126,7 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             TestLoading();
             TestKeys();
             TestPluginIcons();
+            TestPluginTags();
         }
         if (part is "" or "tools")
         {

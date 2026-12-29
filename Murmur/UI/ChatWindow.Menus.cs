@@ -389,10 +389,13 @@ public sealed partial class ChatWindow
             break;
         }
 
-        if (plugin.Mutes.All.Count == 0)
+        if (plugin.Mutes.All.Count + plugin.Config.MutedPlugins.Count == 0)
             return;
         ImGui.Separator();
         ImGui.TextDisabled("Muted. Click to undo");
+        foreach (var id in plugin.Config.MutedPlugins.ToList())
+            if (UI.Draw.Option(plugin.PluginTags.NameOf(id), "mutedplugin" + id))
+                plugin.MutePlugin(id, false);
         foreach (var m in plugin.Mutes.All.ToList())
             if (UI.Draw.Option($"{Names.Mask.Name(m.Name)}, {Mutes.Left(m, DateTime.Now)}", "muted" + m.Name + m.World))
                 plugin.Unmute(m.Name, m.World);
@@ -434,6 +437,11 @@ public sealed partial class ChatWindow
             Focus(t, "");
         if (m.Name.Length > 0 && !m.Mine && UI.Draw.Option(Names.Mask.Name(m.Name) + "…", "who"))
             OpenPlayer(m.Name, m.World);
+        if (plugin.PluginTags.Of(m) is { } from && UI.Draw.Option("Mute " + from.Name, "muteplugin"))
+        {
+            plugin.MutePlugin(from.Id, true);
+            stream.Mention("Muted. The filter button can undo it");
+        }
     }
 
     private static string ItemName(ItemPayload i) =>
