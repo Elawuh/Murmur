@@ -334,6 +334,17 @@ public sealed partial class ChatWindow : Window
     {
         plugin.Store.ShowTell(conv);
         plugin.Unnoticed.Opened(conv);
+        if (plugin.TellsAtHome && conv == Convs.Home)
+            foreach (var tell in plugin.Store.Tells)
+                plugin.Unnoticed.Opened(tell);
+        if (plugin.TellsAtHome && Convs.IsTell(conv))
+        {
+            Open(Convs.Home);
+            if (Names.ReplyTarget(conv) is { } to)
+                Input.SetTarget(to);
+            return;
+        }
+
         if (conv != View && (plugin.Panels.Raise(conv) || plugin.Panels.Show(conv, false)))
             return;
         var changed = View != conv;
@@ -501,6 +512,8 @@ public sealed partial class ChatWindow : Window
     public void GoTo(ChatMessage m)
     {
         var place = plugin.PlaceOf(m);
+        if (plugin.TellsAtHome && Convs.IsTell(place))
+            place = Convs.Home;
         Open(place);
         if (plugin.Panels.For(place) is { } panel)
             panel.GoTo(m);

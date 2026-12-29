@@ -77,11 +77,12 @@ public sealed partial class SettingsWindow
         BuiltIn(c);
 
         Section("Popouts");
-        Check("All tells in one window", ref c.TellWindow, "New tells open there as tabs.", () =>
-        {
-            if (c.TellWindow)
-                plugin.Panels.Gather();
-        });
+        using (ImRaii.Disabled(plugin.TellsAtHome))
+            Check("All tells in one window", ref c.TellWindow, "New tells open there as tabs.", () =>
+            {
+                if (plugin.TellWindow)
+                    plugin.Panels.Gather();
+            });
         Label("Tell tabs in popouts");
         foreach (var (style, name) in PanelWindow.Styles)
         {
@@ -207,6 +208,12 @@ public sealed partial class SettingsWindow
             plugin.Save();
         }
 
+        ImGui.TableNextColumn();
+        var tells = !plugin.TellsAtHome;
+        if (ImGui.Checkbox("Tells##tabs", ref tells))
+            plugin.TellTabs(tells);
+        if (ImGui.IsItemHovered())
+            UI.Draw.Tip("A tab for each person. Without it, tells are only in Home.");
         ImGui.EndTable();
     }
 
@@ -250,7 +257,9 @@ public sealed partial class SettingsWindow
 
         void Box(string what, float room, string label = "")
         {
-            var on = Kind.Has(from, what);
+            var fixedOn = name == "home" && what == Sources.Tells && plugin.TellsAtHome;
+            var on = fixedOn || Kind.Has(from, what);
+            using var off = ImRaii.Disabled(fixedOn);
             label = label.Length > 0 ? label : UI.Draw.Fit(Names.Source(what), room);
             using var ink = ImRaii.PushColor(ImGuiCol.Text, plugin.Theme.Colour(Sources.Conv(what)), room > 0);
             if (ImGui.Checkbox($"{label}##{what}", ref on))

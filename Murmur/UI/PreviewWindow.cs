@@ -64,7 +64,7 @@ public sealed class PreviewWindow : Window
         }
         if (
             !plugin.Config.Previews
-            || (plugin.Config.TellWindow && Convs.IsTell(m.Conv) && !small)
+            || (plugin.TellWindow && Convs.IsTell(m.Conv) && !small)
             || plugin.Window.Shows(m)
             || plugin.IsPopped(m)
             || (talk && (small || plugin.Window.Tucked || (Sources.AtFirst.Contains(m.Source) && !plugin.Store.InHome(m.Kind))))

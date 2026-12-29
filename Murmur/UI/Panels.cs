@@ -106,7 +106,7 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
         foreach (var id in c.Popouts.Where(id => !all.ContainsKey(id)).Distinct().ToList())
         {
             var panel = all[id] = new Panel(plugin, id);
-            if (panel.Typing && !(plugin.Window.Input.Active && Convs.IsTell(id) && c.TellWindow))
+            if (panel.Typing && !(plugin.Window.Input.Active && Convs.IsTell(id) && plugin.TellWindow))
                 panel.Input.Give(panel.Input.Target.Prefix, plugin.Window.Input.Take(panel.Input.Target));
         }
 
@@ -337,7 +337,7 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
     public void Join(string conv)
     {
         var c = plugin.Config;
-        if (!c.TellWindow || !Convs.IsTell(conv) || c.Popouts.Contains(conv))
+        if (!plugin.TellWindow || !Convs.IsTell(conv) || c.Popouts.Contains(conv))
             return;
         plugin.Store.ShowTell(conv);
         c.Popouts.Add(conv);
@@ -374,7 +374,7 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
     public void Forget()
     {
         var c = plugin.Config;
-        if (!c.TellWindow)
+        if (!plugin.TellWindow)
             return;
         var known = plugin.Store.Tells.ToHashSet();
         if (c.Popouts.RemoveAll(t => Convs.IsTell(t) && !known.Contains(t)) > 0)
@@ -396,7 +396,7 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
 
     public bool Show(string conv, bool type)
     {
-        if (!plugin.Config.TellWindow || !Convs.IsTell(conv) || plugin.HidesTells || !Ready || all.ContainsKey(conv))
+        if (!plugin.TellWindow || !Convs.IsTell(conv) || plugin.HidesTells || !Ready || all.ContainsKey(conv))
             return false;
         Join(conv);
         Svc.Framework.RunOnTick(() =>
@@ -562,7 +562,7 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
         c.Popouts.RemoveAll(tabs.Contains);
         Sync();
         // With all tells in one window, opening one would send it straight back there.
-        if (!(c.TellWindow && Convs.IsTell(front)))
+        if (!(plugin.TellWindow && Convs.IsTell(front)))
             plugin.Window.Open(front);
         plugin.Save();
     }

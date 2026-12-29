@@ -242,7 +242,7 @@ public sealed partial class ChatWindow
             ) && Wanted(Convs.Novice)
         )
             yield return Convs.Novice;
-        if (!plugin.HidesTells)
+        if (!plugin.HidesTells && !plugin.TellsAtHome)
             foreach (var c in plugin.Store.Tells.Where(c => !plugin.IsMuted(c)).Take(8))
                 yield return c;
         if (Convs.IsTell(View) && (plugin.HidesTells || plugin.IsMuted(View) || plugin.Store.Get(View).Count == 0))

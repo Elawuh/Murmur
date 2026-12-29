@@ -185,6 +185,11 @@ public sealed class Plugin : IDalamudPlugin
 
     public bool HidesTells => Config.HideNames && Config.HideTells;
 
+    // Tells have no tabs of their own then, and are in Home instead.
+    public bool TellsAtHome => Config.HiddenTabs.Contains(Sources.Tells);
+
+    public bool TellWindow => Config.TellWindow && !TellsAtHome;
+
     public Theme Theme => Theme.Get(Config.Theme);
 
     public int StyleStamp { get; private set; }
@@ -252,7 +257,7 @@ public sealed class Plugin : IDalamudPlugin
         Store.NamesOf = id => [id, Names.PluginName(id)];
         Store.SetTabs(Config.Tabs);
         Config.HomeFrom ??= Sources.FromBefore(Config.HomeWithout, Config.HomeTells);
-        Store.SetHome(Config.HomeFrom);
+        UseHome();
 
         ServerBar = new ServerBar(this);
         Window = new ChatWindow(this);
@@ -444,7 +449,7 @@ public sealed class Plugin : IDalamudPlugin
             Unnoticed.Opened(tell);
             if (Window.View == tell)
                 Window.Open(Convs.Home);
-            if (Config.TellWindow && Config.Popouts.Remove(tell))
+            if (TellWindow && Config.Popouts.Remove(tell))
                 Svc.Framework.RunOnTick(SyncPopouts);
         }
 
@@ -707,6 +712,8 @@ public sealed class Plugin : IDalamudPlugin
                     return true;
         }
 
+        if (conv == Convs.Home && TellsAtHome && !HidesTells && Config.FlashTells && Store.Tells.Any(New))
+            return true;
         // For a favourite in a chat without a tab.
         if (conv == Convs.Home)
             foreach (var (c, kind) in Unnoticed.Stars)
@@ -790,7 +797,10 @@ public sealed class Plugin : IDalamudPlugin
     }
 
     // Unread, or in an open tab you haven't looked at yet.
-    public int Unseen(string conv) => Math.Max(Store.Unread(conv), CanFlash(conv) || Unnoticed.Starred(conv) ? Unnoticed.Count(conv) : 0);
+    public int Unseen(string conv) =>
+        conv == Convs.Home && TellsAtHome
+            ? (HidesTells ? 0 : Store.Tells.Sum(Unseen))
+            : Math.Max(Store.Unread(conv), CanFlash(conv) || Unnoticed.Starred(conv) ? Unnoticed.Count(conv) : 0);
 
     public void Looking(string view, bool typing)
     {
@@ -826,10 +836,33 @@ public sealed class Plugin : IDalamudPlugin
     public void ShowInHome(string what, bool on)
     {
         Config.HomeFrom = Kind.Switch(Config.HomeFrom!, what, on);
-        Store.SetHome(Config.HomeFrom);
+        UseHome();
         Older.Forget();
         Previews.Seen(Window.View);
         Save();
+    }
+
+    private void UseHome() => Store.SetHome(TellsAtHome ? Config.HomeFrom!.Append(Sources.Tells) : Config.HomeFrom!);
+
+    public void TellTabs(bool on)
+    {
+        Config.HiddenTabs.RemoveAll(t => t == Sources.Tells);
+        if (!on)
+        {
+            Config.HiddenTabs.Add(Sources.Tells);
+            Config.Popouts.RemoveAll(Convs.IsTell);
+            if (Convs.IsTell(Window.View))
+                Window.Open(Convs.Home);
+        }
+
+        UseHome();
+        Older.Forget();
+        if (TellWindow)
+            Panels.Gather();
+        Previews.Seen(Window.View);
+        Save();
+        // Not now: the windows are being drawn.
+        Svc.Framework.RunOnTick(SyncPopouts);
     }
 
     public void TabsChanged()
