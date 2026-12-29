@@ -9,12 +9,12 @@ public sealed partial class SettingsWindow
 {
     private void Players(Configuration c)
     {
-        Check("Focus target on name hover", ref c.HoverFocus, "Nearby players only, and not in combat.");
+        Check("Focus target on name hover", ref c.HoverFocus, "Not in combat.");
         Check("Online status on friends' tells", ref c.OnlineDots);
-        Check("Show Moodles", ref c.Moodles, "For players you're paired with. Needs the Moodles plugin.");
+        Check("Show Moodles", ref c.Moodles, "Needs the Moodles plugin.");
 
         if (OtherPlugins.IsOn(NameChanges.PlayerTrack))
-            Check("Follow new names and worlds", ref c.FollowNames, "From PlayerTrack. Colours, tells, links and mutes move along.");
+            Check("Follow new names and worlds", ref c.FollowNames, "From PlayerTrack.");
 
         Section("Side tabs");
         Check("Nearby players", ref c.ZoneTab, "Not in PvP.");
@@ -34,12 +34,12 @@ public sealed partial class SettingsWindow
         }
 
         if (People.SyncOn)
-            Check("Sync pairs", ref c.PairTab, "Memory, triangles, sounds, profiles and pausing.");
+            Check("Sync pairs", ref c.PairTab);
         if (People.SyncOn && c.PairTab)
         {
             using var indent = ImRaii.PushIndent();
-            Check("IDs and notes", ref c.PairIds, "Below each name. Notes are the ones you wrote in Lightless or PlayerSync.");
-            Check("Active syncshells", ref c.PairShells, "Your syncshells with someone nearby, to pause them.");
+            Check("IDs and notes", ref c.PairIds, "Your notes from Lightless and PlayerSync.");
+            Check("Active syncshells", ref c.PairShells, "Ones with someone nearby.");
             PairParts(c);
         }
         if (c.PreferSync.Length > 0 || People.SyncPlugins.All(s => OtherPlugins.IsOn(s.Plugin)))
@@ -85,7 +85,7 @@ public sealed partial class SettingsWindow
         Check(
             "Count ZoneSync",
             ref c.PreferZone,
-            "Also pauses people in Lightless who are only in PlayerSync through ZoneSync. They resume when you meet without it.",
+            "Pauses Lightless for people you only meet through ZoneSync.",
             plugin.PreferredSync.Changed
         );
     }

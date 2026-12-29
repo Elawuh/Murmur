@@ -15,7 +15,7 @@ public sealed unsafe partial class WindowTests
         ("duel", "Deathroll"),
         ("afk", "Markyourselfasaway"),
         ("logs", "Chatlogs"),
-        ("names", "Hidenames,"),
+        ("names", "Hidenames"),
         ("lock", "Lockthiswindow"),
         ("fold", "Showonlypinnedbuttons"),
         ("unfold", "Showeverybutton"),

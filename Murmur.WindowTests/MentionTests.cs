@@ -98,15 +98,15 @@ public sealed unsafe partial class WindowTests
         Shot("100-home-choice");
         Ok(
             "home: the choice is in the settings",
-            Paint.Letters().Contains("Leavingoutachatchannel") && Paint.Letters().Contains("Gamelog")
+            Paint.Letters().Contains("Channelsleftout") && Paint.Letters().Contains("Gamelog")
         );
-        var page = LineOf("Leavingoutachatchannel");
+        var page = LineOf("Channelsleftout");
         ImGui.GetIO().AddMousePosEvent(page.X + 20, page.Y);
         Frames(2);
         ImGui.GetIO().AddMouseWheelEvent(0, -50);
         Frames(6);
         Shot("100-popouts");
-        Ok("home: popouts come last", Paint.Letters().Contains("Fadeafter") && Paint.Letters().Contains("choosethat"), Paint.Letters());
+        Ok("home: popouts come last", Paint.Letters().Contains("Fadeafter") && Paint.Letters().Contains("makeitfade"), Paint.Letters());
         plugin.Settings.IsOpen = false;
         store.Clear();
         Frames(3);

@@ -322,7 +322,7 @@ public sealed partial class ChatWindow
             ScrollAlong();
         var hover = ImGui.IsItemHovered() && !onArrow;
         if (hover)
-            UI.Draw.Tip(TabTip(conv) + (!here && Input.HasDraft(conv) ? "\nSomething unsent is waiting here" : ""));
+            UI.Draw.Tip(TabTip(conv) + (!here && Input.HasDraft(conv) ? "\nUnsent text" : ""));
         RailMenu(conv);
         if (here || hover)
             dl.AddRectFilled(at, at + new Vector2(side), Theme.Alpha(t.Raise, (here ? 1 : 0.6f) * fade), UI.Draw.Px(8));
@@ -391,12 +391,7 @@ public sealed partial class ChatWindow
         plugin.Config.OnlineDots && Convs.IsTell(conv) && Convs.ReplyTarget(conv) is { } t ? plugin.Online.Of(t.Name, t.World) : default;
 
     private string OnlineText((Presence Is, DateTime At, bool Fresh) o) =>
-        $"{o.Is}, "
-        + (
-            o.At == default
-                ? "but that may be old. Opening this checks again"
-                : $"as of {o.At.ToString(plugin.Config.Clock24 ? "HH:mm" : "h:mm")}"
-        );
+        $"{o.Is}, " + (o.At == default ? "may be old" : $"as of {o.At.ToString(plugin.Config.Clock24 ? "HH:mm" : "h:mm")}");
 
     private void RailMenu(string conv)
     {

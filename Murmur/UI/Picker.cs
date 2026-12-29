@@ -205,7 +205,7 @@ public sealed class Picker(Plugin plugin, ChatInput input)
     }
 
     private static string KeepTip(List<string> kept, string what) =>
-        kept.Contains(what) ? "Right-click to take it out of your favourites" : "Right-click to add it to your favourites";
+        kept.Contains(what) ? "Right-click to unfavourite" : "Right-click to favourite";
 
     private void DrawEmoji()
     {

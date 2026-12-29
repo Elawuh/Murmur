@@ -30,19 +30,14 @@ public sealed class ToolRow(Plugin plugin)
     public Tool ClickThrough(Dock? popout)
     {
         var on = popout?.ClickThrough ?? plugin.Config.ClickThrough;
-        return new(
-            "through",
-            FontAwesomeIcon.MousePointer,
-            on ? "The mouse goes through this window. Click to stop that" : "Let the mouse through to the game",
-            () =>
-            {
-                if (popout is null)
-                    plugin.Config.ClickThrough = !on;
-                else
-                    popout.ClickThrough = !on;
-                plugin.SaveQuietly();
-            }
-        )
+        return new("through", FontAwesomeIcon.MousePointer, on ? "Stop clicking through" : "Click through to the game", () =>
+        {
+            if (popout is null)
+                plugin.Config.ClickThrough = !on;
+            else
+                popout.ClickThrough = !on;
+            plugin.SaveQuietly();
+        })
         {
             Lit = on,
             Colour = on ? plugin.Theme.Accent : plugin.Theme.Dim,
@@ -56,19 +51,14 @@ public sealed class ToolRow(Plugin plugin)
         var t = plugin.Theme;
         yield return new("duel", FontAwesomeIcon.Dice, "Death roll", () => plugin.Duel.Open());
         var away = plugin.Standing.Now.Away;
-        yield return new("afk", FontAwesomeIcon.Moon, away ? "You're marked as away. Click to be back" : "Mark yourself as away", () =>
+        yield return new("afk", FontAwesomeIcon.Moon, away ? "Stop being away" : "Mark yourself as away", () =>
         {
             if (plugin.Outbox.Send(away ? "/afk off" : "/afk on", Target.Say) is { } problem)
                 input.Fail(problem);
         }) { Lit = away, Colour = away ? t.Accent : t.Dim };
         yield return new("logs", FontAwesomeIcon.Book, "Chat logs", logs) { Px = 11 };
         var hiding = plugin.Config.HideNames;
-        yield return new(
-            "names",
-            FontAwesomeIcon.UserSecret,
-            hiding ? "Names are hidden. Click to show them" : "Hide names, for a screenshot",
-            () => plugin.HideNames(!hiding)
-        )
+        yield return new("names", FontAwesomeIcon.UserSecret, hiding ? "Show names" : "Hide names", () => plugin.HideNames(!hiding))
         {
             Lit = hiding,
             Colour = hiding ? t.Accent : t.Dim,

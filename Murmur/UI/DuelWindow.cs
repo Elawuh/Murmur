@@ -147,7 +147,7 @@ public sealed class DuelWindow : Window
         using (ImRaii.PushColor(ImGuiCol.Text, t.Accent))
             ImGui.TextUnformatted(score);
         if (ImGui.IsItemHovered())
-            UI.Draw.Tip("Games won by you and by them since you picked them");
+            UI.Draw.Tip("Your wins and theirs");
         ImGui.SameLine();
         using (ImRaii.PushColor(ImGuiCol.Text, NameColour(d.Name)))
             UI.Draw.Words(UI.Draw.Fit(Names.Mask.Name(d.Name), full - UI.Draw.Px(125)));
@@ -201,7 +201,7 @@ public sealed class DuelWindow : Window
         }
 
         if (ImGui.IsItemHovered())
-            UI.Draw.Tip("Their rolls count whichever way they roll");
+            UI.Draw.Tip("Only changes how you roll");
         if (fresh)
         {
             ImGui.SameLine();

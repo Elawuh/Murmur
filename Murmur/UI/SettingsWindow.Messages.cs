@@ -72,7 +72,7 @@ public sealed partial class SettingsWindow
         }
 
         NameLength(c);
-        Check("Hide player names", ref c.HideNames, "For screenshots. You can also use /murmur names.");
+        Check("Hide player names", ref c.HideNames, "Or use /murmur names.");
         if (c.HideNames || c.HideTells)
         {
             using var indent = ImRaii.PushIndent();
@@ -81,22 +81,18 @@ public sealed partial class SettingsWindow
 
         Section("Messages");
         Check("24-hour clock", ref c.Clock24);
-        Check("Plugin icons", ref c.PluginTags, "Instead of [Plugin] in front of what a plugin says.");
+        Check("Plugin icons", ref c.PluginTags, "Instead of [Plugin].");
         Check("Big emoji", ref c.BigEmoji, "When a message is only emoji.");
-        Check("Small animations", ref c.Animate, "New messages fade in, and the chat shrinks when you hide it.");
+        Check("Small animations", ref c.Animate);
         Check("Combine repeated messages", ref c.CollapseRepeats);
-        Check("Combine loot, gil and EXP", ref c.TidyLog, "In the game log. Click one to expand it.");
-        Check("Clickable addresses and coordinates", ref c.Places, "Lifestream is needed to travel to an address.");
-        Check("Ask before opening links", ref c.AskLinks, "Shows which site it goes to first.");
-        Check("Return emote button", ref c.EmoteBack, "Targets the player and does the same emote.");
+        Check("Combine loot, gil and EXP", ref c.TidyLog, "Click one to expand it.");
+        Check("Clickable addresses and coordinates", ref c.Places, "Travelling needs Lifestream.");
+        Check("Ask before opening links", ref c.AskLinks);
+        Check("Return emote button", ref c.EmoteBack);
         if (c.EmoteBack)
         {
             using var indent = ImRaii.PushIndent();
-            Check(
-                "Silent emotes too",
-                ref c.SilentEmotes,
-                "Shows a line when someone does an emote to you without a chat message. Only you see it."
-            );
+            Check("Silent emotes too", ref c.SilentEmotes, "Emotes done to you without a chat message.");
         }
 
         Section("Highlighted words");

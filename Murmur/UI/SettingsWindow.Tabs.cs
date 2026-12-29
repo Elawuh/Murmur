@@ -45,10 +45,10 @@ public sealed partial class SettingsWindow
             EditOne(c, tab);
         }
 
-        ImGui.TextDisabled("Drag the icons in the main window to reorder them. Right-click one to put it in a folder.");
+        ImGui.TextDisabled("Drag tabs to reorder them. Right-click one for folders.");
         Section("Home");
         SourceBoxes("home", c.HomeFrom!, plugin.ShowInHome);
-        ImGui.TextDisabled("Leaving out a chat channel also turns off its previews.");
+        ImGui.TextDisabled("Channels left out don't show previews.");
 
         Section("Built-in tabs");
         Label("Battle");
@@ -78,7 +78,7 @@ public sealed partial class SettingsWindow
 
         Section("Popouts");
         using (ImRaii.Disabled(plugin.TellsAtHome))
-            Check("All tells in one window", ref c.TellWindow, "New tells open there as tabs.", () =>
+            Check("All tells in one window", ref c.TellWindow, "", () =>
             {
                 if (plugin.TellWindow)
                     plugin.Panels.Gather();
@@ -97,10 +97,10 @@ public sealed partial class SettingsWindow
 
         ImGui.NewLine();
         Check("Keep popped out tabs in the main window", ref c.KeepPopped);
-        ImGui.TextDisabled("Drag a tab out to pop it out, and back in to return it.");
-        ImGui.TextDisabled("Drop it on an edge of a window to dock it. Shift stops it docking.");
+        ImGui.TextDisabled("Drag a tab out to pop it out.");
+        ImGui.TextDisabled("Drop it on a window's edge to dock it, or hold Shift not to.");
         Slider("Fade after", ref c.PopoutFade, 3, 60, "%d seconds");
-        ImGui.TextDisabled("For popouts set to fade. Right-click a popout's name to choose that.");
+        ImGui.TextDisabled("Right-click a popout's name to make it fade.");
         Layouts(c);
     }
 
@@ -120,7 +120,7 @@ public sealed partial class SettingsWindow
             if (ImGui.SmallButton("Update"))
                 plugin.SaveLayout(l.Name);
             if (ImGui.IsItemHovered())
-                UI.Draw.Tip("Replaces it with how your popouts are now.");
+                UI.Draw.Tip("Replaces it with your current popouts.");
             ImGui.SameLine();
             if (ImGui.SmallButton("Remove"))
             {
@@ -141,8 +141,8 @@ public sealed partial class SettingsWindow
             layout = "";
         }
 
-        ImGui.TextDisabled("Which popouts are open, and where. Tells that are open stay open.");
-        ImGui.TextDisabled("To switch: right-click Home, or /murmur layout and its name.");
+        ImGui.TextDisabled("Saves which popouts are open, and where.");
+        ImGui.TextDisabled("Right-click Home to switch.");
     }
 
     private void PluginsIn(CustomTab tab)
@@ -213,7 +213,7 @@ public sealed partial class SettingsWindow
         if (ImGui.Checkbox("Tells##tabs", ref tells))
             plugin.TellTabs(tells);
         if (ImGui.IsItemHovered())
-            UI.Draw.Tip("A tab for each person. Without it, tells are only in Home.");
+            UI.Draw.Tip("When off, tells only show in Home.");
         ImGui.EndTable();
     }
 

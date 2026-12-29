@@ -9,7 +9,7 @@ public sealed partial class SettingsWindow
     {
         Check("Open with Enter and chat keys", ref c.TakeKeys, "Uses the game's chat keybinds.");
         NeedsChat2Off();
-        Check("Keep typing after sending", ref c.KeepFocus, "Press Escape or an empty Enter to stop.");
+        Check("Keep typing after sending", ref c.KeepFocus, "Escape stops.");
         Label(c.KeepFocus ? "Send and stop" : "Send and keep on");
         foreach (var (key, name) in new[] { (SendKey.Ctrl, "Ctrl+Enter"), (SendKey.Shift, "Shift+Enter"), (SendKey.Off, "Off") })
         {
@@ -33,7 +33,7 @@ public sealed partial class SettingsWindow
         ImGui.NewLine();
         Check("Switch channel with /p, /fc, /r...", ref c.SwitchAsTyped);
         Check("Confirm before Shout, Yell and FC", ref c.AskFirst, "Only when you were last talking somewhere else.");
-        Check("Text box in popouts", ref c.PanelInput, "To hide it in just one, right-click its name.");
+        Check("Text box in popouts", ref c.PanelInput, "Or right-click a popout's name.");
         Label("Character count");
         foreach (var (kind, name) in new[] { (RoomLeft.Number, "Number"), (RoomLeft.Bar, "Bar"), (RoomLeft.Off, "Off") })
         {
@@ -53,7 +53,7 @@ public sealed partial class SettingsWindow
         if (ImGui.IsItemDeactivatedAfterEdit())
             plugin.Save();
         if (ImGui.IsItemHovered())
-            UI.Draw.Tip("How long holding Enter waits before it sends the next part.");
+            UI.Draw.Tip("Between parts while you hold Enter.");
 
         Section("Spelling");
         Spelling(c);
@@ -68,7 +68,7 @@ public sealed partial class SettingsWindow
     private void Spelling(Configuration c)
     {
         var s = plugin.Spelling;
-        Check("Check spelling", ref c.Spelling, "Uses the Windows spell checker. Right-click a word to fix it.", StartSpelling);
+        Check("Check spelling", ref c.Spelling, "Right-click a word to fix it.", StartSpelling);
         if (!c.Spelling)
             return;
         if (s.Broken)
@@ -77,7 +77,7 @@ public sealed partial class SettingsWindow
             return;
         }
 
-        Check("Autocorrect", ref c.AutoCorrect, "Fixes obvious typos. Press Backspace to undo.");
+        Check("Autocorrect", ref c.AutoCorrect, "Backspace undoes it.");
         Label("Language");
         ImGui.SetNextItemWidth(UI.Draw.Px(300));
         using (

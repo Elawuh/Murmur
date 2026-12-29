@@ -18,10 +18,7 @@ public sealed partial class ChatInput
         return (of - (parts.Count == 0 ? 0 : plugin.Phrases.Measure(command ? Emoji.ToShortcodes(parts[^1]) : parts[^1])), of);
     }
 
-    public static string RoomTip(int left) =>
-        left < 0
-            ? $"{-left} too many"
-            : $"{left} characters left in this message\nAccents, symbols and Japanese letters take two or three each.";
+    public static string RoomTip(int left) => left < 0 ? $"{-left} too many" : $"{left} characters left";
 
     public void RoomBar(Vector2 at, float width, (int Left, int Of) room, float alpha)
     {

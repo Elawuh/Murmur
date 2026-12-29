@@ -258,12 +258,8 @@ public sealed partial class SettingsWindow : Window
                 plugin.ImportOldChat();
         if (ImGui.IsItemHovered())
             UI.Draw.Tip(
-                $"From {oldChat}: what they saved for this character before Murmur did.\nTheir own files stay as they are."
-                    + (
-                        c.HistoryDays > 0 || c is { TellsApart: true, TellDays: > 0 }
-                            ? "\nOnly as far back as you keep it, as set above."
-                            : ""
-                    )
+                $"From {oldChat}. Their files aren't changed."
+                    + (c.HistoryDays > 0 || c is { TellsApart: true, TellDays: > 0 } ? "\nOnly as far back as you keep chat." : "")
             );
         if (plugin.OldChat.Status is { Length: > 0 } status)
         {
@@ -282,7 +278,7 @@ public sealed partial class SettingsWindow : Window
 
     private void HistoryPage(Configuration c)
     {
-        Check("Save chat", ref c.SaveHistory, "Saved on this PC only, including unsent drafts.");
+        Check("Save chat", ref c.SaveHistory, "On this PC only, drafts included.");
         Number("Keep for", ref c.HistoryDays, 3650, 1, "days (0 = forever)");
         Check("Keep tells for longer or shorter", ref c.TellsApart, "Older messages are removed when the game starts.");
         if (c.TellsApart)

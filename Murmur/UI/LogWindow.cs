@@ -244,7 +244,7 @@ public sealed class LogWindow : Window, IDisposable
                 Read();
             }
         if (ImGui.IsItemHovered())
-            UI.Draw.Tip("Regex: search with a pattern\nsold .* \\d+ gil finds \"sold for 500 gil\"");
+            UI.Draw.Tip("Search with regex");
 
         ImGui.SameLine();
         ImGui.SetNextItemWidth(each);
@@ -377,7 +377,7 @@ public sealed class LogWindow : Window, IDisposable
             if (ImGui.Button("Open as text"))
                 OpenAsText();
         if (ImGui.IsItemHovered())
-            UI.Draw.Tip("Opens what is shown here in your text editor");
+            UI.Draw.Tip("Opens in your text editor");
         if (!Filtered)
             return;
         ImGui.SetCursorPos(at + new Vector2(x - ImGui.CalcTextSize("Clear filters").X - pad - ImGui.GetStyle().ItemSpacing.X, 0));

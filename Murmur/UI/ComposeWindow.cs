@@ -105,17 +105,7 @@ public sealed class ComposeWindow : Window
             UI.Draw.Fit(Names.Hint(input.Target), full - side - UI.Draw.Px(8))
         );
         ImGui.SetCursorPosX(ImGui.GetCursorPosX() + full - side);
-        if (
-            UI.Draw.IconButton(
-                "close",
-                FontAwesomeIcon.Times,
-                "Back to the small box. Your text stays.",
-                side,
-                UI.Draw.Px(12),
-                t.Dim,
-                t.Raise
-            )
-        )
+        if (UI.Draw.IconButton("close", FontAwesomeIcon.Times, "Back to the small box", side, UI.Draw.Px(12), t.Dim, t.Raise))
         {
             IsOpen = false;
             return;
@@ -156,7 +146,7 @@ public sealed class ComposeWindow : Window
         if (ImGui.Checkbox("Number them", ref plugin.Config.NumberParts))
             plugin.Save();
         if (ImGui.IsItemHovered())
-            UI.Draw.Tip("Adds (1/3) and so on to posts of several messages.");
+            UI.Draw.Tip("Adds (1/3) and so on.");
         var send = total > 1 ? $"Send {input.PartsSent + 1}/{total}" : "Send";
         var w = ImGui.CalcTextSize(send).X + UI.Draw.Px(26);
         ImGui.SameLine(full - w + UI.Draw.Px(10));

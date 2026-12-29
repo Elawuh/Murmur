@@ -70,7 +70,7 @@ public sealed partial class ChatWindow
             if (ImGui.Selectable("Invite from another world"))
                 GameActions.Invite(who.Name, who.World, true);
             if (ImGui.IsItemHovered())
-                UI.Draw.Tip("For when they're on another world than you right now.");
+                UI.Draw.Tip("For players on another world.");
         }
         if (hasId && ImGui.Selectable("View adventurer plate"))
             GameActions.OpenPlate(who.Name, who.World);
@@ -110,7 +110,7 @@ public sealed partial class ChatWindow
             if (ImGui.Selectable(favourite ? "Remove from favourites" : "Add to favourites"))
                 plugin.SetFavourite(who.Name, who.World, !favourite);
             if (ImGui.IsItemHovered())
-                UI.Draw.Tip("What favourites say flashes in any chat.");
+                UI.Draw.Tip("They flash in any chat.");
         }
         if (ImGui.Selectable("Show only this player"))
             ShowOnly(who.Name, who.World);
@@ -127,7 +127,7 @@ public sealed partial class ChatWindow
             if (ImGui.Selectable("All options…"))
                 OpenGameMenu(who.Name, who.World);
             if (ImGui.IsItemHovered())
-                UI.Draw.Tip("The game's own menu, with your other plugins' entries. Right-click a name to open it directly.");
+                UI.Draw.Tip("Or right-click a name.");
         }
         else
             ImGui.TextDisabled("More options when they're nearby");
@@ -262,7 +262,7 @@ public sealed partial class ChatWindow
     private static bool CyclePause(bool clicked)
     {
         if (ImGui.IsItemHovered())
-            UI.Draw.Tip("Pauses and resumes them, so that their mods load again.");
+            UI.Draw.Tip("Reloads their mods.");
         return clicked;
     }
 

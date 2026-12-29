@@ -84,8 +84,7 @@ public sealed class ChatSearch(Plugin plugin, string? conv = null)
             Lit = On,
         };
 
-    public Tool More =>
-        new("more", Dalamud.Interface.FontAwesomeIcon.SlidersH, "Search in the chat logs, by player, channel, day or regex", () =>
+    public Tool More => new("more", Dalamud.Interface.FontAwesomeIcon.SlidersH, "Search the chat logs", () =>
         {
             var find = query.Trim();
             Close();
