@@ -112,7 +112,7 @@ public sealed class PanelWindow : Window
     public void Stir() => stirred = DateTime.Now;
 
     // Whether it can be seen, for one that goes away while nothing happens in it.
-    private unsafe void Quiet()
+    public unsafe void Tick()
     {
         var c = plugin.Config;
         if (!Dock.Fades || Folded || Dock.Small || Joined)
@@ -121,6 +121,10 @@ public sealed class PanelWindow : Window
             return;
         }
 
+        if (!Up)
+            return;
+        if (Glued)
+            (At, DrawnSize) = Spot();
         var g = ImGui.GetCurrentContext();
         var mouse = ImGui.GetMousePos();
         var over =
@@ -143,7 +147,10 @@ public sealed class PanelWindow : Window
         if (!Gone && ImGui.IsPopupOpen("", ImGuiPopupFlags.AnyPopupId | ImGuiPopupFlags.AnyPopupLevel))
             return true;
         foreach (var conv in Dock.Tabs())
-            if (plugin.Flashes(conv) || (panels.All.GetValueOrDefault(conv) is { } p && (p.Input.Active || p.Input.HasText || p.Search.On)))
+            if (
+                plugin.Flashes(conv)
+                || (panels.All.GetValueOrDefault(conv) is { } p && (p.Input.Active || p.Input.Wanted || p.Input.HasText || p.Search.On))
+            )
                 return true;
         return false;
     }
@@ -186,7 +193,11 @@ public sealed class PanelWindow : Window
 
     private Vector2 Full => new(Math.Max(Dock.Wide, UI.Draw.Px(170)), Math.Max(Dock.Tall, UI.Draw.Px(120)));
 
-    public override bool DrawConditions() =>
+    // Faded out it isn't drawn at all, so nothing invisible is left in the way.
+    public override bool DrawConditions() => Up && !Gone;
+
+    // Would be there, if it hadn't faded out.
+    public bool Up =>
         plugin.Config.Shown && ChatWindow.GameReady && Docks.Shows(Dock.Root, panels.Visible) && !(Glued && plugin.Window.Away);
 
     // As wide or tall as the player made it, if the screen has the room.
@@ -218,7 +229,6 @@ public sealed class PanelWindow : Window
 
     public override void PreDraw()
     {
-        Quiet();
         var c = plugin.Config;
         var moving = panels.Moving == Dock.Id;
         var ghost = moving && (panels.Over is not null || panels.OverMain is not null);
@@ -239,8 +249,6 @@ public sealed class PanelWindow : Window
             Flags |= ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoDocking;
         if (shrink.Leaving)
             Flags |= ImGuiWindowFlags.NoInputs;
-        if (Gone)
-            Flags |= ImGuiWindowFlags.NoInputs | ImGuiWindowFlags.NoBackground;
         WindowName = $"{Names.Of(Dock.Root.Leaves().First().Open)}###MurmurPop{Dock.Id}";
         // Every one has its own class, so ImGui docks it with ordinary windows but leaves joining each other to us.
         var mine = own;
@@ -313,8 +321,6 @@ public sealed class PanelWindow : Window
         if (Joined && !me.DockNode.IsNull)
             apart = OnlyPanels(me.DockNode);
         (At, DrawnSize) = (ImGui.GetWindowPos(), ImGui.GetWindowSize());
-        if (Gone)
-            return;
         if (Glued)
             Backing();
         // Folded, the parts keep the places they would have, for when one is dragged out.

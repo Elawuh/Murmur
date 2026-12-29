@@ -76,6 +76,9 @@ public sealed partial class ChatInput
 
     public string Text => text;
 
+    // Asked to be typed in, but not drawn since.
+    public bool Wanted => focusNext;
+
     public int PartsSent => partsSent;
 
     public bool HasText => text.Length > 0;

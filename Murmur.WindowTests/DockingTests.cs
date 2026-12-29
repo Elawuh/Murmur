@@ -562,7 +562,11 @@ public sealed unsafe partial class WindowTests
             Frames(40);
             Shot("h4-gone");
             Ok("fading: then it is out of sight", pane.Gone && Math.Abs(Side()) < 1, $"{pane.Shown} {Side()}");
-            Ok("fading: and clicks go through to the game", Win(Convs.Company).Flags.HasFlag(ImGuiWindowFlags.NoInputs));
+            Ok("fading: and no window is left there", !Win(Convs.Company).Active && !pane.DrawConditions());
+            ClickOn(w.At.X + w.Width + 120, w.At.Y + 250);
+            Rest();
+            Wait();
+            Ok("fading: nothing holds on to the mouse", pane.Gone && !io.WantCaptureMouse && !io.WantCaptureKeyboard);
             Say(XivChatType.Party, Sela, "pulling");
             Frames(20);
             Ok("fading: other chats don't bring it back", pane.Gone);
@@ -596,6 +600,13 @@ public sealed unsafe partial class WindowTests
             panel.Input.SetText("", 0);
             Wait();
             Ok("fading: and after that it goes", pane.Gone);
+            panel.Input.Focus();
+            Frames(15);
+            Ok("fading: comes back to be typed in", pane.Shown == 1 && panel.Input.Active, pane.Shown);
+            ClickOn(700, 30);
+            Rest();
+            Wait();
+            Ok("fading: and goes once that is done", pane.Gone && !io.WantCaptureKeyboard);
             w.Open(Convs.Company);
             Frames(15);
             Ok("fading: opening the chat shows it", pane.Shown == 1 && w.View == Convs.Alerts, pane.Shown);

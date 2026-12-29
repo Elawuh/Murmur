@@ -56,7 +56,7 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
     }
 
     // Out of sight until something is said there, which counts as seen then.
-    public bool Faded(string conv) => WindowOf(conv) is { Gone: true } w && w.DrawConditions() && w.Dock.Find(conv)!.Open == conv;
+    public bool Faded(string conv) => WindowOf(conv) is { Gone: true, Up: true } w && w.Dock.Find(conv)!.Open == conv;
 
     public bool Minimised(string conv) =>
         plugin.Config.Docks.Exists(d =>
@@ -148,7 +148,7 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
     public float Beside(DockSide side, bool steady = false)
     {
         foreach (var d in plugin.Config.Docks)
-            if (d.Beside == side && windows.TryGetValue(d.Id, out var w) && w.DrawConditions())
+            if (d.Beside == side && windows.TryGetValue(d.Id, out var w) && w.Up)
                 return steady ? w.Thick : MathF.Round(w.Thick * w.Shown);
         return 0;
     }
@@ -188,6 +188,8 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
 
     public unsafe void Update()
     {
+        foreach (var w in windows.Values)
+            w.Tick();
         var c = plugin.Config;
         var g = ImGui.GetCurrentContext();
         if (!ImGui.IsMouseDown(ImGuiMouseButton.Left))
