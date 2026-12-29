@@ -7,7 +7,7 @@ public sealed partial class SettingsWindow
     private void Alerts(Configuration c)
     {
         Section("Tells");
-        Check("Flash tab on tell", ref c.FlashTells);
+        Check("Flash on tell", ref c.FlashTells, "Its tab, or the whole window if it's open. Stops when you open it or point at it.");
         Check("Flash taskbar on tell", ref c.FlashTaskbar, "When you're in another program.");
 
         Section("Previews");

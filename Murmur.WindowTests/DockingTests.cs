@@ -1016,6 +1016,25 @@ public sealed unsafe partial class WindowTests
         plugin.SyncPopouts();
         Say(XivChatType.TellIncoming, Miri, "psst");
         Frames(3);
+        {
+            var miri = Convs.Tell(Miri, here);
+            var viewed = w.View;
+            ImGui.GetIO().AddMousePosEvent(850, 540);
+            w.Open(miri);
+            Frames(3);
+            Ok("tells: opening one stops its flashing", !plugin.Flashes(miri));
+            Say(XivChatType.TellIncoming, Miri, "over here");
+            Frames(3);
+            Bright();
+            Shot("b2-open-in-main");
+            Ok("tells: one open in the main window flashes", w.View == miri && plugin.Store.Unread(miri) == 0 && plugin.Flashes(miri));
+            Thread.Sleep(2050);
+            ImGui.GetIO().AddMousePosEvent(w.At.X + 200, w.At.Y + 120);
+            Frames(4);
+            Ok("tells: until the mouse is on the window", !plugin.Flashes(miri));
+            w.Open(viewed);
+            Frames(3);
+        }
         config.TellWindow = true;
         plugin.Panels.Gather();
         Frames(5);
@@ -1038,7 +1057,35 @@ public sealed unsafe partial class WindowTests
         Ok("tells: and no note above the chat as well", !Paint.Letters().Contains("Junogotaminute"), plugin.Previews.Up);
         var flashes = 0;
         plugin.FlashGame = () => flashes++;
-        Ok("tells: the tab flashes until it's read", plugin.Flashes(Convs.Tell(Juno, here)) && !plugin.Flashes(front));
+        Ok("tells: the tab flashes until it's read", plugin.Flashes(Convs.Tell(Juno, here)));
+        void Point(float x, float y)
+        {
+            ImGui.GetIO().AddMousePosEvent(x, y);
+            Frames(4);
+        }
+        void Wait()
+        {
+            Thread.Sleep(2050);
+            Frames(4);
+        }
+        Point(850, 540);
+        Say(XivChatType.TellIncoming, front == Convs.Tell(Hale, here) ? Hale : Miri, "look here");
+        Wait();
+        Bright();
+        Shot("b4-open-tell");
+        Ok("tells: an open one flashes too", plugin.Store.Unread(front) == 0 && plugin.Flashes(front));
+        Point(620, 140);
+        Ok("tells: until you point at it", !plugin.Flashes(front) && plugin.Flashes(Convs.Tell(Juno, here)));
+        Say(XivChatType.TellIncoming, front == Convs.Tell(Hale, here) ? Hale : Miri, "still there?");
+        Frames(4);
+        Ok("tells: with the mouse resting there it still flashes", plugin.Flashes(front));
+        Wait();
+        Ok("tells: only for a moment", !plugin.Flashes(front));
+        Point(850, 540);
+        Say(XivChatType.TellIncoming, front == Convs.Tell(Hale, here) ? Hale : Miri, "hello?");
+        Say(XivChatType.TellOutgoing, front == Convs.Tell(Hale, here) ? Hale : Miri, "yes!");
+        Frames(4);
+        Ok("tells: or until you answer", !plugin.Flashes(front));
         config.FlashTells = false;
         Ok("tells: or not", !plugin.Flashes(Convs.Tell(Juno, here)));
         config.FlashTells = true;

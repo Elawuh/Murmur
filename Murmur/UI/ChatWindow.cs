@@ -314,6 +314,7 @@ public sealed partial class ChatWindow : Window
     public void Open(string conv)
     {
         plugin.Store.ShowTell(conv);
+        plugin.NewTells.Opened(conv);
         if (conv != View && (plugin.Panels.Raise(conv) || plugin.Panels.Show(conv, false)))
             return;
         var changed = View != conv;
@@ -511,7 +512,8 @@ public sealed partial class ChatWindow : Window
             var view = ImGui.GetWindowViewport();
             ImGui.SetWindowPos(Vector2.Clamp(At, view.Pos, Vector2.Max(view.Pos, view.Pos + view.Size - new Vector2(Width, height))));
         }
-        if (ImGui.IsWindowHovered(ImGuiHoveredFlags.RootAndChildWindows | ImGuiHoveredFlags.AllowWhenBlockedByActiveItem) || Input.Active)
+        var hovered = ImGui.IsWindowHovered(ImGuiHoveredFlags.RootAndChildWindows | ImGuiHoveredFlags.AllowWhenBlockedByActiveItem);
+        if (hovered || Input.Active)
             lastHover = DateTime.Now;
 
         var t = plugin.Theme;
@@ -539,6 +541,8 @@ public sealed partial class ChatWindow : Window
                 round,
                 Only(corners, ImDrawFlags.RoundCornersLeft)
             );
+        if (plugin.Flashes(View))
+            dl.AddRectFilled(At, At + size, t.Glow(fade), round, corners);
 
         using (ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, Vector2.Zero))
         {
@@ -575,6 +579,8 @@ public sealed partial class ChatWindow : Window
                         : "Nothing here yet"
                 );
                 See();
+                if (hovered || Input.Active)
+                    plugin.Looking(View, Input.Active);
             }
 
             ImGui.SetCursorPos(new Vector2(rail, size.Y - below));

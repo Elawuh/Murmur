@@ -195,7 +195,7 @@ public sealed partial class ChatWindow
         if (here || hover)
             dl.AddRectFilled(at, at + new Vector2(side), Theme.Alpha(t.Raise, (here ? 1 : 0.6f) * fade), UI.Draw.Px(8));
 
-        if (!here && plugin.Flashes(conv))
+        if (plugin.Flashes(conv))
             dl.AddRectFilled(at, at + new Vector2(side), Theme.Alpha(t.Accent, 0.1f + (0.55f * Theme.Pulse())), UI.Draw.Px(8));
         Face(plugin, conv, at, side, fade);
         if (Convs.IsTell(conv))
@@ -390,6 +390,7 @@ public sealed partial class ChatWindow
     {
         plugin.Config.Popouts.Add(conv);
         plugin.Store.MarkRead(conv);
+        plugin.NewTells.Opened(conv);
         plugin.Previews.Seen(conv);
         if (View == conv)
             View = Convs.Home;

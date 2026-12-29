@@ -505,6 +505,7 @@ public sealed class PanelWindow : Window
             if (hit)
             {
                 Dock.Find(conv)!.Open = conv;
+                plugin.NewTells.Opened(conv);
                 Svc.Framework.RunOnTick(() => Fold(false));
             }
 
@@ -675,10 +676,27 @@ public sealed class PanelWindow : Window
         );
         if (!child)
             return;
+        if (plugin.Flashes(open))
+        {
+            var alone = Dock.Root.Leaves().Count(l => l.Tabs.Exists(panels.Visible)) == 1;
+            ImGui
+                .GetWindowDrawList()
+                .AddRectFilled(
+                    leaf.At,
+                    leaf.At + leaf.Size,
+                    plugin.Theme.Glow(Fade),
+                    UI.Draw.Px(alone ? 12 : 6),
+                    alone && Glued ? plugin.Window.Corners(Dock.Beside) : ImDrawFlags.RoundCornersAll
+                );
+        }
+
         using (ImRaii.PushStyle(ImGuiStyleVar.Alpha, ImGui.GetStyle().Alpha * Math.Max(0.001f, Fade)))
             Top(leaf, tabs, open, leaf.Size.X, fold);
         using var id = ImRaii.PushId(open);
-        panels.All[open].Draw(leaf.Size, Panels.Head, Fade);
+        var panel = panels.All[open];
+        panel.Draw(leaf.Size, Panels.Head, Fade);
+        if (panel.Input.Active || ImGui.IsWindowHovered(ImGuiHoveredFlags.ChildWindows))
+            plugin.Looking(open, panel.Input.Active);
     }
 
     private void Tabs(DockPart leaf, List<string> tabs, string open, float room, float tall)
@@ -744,6 +762,7 @@ public sealed class PanelWindow : Window
                 leaf.Open = conv;
                 if (Dock.Find(conv) is { } real)
                     real.Open = conv;
+                plugin.NewTells.Opened(conv);
                 panels.Down(Dock, conv);
             }
 
@@ -761,7 +780,7 @@ public sealed class PanelWindow : Window
             var here = conv == open;
             if (tabs.Count > 1 && (here || hover))
                 dl.AddRectFilled(at, at + new Vector2(w, tall), Theme.Alpha(t.Raise, here ? 1 : 0.6f), UI.Draw.Px(7));
-            if (plugin.Flashes(conv) && (folded || !here))
+            if (plugin.Flashes(conv))
                 dl.AddRectFilled(
                     at,
                     at + new Vector2(w, tall),

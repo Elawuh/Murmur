@@ -26,7 +26,7 @@ public sealed unsafe partial class WindowTests
         var text = Paint.Letters();
         Ok(
             "search: finds options on pages you didn't open",
-            text.Contains("Flashtabontell") && text.Contains("Flashtaskbarontell") && text.Contains("Alerts,Tells"),
+            text.Contains("Flashontell") && text.Contains("Flashtaskbarontell") && text.Contains("Alerts,Tells"),
             text
         );
         Ok("search: and nothing else", !text.Contains("Bigemoji") && !text.Contains("Theme"));

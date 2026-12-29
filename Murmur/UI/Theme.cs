@@ -300,6 +300,9 @@ public sealed class Theme
 
     public static float Pulse() => 0.5f - (0.5f * MathF.Cos((float)(Environment.TickCount64 % 1200) / 1200 * MathF.Tau));
 
+    // Over a whole window, so fainter than on a tab.
+    public uint Glow(float fade) => Alpha(Accent, 0.22f * Pulse() * fade);
+
     public static uint Alpha(uint c, float a) => (c & 0xFFFFFF) | ((uint)(Math.Clamp(a, 0, 1) * (c >> 24)) << 24);
 
     public static uint Mix(uint a, uint b, float t)

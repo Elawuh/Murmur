@@ -37,6 +37,8 @@ public sealed class Plugin : IDalamudPlugin
     private readonly SettingsFile file;
     private DateTime draftsSaved;
     public ChatInput? Typed;
+    public NewTells NewTells { get; } = new();
+
     public Action FlashGame = () => Dalamud.Utility.Util.FlashWindow();
 
     public Configuration Config { get; }
@@ -377,6 +379,7 @@ public sealed class Plugin : IDalamudPlugin
             Mutes.Add(n, w, time is { } t ? DateTime.Now + t : null);
             var tell = Convs.Tell(n, w);
             Store.MarkRead(tell);
+            NewTells.Opened(tell);
             if (Window.View == tell)
                 Window.Open(Convs.Home);
             if (Config.TellWindow && Config.Popouts.Remove(tell))
@@ -603,11 +606,21 @@ public sealed class Plugin : IDalamudPlugin
 
     public bool IsPopped(string conv) => Panels.All.ContainsKey(conv);
 
-    public bool Flashes(string conv) => Config.FlashTells && Convs.IsTell(conv) && Store.Unread(conv) > 0;
+    public bool Flashes(string conv) => Config.FlashTells && Convs.IsTell(conv) && (Store.Unread(conv) > 0 || NewTells.Has(conv));
+
+    public void Looking(string view, bool typing)
+    {
+        // Turning the camera across it is not looking at it.
+        if (typing || !(ImGui.IsMouseDown(ImGuiMouseButton.Left) || ImGui.IsMouseDown(ImGuiMouseButton.Right)))
+            NewTells.Looking((conv, kind) => Store.Covers(view, conv, kind), typing, DateTime.Now);
+    }
 
     private void OnTell(ChatMessage m)
     {
-        if (Config.FlashTaskbar && Convs.IsTell(m.Conv) && !m.Mine && !m.Quiet)
+        if (!Convs.IsTell(m.Conv))
+            return;
+        NewTells.Add(m, DateTime.Now);
+        if (Config.FlashTaskbar && !m.Mine && !m.Quiet)
             FlashGame();
     }
 
