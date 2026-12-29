@@ -224,7 +224,7 @@ public sealed partial class ChatWindow
             dl.AddRectFilled(at, at + new Vector2(side), Theme.Alpha(t.Raise, (here ? 1 : 0.6f) * fade), UI.Draw.Px(8));
 
         if (plugin.Flashes(conv))
-            dl.AddRectFilled(at, at + new Vector2(side), t.Blink(!Convs.IsTell(conv)), UI.Draw.Px(8));
+            Theme.Soft(dl, at, at + new Vector2(side), t.Blink(!Convs.IsTell(conv)), UI.Draw.Px(8));
         Face(plugin, conv, at, side, fade, plugin.Flashes(conv));
         if (Convs.IsTell(conv))
         {

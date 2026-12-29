@@ -520,7 +520,7 @@ public sealed class PanelWindow : Window
             if (hover)
                 dl.AddRectFilled(at, at + new Vector2(side), Theme.Alpha(t.Raise, 0.6f), UI.Draw.Px(8));
             if (plugin.Flashes(conv))
-                dl.AddRectFilled(at, at + new Vector2(side), t.Blink(!Convs.IsTell(conv)), UI.Draw.Px(8));
+                Theme.Soft(dl, at, at + new Vector2(side), t.Blink(!Convs.IsTell(conv)), UI.Draw.Px(8));
             ChatWindow.Face(plugin, conv, at, side, Fade, plugin.Flashes(conv));
             ChatWindow.Badge(plugin, conv, at, side);
         }
@@ -793,7 +793,7 @@ public sealed class PanelWindow : Window
             var flash = plugin.Flashes(conv);
             var faint = ImGui.GetStyle().Alpha;
             if (flash)
-                dl.AddRectFilled(at, at + new Vector2(w, tall), Theme.Alpha(t.Lit(Theme.Pulse()), faint), UI.Draw.Px(7));
+                Theme.Soft(dl, at, at + new Vector2(w, tall), Theme.Alpha(t.Lit(Theme.Pulse()), faint), UI.Draw.Px(7));
             if (flash && here && tabs.Count > 1)
                 dl.AddRectFilled(
                     at + new Vector2(pad, tall - UI.Draw.Px(3)),

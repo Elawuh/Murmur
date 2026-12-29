@@ -318,9 +318,33 @@ public sealed class Theme
             dl.AddRectFilled(from, to, Alpha(Accent, Tint * Pulse() * fade), round, corners);
         if (how == TellFlash.Full)
             return;
-        var thick = UI.Draw.Px(2.5f);
-        var half = new Vector2(thick / 2);
-        dl.AddRect(from + half, to - half, Alpha(Accent, (0.2f + (0.55f * Pulse())) * fade), round - half.X, corners, thick);
+        // Strongest at the edge and gone a little way in.
+        var deep = (int)UI.Draw.Px(14);
+        for (var i = 0; i < deep; i++)
+        {
+            var left = 1 - (i / (float)deep);
+            var inset = new Vector2(i + 0.5f);
+            dl.AddRect(
+                from + inset,
+                to - inset,
+                Alpha(Accent, left * left * (0.2f + (0.5f * Pulse())) * fade),
+                Math.Max(1, round - inset.X),
+                corners,
+                1
+            );
+        }
+    }
+
+    // A filled shape without a hard edge.
+    public static void Soft(ImDrawListPtr dl, Vector2 from, Vector2 to, uint colour, float round)
+    {
+        const int Steps = 4;
+        for (var i = 1; i <= Steps; i++)
+        {
+            var inset = new Vector2((i - 1) * UI.Draw.Px(0.8f));
+            // Each lies on the ones before it, so that together they go up evenly.
+            dl.AddRectFilled(from + inset, to - inset, Alpha(colour, 1f / (Steps + 1 - i)), Math.Max(1, round - inset.X));
+        }
     }
 
     public static uint Alpha(uint c, float a) => (c & 0xFFFFFF) | ((uint)(Math.Clamp(a, 0, 1) * (c >> 24)) << 24);

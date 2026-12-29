@@ -34,7 +34,7 @@ public sealed partial class SettingsWindow
         if (c.FlashTells || c.FlashFor.Count > 0)
         {
             Label("Open chats");
-            foreach (var (how, name) in new[] { (TellFlash.Outline, "Outline"), (TellFlash.Full, "Full window"), (TellFlash.Both, "Both") })
+            foreach (var (how, name) in new[] { (TellFlash.Outline, "Glow"), (TellFlash.Full, "Full window"), (TellFlash.Both, "Both") })
             {
                 if (Choice(name, c.FlashWindow == how))
                 {
