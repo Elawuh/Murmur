@@ -25,6 +25,7 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
         passes,
         fontTextures;
     private Plugin plugin = null!;
+    private readonly List<(string Name, char Sample)> samples = [];
     private Delegate? onChat,
         onUpdate,
         onDraw;
@@ -157,6 +158,7 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             TestLinedUp();
             TestClickThrough();
             TestReopen();
+            TestLetters();
             TestWhatsNew();
             TestTabStyles();
             TestFolders();
@@ -460,12 +462,14 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             null,
             (ushort*)hb.AddrOfPinnedObject()
         );
-        // Thai, from Windows, the way Dalamud adds it.
-        ushort[] thai = [0x0E01, 0x0E5B, 0];
-        var ht = System.Runtime.InteropServices.GCHandle.Alloc(thai, System.Runtime.InteropServices.GCHandleType.Pinned);
-        var more = ImGui.ImFontConfig();
-        more.MergeMode = true;
-        io.Fonts.AddFontFromFileTTF(@"C:\Windows\Fonts\LeelawUI.ttf", textPx, more, (ushort*)ht.AddrOfPinnedObject());
+        foreach (var (files, range, letters) in Murmur.UI.Fonts.Extra)
+        {
+            var at = System.Runtime.InteropServices.GCHandle.Alloc(range, System.Runtime.InteropServices.GCHandleType.Pinned);
+            var more = ImGui.ImFontConfig();
+            more.MergeMode = true;
+            io.Fonts.AddFontFromFileTTF(Murmur.UI.Fonts.FileOf(files)!, textPx, more, (ushort*)at.AddrOfPinnedObject());
+            samples.AddRange(letters);
+        }
         var small = io.Fonts.AddFontFromFileTTF(
             Path.Combine(assets, @"UIRes\NotoSansCJKjp-Medium.otf"),
             MathF.Round(textPx * 0.85f),

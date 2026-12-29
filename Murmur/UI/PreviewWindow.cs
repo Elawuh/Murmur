@@ -227,6 +227,7 @@ public sealed class PreviewWindow : Window
         var more = note.More > 0 ? $"+{note.More}" : "";
         var ms = UI.Draw.Size(more, true);
         var mw = more.Length > 0 ? ms.X + UI.Draw.Px(6) : 0;
+        plugin.NeedLetters(m.Text);
         var text = UI.Draw.Fit(StreamView.TextOf(m), most - UI.Draw.Px(26) - ww - mw - x);
         var tw = UI.Draw.Size(text).X;
         var w = UI.Draw.Px(26) + ww + tw + mw;

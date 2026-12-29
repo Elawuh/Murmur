@@ -660,6 +660,8 @@ public sealed class Plugin : IDalamudPlugin
     // Asked for while windows are being drawn, and the ones still to come use the old font. So it changes before the next frame.
     public void RebuildFont() => fontChanged = true;
 
+    public void NeedLetters(string text) => fontChanged |= Fonts.Need(text);
+
     private void NewFont()
     {
         fontChanged = false;

@@ -591,6 +591,7 @@ public sealed partial class StreamView
             {
                 if (!same || l.Size.Y == 0)
                 {
+                    plugin.NeedLetters(l.Message.Text);
                     (p.LineHeight, p.GetEntity) = (LineHeight(l), l.Pictures ? plugin.EmojiArt.Entities : null);
                     try
                     {

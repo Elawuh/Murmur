@@ -2,6 +2,7 @@ using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility.Raii;
 using Murmur.Core;
+using Murmur.Game;
 using Murmur.Text;
 
 namespace Murmur.UI;
@@ -27,7 +28,7 @@ public sealed partial class ChatInput
             listFor = head;
             closed = false;
             var keep = selected >= 0 && selected < list.Items.Count ? list.Items[selected] : null;
-            list = completer.Find(head, asked);
+            list = Find(head);
             if (list.Items.Count == 0)
                 asked = false;
             if (!asked && list.Items is [var only] && only.Insert.Trim() == head[list.Start..])
@@ -43,7 +44,7 @@ public sealed partial class ChatInput
             {
                 asked = true;
                 closed = false;
-                list = completer.Find(head, true);
+                list = Find(head);
                 // Asked for, so Enter takes the first one. A list that opens by itself leaves Enter for sending.
                 selected = 0;
                 if (list.Items.Count == 1)
@@ -72,6 +73,28 @@ public sealed partial class ChatInput
                 Accept(i);
                 return;
             }
+    }
+
+    // Emotes you don't have say which plugin plays them.
+    private Completer.Result Find(string head)
+    {
+        var found = completer.Find(head, asked);
+        if (found.Items.All(s => s.Kind != SuggestKind.Emote) || GameActions.Bypass is not { } plays)
+            return found;
+        return found with
+        {
+            Items =
+            [
+                .. found.Items.Select(s =>
+                    s.Kind == SuggestKind.Emote && plugin.Actions.EmoteOf(s.Label) is { } e && !GameActions.Unlocked(e)
+                        ? s with
+                        {
+                            From = plays,
+                        }
+                        : s
+                ),
+            ],
+        };
     }
 
     private void Accept(int i)
@@ -163,10 +186,10 @@ public sealed partial class ChatInput
                     {
                         var e = MathF.Round(ImGui.GetTextLineHeight() * 1.1f);
                         var corner = new Vector2(x, MathF.Round(at.Y + ((rh - e) / 2)));
-                        if (s.From is { } from)
-                            PluginFace.Draw(plugin, from, corner, e);
-                        else if (s.Icon != 0)
+                        if (s.Icon != 0)
                             UI.Draw.GameIcon(s.Icon, corner, new Vector2(e));
+                        else if (s.From is { } from)
+                            PluginFace.Draw(plugin, from, corner, e);
                         x += e + UI.Draw.Px(6);
                     }
 

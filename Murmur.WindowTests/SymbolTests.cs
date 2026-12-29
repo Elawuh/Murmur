@@ -30,10 +30,9 @@ public sealed unsafe partial class WindowTests
         Type("club");
         Frames(3);
         Shot("80g-club");
-        // The tests' font has everything but the black club.
         Ok(
-            "symbols: one the font can't draw is left out",
-            Paint.Letters() is var p && p.Contains('♧') && !p.Contains('♣'),
+            "symbols: one only the extra letters have is there too",
+            Paint.Letters() is var p && p.Contains('♧') && p.Contains('♣'),
             Paint.Letters()
         );
         var signs = Symbols.Written.SelectMany(g => g.All).Select(s => s.Sign).ToList();
@@ -45,7 +44,7 @@ public sealed unsafe partial class WindowTests
         );
         var noto = ImGui.GetFont();
         var blank = signs.Where(s => noto.FindGlyphNoFallback(s[0]) == null).ToList();
-        Ok("symbols: and it draws the others", blank is ["♣"], string.Join(" ", blank));
+        Ok("symbols: and all can be drawn", blank.Count == 0, string.Join(" ", blank));
         Ok("symbols: none is sent as an emoji name", signs.TrueForAll(s => Emoji.ToShortcodes(s) == s));
         Ok("symbols: none twice", signs.Distinct().Count() == signs.Count);
         Press(ImGuiKey.Escape);

@@ -5,6 +5,45 @@ using Murmur.Game;
 
 public sealed unsafe partial class WindowTests
 {
+    private void TestLetters()
+    {
+        foreach (var (name, sample) in samples)
+            Ok($"letters: {name}", ImGui.GetFont().FindGlyphNoFallback(sample) is not null);
+        plugin.Store.Clear();
+        plugin.Window.Open(Convs.Near);
+        foreach (
+            var line in new[]
+            {
+                "Thai สวัสดี ไปกินข้าวกัน, Lao ສະບາຍດີ, Khmer សួស្តី",
+                "Polish zażółć, Turkish ağaç, Vietnamese tiếng Việt, Greek Καλημέρα ώρα",
+                "Ukrainian ґанок їжак, Armenian Բարեւ, Georgian გამარჯობა",
+                "Hebrew שלום, Arabic مرحبا بالعالم",
+                "Hindi नमस्ते, Bengali নমস্কার, Tamil வணக்கம், Telugu నమస్కారం, Sinhala ආයුබෝවන්",
+                "Burmese မင်္ဂလာပါ, Amharic ሰላም, Tibetan ༺ ༻",
+                "Signs ❥ ✿ ☾ ➳ ⌛ ⟡ ⠿ ᴛɪɴʏ",
+            }
+        )
+            Say(Dalamud.Game.Text.XivChatType.Say, "Juno Farrow", line);
+        ImGui.SetWindowPos(plugin.Window.WindowName, new Vector2(20, 60));
+        ImGui.SetWindowSize(plugin.Window.WindowName, new Vector2(700, 440));
+        Frames(6);
+        Shot("88-letters");
+        var made = plugin.Fonts;
+        Say(Dalamud.Game.Text.XivChatType.Say, "Juno Farrow", "안녕하세요");
+        Frames(4);
+        Ok("letters: Korean is loaded once someone writes in it", !ReferenceEquals(made, plugin.Fonts));
+        made = plugin.Fonts;
+        Say(Dalamud.Game.Text.XivChatType.Say, "Juno Farrow", "안녕");
+        Say(Dalamud.Game.Text.XivChatType.Say, "Juno Farrow", "สวัสดี hello");
+        Frames(4);
+        Ok("letters: only the first time, and not for other text", ReferenceEquals(made, plugin.Fonts));
+        ImGui.SetWindowPos(plugin.Window.WindowName, new Vector2(20, 220));
+        ImGui.SetWindowSize(plugin.Window.WindowName, new Vector2(400, 285));
+        plugin.Store.Clear();
+        plugin.Window.Open(Convs.Home);
+        Frames(2);
+    }
+
     private void TestWhatsNew()
     {
         var w = plugin.Window;

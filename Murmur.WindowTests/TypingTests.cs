@@ -209,6 +209,43 @@ public sealed unsafe partial class WindowTests
         Press(ImGuiKey.Escape);
         Frames(4);
 
+        var (state, unlocked) = (OtherPlugins.State, GameActions.Unlocked);
+        GameActions.Unlocked = e => e.Command is not ("/battlestance" or "/victory" or "/bstance" or "/vpose");
+        var battle = plugin.Actions.Emotes().First(e => !GameActions.Unlocked(e));
+        void Emotes()
+        {
+            ((Murmur.UI.Picker)picker).Open();
+            Frames(6);
+            Pick("Emotes");
+            foreach (var ch in battle.Name)
+                ImGui.GetIO().AddInputCharacter(ch);
+            Frames(6);
+        }
+        OtherPlugins.State = n => PluginState.Missing;
+        Emotes();
+        Ok("an emote you don't have isn't in the list", See().Contains("Noemotesmatch"), See());
+        Press(ImGuiKey.Escape);
+        Frames(4);
+        OtherPlugins.State = n => n == OtherPlugins.BypassEmote ? PluginState.On : PluginState.Missing;
+        Emotes();
+        var line = LineOf(battle.Command);
+        ImGui.GetIO().AddMousePosEvent(line.X, line.Y + 6);
+        Frames(3);
+        Ok("with Bypass Emote it is, and says so", See().Contains("WithBypassEmote"), See());
+        Shot("62d-bypass-menu");
+        Press(ImGuiKey.Escape);
+        Frames(4);
+        Fresh(Convs.Near);
+        Type(battle.Command[..^2]);
+        Frames(4);
+        Ok("so does the suggestion", See().Contains("BypassEmote"), See());
+        Shot("62e-bypass-suggestion");
+        Fresh(Convs.Near);
+        Type("/danc");
+        Frames(4);
+        Ok("but not for one you have", See().Contains("/dance") && !See().Contains("BypassEmote"), See());
+        (OtherPlugins.State, GameActions.Unlocked) = (state, unlocked);
+
         Fresh(Convs.Near);
         plugin.Store.Clear();
         Frames(2);

@@ -140,10 +140,21 @@ public sealed unsafe class GameActions(Plugin plugin)
             );
     }
 
-    public static bool Unlocked(EmoteInfo e) => Safe(() => UIState.Instance()->IsEmoteUnlocked((ushort)e.Id), true);
+    public static Func<EmoteInfo, bool> Unlocked = e => Safe(() => UIState.Instance()->IsEmoteUnlocked((ushort)e.Id), true);
 
     // Bypass Emote plays the others, when their command is used as usual.
     public static bool AnyEmote => OtherPlugins.IsOn(OtherPlugins.BypassEmote);
+
+    public static PluginIcon? Bypass =>
+        !AnyEmote
+            ? null
+            : Safe(
+                () =>
+                    Svc.Interface.InstalledPlugins.FirstOrDefault(p => p.InternalName == OtherPlugins.BypassEmote) is { } p
+                        ? PluginIcons.Of(p)
+                        : null,
+                null
+            ) ?? new PluginIcon(OtherPlugins.BypassEmote, "Bypass Emote", null);
 
     public IReadOnlyList<CommandEntry> Commands()
     {

@@ -559,6 +559,7 @@ public sealed partial class ChatInput
         }
         if (Undo())
             return;
+        plugin.NeedLetters(text);
         Suggest();
         Note();
     }
