@@ -192,6 +192,9 @@ public sealed class Configuration : IPluginConfiguration
     public bool KeepPopped;
     public bool TellWindow;
     public bool FlashTells = true;
+
+    // Other chats that flash the way tells do.
+    public List<string> FlashFor = [];
     public TellFlash FlashWindow;
     public bool CountHome = true;
     public bool FlashTaskbar;

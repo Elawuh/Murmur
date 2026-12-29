@@ -5,7 +5,7 @@ namespace Murmur.UI;
 // What waits in tabs that are scrolled out of view, for the arrow that points to them.
 public struct OutOfView
 {
-    public int Tells { get; private set; }
+    private int waiting;
 
     private bool unread,
         flash;
@@ -15,11 +15,12 @@ public struct OutOfView
         var n = plugin.Unseen(conv);
         unread |= n > 0;
         flash |= plugin.Flashes(conv);
-        if (Convs.IsTell(conv))
-            Tells += n;
+        // The number of a busy channel would say little.
+        if (Convs.IsTell(conv) || plugin.CanFlash(conv))
+            waiting += n;
     }
 
-    public readonly string Count => Tells > 0 ? Math.Min(99, Tells).ToString() : "";
+    public readonly string Count => waiting > 0 ? Math.Min(99, waiting).ToString() : "";
 
     public readonly (uint Back, uint Ink) Colours(Theme t) =>
         flash ? (t.Lit(Theme.Pulse()), t.On)

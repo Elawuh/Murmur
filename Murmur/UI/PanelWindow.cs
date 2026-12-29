@@ -450,17 +450,19 @@ public sealed class PanelWindow : Window
             '\n',
             tabs.OrderBy(c => c == open ? 0 : 1).Select(c => Names.Of(c) + (plugin.Unseen(c) is > 0 and var n ? $", {n} unread" : ""))
         );
-        if (Bubble.Button(plugin, tabs.Sum(plugin.Store.Unread), tabs.Exists(plugin.Flashes), names, (at, side, alpha) =>
+        var flash = tabs.Exists(plugin.Flashes);
+        var many = Convs.IsTell(open) && tabs.Count(Convs.IsTell) > 1;
+        if (Bubble.Button(plugin, tabs.Sum(plugin.Store.Unread), flash, many || !Convs.IsTell(open), names, (at, side, alpha) =>
             {
-                if (Convs.IsTell(open) && tabs.Count(Convs.IsTell) > 1)
+                if (many)
                     UI.Draw.Icon(
                         FontAwesomeIcon.Comments,
                         at + new Vector2(side / 2),
-                        Theme.Alpha(plugin.Theme.Colour(open), alpha),
+                        Theme.Alpha(flash ? plugin.Theme.On : plugin.Theme.Colour(open), alpha),
                         UI.Draw.Px(15)
                     );
                 else
-                    ChatWindow.Face(plugin, open, at, side, alpha);
+                    ChatWindow.Face(plugin, open, at, side, alpha, flash);
             }))
             Svc.Framework.RunOnTick(Restore);
         if (ImGui.IsItemActive() && ImGui.IsMouseDragging(ImGuiMouseButton.Left) && !Dock.Locked)
@@ -509,7 +511,7 @@ public sealed class PanelWindow : Window
             if (hit)
             {
                 Dock.Find(conv)!.Open = conv;
-                plugin.NewTells.Opened(conv);
+                plugin.Unnoticed.Opened(conv);
                 Svc.Framework.RunOnTick(() => Fold(false));
             }
 
@@ -518,8 +520,8 @@ public sealed class PanelWindow : Window
             if (hover)
                 dl.AddRectFilled(at, at + new Vector2(side), Theme.Alpha(t.Raise, 0.6f), UI.Draw.Px(8));
             if (plugin.Flashes(conv))
-                dl.AddRectFilled(at, at + new Vector2(side), t.Blink(), UI.Draw.Px(8));
-            ChatWindow.Face(plugin, conv, at, side, Fade);
+                dl.AddRectFilled(at, at + new Vector2(side), t.Blink(!Convs.IsTell(conv)), UI.Draw.Px(8));
+            ChatWindow.Face(plugin, conv, at, side, Fade, plugin.Flashes(conv));
             ChatWindow.Badge(plugin, conv, at, side);
         }
     }
@@ -770,7 +772,7 @@ public sealed class PanelWindow : Window
                 leaf.Open = conv;
                 if (Dock.Find(conv) is { } real)
                     real.Open = conv;
-                plugin.NewTells.Opened(conv);
+                plugin.Unnoticed.Opened(conv);
                 panels.Down(Dock, conv);
             }
 

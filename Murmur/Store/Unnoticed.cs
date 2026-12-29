@@ -1,7 +1,7 @@
 namespace Murmur.Store;
 
-// Tells you may not have noticed. One in an open tab is read right away, whether or not you were looking.
-public sealed class NewTells
+// Messages you may not have noticed, in chats that flash. One in an open tab is read right away, whether or not you were looking.
+public sealed class Unnoticed
 {
     private const double Least = 2;
     private readonly Dictionary<string, (DateTime At, string Kind, int Count)> waiting = [];

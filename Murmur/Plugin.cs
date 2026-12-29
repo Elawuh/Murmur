@@ -37,7 +37,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly SettingsFile file;
     private DateTime draftsSaved;
     public ChatInput? Typed;
-    public NewTells NewTells { get; } = new();
+    public Unnoticed Unnoticed { get; } = new();
 
     public Action FlashGame = () => Dalamud.Utility.Util.FlashWindow();
 
@@ -395,7 +395,7 @@ public sealed class Plugin : IDalamudPlugin
             Mutes.Add(n, w, time is { } t ? DateTime.Now + t : null);
             var tell = Convs.Tell(n, w);
             Store.MarkRead(tell);
-            NewTells.Opened(tell);
+            Unnoticed.Opened(tell);
             if (Window.View == tell)
                 Window.Open(Convs.Home);
             if (Config.TellWindow && Config.Popouts.Remove(tell))
@@ -622,23 +622,39 @@ public sealed class Plugin : IDalamudPlugin
 
     public bool IsPopped(string conv) => Panels.All.ContainsKey(conv);
 
-    public bool Flashes(string conv) => Config.FlashTells && Convs.IsTell(conv) && (Store.Unread(conv) > 0 || NewTells.Has(conv));
+    // Whether it flashes when something is said there.
+    public bool CanFlash(string conv) => Convs.IsTell(conv) ? Config.FlashTells : Config.FlashFor.Contains(conv);
+
+    public bool Flashes(string conv)
+    {
+        if (CanFlash(conv))
+            return Waits(conv);
+        // A tab of your own flashes for what is in it.
+        if (Convs.IsTab(conv))
+            foreach (var c in Config.FlashFor)
+                if (Waits(c) && Sources.In(c).Any(kind => Store.Covers(conv, c, kind)))
+                    return true;
+        return false;
+
+        bool Waits(string c) => Store.Unread(c) > 0 || Unnoticed.Has(c);
+    }
 
     // Unread, or in an open tab you haven't looked at yet.
-    public int Unseen(string conv) => Math.Max(Store.Unread(conv), Config.FlashTells ? NewTells.Count(conv) : 0);
+    public int Unseen(string conv) => Math.Max(Store.Unread(conv), CanFlash(conv) ? Unnoticed.Count(conv) : 0);
 
     public void Looking(string view, bool typing)
     {
         // Turning the camera across it is not looking at it.
         if (typing || !(ImGui.IsMouseDown(ImGuiMouseButton.Left) || ImGui.IsMouseDown(ImGuiMouseButton.Right)))
-            NewTells.Looking((conv, kind) => Store.Covers(view, conv, kind), typing, DateTime.Now);
+            Unnoticed.Looking((conv, kind) => Store.Covers(view, conv, kind), typing, DateTime.Now);
     }
 
     private void OnTell(ChatMessage m)
     {
+        if (Convs.IsTell(m.Conv) || CanFlash(m.Conv))
+            Unnoticed.Add(m, DateTime.Now);
         if (!Convs.IsTell(m.Conv))
             return;
-        NewTells.Add(m, DateTime.Now);
         if (Config.FlashTaskbar && !m.Mine && !m.Quiet)
             FlashGame();
     }

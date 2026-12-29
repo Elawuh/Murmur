@@ -305,8 +305,8 @@ public sealed class Theme
     public uint Lit(float pulse) =>
         Mix(Accent, Contrast(On, 0xFFFFFFFF) > Contrast(On, 0xFF000000) ? 0xFFFFFFFF : 0xFF000000, 0.45f * pulse);
 
-    // Behind an icon that flashes.
-    public uint Blink() => Alpha(Lit(Pulse()), 0.25f + (0.75f * Pulse()));
+    // Behind the square of a tell, which has a colour of its own. An icon would be lost on anything in between.
+    public uint Blink(bool icon) => icon ? Lit(Pulse()) : Alpha(Lit(Pulse()), 0.25f + (0.75f * Pulse()));
 
     // The most a window is coloured in, with what is in it still easy to read.
     public const float Tint = 0.3f;

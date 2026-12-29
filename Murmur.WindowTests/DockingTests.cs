@@ -500,7 +500,7 @@ public sealed unsafe partial class WindowTests
             );
             Pane(docked).Minimise();
             Frames(4);
-            plugin.NewTells.Opened(docked);
+            plugin.Unnoticed.Opened(docked);
             Thread.Sleep(520);
             Say(XivChatType.TellIncoming, Juno, "hello?");
             Frames(4);

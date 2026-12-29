@@ -77,6 +77,7 @@ public sealed class Bubble : Window
             plugin,
             tells,
             false,
+            true,
             tip,
             (at, side, alpha) =>
                 UI.Draw.Icon(
@@ -111,7 +112,15 @@ public sealed class Bubble : Window
     }
 
     // Fills the window it is in, with room at the right for the counts.
-    public static bool Button(Plugin plugin, int unread, bool flash, string tip, Action<Vector2, float, float> face, int other = 0)
+    public static bool Button(
+        Plugin plugin,
+        int unread,
+        bool flash,
+        bool icon,
+        string tip,
+        Action<Vector2, float, float> face,
+        int other = 0
+    )
     {
         var t = plugin.Theme;
         var dl = ImGui.GetWindowDrawList();
@@ -125,7 +134,7 @@ public sealed class Bubble : Window
         var alpha = hover || unread > 0 || other > 0 ? 1 : 0.7f;
         dl.AddRectFilled(at, at + new Vector2(side), Theme.Alpha(hover ? t.Raise : t.Bg, alpha), UI.Draw.Px(10));
         if (flash)
-            dl.AddRectFilled(at, at + new Vector2(side), t.Blink(), UI.Draw.Px(10));
+            dl.AddRectFilled(at, at + new Vector2(side), t.Blink(icon), UI.Draw.Px(10));
         face(at, side, alpha);
         if (unread > 0)
             Count(unread, -UI.Draw.Px(5), flash ? t.On : t.Accent, flash ? t.Accent : t.On);

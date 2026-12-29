@@ -318,7 +318,7 @@ public sealed partial class ChatWindow : Window
     public void Open(string conv)
     {
         plugin.Store.ShowTell(conv);
-        plugin.NewTells.Opened(conv);
+        plugin.Unnoticed.Opened(conv);
         if (conv != View && (plugin.Panels.Raise(conv) || plugin.Panels.Show(conv, false)))
             return;
         var changed = View != conv;

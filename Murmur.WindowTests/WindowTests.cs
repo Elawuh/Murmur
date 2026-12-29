@@ -155,6 +155,7 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
         {
             TestDocking();
             TestLayers();
+            TestFlashFor();
         }
         if (part is "sizes")
             TakeSizes();

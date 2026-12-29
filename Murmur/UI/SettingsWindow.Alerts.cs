@@ -1,5 +1,6 @@
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility.Raii;
+using Murmur.Core;
 
 namespace Murmur.UI;
 
@@ -7,11 +8,32 @@ public sealed partial class SettingsWindow
 {
     private void Alerts(Configuration c)
     {
-        Section("Tells");
+        Section("Flashing");
         Check("Flash on tell", ref c.FlashTells, "Its tab, and the window if it's open. Stops when you open it or point at it.");
-        if (c.FlashTells)
+        Label("Also flash for");
+        if (ImGui.BeginTable("flash", 3))
         {
-            Label("Open tells");
+            string[] chats = [Convs.Party, Convs.Company, .. plugin.Linkshells, Convs.Novice, Convs.Near];
+            foreach (var chat in chats.Union(c.FlashFor))
+            {
+                ImGui.TableNextColumn();
+                var on = c.FlashFor.Contains(chat);
+                if (!ImGui.Checkbox(UI.Draw.Fit(Names.Of(chat), UI.Draw.Px(120)) + "##flash" + chat, ref on))
+                    continue;
+                if (on)
+                    c.FlashFor.Add(chat);
+                else
+                    c.FlashFor.Remove(chat);
+                plugin.Save();
+                break;
+            }
+
+            ImGui.EndTable();
+        }
+
+        if (c.FlashTells || c.FlashFor.Count > 0)
+        {
+            Label("Open chats");
             foreach (var (how, name) in new[] { (TellFlash.Outline, "Outline"), (TellFlash.Full, "Full window"), (TellFlash.Both, "Both") })
             {
                 if (Choice(name, c.FlashWindow == how))

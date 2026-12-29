@@ -174,7 +174,7 @@ public sealed partial class ChatWindow
     private bool Wanted(string conv) => View == conv || !plugin.Config.HiddenTabs.Contains(conv);
 
     // What a chat looks like as a button: its icon and colour, or someone's first letter.
-    public static void Face(Plugin plugin, string conv, Vector2 at, float side, float alpha)
+    public static void Face(Plugin plugin, string conv, Vector2 at, float side, float alpha, bool flash)
     {
         var t = plugin.Theme;
         var mid = at + new Vector2(side / 2);
@@ -190,13 +190,13 @@ public sealed partial class ChatWindow
             UI.Draw.Text(mid - (ImGui.CalcTextSize(letter) / 2), Theme.Alpha(t.Bg, alpha), letter);
         }
         else
-            UI.Draw.Icon(Names.Icon(conv), mid, Theme.Alpha(t.Colour(Names.ColourOf(conv)), alpha), UI.Draw.Px(14));
+            UI.Draw.Icon(Names.Icon(conv), mid, Theme.Alpha(flash ? t.On : t.Colour(Names.ColourOf(conv)), alpha), UI.Draw.Px(14));
 
         if (!Convs.IsLinkshell(conv))
             return;
         var number = conv[2..];
         var corner = at + new Vector2(side) - UI.Draw.Size(number, true) - new Vector2(UI.Draw.Px(3), UI.Draw.Px(1));
-        UI.Draw.Text(corner, Theme.Alpha(t.Ink, alpha), number, true);
+        UI.Draw.Text(corner, Theme.Alpha(flash ? t.On : t.Ink, alpha), number, true);
     }
 
     private void RailButton(string conv, float side)
@@ -224,8 +224,8 @@ public sealed partial class ChatWindow
             dl.AddRectFilled(at, at + new Vector2(side), Theme.Alpha(t.Raise, (here ? 1 : 0.6f) * fade), UI.Draw.Px(8));
 
         if (plugin.Flashes(conv))
-            dl.AddRectFilled(at, at + new Vector2(side), t.Blink(), UI.Draw.Px(8));
-        Face(plugin, conv, at, side, fade);
+            dl.AddRectFilled(at, at + new Vector2(side), t.Blink(!Convs.IsTell(conv)), UI.Draw.Px(8));
+        Face(plugin, conv, at, side, fade, plugin.Flashes(conv));
         if (Convs.IsTell(conv))
         {
             if (Dot(conv) is { Is: not Presence.Unknown } dot)
@@ -419,7 +419,7 @@ public sealed partial class ChatWindow
     {
         plugin.Config.Popouts.Add(conv);
         plugin.Store.MarkRead(conv);
-        plugin.NewTells.Opened(conv);
+        plugin.Unnoticed.Opened(conv);
         plugin.Previews.Seen(conv);
         if (View == conv)
             View = Convs.Home;
