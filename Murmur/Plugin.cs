@@ -575,13 +575,19 @@ public sealed class Plugin : IDalamudPlugin
         Save();
     }
 
-    public void RebuildFont()
+    // Asked for while windows are being drawn, and the ones still to come use the old font. So it changes before the next frame.
+    public void RebuildFont() => fontChanged = true;
+
+    private void NewFont()
     {
+        fontChanged = false;
         var old = Fonts;
         Fonts = new Fonts(Config);
         old.Dispose();
         Window.KeepOnScreen();
     }
+
+    private bool fontChanged;
 
     public void RefreshHighlights()
     {
@@ -784,6 +790,8 @@ public sealed class Plugin : IDalamudPlugin
 
     public void PrepareDraw()
     {
+        if (fontChanged)
+            NewFont();
         UI.Draw.SmallFont = Fonts.Small;
         UI.Draw.IconFont = Fonts.Icons;
         EmojiArt.FriendColour = Theme.Colour(Convs.Party);

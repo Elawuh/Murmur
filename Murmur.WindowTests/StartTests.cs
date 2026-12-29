@@ -36,8 +36,20 @@ public sealed unsafe partial class WindowTests
         Ok("start: hides the game's chat", c.HideNative);
         Press("Keep");
         Ok("start: or keeps it", !c.HideNative);
+        // The size changes while the windows are being drawn, and a popout is drawn after this one.
+        var tell = Convs.Tell("Juno Farrow", "Leviathan");
+        c.Popouts.Add(tell);
+        plugin.SyncPopouts();
+        Frames(4);
+        ImGui.SetWindowPos(c.Docks.Select(d => "###MurmurPop" + d.Id).Single(), new Vector2(640, 330));
+        Frames(4);
+        Shot("104-start-popout");
         Press("Large");
         Frames(4);
+        Ok("start: larger text with a tell popped out", plugin.IsPopped(tell));
+        c.Popouts.Remove(tell);
+        plugin.SyncPopouts();
+        Frames(2);
         Ok("start: larger text", c.FontSizePt == 14 && Shows(), c.FontSizePt);
         Shot("105-start-large");
         Press("Startchatting");

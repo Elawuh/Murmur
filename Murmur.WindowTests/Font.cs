@@ -4,6 +4,7 @@ using Dalamud.Interface.ManagedFontAtlas;
 public sealed class Font(ImFontPtr font) : IFontHandle, IDisposable
 {
     public int Depth;
+    private bool gone;
 
     public event IFontHandle.ImFontChangedDelegate? ImFontChanged
     {
@@ -13,7 +14,8 @@ public sealed class Font(ImFontPtr font) : IFontHandle, IDisposable
 
     public Exception? LoadException => null;
 
-    public bool Available => true;
+    // Like Dalamud's, it can't be used any more once it is thrown away.
+    public bool Available => gone ? throw new ObjectDisposedException(nameof(Font)) : true;
 
     public ILockedImFont Lock() => throw new NotSupportedException();
 
@@ -25,9 +27,10 @@ public sealed class Font(ImFontPtr font) : IFontHandle, IDisposable
 
     public IDisposable Push()
     {
+        ObjectDisposedException.ThrowIf(gone, this);
         ImGui.PushFont(font);
         Depth++;
-        return this;
+        return new Pushed(this);
     }
 
     public void Pop()
@@ -40,9 +43,14 @@ public sealed class Font(ImFontPtr font) : IFontHandle, IDisposable
 
     public Task<IFontHandle> WaitAsync(CancellationToken c) => WaitAsync();
 
-    public void Dispose()
+    public void Dispose() => gone = true;
+
+    private sealed class Pushed(Font font) : IDisposable
     {
-        if (Depth > 0)
-            Pop();
+        public void Dispose()
+        {
+            if (font.Depth > 0)
+                font.Pop();
+        }
     }
 }
