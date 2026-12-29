@@ -17,6 +17,11 @@ public sealed class Fonts : IDisposable
     // Goes up when letters may have moved to another place in their texture.
     public static int Changes => Volatile.Read(ref changes);
 
+    private static int letters;
+
+    // Goes up when the text itself may be wider or narrower than before, as when its font has only just loaded.
+    public static int Letters => Volatile.Read(ref letters);
+
     public IFontHandle Main { get; }
 
     public IFontHandle Small { get; }
@@ -35,7 +40,11 @@ public sealed class Fonts : IDisposable
 
         Main = Make(c, pt);
         Small = Make(c, small);
-        Main.ImFontChanged += (_, _) => Interlocked.Increment(ref changes);
+        Main.ImFontChanged += (_, _) =>
+        {
+            Interlocked.Increment(ref changes);
+            Interlocked.Increment(ref letters);
+        };
     }
 
     public static bool Fixed(Configuration c) =>

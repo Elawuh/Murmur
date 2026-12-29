@@ -160,6 +160,7 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             TestFolders();
             TestTellsAtHome();
             TestPins();
+            TestChosenWrap();
         }
         if (part is "" or "docking")
         {

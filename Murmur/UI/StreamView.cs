@@ -19,7 +19,7 @@ public sealed partial class StreamView(Plugin plugin, string id)
     private const double FadeTime = 0.2;
 
     private readonly List<Block> blocks = [];
-    private (string Conv, int Epoch, int Stamp, bool Mixed, int Page, ChatMessage? New, int Older) key;
+    private (string Conv, int Epoch, int Stamp, bool Mixed, int Page, ChatMessage? New, int Older, int Letters) key;
     private int version = -1;
     private ChatMessage? last;
     private int page = 1;
@@ -117,7 +117,7 @@ public sealed partial class StreamView(Plugin plugin, string id)
             if (plugin.Older.Done(conv))
                 Mention("That's everything Murmur has saved");
         }
-        var now = (conv, plugin.Store.Epoch, plugin.StyleStamp, mixed, page, NewFrom, older);
+        var now = (conv, plugin.Store.Epoch, plugin.StyleStamp, mixed, page, NewFrom, older, Fonts.Letters);
         if (now != key)
         {
             if (conv != key.Conv)
@@ -477,6 +477,20 @@ public sealed partial class StreamView(Plugin plugin, string id)
 
         var wrap = width - timeSpace - (pad.X * 2);
         var y = pad.Y;
+        // Behind all of the text, the name included.
+        if (chosen is not null && !picture)
+        {
+            var (from, low) = (0f, y + (b is { Head: { } above, Below: true } ? above.Size.Y : 0));
+            for (var i = 0; i < b.Lines.Count; i++)
+            {
+                low = i == b.Lines.Count - 1 ? b.Size.Y : low + b.Lines[i].Size.Y;
+                ImGui.PushID(i);
+                ChooseLine(b.Lines[i], new Vector2(UI.Draw.Px(3), local.Y + from), new Vector2(width + UI.Draw.Px(8), low - from));
+                ImGui.PopID();
+                from = low;
+            }
+        }
+
         if (b.Head is { } head)
         {
             // Big emoji make the first line taller.
@@ -489,9 +503,6 @@ public sealed partial class StreamView(Plugin plugin, string id)
         for (var i = 0; i < b.Lines.Count; i++)
         {
             var l = b.Lines[i];
-            var (over, under) = (i == 0 ? y : 0, i == b.Lines.Count - 1 ? b.Size.Y - y - l.Size.Y : 0);
-            if (chosen is not null && !picture)
-                ChooseLine(l, new Vector2(UI.Draw.Px(3), local.Y + y - over), new Vector2(width + UI.Draw.Px(8), l.Size.Y + over + under));
             Put(l, i, new Vector2(pad.X + b.Indent, y), wrap - b.Indent, i == 0 && b.Head is null);
             y += l.Size.Y;
         }
