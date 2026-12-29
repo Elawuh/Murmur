@@ -74,18 +74,25 @@ public sealed unsafe partial class WindowTests
         Ok("tab styles: one row to begin with", c.TellTabs == TabStyle.Row && dock.Root.Style == TabStyle.Row);
         Shot("99a-row");
 
-        foreach (var style in new[] { TabStyle.Stacked, TabStyle.Side })
+        foreach (var style in new[] { TabStyle.Stacked, TabStyle.Side, TabStyle.Icons })
         {
             var name = style.ToString().ToLowerInvariant();
             c.TellTabs = style;
             Put(380, 320);
             var seen = Paint.Letters();
             Shot("99-" + name);
-            Ok(
-                $"tab styles: {name} shows every full name",
-                dock.Root.Style == style && names.Take(7).All(n => seen.Contains(n.Replace(" ", ""))),
-                seen
-            );
+            var beside = style != TabStyle.Stacked;
+            if (style == TabStyle.Icons)
+            {
+                Ok("tab styles: icons is a slim strip", dock.Root.Style == style && dock.Root.List is > 30 and < 40, dock.Root.List);
+                Ok("tab styles: with the name on hover", Hover("JunoFarrow", Mid(Of(0)), Mid(Of(0)) + new Vector2(1, 0)) is not null);
+            }
+            else
+                Ok(
+                    $"tab styles: {name} shows every full name",
+                    dock.Root.Style == style && names.Take(7).All(n => seen.Contains(n.Replace(" ", ""))),
+                    seen
+                );
             var tabs = dock.Root.Tabs;
             Ok(
                 $"tab styles: {name} has no two on top of each other",
@@ -122,7 +129,7 @@ public sealed unsafe partial class WindowTests
             Shot($"99-{name}-many");
             for (var i = 0; i < 6; i++)
             {
-                var row = dock.Root.At + new Vector2(30, style == TabStyle.Side ? 90 : 45);
+                var row = dock.Root.At + new Vector2(beside ? 18 : 30, beside ? 90 : 45);
                 ImGui.GetIO().AddMousePosEvent(row.X, row.Y);
                 ImGui.GetIO().AddMouseWheelEvent(0, -2);
                 Frames(2);
@@ -135,12 +142,12 @@ public sealed unsafe partial class WindowTests
             var first = Mid(Of(0));
             Ok(
                 $"tab styles: {name} brings the open one into sight",
-                first.Y > dock.Root.At.Y && first.Y < dock.Root.At.Y + (style == TabStyle.Side ? dock.Root.Size.Y : dock.Root.Head),
+                first.Y > dock.Root.At.Y && first.Y < dock.Root.At.Y + (beside ? dock.Root.Size.Y : dock.Root.Head),
                 first
             );
             Say(XivChatType.TellIncoming, names[11], "over here");
             Frames(4);
-            if (style == TabStyle.Side)
+            if (beside)
             {
                 var arrow = Hover(
                     "Goto",
@@ -151,7 +158,11 @@ public sealed unsafe partial class WindowTests
                 if (arrow is { } a)
                     ClickOn(a.X, a.Y + 2);
                 Frames(4);
-                Ok("tab styles: and goes there", dock.Root.Tabs.IndexOf(dock.Root.Open) > 5, dock.Root.Open);
+                Ok(
+                    "tab styles: and goes there",
+                    dock.Root.Tabs.IndexOf(dock.Root.Open) >= (style == TabStyle.Icons ? 5 : 6),
+                    dock.Root.Open
+                );
             }
 
             Put(200, 100);

@@ -457,13 +457,13 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
             || mouse.X > leaf.At.X + (leaf.List > 0 ? leaf.List : leaf.Size.X) + slack
         )
             return false;
-        if (leaf.Style == TabStyle.Side && plugin.Config.Folders is { Count: > 0 } folders)
+        if (leaf.IsBeside() && plugin.Config.Folders is { Count: > 0 } folders)
             return Refile(leaf, folders, conv, mouse.Y);
         var y = Math.Clamp(mouse.Y, leaf.At.Y + UI.Draw.Px(4), leaf.At.Y + Math.Max(Head, leaf.Head) - UI.Draw.Px(4));
         bool Before((Vector2 From, Vector2 To) spot) =>
             leaf.Style switch
             {
-                TabStyle.Side => (spot.From.Y + spot.To.Y) / 2 < mouse.Y,
+                TabStyle.Side or TabStyle.Icons => (spot.From.Y + spot.To.Y) / 2 < mouse.Y,
                 TabStyle.Stacked => spot.To.Y <= y || (spot.From.Y <= y && (spot.From.X + spot.To.X) / 2 < mouse.X),
                 _ => (spot.From.X + spot.To.X) / 2 < mouse.X,
             };
@@ -482,7 +482,7 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
         var rows = TabFolders.Rows(leaf.Tabs.Where(Visible), folders);
         float Middle(TabFolders.Row r) =>
             spots.TryGetValue(r.IsHead ? r.Folder!.Key() : r.Conv, out var s) ? (s.From.Y + s.To.Y) / 2 : float.MaxValue;
-        var spot = TabFolders.Where(rows, Middle, UI.Draw.Px(12), conv, y);
+        var spot = TabFolders.Where(rows, Middle, UI.Draw.Px(leaf.Style == TabStyle.Icons ? 15 : 12), conv, y);
         Into = spot.Closed ? spot.Folder : null;
         if (spot.Closed)
             return true;

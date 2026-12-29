@@ -83,21 +83,59 @@ public static unsafe class NameArt
         if (max <= min)
             return;
         var time = p.Moves ? (float)(ImGui.GetTime() % 60) : 0;
-        var strength = alpha * p.Strength * (p.Moves ? 0.7f + (0.3f * MathF.Sin(time * MathF.Tau / 3)) : 1);
+        var strength = alpha * p.Strength * Breath(p, time);
         for (var i = from; i < all.Size; i++)
         {
             var c = v[i].Col & 0xFFFFFF;
             var letter = c == ink;
             if (!letter && (p.Glow == 0 || c != edge))
                 continue;
-            var at = Math.Clamp((v[i].Pos.X - min) / (max - min), 0, 1);
-            if (p.Moves)
-                at = 0.5f - (0.5f * MathF.Cos(MathF.Tau * ((at / 2) - (time / 5))));
+            var at = Along(p, (v[i].Pos.X - min) / (max - min), time);
             if (letter)
                 v[i].Col = (p.To == 0 ? p.Colour & 0xFFFFFF : Theme.Mix(p.Colour, p.To, at) & 0xFFFFFF) | (v[i].Col & 0xFF000000);
             else
                 v[i].Col = (Theme.Mix(p.Glow, p.GlowTo, at) & 0xFFFFFF) | ((uint)(Math.Clamp(strength, 0, 1) * 255) << 24);
         }
+    }
+
+    // How far between the two colours.
+    private static float Along(in Paint p, float at, float time)
+    {
+        at = Math.Clamp(at, 0, 1);
+        return p.Moves ? 0.5f - (0.5f * MathF.Cos(MathF.Tau * ((at / 2) - (time / 5)))) : at;
+    }
+
+    private static float Breath(in Paint p, float time) => p.Moves ? 0.7f + (0.3f * MathF.Sin(time * MathF.Tau / 3)) : 1;
+
+    // The square with someone's letter, which looks like their name does.
+    public static void Square(ImDrawListPtr dl, Vector2 from, Vector2 to, in Paint p, float round, float alpha)
+    {
+        var time = p.Moves ? (float)(ImGui.GetTime() % 60) : 0;
+        var first = dl.VtxBuffer.Size;
+        if (p.Glow != 0)
+        {
+            var strength = 1.7f * p.Strength * Breath(p, time) * alpha;
+            for (var i = 3; i > 0; i--)
+            {
+                var more = new Vector2(i * Math.Max(1, UI.Draw.Px(1)));
+                dl.AddRectFilled(from - more, to + more, Theme.Alpha(p.Glow | 0xFF000000, strength), round + more.X);
+            }
+
+            Blend(dl, first, from.X, to.X, p, p.Glow, p.GlowTo, time);
+            first = dl.VtxBuffer.Size;
+        }
+
+        dl.AddRectFilled(from, to, Theme.Alpha(p.Colour | 0xFF000000, alpha), round);
+        if (p.To != 0)
+            Blend(dl, first, from.X, to.X, p, p.Colour, p.To, time);
+    }
+
+    private static void Blend(ImDrawListPtr dl, int first, float left, float right, in Paint p, uint a, uint b, float time)
+    {
+        ref var all = ref dl.VtxBuffer;
+        var v = all.Data;
+        for (var i = first; i < all.Size; i++)
+            v[i].Col = (Theme.Mix(a, b, Along(p, (v[i].Pos.X - left) / (right - left), time)) & 0xFFFFFF) | (v[i].Col & 0xFF000000);
     }
 
     public static void Text(Vector2 at, in Paint p, string text, float alpha = 1)

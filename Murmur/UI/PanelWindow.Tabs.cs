@@ -12,7 +12,8 @@ public sealed partial class PanelWindow
     [
         (TabStyle.Row, "One row"),
         (TabStyle.Stacked, "Stacked rows"),
-        (TabStyle.Side, "List on the side"),
+        (TabStyle.Icons, "Icons on the side"),
+        (TabStyle.Side, "Names on the side"),
     ];
 
     // A line with a folder and no chat is the folder itself.
@@ -23,6 +24,7 @@ public sealed partial class PanelWindow
     // One row wherever there is no room for anything else.
     private TabStyle StyleOf(DockPart leaf, List<string> tabs, Panel panel) =>
         tabs.Count < 2 || Folded || !tabs.Exists(Convs.IsTell) ? TabStyle.Row
+        : plugin.Config.TellTabs == TabStyle.Icons && leaf.Size.X >= UI.Draw.Px(150) && leaf.Size.Y >= UI.Draw.Px(130) ? TabStyle.Icons
         : plugin.Config.TellTabs == TabStyle.Side && leaf.Size.X >= UI.Draw.Px(230) ? TabStyle.Side
         : plugin.Config.TellTabs == TabStyle.Stacked && leaf.Size.Y >= UI.Draw.Px(130) && !panel.Search.On ? TabStyle.Stacked
         : TabStyle.Row;
@@ -198,27 +200,30 @@ public sealed partial class PanelWindow
     }
 
     private float ListWidth(DockPart leaf, List<string> tabs) =>
-        MathF.Round(
-            Math.Clamp(
-                tabs.Max(c => UI.Draw.Size(Names.Of(c)).X)
-                    + UI.Draw.Px(tabs.Exists(c => TabFolders.Of(plugin.Config.Folders, c) is not null) ? 53 : 44)
-                    + FaceRoom,
-                UI.Draw.Px(90),
-                Math.Max(UI.Draw.Px(90), Math.Min(UI.Draw.Px(210), leaf.Size.X * 0.42f))
-            )
-        );
+        leaf.Style == TabStyle.Icons
+            ? MathF.Round(UI.Draw.Px(36)) + 1
+            : MathF.Round(
+                Math.Clamp(
+                    tabs.Max(c => UI.Draw.Size(Names.Of(c)).X)
+                        + UI.Draw.Px(tabs.Exists(c => TabFolders.Of(plugin.Config.Folders, c) is not null) ? 53 : 44)
+                        + FaceRoom,
+                    UI.Draw.Px(90),
+                    Math.Max(UI.Draw.Px(90), Math.Min(UI.Draw.Px(210), leaf.Size.X * 0.42f))
+                )
+            );
 
     private void List(DockPart leaf, List<string> tabs, string open)
     {
         using var id = ImRaii.PushId("list");
-        var (tall, gap, edge) = (UI.Draw.Px(22), UI.Draw.Px(2), UI.Draw.Px(4));
+        var icons = leaf.Style == TabStyle.Icons;
+        var (tall, gap, edge) = (UI.Draw.Px(icons ? 28 : 22), UI.Draw.Px(2), UI.Draw.Px(4));
         var wide = leaf.List - (2 * edge) - 1;
         var plus = OffersTells(tabs);
         var room = leaf.Size.Y - (2 * edge) - (plus ? tall + gap : 0);
         var (spots, lines) = (new List<Cell>(), 0);
         foreach (var row in TabFolders.Rows(tabs, plugin.Config.Folders))
         {
-            var inside = row is { Folder: not null, IsHead: false } ? UI.Draw.Px(9) : 0;
+            var inside = !icons && row is { Folder: not null, IsHead: false } ? UI.Draw.Px(9) : 0;
             // One in a closed folder counts as being where the folder is.
             var at = new Vector2(edge + inside, edge + ((row.Hidden ? lines - 1 : lines) * (tall + gap)));
             spots.Add(new Cell(row.Conv, at, wide - inside, row.Folder, row.Hidden));
@@ -296,6 +301,14 @@ public sealed partial class PanelWindow
         var (less, more) = (over > 0.5f && leaf.Scroll > 1, over > 0.5f && leaf.Scroll < over - 1);
         var side = gutter > 0 ? size.X - (gutter / 2) : size.X / 2;
         var (up, down) = (start + new Vector2(side, UI.Draw.Px(7)), start + new Vector2(side, size.Y - UI.Draw.Px(7)));
+        if (leaf.Style == TabStyle.Icons)
+        {
+            // There is only just room for these, numbers included.
+            var ((a, b), (c, d)) = (EdgeSpot(up, false, before.Count), EdgeSpot(down, true, after.Count));
+            up.X -= ((a.X + b.X) / 2) - up.X;
+            down.X -= ((c.X + d.X) / 2) - down.X;
+        }
+
         using (new Clip(start - Vector2.One, size + new Vector2(2)))
         {
             var onArrow = less && Jump(leaf, up, false, before, size.Y);
@@ -315,6 +328,7 @@ public sealed partial class PanelWindow
                     );
                 else
                     Folder(
+                        leaf,
                         s.Folder!,
                         spots.Where(o => o.Folder == s.Folder && o.Conv.Length > 0).Select(o => o.Conv).ToList(),
                         open,
@@ -330,7 +344,7 @@ public sealed partial class PanelWindow
             Edge(down, true, after, true);
     }
 
-    private void Folder(TabFolder folder, List<string> inside, string open, Vector2 local, Vector2 size, bool free)
+    private void Folder(DockPart leaf, TabFolder folder, List<string> inside, string open, Vector2 local, Vector2 size, bool free)
     {
         var t = plugin.Theme;
         ImGui.SetCursorPos(local);
@@ -346,6 +360,17 @@ public sealed partial class PanelWindow
         plugin.Window.FolderOptions(folder);
         var (dl, faint, closed) = (ImGui.GetWindowDrawList(), ImGui.GetStyle().Alpha, folder.Folded);
         var flash = closed && inside.Exists(plugin.Flashes);
+        var icon = leaf.Style == TabStyle.Icons;
+        if (icon && hover)
+            UI.Draw.Tip(ChatWindow.FolderTip(folder, inside));
+        if (icon && !closed)
+            // Holds its tabs together.
+            dl.AddRectFilled(
+                at,
+                at + size + new Vector2(0, inside.Count * (size.Y + UI.Draw.Px(2))),
+                Theme.Alpha(t.Ink, 0.07f * faint),
+                UI.Draw.Px(8)
+            );
         if (hover || panels.Into == folder || (closed && inside.Contains(open)))
             dl.AddRectFilled(
                 at,
@@ -355,12 +380,22 @@ public sealed partial class PanelWindow
             );
         if (flash)
             Theme.Soft(dl, at, at + size, Theme.Alpha(t.Lit(Theme.Pulse()), faint), UI.Draw.Px(7));
+        if (icon)
+        {
+            ChatWindow.FolderFace(plugin, folder, at, size.Y, faint, flash);
+            if (closed)
+                ChatWindow.Badge(plugin, inside.Where(c => Counts(c, open)).Sum(plugin.Unseen), flash, at, size.X);
+            return;
+        }
+
         var ink = Theme.Alpha(flash ? t.On : t.Ink, faint);
         var middle = at.Y + (size.Y / 2);
         UI.Draw.Icon(
-            closed ? FontAwesomeIcon.Folder : FontAwesomeIcon.FolderOpen,
+            folder.Icon != 0 ? (FontAwesomeIcon)folder.Icon
+                : closed ? FontAwesomeIcon.Folder
+                : FontAwesomeIcon.FolderOpen,
             new Vector2(at.X + UI.Draw.Px(14), middle),
-            ink,
+            !flash && folder.Colour != 0 ? Theme.Alpha(folder.Colour, faint) : ink,
             UI.Draw.Px(11)
         );
         var n = closed ? Math.Min(99, inside.Where(c => Counts(c, open)).Sum(plugin.Unseen)) : 0;
@@ -395,7 +430,7 @@ public sealed partial class PanelWindow
         var pad = UI.Draw.Px(many ? 7 : 6);
         ImGui.SetCursorPos(local);
         var at = ImGui.GetCursorScreenPos();
-        if (many || leaf.Style != TabStyle.Side)
+        if (many || !leaf.IsBeside())
             panels.Lies(conv, at, size);
         ImGui.InvisibleButton("tab" + conv, size);
         var hover = ImGui.IsItemHovered() && free;
@@ -423,11 +458,24 @@ public sealed partial class PanelWindow
         var here = conv == open;
         if (many && (here || hover))
             dl.AddRectFilled(at, at + size, Theme.Alpha(t.Raise, here ? 1 : 0.6f), UI.Draw.Px(7));
-        var title = !many && leaf.Style == TabStyle.Side;
+        var title = !many && leaf.IsBeside();
         var flash = !title && plugin.Flashes(conv);
         var faint = ImGui.GetStyle().Alpha;
         if (flash)
             Theme.Soft(dl, at, at + size, Theme.Alpha(t.Lit(Theme.Pulse()), faint), UI.Draw.Px(7));
+        if (many && leaf.Style == TabStyle.Icons)
+        {
+            if (hover)
+                UI.Draw.Tip(plugin.Window.TabTip(conv));
+            ChatWindow.Face(plugin, conv, at, tall, faint, flash);
+            plugin.Window.OnlineMark(conv, at, tall, faint);
+            if (!here && plugin.Unanswered(conv))
+                ChatWindow.ReplyMark(plugin, at, tall, faint);
+            if (Counts(conv, open))
+                ChatWindow.Badge(plugin, conv, at, w);
+            return;
+        }
+
         var badge = title ? 0 : BadgeRoom(conv, open);
         var lead = pad + (face ? FaceRoom : 0);
         if (face)

@@ -605,7 +605,7 @@ public sealed partial class PanelWindow : Window
         {
             if (leaf.Style == TabStyle.Stacked)
                 Stacked(leaf, tabs, open, x - UI.Draw.Px(8), side);
-            else if (leaf.Style == TabStyle.Side)
+            else if (leaf.IsBeside())
                 Title(leaf, open, x - UI.Draw.Px(8), side);
             else
                 Tabs(leaf, tabs, open, x - UI.Draw.Px(8), side);
@@ -736,7 +736,7 @@ public sealed partial class PanelWindow : Window
         if (!child)
             return;
         leaf.Style = StyleOf(leaf, tabs, panels.All[open]);
-        leaf.List = leaf.Style == TabStyle.Side ? ListWidth(leaf, tabs) : 0;
+        leaf.List = leaf.IsBeside() ? ListWidth(leaf, tabs) : 0;
         var panel = panels.All[open];
         if (leaf.List > 0)
         {

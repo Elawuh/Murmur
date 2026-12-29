@@ -26,7 +26,7 @@ public sealed partial class ChatWindow
         var hover = ImGui.IsItemHovered() && !onArrow;
         var closed = folder.Folded;
         if (hover)
-            UI.Draw.Tip(folder.Name + "\n" + (inside.Count == 1 ? "1 tab" : $"{inside.Count} tabs"));
+            UI.Draw.Tip(FolderTip(folder, inside));
         FolderOptions(folder);
         var into = plugin.Panels.Into == folder;
         if (!closed && inside.Count > 0)
@@ -42,19 +42,40 @@ public sealed partial class ChatWindow
         var flash = closed && inside.Exists(plugin.Flashes);
         if (flash)
             Theme.Soft(dl, at, at + new Vector2(side), t.Blink(true), UI.Draw.Px(8));
+        FolderFace(plugin, folder, at, side, fade, flash);
+        if (closed)
+            Badge(plugin, inside.Sum(plugin.Unseen), flash, at, side);
+    }
+
+    public static string FolderTip(TabFolder folder, List<string> inside) =>
+        folder.Name + "\n" + (inside.Count == 1 ? "1 tab" : $"{inside.Count} tabs");
+
+    public static void FolderFace(Plugin plugin, TabFolder folder, Vector2 at, float side, float alpha, bool flash)
+    {
+        var t = plugin.Theme;
         var middle = at + new Vector2(side / 2);
-        UI.Draw.Icon(FontAwesomeIcon.Folder, middle, Theme.Alpha(flash ? t.On : t.Dim, fade), UI.Draw.Px(17));
+        var own = folder.Icon != 0;
+        var colour = folder.Colour != 0 ? folder.Colour : t.Dim;
+        UI.Draw.Icon(
+            own ? (FontAwesomeIcon)folder.Icon : FontAwesomeIcon.Folder,
+            middle,
+            Theme.Alpha(flash ? t.On : colour, alpha),
+            UI.Draw.Px(own ? 14 : 17)
+        );
         // Which one it is.
-        if (folder.Name.Length > 0)
+        if (!own && folder.Name.Length > 0)
             UI.Draw.Centred(
                 at + new Vector2(0, UI.Draw.Px(1)),
                 new Vector2(side),
-                Theme.Alpha(flash ? t.Accent : t.Side, fade),
+                Theme.Alpha(
+                    flash ? t.Accent
+                        : folder.Colour != 0 ? Theme.InkOn(colour)
+                        : t.Side,
+                    alpha
+                ),
                 System.Globalization.StringInfo.GetNextTextElement(folder.Name).ToUpperInvariant(),
                 true
             );
-        if (closed)
-            Badge(plugin, inside.Sum(plugin.Unseen), flash, at, side);
     }
 
     // Which folder a tab is in, in its menu.
@@ -86,6 +107,76 @@ public sealed partial class ChatWindow
         ImGui.CloseCurrentPopup();
     }
 
+    private void IconMenu(TabFolder folder)
+    {
+        using var menu = ImRaii.Menu("Icon");
+        if (!menu)
+            return;
+        var side = UI.Draw.Px(24);
+        for (var i = -1; i < SettingsWindow.Icons.Length; i++)
+        {
+            var icon = i < 0 ? FontAwesomeIcon.None : SettingsWindow.Icons[i];
+            if (i >= 0 && (i + 1) % 8 > 0)
+                ImGui.SameLine(0, UI.Draw.Px(2));
+            using var id = ImRaii.PushId(i);
+            var at = ImGui.GetCursorScreenPos();
+            var on = folder.Icon == (int)icon;
+            var picked = ImGui.InvisibleButton("icon", new Vector2(side));
+            if (on || ImGui.IsItemHovered())
+                ImGui
+                    .GetWindowDrawList()
+                    .AddRectFilled(at, at + new Vector2(side), on ? plugin.Theme.Accent : plugin.Theme.Raise, UI.Draw.Px(6));
+            if (i < 0 && ImGui.IsItemHovered())
+                UI.Draw.Tip("Its first letter");
+            UI.Draw.Icon(
+                i < 0 ? FontAwesomeIcon.Folder : icon,
+                at + new Vector2(side / 2),
+                on ? plugin.Theme.On : plugin.Theme.Ink,
+                UI.Draw.Px(12)
+            );
+            if (!picked)
+                continue;
+            folder.Icon = (int)icon;
+            plugin.Save();
+        }
+    }
+
+    private void ColourMenu(TabFolder folder)
+    {
+        using var menu = ImRaii.Menu("Colour");
+        if (!menu)
+            return;
+        for (var i = 0; i < plugin.Theme.NameSet.Count; i++)
+        {
+            var c = plugin.Theme.NameSet[i];
+            if (i % 8 > 0)
+                ImGui.SameLine(0, UI.Draw.Px(3));
+            if (
+                ImGui.ColorButton(
+                    "##c" + i,
+                    ImGui.ColorConvertU32ToFloat4(c),
+                    ImGuiColorEditFlags.NoTooltip | (c == folder.Colour ? ImGuiColorEditFlags.None : ImGuiColorEditFlags.NoBorder),
+                    new Vector2(UI.Draw.Px(22))
+                )
+            )
+            {
+                folder.Colour = c;
+                plugin.Save();
+            }
+        }
+
+        var now = folder.Colour != 0 ? folder.Colour : plugin.Theme.Dim;
+        if (Colours.Edit("Pick any colour…", ref now, out var done))
+            folder.Colour = now;
+        if (done)
+            plugin.Save();
+        if (folder.Colour != 0 && ImGui.Selectable("No colour"))
+        {
+            folder.Colour = 0;
+            plugin.Save();
+        }
+    }
+
     // Right-click on the folder itself.
     public void FolderOptions(TabFolder folder)
     {
@@ -99,6 +190,8 @@ public sealed partial class ChatWindow
         ImGui.InputTextWithHint("##name", "Name", ref folder.Name, 24);
         if (ImGui.IsItemDeactivatedAfterEdit())
             plugin.Save();
+        IconMenu(folder);
+        ColourMenu(folder);
         if (!ImGui.Selectable("Remove folder"))
             return;
         // Its tabs stay. Not now: they are being drawn.

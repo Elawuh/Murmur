@@ -16,7 +16,7 @@ public sealed partial class SettingsWindow : Window
     private string editing = "";
     private bool confirmTab;
 
-    private static readonly FontAwesomeIcon[] Icons =
+    public static readonly FontAwesomeIcon[] Icons =
     [
         FontAwesomeIcon.Star,
         FontAwesomeIcon.Heart,

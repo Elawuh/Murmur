@@ -37,6 +37,9 @@ public sealed class DockPart
         return p;
     }
 
+    // Whether the tabs are next to the chat, below each other.
+    public bool IsBeside() => Style is TabStyle.Side or TabStyle.Icons;
+
     public bool IsSplit() => A is not null && B is not null;
 
     public IEnumerable<DockPart> Leaves() => IsSplit() ? A!.Leaves().Concat(B!.Leaves()) : [this];

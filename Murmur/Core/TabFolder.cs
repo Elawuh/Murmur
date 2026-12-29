@@ -7,6 +7,10 @@ public sealed class TabFolder
     public string Id = "";
     public string Name = "";
     public bool Folded;
+
+    // Without these it is a folder with its first letter, in the colour of the other small icons.
+    public int Icon;
+    public uint Colour;
     public List<string> Tabs = [];
 
     public string Key() => "folder:" + Id;

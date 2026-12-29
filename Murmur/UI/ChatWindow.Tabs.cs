@@ -275,15 +275,15 @@ public sealed partial class ChatWindow
         {
             var half = new Vector2(UI.Draw.Px(little ? 15 : 19) / 2);
             var name = Convs.ReplyTarget(conv)!.Name;
-            var colour = plugin.Config.NameColours ? t.NameColour(name) : t.Colour(conv);
-            ImGui
-                .GetWindowDrawList()
-                .AddRectFilled(
-                    UI.Draw.Round(mid - half),
-                    UI.Draw.Round(mid + half),
-                    Theme.Alpha(colour, alpha),
-                    UI.Draw.Px(little ? 5 : 6)
-                );
+            var paint = t.NamePaint(name, t.Colour(conv));
+            NameArt.Square(
+                ImGui.GetWindowDrawList(),
+                UI.Draw.Round(mid - half),
+                UI.Draw.Round(mid + half),
+                paint,
+                UI.Draw.Px(little ? 5 : 6),
+                alpha
+            );
             var letter = Names.Mask.On ? "" : name[..1];
             UI.Draw.Centred(UI.Draw.Round(mid - half), half * 2, Theme.Alpha(t.Bg, alpha), letter, little);
         }
@@ -322,12 +322,7 @@ public sealed partial class ChatWindow
             ScrollAlong();
         var hover = ImGui.IsItemHovered() && !onArrow;
         if (hover)
-            UI.Draw.Tip(
-                Names.Of(conv)
-                    + (Dot(conv) is { Is: not Presence.Unknown } o ? "\n" + OnlineText(o) : "")
-                    + (!here && Input.HasDraft(conv) ? "\nSomething unsent is waiting here" : "")
-                    + (plugin.Unanswered(conv) ? "\nYou haven't answered yet" : "")
-            );
+            UI.Draw.Tip(TabTip(conv) + (!here && Input.HasDraft(conv) ? "\nSomething unsent is waiting here" : ""));
         RailMenu(conv);
         if (here || hover)
             dl.AddRectFilled(at, at + new Vector2(side), Theme.Alpha(t.Raise, (here ? 1 : 0.6f) * fade), UI.Draw.Px(8));
@@ -335,19 +330,7 @@ public sealed partial class ChatWindow
         if (plugin.Flashes(conv))
             Theme.Soft(dl, at, at + new Vector2(side), t.Blink(!Convs.IsTell(conv)), UI.Draw.Px(8));
         Face(plugin, conv, at, side, fade, plugin.Flashes(conv));
-        if (Convs.IsTell(conv))
-        {
-            if (Dot(conv) is { Is: not Presence.Unknown } dot)
-            {
-                var spot = at + new Vector2(side - UI.Draw.Px(6));
-                var a = fade * (dot.Fresh ? 1 : 0.5f);
-                dl.AddCircleFilled(spot, UI.Draw.Px(5.5f), Theme.Alpha(t.Side, fade));
-                if (dot.Is == Presence.Offline)
-                    dl.AddCircle(spot, UI.Draw.Px(3), Theme.Alpha(t.Dim, a), 0, Math.Max(1, UI.Draw.Px(1.5f)));
-                else
-                    dl.AddCircleFilled(spot, UI.Draw.Px(3.5f), Theme.Alpha(dot.Is == Presence.Away ? AwayDot : OnlineDot, a));
-            }
-        }
+        OnlineMark(conv, at, side, fade);
 
         if (!here && Input.HasDraft(conv))
         {
@@ -361,6 +344,25 @@ public sealed partial class ChatWindow
         Badge(plugin, conv, at, side);
     }
 
+    public string TabTip(string conv) =>
+        Names.Of(conv)
+        + (Dot(conv) is { Is: not Presence.Unknown } o ? "\n" + OnlineText(o) : "")
+        + (plugin.Unanswered(conv) ? "\nYou haven't answered yet" : "");
+
+    public void OnlineMark(string conv, Vector2 at, float side, float alpha)
+    {
+        if (Dot(conv) is not { Is: not Presence.Unknown } dot)
+            return;
+        var (t, dl) = (plugin.Theme, ImGui.GetWindowDrawList());
+        var spot = at + new Vector2(side - UI.Draw.Px(6));
+        var a = alpha * (dot.Fresh ? 1 : 0.5f);
+        dl.AddCircleFilled(spot, UI.Draw.Px(5.5f), Theme.Alpha(t.Side, alpha));
+        if (dot.Is == Presence.Offline)
+            dl.AddCircle(spot, UI.Draw.Px(3), Theme.Alpha(t.Dim, a), 0, Math.Max(1, UI.Draw.Px(1.5f)));
+        else
+            dl.AddCircleFilled(spot, UI.Draw.Px(3.5f), Theme.Alpha(dot.Is == Presence.Away ? AwayDot : OnlineDot, a));
+    }
+
     public static void ReplyMark(Plugin plugin, Vector2 at, float side, float alpha)
     {
         var spot = at + new Vector2(UI.Draw.Px(5), side - UI.Draw.Px(6));
@@ -371,7 +373,7 @@ public sealed partial class ChatWindow
     public static void Badge(Plugin plugin, string conv, Vector2 at, float side) =>
         Badge(plugin, plugin.Unseen(conv), plugin.Flashes(conv), at, side);
 
-    private static void Badge(Plugin plugin, int n, bool flash, Vector2 at, float side)
+    public static void Badge(Plugin plugin, int n, bool flash, Vector2 at, float side)
     {
         if (n <= 0)
             return;

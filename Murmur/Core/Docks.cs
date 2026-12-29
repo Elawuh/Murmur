@@ -7,6 +7,7 @@ public enum TabStyle
     Row,
     Stacked,
     Side,
+    Icons,
 }
 
 public enum DockSide

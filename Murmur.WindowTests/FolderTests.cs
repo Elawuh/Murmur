@@ -169,13 +169,68 @@ public sealed unsafe partial class WindowTests
         Say(XivChatType.TellIncoming, names[3], "back");
         Frames(4);
         Ok("folders: a closed tell comes back to its folder", List().Contains(".Miri"), List());
+        void Options(string entry)
+        {
+            ClickOn(Mid(folder.Key()).X, Mid(folder.Key()).Y, 1);
+            Frames(3);
+            var line = LineOf(entry);
+            ClickOn(line.X + 6, line.Y + 8);
+            Frames(4);
+        }
+
+        void Close()
+        {
+            ImGuiP.ClosePopupToLevel(0, false);
+            Frames(3);
+        }
+
+        Options("Icon");
+        Shot("9g-folder-icons");
+        Close();
+        Options("Colour");
+        Shot("9h-folder-colours");
+        var any = LineOf("Pickanycolour");
+        ClickOn(any.X - Draw.Px(14), any.Y - Draw.Px(20));
+        Frames(3);
+        Ok("folders: a colour of its own", folder.Colour != 0 && plugin.Theme.NameSet.Contains(folder.Colour), folder.Colour);
+        Close();
+        folder.Icon = (int)SettingsWindow.Icons[3];
+        w.TogglePop(Of(0));
+        TabFolders.Put(c.Folders, folder, Of(0));
+        ImGui.GetIO().AddMousePosEvent(700, 40);
+        Frames(5);
+        Shot("9i-folder-look");
+        w.TogglePop(Of(0));
+        Frames(4);
+        c.TellTabs = TabStyle.Icons;
+        folder.Icon = 0;
+        folder.Folded = false;
+        TabFolders.Put(c.Folders, folder, Of(1));
+        c.PeopleLooks[Alts.Key(names[2], plugin.HomeWorld)] = new NameLook { Gradient = true };
+        c.PeopleLooks[Alts.Key(names[3], plugin.HomeWorld)] = new NameLook { Gradient = true, Glow = true };
+        c.PeopleLooks[Alts.Key(names[4], plugin.HomeWorld)] = new NameLook { Glow = true };
+        plugin.Restyle();
+        Say(XivChatType.TellIncoming, names[5], "one more");
+        ImGui.GetIO().AddMousePosEvent(700, 40);
+        Frames(5);
+        Shot("9j-icons-folder");
+        Ok("folders: with icons, the others can be dragged in", !folder.Tabs.Contains(Of(2)));
+        Drag(Mid(Of(2)), Mid(folder.Tabs[0]) + new Vector2(0, 3));
+        Ok("folders: and are", folder.Tabs.Contains(Of(2)), List());
+        ClickOn(Mid(folder.Key()).X, Mid(folder.Key()).Y);
+        ImGui.GetIO().AddMousePosEvent(700, 40);
+        Frames(4);
+        Shot("9k-icons-folder-closed");
+        Ok("folders: closed with icons too", folder.Folded && List().Contains("-Hale"), List());
+        c.PeopleLooks.Clear();
+        plugin.Restyle();
+        var kept = dock.Root.Tabs.Count;
         ClickOn(Mid(folder.Key()).X, Mid(folder.Key()).Y, 1);
         Frames(3);
-        Shot("9g-folder-options");
         var gone = LineOf("Removefolder");
         ClickOn(gone.X + 6, gone.Y + 8);
         Frames(4);
-        Ok("folders: removing one keeps its tabs", c.Folders.Count == 0 && dock.Root.Tabs.Count == names.Length, List());
+        Ok("folders: removing one keeps its tabs", c.Folders.Count == 0 && dock.Root.Tabs.Count == kept, List());
 
         c.Folders.Clear();
         c.TabOrder.Clear();
