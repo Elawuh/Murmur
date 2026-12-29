@@ -89,8 +89,62 @@ public sealed unsafe partial class WindowTests
         Ok("plugin icons: only the command is filled in", Text().Trim() == "/zztea", Text());
         TestPluginPicker();
         Clear();
+        TestTrips();
         property.SetValue(null, before);
         hideIcons();
+    }
+
+    private void TestTrips()
+    {
+        var (has, read) = (Murmur.Game.Travel.HasLifestream, Murmur.Game.Travel.Read);
+        var on = false;
+        Murmur.Game.Travel.HasLifestream = () => on;
+        var saved = Murmur.Game.Travel.Saved(("Moonlit Tavern", 57, 8, 5, 0, 10, 0, false, false, ""))!;
+        var flat = Murmur.Game.Travel.Saved(("", 57, 111, 12, 1, 0, 7, true, false, ""))!;
+        var alias = Murmur.Game.Travel.Saved(("Book Club", 57, 2, 3, 0, 4, 0, false, true, "books"))!;
+        Ok("trips: a saved plot", saved is { Label: "Moonlit Tavern", Insert: "Siren Mist w5 p10" }, saved);
+        Ok("trips: a flat in the subdivision", flat.Insert == "Siren Shirogane w12 s a7" && flat.Label.Contains("Apartment 7"), flat);
+        Ok("trips: its own shortcut", alias.Insert == "books", alias);
+        Ok("trips: an address that makes no sense", Murmur.Game.Travel.Saved(("", 57, 3, 5, 0, 10, 0, false, false, "")) is null);
+        Suggestion Go(SuggestKind kind, string label, string detail, string insert) => new(kind, label, detail, insert);
+        Murmur.Game.Travel.Read = () =>
+            new(
+                [saved, alias],
+                [Go(SuggestKind.World, "Faerie", "Aether", "Faerie"), Go(SuggestKind.World, "Midgardsormr", "Aether", "Midgardsormr")],
+                [
+                    Go(SuggestKind.Place, "Moraby Drydocks", "Lower La Noscea", "tp Moraby Drydocks"),
+                    Go(SuggestKind.Place, "Horizon", "Western Thanalan", "tp Horizon"),
+                ],
+                []
+            );
+        plugin.Window.Focus(null, "");
+        Frames(3);
+        Type("/li m");
+        Frames(4);
+        Ok("trips: nothing without Lifestream", Items().Count == 0, Items().Count);
+        Clear();
+        on = true;
+        Type("/li ");
+        Frames(4);
+        Ok("trips: opens by itself", Items().Count > 15 && Items()[0].Label == "mb", Items().Count);
+        Shot("74-trips");
+        Type("m");
+        Frames(4);
+        Ok("trips: every kind", Items().Select(i => i.Kind).Distinct().Count() == 4, string.Join(",", Items().Select(i => i.Label)));
+        Shot("75-trips-m");
+        plugin.HideNames(true);
+        Frames(3);
+        Ok("trips: saved addresses are hidden with the names", !Paint.Letters().Contains("Tavern"), Paint.Letters());
+        plugin.HideNames(false);
+        Clear();
+        Type("/li fae");
+        Press(ImGuiKey.Tab);
+        Ok("trips: Tab fills in the world", Text() == "/li Faerie", Text());
+        Type(" hor");
+        Press(ImGuiKey.Tab);
+        Ok("trips: and a place there", Text() == "/li Faerie, tp Horizon", Text());
+        Clear();
+        (Murmur.Game.Travel.HasLifestream, Murmur.Game.Travel.Read) = (has, read);
     }
 
     private void TestPluginPicker()

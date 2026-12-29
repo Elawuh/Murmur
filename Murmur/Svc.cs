@@ -10,6 +10,9 @@ public sealed class Svc
     public static IDalamudPluginInterface Interface { get; private set; } = null!;
 
     [PluginService]
+    public static IAetheryteList Aetherytes { get; private set; } = null!;
+
+    [PluginService]
     public static IAddonLifecycle Addons { get; private set; } = null!;
 
     [PluginService]

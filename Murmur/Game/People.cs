@@ -30,6 +30,8 @@ public sealed unsafe class People
 
     public IEnumerable<string> Friends => friends.Select(f => f.Name);
 
+    public IReadOnlyCollection<(string Name, string World)> FriendList => friends;
+
     public bool IsFriend(string name, string world) => friends.Contains((name, world));
 
     public string SyncedBy(string name, string world) => pairs.GetValueOrDefault((name, world), "");

@@ -10,7 +10,7 @@ public sealed partial class SettingsWindow
     [
         .. People.SyncPlugins.Select(s => (s.Name, s.Plugin, "Sync icons and the pairs list")),
         ("Moodles", "Moodles", "Shows players' Moodles"),
-        ("Lifestream", "Lifestream", "Travel to addresses in chat"),
+        ("Lifestream", "Lifestream", "Travel to addresses in chat, suggestions for /li"),
         ("PlayerTrack", NameChanges.PlayerTrack, "Follows players' new names and worlds"),
         ("Chat Alerts", "ChatAlerts", "Keeps its highlighted words"),
     ];

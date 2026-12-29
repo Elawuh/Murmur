@@ -403,6 +403,55 @@ if (Directory.Exists(sq))
     Ok("player name", tab.Find("hey mir", true).Items[0] is { Kind: SuggestKind.Player, Insert: "Miri Ashdown " });
     Ok("/t name", tab.Find("/t mir", false).Items[0].Insert == "Miri Ashdown@Gilgamesh ");
     Ok("placeholders", tab.Find("over <po", false).Items is [{ Label: "<pos>" }]);
+    Suggestion Word(SuggestKind kind, string label, string detail, string? insert = null) => new(kind, label, detail, insert ?? label);
+    var trips = new Trips(
+        [Word(SuggestKind.Address, "Moonlit Tavern", "Siren, Mist, Ward 5, Plot 10", "Siren Mist w5 p10")],
+        [
+            Word(SuggestKind.World, "Siren", "Aether"),
+            Word(SuggestKind.World, "Midgardsormr", "Aether"),
+            Word(SuggestKind.World, "Aether", "Any world there"),
+        ],
+        [
+            Word(SuggestKind.Place, "Limsa Lominsa Lower Decks", "", "tp Limsa Lominsa Lower Decks"),
+            Word(SuggestKind.Place, "Horizon", "Western Thanalan", "tp Horizon"),
+        ],
+        [Word(SuggestKind.Player, "Juno Farrow", ""), Word(SuggestKind.Player, "Miri Ashdown", "")]
+    );
+    var on = true;
+    var travel = new Completer(at, () => [new("/li", "", false)], () => [], () => on ? trips : null);
+    string Typed(string text, int i = 0) =>
+        travel.Find(text, false) is { } r && r.Items.Count > i ? text[..r.Start] + r.Items[i].Insert : "nothing";
+    var open = travel.Find("/li ", false).Items;
+    Ok(
+        "/li lists shortcuts, addresses and worlds",
+        open[0].Label == "mb" && open.Any(i => i.Label == "Moonlit Tavern") && open.Any(i => i.Label == "Siren")
+    );
+    Ok("/li keeps places and two-word shortcuts for later", open.All(i => i.Kind != SuggestKind.Place && !i.Label.Contains("gc ")));
+    Ok("/li world", Typed("/li sir") == "/li Siren", Typed("/li sir"));
+    Ok("/li place by any word", Typed("/li lower") == "/li tp Limsa Lominsa Lower Decks", Typed("/li lower"));
+    Ok("/li place by its zone", Typed("/li thanalan") == "/li tp Horizon", Typed("/li thanalan"));
+    Ok(
+        "/li tp only has places",
+        travel.Find("/li tp ", false).Items.All(i => i.Kind == SuggestKind.Place) && Typed("/li tp hor") == "/li tp Horizon"
+    );
+    Ok("/li address by name", Typed("/li tavern") == "/li Siren Mist w5 p10", Typed("/li tavern"));
+    Ok("/li shortcut by another word", Typed("/li apart") == "/li apt" && Typed("/li moon", 1) == "/li cosmic", Typed("/li moon", 1));
+    Ok("/li Grand Company by name", Typed("/li gc f") == "/li gc Flames", Typed("/li gc f"));
+    Ok("/li friend's estate", Typed("/li f") == "/li fc" || Typed("/li f") == "/li f ", Typed("/li f"));
+    Ok(
+        "/li f goes on to friends",
+        Typed("/li f ash") == "/li f Miri Ashdown" && Typed("/li fa juno") == "/li fa Juno Farrow",
+        Typed("/li f ash")
+    );
+    Ok(
+        "/li world and then a place",
+        Typed("/li Siren m") == "/li Siren, mb" && Typed("/li siren, hori") == "/li siren, tp Horizon",
+        Typed("/li siren, hori")
+    );
+    Ok("/li in capitals and in full", Typed("/LI sir") == "/LI Siren" && Typed("/lifestream sir") == "/lifestream Siren");
+    Ok("/li with nothing that fits", travel.Find("/li zzz", false).Items.Count == 0);
+    on = false;
+    Ok("/li without Lifestream", travel.Find("/li sir", false).Items.Count == 0);
     Ok("Tab on nothing lists phrases", tab.Find("", true).Items.Count > 20);
 }
 else

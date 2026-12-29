@@ -1,6 +1,7 @@
 using System.Text;
 using Dalamud.Bindings.ImGui;
 using Murmur.Core;
+using Murmur.Game;
 using Murmur.Text;
 
 namespace Murmur.UI;
@@ -103,7 +104,7 @@ public sealed partial class ChatInput
         this.plugin = plugin;
         (this.own, this.scroll) = (own, scroll);
         sentLines = own is null ? [] : plugin.Window.Input.sentLines;
-        completer = new Completer(plugin.Phrases, plugin.Actions.Commands, People);
+        completer = new Completer(plugin.Phrases, plugin.Actions.Commands, People, () => Travel.Trips(plugin.People.FriendList));
         picker = new Picker(plugin, this);
         marks = new SpellMarks(plugin);
         fixer = new AutoFix(plugin.Spelling.Fix);

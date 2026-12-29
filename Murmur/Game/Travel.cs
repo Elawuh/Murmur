@@ -1,6 +1,7 @@
 using Dalamud.Game.Text.SeStringHandling.Payloads;
 using Lumina.Excel.Sheets;
 using Murmur.Core;
+using Murmur.Text;
 // The address as Lifestream shares it with other plugins.
 using Address = (
     string Name,
@@ -27,6 +28,23 @@ public static class Travel
     public static Func<bool> Busy = () => Svc.Interface.GetIpcSubscriber<bool>("Lifestream.IsBusy").InvokeFunc();
     public static System.Action Stop = () => Svc.Interface.GetIpcSubscriber<object>("Lifestream.Abort").InvokeAction();
     public static Func<Place, bool> Go = GoWithLifestream;
+
+    public static Func<Trips> Read = ReadTrips;
+    private static Trips? trips;
+    private static DateTime tripsRead;
+
+    // What to suggest after /li, or nothing while Lifestream is off. The worlds differ by data center, so it is read again now and then.
+    public static Trips? Trips(IReadOnlyCollection<(string Name, string World)> friends)
+    {
+        if (!Try(HasLifestream, false))
+            return null;
+        if (trips is null || DateTime.Now - tripsRead > TimeSpan.FromSeconds(20))
+            (trips, tripsRead) = (Try(Read, new([], [], [], [])), DateTime.Now);
+        return trips with
+        {
+            Friends = friends.OrderBy(f => f.Name).Select(f => new Suggestion(SuggestKind.Player, f.Name, "", f.Name)).ToList(),
+        };
+    }
 
     public static string? World(string word)
     {
@@ -95,6 +113,69 @@ public static class Travel
             return false;
         Svc.Interface.GetIpcSubscriber<Address, object>("Lifestream.GoToHousingAddress").InvokeAction(made);
         return true;
+    }
+
+    private static Trips ReadTrips()
+    {
+        var near = Svc.Interface.GetIpcSubscriber<string, bool>("Lifestream.CanVisitSameDC");
+        var far = Svc.Interface.GetIpcSubscriber<string, bool>("Lifestream.CanVisitCrossDC");
+        var here = Here();
+        var worlds = Svc
+            .Data.GetExcelSheet<World>()
+            .Where(w => w.IsPublic)
+            .Select(w => (Name: w.Name.ExtractText(), Center: w.DataCenter.ValueNullable?.Name.ExtractText() ?? ""))
+            .Where(w => w.Name.Length > 0)
+            .Select(w => (w.Name, w.Center, Near: near.InvokeFunc(w.Name)))
+            .Where(w => w.Name != here && (w.Near || far.InvokeFunc(w.Name)))
+            .OrderByDescending(w => w.Near)
+            .ThenBy(w => w.Center)
+            .ThenBy(w => w.Name)
+            .ToList();
+        var centers = worlds.Where(w => w.Center.Length > 0).Select(w => w.Center).Distinct();
+        var places = Svc
+            .Aetherytes.Where(a => a is { Ward: 0, Plot: 0, IsApartment: false, IsSharedHouse: false })
+            .Select(a => a.AetheryteData.ValueNullable)
+            .Select(a =>
+                (
+                    Name: a?.PlaceName.ValueNullable?.Name.ExtractText() ?? "",
+                    Zone: a?.Territory.ValueNullable?.PlaceName.ValueNullable?.Name.ExtractText() ?? ""
+                )
+            )
+            .Where(a => a.Name.Length > 0)
+            .DistinctBy(a => a.Name)
+            .OrderBy(a => a.Name)
+            .Select(a => new Suggestion(SuggestKind.Place, a.Name, a.Zone == a.Name ? "" : a.Zone, "tp " + a.Name));
+        var saved = Try(() => Svc.Interface.GetIpcSubscriber<List<Address>>("Lifestream.GetAddressBookEntries").InvokeFunc(), []);
+        return new(
+            saved.Select(Saved).OfType<Suggestion>().DistinctBy(s => (s.Label, s.Insert)).ToList(),
+            [
+                .. worlds.Select(w => new Suggestion(SuggestKind.World, w.Name, w.Center, w.Name)),
+                .. centers.Select(c => new Suggestion(SuggestKind.World, c, "Any world there", c)),
+            ],
+            places.ToList(),
+            []
+        );
+    }
+
+    public static Suggestion? Saved(Address a)
+    {
+        var district = a.City switch
+        {
+            2 => "Lavender Beds",
+            8 => "Mist",
+            9 => "Goblet",
+            70 => "Empyreum",
+            111 => "Shirogane",
+            _ => "",
+        };
+        var world = Svc.Data.GetExcelSheet<World>().GetRowOrDefault((uint)a.World)?.Name.ExtractText() ?? "";
+        if (district.Length == 0 || world.Length == 0 || a.Ward == 0)
+            return null;
+        var flat = a.PropertyType == 1;
+        var place = new Place(world, district, a.Ward, flat ? 0 : a.Plot, flat ? a.Apartment : 0, flat && a.ApartmentSubdivision);
+        var typed = $"{world} {district} w{a.Ward} " + (flat ? $"{(a.ApartmentSubdivision ? "s " : "")}a{a.Apartment}" : $"p{a.Plot}");
+        var alias = a.AliasEnabled && a.Alias is { Length: > 0 } ? a.Alias : null;
+        return new(SuggestKind.Address, a.Name is { Length: > 0 } ? a.Name : alias ?? place.Label, Full(place), alias ?? typed);
     }
 
     public static T Try<T>(Func<T> ask, T otherwise)

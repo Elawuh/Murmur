@@ -10,6 +10,10 @@ public enum SuggestKind
     Emoji,
     Player,
     Placeholder,
+    Shortcut,
+    World,
+    Place,
+    Address,
 }
 
 public sealed record Suggestion(SuggestKind Kind, string Label, string Detail, string Insert, PluginIcon? From = null, uint Icon = 0);
@@ -21,7 +25,8 @@ public sealed record CommandEntry(string Name, string Detail, bool IsEmote, Plug
 public sealed class Completer(
     AutoTranslate phrases,
     Func<IReadOnlyList<CommandEntry>> commands,
-    Func<IReadOnlyList<(string Name, string World)>> players
+    Func<IReadOnlyList<(string Name, string World)>> players,
+    Func<Trips?>? trips = null
 )
 {
     private const int Max = 60;
@@ -56,6 +61,9 @@ public sealed class Completer(
     {
         if (before.StartsWith('/') && !before.Contains(' '))
             return Commands(before);
+
+        if (Trips.After(before) > 0 && trips?.Invoke() is { } known)
+            return known.Find(before);
 
         if (before.StartsWith("/t ", StringComparison.OrdinalIgnoreCase) || before.StartsWith("/tell ", StringComparison.OrdinalIgnoreCase))
         {

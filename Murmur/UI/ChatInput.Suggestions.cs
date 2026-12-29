@@ -151,7 +151,7 @@ public sealed partial class ChatInput
                             true
                         );
                     var x = at.X + UI.Draw.Px(22);
-                    var secret = s.Kind == SuggestKind.Player && Names.Mask.On;
+                    var secret = s.Kind is SuggestKind.Player or SuggestKind.Address && Names.Mask.On;
                     var label = secret ? Names.Mask.Name(s.Label) : s.Label;
                     if (s.Kind == SuggestKind.Emoji)
                     {
@@ -225,6 +225,10 @@ public sealed partial class ChatInput
             SuggestKind.Emote => "emote",
             SuggestKind.Emoji => "emoji",
             SuggestKind.Player => "player",
+            SuggestKind.Shortcut => "shortcut",
+            SuggestKind.World => "world",
+            SuggestKind.Place => "place",
+            SuggestKind.Address => "address",
             _ => "fills in",
         };
 
@@ -234,7 +238,9 @@ public sealed partial class ChatInput
             SuggestKind.Phrase => plugin.Theme.Colour(Convs.Alerts),
             SuggestKind.Emote => plugin.Theme.Colour(Convs.Near, Dalamud.Game.Text.XivChatType.StandardEmote),
             SuggestKind.Player => plugin.Theme.Colour("tell:"),
-            SuggestKind.Command => plugin.Theme.Link,
+            SuggestKind.Command or SuggestKind.Shortcut => plugin.Theme.Link,
+            SuggestKind.World => plugin.Theme.Colour(Convs.Party),
+            SuggestKind.Place => plugin.Theme.Colour(Convs.Company),
             _ => plugin.Theme.Accent,
         };
 }
