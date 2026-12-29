@@ -1,3 +1,4 @@
+using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.Text;
 using Dalamud.Interface.Utility.Raii;
@@ -300,8 +301,17 @@ public sealed class Theme
 
     public static float Pulse() => 0.5f - (0.5f * MathF.Cos((float)(Environment.TickCount64 % 1200) / 1200 * MathF.Tau));
 
-    // Over a whole window, so fainter than on a tab.
-    public uint Glow(float fade) => Alpha(Accent, 0.22f * Pulse() * fade);
+    // Behind a name that flashes. It only moves away from On, so the name stays readable.
+    public uint Lit(float pulse) =>
+        Mix(Accent, Contrast(On, 0xFFFFFFFF) > Contrast(On, 0xFF000000) ? 0xFFFFFFFF : 0xFF000000, 0.45f * pulse);
+
+    // Around a window, so what is in it stays easy to read.
+    public void Flash(ImDrawListPtr dl, Vector2 from, Vector2 to, float fade, float round, ImDrawFlags corners)
+    {
+        var thick = UI.Draw.Px(2.5f);
+        var half = new Vector2(thick / 2);
+        dl.AddRect(from + half, to - half, Alpha(Accent, (0.2f + (0.8f * Pulse())) * fade), round - half.X, corners, thick);
+    }
 
     public static uint Alpha(uint c, float a) => (c & 0xFFFFFF) | ((uint)(Math.Clamp(a, 0, 1) * (c >> 24)) << 24);
 

@@ -542,7 +542,7 @@ public sealed partial class ChatWindow : Window
                 Only(corners, ImDrawFlags.RoundCornersLeft)
             );
         if (plugin.Flashes(View))
-            dl.AddRectFilled(At, At + size, t.Glow(fade), round, corners);
+            t.Flash(dl, At, At + size, fade, round, corners);
 
         using (ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, Vector2.Zero))
         {

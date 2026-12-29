@@ -1073,6 +1073,18 @@ public sealed unsafe partial class WindowTests
         Wait();
         Bright();
         Shot("b4-open-tell");
+        foreach (var (name, pulse) in Theme.All.SelectMany(t => new[] { (t.Name, 0f), (t.Name, 1f) }))
+        {
+            var look = Theme.All.First(t => t.Name == name);
+            var contrast = Theme.Contrast(look.On, look.Lit(pulse));
+            Ok($"tells: a flashing name can be read in {name}", contrast >= 4.5, contrast);
+        }
+        config.Theme = "Paper";
+        plugin.Restyle();
+        Bright();
+        Shot("b4-open-tell-light");
+        config.Theme = "Plum";
+        plugin.Restyle();
         Ok("tells: an open one flashes too", plugin.Store.Unread(front) == 0 && plugin.Flashes(front));
         Point(620, 140);
         Ok("tells: until you point at it", !plugin.Flashes(front) && plugin.Flashes(Convs.Tell(Juno, here)));

@@ -679,15 +679,8 @@ public sealed class PanelWindow : Window
         if (plugin.Flashes(open))
         {
             var alone = Dock.Root.Leaves().Count(l => l.Tabs.Exists(panels.Visible)) == 1;
-            ImGui
-                .GetWindowDrawList()
-                .AddRectFilled(
-                    leaf.At,
-                    leaf.At + leaf.Size,
-                    plugin.Theme.Glow(Fade),
-                    UI.Draw.Px(alone ? 12 : 6),
-                    alone && Glued ? plugin.Window.Corners(Dock.Beside) : ImDrawFlags.RoundCornersAll
-                );
+            var corners = alone && Glued ? plugin.Window.Corners(Dock.Beside) : ImDrawFlags.RoundCornersAll;
+            plugin.Theme.Flash(ImGui.GetWindowDrawList(), leaf.At, leaf.At + leaf.Size, Fade, UI.Draw.Px(alone ? 12 : 6), corners);
         }
 
         using (ImRaii.PushStyle(ImGuiStyleVar.Alpha, ImGui.GetStyle().Alpha * Math.Max(0.001f, Fade)))
@@ -780,12 +773,15 @@ public sealed class PanelWindow : Window
             var here = conv == open;
             if (tabs.Count > 1 && (here || hover))
                 dl.AddRectFilled(at, at + new Vector2(w, tall), Theme.Alpha(t.Raise, here ? 1 : 0.6f), UI.Draw.Px(7));
-            if (plugin.Flashes(conv))
+            var flash = plugin.Flashes(conv);
+            var faint = ImGui.GetStyle().Alpha;
+            if (flash)
+                dl.AddRectFilled(at, at + new Vector2(w, tall), Theme.Alpha(t.Lit(Theme.Pulse()), faint), UI.Draw.Px(7));
+            if (flash && here && tabs.Count > 1)
                 dl.AddRectFilled(
-                    at,
-                    at + new Vector2(w, tall),
-                    Theme.Alpha(t.Accent, (0.1f + (0.45f * Theme.Pulse())) * ImGui.GetStyle().Alpha),
-                    UI.Draw.Px(7)
+                    at + new Vector2(pad, tall - UI.Draw.Px(3)),
+                    at + new Vector2(w - pad, tall - UI.Draw.Px(1.5f)),
+                    Theme.Alpha(t.On, faint)
                 );
             var badge = Badge(conv);
             var name = UI.Draw.Fit(Label(conv), Math.Max(1, w - (pad * 2) - badge));
@@ -793,7 +789,7 @@ public sealed class PanelWindow : Window
                 UI.Draw.Tip(Names.Of(conv));
             UI.Draw.Text(
                 at + new Vector2(pad, (tall - ImGui.GetTextLineHeight()) / 2),
-                Theme.Alpha(t.Colour(Names.ColourOf(conv)), (here ? 1 : 0.75f) * ImGui.GetStyle().Alpha),
+                flash ? Theme.Alpha(t.On, faint) : Theme.Alpha(t.Colour(Names.ColourOf(conv)), (here ? 1 : 0.75f) * faint),
                 name
             );
             if (badge > 0)
@@ -802,8 +798,8 @@ public sealed class PanelWindow : Window
                 var size = UI.Draw.Size(s, true);
                 var (h, bw) = (size.Y + UI.Draw.Px(1), Math.Max(size.Y + UI.Draw.Px(1), size.X + UI.Draw.Px(6)));
                 var o = at + new Vector2(w - bw - UI.Draw.Px(3), (tall - h) / 2);
-                dl.AddRectFilled(o, o + new Vector2(bw, h), t.Accent, h / 2);
-                UI.Draw.Text(o + ((new Vector2(bw, h) - size) / 2), t.On, s, true);
+                dl.AddRectFilled(o, o + new Vector2(bw, h), flash ? t.On : t.Accent, h / 2);
+                UI.Draw.Text(o + ((new Vector2(bw, h) - size) / 2), flash ? t.Accent : t.On, s, true);
             }
 
             x += w + gap;
