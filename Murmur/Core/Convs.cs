@@ -14,6 +14,8 @@ public static class Convs
         Alerts = "alerts",
         Log = "log",
         Battle = "battle",
+        // Messages picked by hand.
+        Pinned = "pinned",
         Hidden = "";
 
     public static string Tell(string name, string world) => $"tell:{name}@{world}";

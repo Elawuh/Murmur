@@ -32,6 +32,41 @@ public sealed unsafe partial class WindowTests
         Ok("macro: two lines drawn after each other stay two", seen.Contains("--------------D3") && seen.Contains("same2"), seen);
         Ok("macro: lines with wide spaces are there", seen.Contains("D3") && seen.Contains("Towers"), seen);
 
+        plugin.Store.Clear();
+        // Padded by hand in the game. The bars are under each other there.
+        string[] table =
+        [
+            "　D3　　　D4　　|a　　　MT  D4",
+            "　　　MT　　　　  |b　　D3　　　H2",
+            "　　D1　D2　　　|c　　H1　　　D2",
+            "　　　 ST　　　　  |d　　　D1   ST",
+            "　H1　　　H2　　|e",
+        ];
+        foreach (var l in table)
+            Say(XivChatType.Echo, "", l);
+        Frames(3);
+        var bars = "abcde".Select(c => LineOf("|" + c).X).ToList();
+        Ok("macro: columns are straight", bars.Max() - bars.Min() <= Draw.Px(1.5f), string.Join(" ", bars));
+        plugin.Store.Clear();
+        foreach (
+            var l in new[]
+            {
+                "■ Vamp Stomp ーーー ■ Aetherletting ーーーー",
+                "　D3　　　D4　　｜　　　MT  D4",
+                "　　　MT　　　　  ｜　　D3　　　H2",
+                "　　D1　D2　　　｜　　H1　　　D2 ",
+                "　　　 ST　　　　  ｜　　　D1   ST",
+                "　H1　　　H2　　｜",
+                "【Protean Baits】　　　　〇  〇",
+                "　※ Towers-relative　　D  ★  H",
+                "　　　　　　　　　　　  〇 　T　 〇",
+                "　https://example.com　　here",
+            }
+        )
+            Say(XivChatType.Echo, "", l);
+        Frames(3);
+        Shot("94-macro-columns");
+
         w.Open(Convs.Home);
         w.Input.SetTarget(Target.Say);
         Clear();

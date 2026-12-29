@@ -78,6 +78,9 @@ public sealed partial class StreamView(Plugin plugin, string id)
 
     public void ScrollToEnd() => toBottom = true;
 
+    // How much there is that doesn't fit.
+    public float Beyond => most;
+
     public void Draw(Vector2 size, string conv, IReadOnlyList<ChatMessage> messages, int newVersion, bool mixed, string empty)
     {
         if (conv != key.Conv)
@@ -103,7 +106,8 @@ public sealed partial class StreamView(Plugin plugin, string id)
         if (Grown != grown && conv == key.Conv && !atEnd)
             keepFromBottom = most - scrolled;
         grown = Grown;
-        var older = plugin.Older.Version(conv) + Grown;
+        // What is pinned can change anywhere, not only at the end.
+        var older = conv == Convs.Pinned ? newVersion : plugin.Older.Version(conv) + Grown;
         if (asked && older != key.Older)
         {
             asked = false;
@@ -117,7 +121,7 @@ public sealed partial class StreamView(Plugin plugin, string id)
         {
             if (conv != key.Conv)
             {
-                toBottom = true;
+                toBottom = conv != Convs.Pinned;
                 behind = 0;
                 opened.Clear();
             }
@@ -244,7 +248,7 @@ public sealed partial class StreamView(Plugin plugin, string id)
             keepFromBottom = -1;
             atEnd = false;
         }
-        else if (toBottom || ImGui.GetScrollY() >= ImGui.GetScrollMaxY() - 2 - MathF.Ceiling(before))
+        else if (toBottom || key.Conv != Convs.Pinned && ImGui.GetScrollY() >= ImGui.GetScrollMaxY() - 2 - MathF.Ceiling(before))
         {
             (atEnd, behind) = (true, 0);
             // ImGui only learns the new height after this frame, so add what it grew by.

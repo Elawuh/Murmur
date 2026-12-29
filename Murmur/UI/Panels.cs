@@ -35,7 +35,8 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
 
     public (string Dock, Vector2? At)? Pick { get; set; }
 
-    public bool Visible(string conv) => all.ContainsKey(conv) && !(plugin.HidesTells && Convs.IsTell(conv));
+    public bool Visible(string conv) =>
+        all.ContainsKey(conv) && !(plugin.HidesTells && Convs.IsTell(conv)) && (conv != Convs.Pinned || plugin.Store.Get(conv).Count > 0);
 
     public Panel? For(string conv) => Ready && Visible(conv) ? all[conv] : null;
 
@@ -374,6 +375,28 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
                 all[conv].Input.Focus();
         });
         return true;
+    }
+
+    // How often it still has to be drawn before it is known whether everything fits.
+    public int Fitting { get; set; }
+
+    // Whether its window is a new one.
+    public bool ShowPins()
+    {
+        var c = plugin.Config;
+        var made = !c.Popouts.Contains(Convs.Pinned);
+        if (made)
+        {
+            plugin.Window.MoveOut(Convs.Pinned);
+            Sync();
+            if (c.Docks.Find(d => d.Find(Convs.Pinned) is not null) is { } dock)
+                dock.ClickThrough = true;
+            plugin.Save();
+        }
+
+        Raise(Convs.Pinned);
+        Fitting = 3;
+        return made;
     }
 
     private bool Reorder(DockPart leaf, string conv, Vector2 mouse)

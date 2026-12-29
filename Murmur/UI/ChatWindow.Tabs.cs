@@ -197,6 +197,8 @@ public sealed partial class ChatWindow
             yield return Convs.Pvp;
         if ((View == Convs.Mentions || plugin.Store.Get(Convs.Mentions).Count > 0) && Wanted(Convs.Mentions))
             yield return Convs.Mentions;
+        if (plugin.Store.Get(Convs.Pinned).Count > 0)
+            yield return Convs.Pinned;
         if (Wanted(Convs.Alerts))
             yield return Convs.Alerts;
         if (plugin.Config.Battle != BattleScope.Off)
@@ -339,6 +341,8 @@ public sealed partial class ChatWindow
             plugin.Settings.EditTab(conv);
         if (plugin.Unanswered(conv) && ImGui.Selectable("No answer needed"))
             plugin.NeedsNoAnswer(conv);
+        if (conv == Convs.Pinned && ImGui.Selectable("Unpin everything"))
+            UnpinAll();
         if (Hideable(conv) && ImGui.Selectable("Hide this tab"))
         {
             plugin.Config.HiddenTabs.Add(conv);
@@ -451,10 +455,25 @@ public sealed partial class ChatWindow
                 plugin.UseLayout(l.Name);
     }
 
-    public static bool Hideable(string conv) => !Convs.IsTab(conv) && !Convs.IsTell(conv) && conv is not (Convs.Home or Convs.Battle);
+    public static bool Hideable(string conv) =>
+        !Convs.IsTab(conv) && !Convs.IsTell(conv) && conv is not (Convs.Home or Convs.Battle or Convs.Pinned);
+
+    // The window itself stays, without being drawn, so that it is in the same place the next time.
+    public void UnpinAll()
+    {
+        plugin.Store.UnpinAll();
+        if (View == Convs.Pinned)
+            Open(Convs.Home);
+    }
 
     public void ClosePop(string conv)
     {
+        if (conv == Convs.Pinned)
+        {
+            UnpinAll();
+            return;
+        }
+
         if (Convs.IsTell(conv))
         {
             plugin.Store.HideTell(conv, DateTime.Now);

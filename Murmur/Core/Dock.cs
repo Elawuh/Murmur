@@ -12,6 +12,9 @@ public sealed class Dock
     public bool Locked;
     public bool ClickThrough;
 
+    // Its own, or like every other window.
+    public float? Opacity;
+
     // Out of sight while nothing new is said.
     public bool Fades;
 

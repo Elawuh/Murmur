@@ -143,6 +143,8 @@ public sealed class EmojiRenderer : IDisposable
                 var c = (char)(((rest[0] & 0xF) << 12) | ((rest[1] & 0x3F) << 6) | (rest[2] & 0x3F));
                 if (Names.Mask.IsBar(c))
                     return Name(state, c, on);
+                if (Columns.IsGap(c))
+                    return Columns.Gap(state, c);
                 if (c is >= FirstPlugin and <= LastPlugin && c - FirstPlugin < plugins.Count)
                     return FromPlugin(state, plugins[c - FirstPlugin]);
             }

@@ -6,6 +6,7 @@ using Dalamud.Interface.Utility.Raii;
 using Lumina.Excel.Sheets;
 using Murmur.Core;
 using Murmur.Game;
+using Murmur.Store;
 
 namespace Murmur.UI;
 
@@ -483,6 +484,7 @@ public sealed partial class ChatWindow
             UI.Draw.Copy($"{m.Name}: {m.Text}");
         if (toPicture is not null && ImGui.Selectable("Copy as a picture…"))
             toPicture();
+        PinMenu(m);
         if (Convs.ReplyTarget(m.Conv, m.Type) is { } t && UI.Draw.Option("Reply in " + Names.Of(t), "reply"))
             Focus(t, "");
         if (m.Name.Length > 0 && !m.Mine && UI.Draw.Option(Names.Mask.Name(m.Name) + "…", "who"))
@@ -499,6 +501,38 @@ public sealed partial class ChatWindow
             plugin.MutePlugin(from.Id, true);
             stream.Mention("Muted. The filter button can undo it");
         }
+    }
+
+    private void PinMenu(ChatMessage m)
+    {
+        var pinned = plugin.Store.Get(Convs.Pinned);
+        var together = plugin.Store.Together(m);
+        if (!pinned.Contains(m) && ImGui.Selectable("Pin in its own window"))
+            Pin([m]);
+        if (together.Count > 1 && !together.TrueForAll(pinned.Contains) && UI.Draw.Option($"Pin these {together.Count} lines", "pinall"))
+            Pin(together);
+        if (pinned.Contains(m) && ImGui.Selectable("Unpin"))
+        {
+            plugin.Store.Unpin(m);
+            if (plugin.Store.Get(Convs.Pinned).Count == 0)
+                UnpinAll();
+        }
+
+        if (plugin.Store.Get(Convs.Pinned).Count > 1 && ImGui.Selectable("Unpin everything"))
+            UnpinAll();
+    }
+
+    private void Pin(List<ChatMessage> which)
+    {
+        var first = plugin.Store.Get(Convs.Pinned).Count == 0;
+        plugin.Store.Pin(which);
+        // Unless it was put back in this window.
+        if (first || plugin.Config.Popouts.Contains(Convs.Pinned))
+            Svc.Framework.RunOnTick(() =>
+            {
+                if (plugin.Panels.ShowPins())
+                    stream.Mention("Pinned. Its pointer button lets you move it");
+            });
     }
 
     private static string ItemName(ItemPayload i) =>

@@ -153,7 +153,11 @@ public sealed unsafe partial class WindowTests
         Ok("sent as a real phrase", sent is [var s0] && s0.StartsWith("/say oh <fixed("), string.Join('|', sent));
         Ok("box is empty and ready", Text() == "" && plugin.Window.Input.Active, Text());
         Type("a :hear");
-        Ok("a list that opens by itself says what Tab does", List() > 1 && Paint.Letters().Contains(":heart:Tab"), List() + Paint.Letters());
+        Ok(
+            "a list that opens by itself says what Tab does",
+            List() > 1 && Paint.Letters().Contains(":heart:Tab"),
+            List() + Paint.Letters()
+        );
         Shot("3c-by-itself");
         Press(ImGuiKey.DownArrow);
         Shot("3d-picked");

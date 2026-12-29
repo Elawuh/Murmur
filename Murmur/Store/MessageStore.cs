@@ -8,6 +8,9 @@ public sealed class MessageStore
     public const int MaxPerConv = 2000;
     private const int MostClosed = 200;
 
+    // A macro can wait a little between its lines.
+    private static readonly TimeSpan Pause = TimeSpan.FromSeconds(4);
+
     private readonly Dictionary<string, List<ChatMessage>> convs = [];
     private readonly Dictionary<(string Conv, string Kind), int> unread = [];
     private readonly Dictionary<(string Conv, string Kind), (ChatMessage Message, int Order)> firstUnread = [];
@@ -17,6 +20,7 @@ public sealed class MessageStore
     private readonly List<ChatMessage> home = [],
         mentions = [];
     private readonly List<ChatMessage> newMentions = [];
+    private readonly List<ChatMessage> pinned = [];
     private readonly List<(string Name, string World)> people = [];
     public Func<ChatMessage, bool> Skips = _ => false;
     public Action<string> Talks = _ => { };
@@ -56,6 +60,7 @@ public sealed class MessageStore
     public IReadOnlyList<ChatMessage> Get(string conv) =>
         conv == Convs.Home ? home
         : conv == Convs.Mentions ? mentions
+        : conv == Convs.Pinned ? pinned
         : mixed.TryGetValue(conv, out var t) ? t
         : convs.TryGetValue(conv, out var l) ? l
         : [];
@@ -287,6 +292,35 @@ public sealed class MessageStore
             LastTeller = (to.Name, to.World);
     }
 
+    // What was said along with it, like the other lines of a macro.
+    public List<ChatMessage> Together(ChatMessage m)
+    {
+        var all = (convs.GetValueOrDefault(m.Conv) ?? [])
+            .Where(o => o.Type == m.Type && o.Mine == m.Mine && o.Name == m.Name && o.World == m.World)
+            .ToList();
+        var (from, to) = (all.IndexOf(m), all.IndexOf(m) + 1);
+        if (from < 0)
+            return [m];
+        while (from > 0 && all[from].Time - all[from - 1].Time <= Pause)
+            from--;
+        while (to < all.Count && all[to].Time - all[to - 1].Time <= Pause)
+            to++;
+        return all[from..to];
+    }
+
+    public void Pin(IEnumerable<ChatMessage> which) => Pins(InOrder(pinned.Union(which)).ToList());
+
+    public void Unpin(ChatMessage m) => Pins(pinned.Where(p => p != m).ToList());
+
+    public void UnpinAll() => Pins([]);
+
+    private void Pins(List<ChatMessage> now)
+    {
+        pinned.Clear();
+        pinned.AddRange(now);
+        versions[Convs.Pinned] = Version(Convs.Pinned) + 1;
+    }
+
     public void Close(string conv)
     {
         MarkRead(conv);
@@ -303,6 +337,7 @@ public sealed class MessageStore
         home.Clear();
         mentions.Clear();
         newMentions.Clear();
+        pinned.Clear();
         foreach (var t in mixed.Values)
             t.Clear();
         people.Clear();

@@ -28,6 +28,7 @@ public sealed class PanelWindow : Window
     public bool Joined { get; private set; }
     public bool Glued => Dock.Beside != DockSide.Middle;
     public bool Fixed => Joined || Glued;
+    private float Solid => Dock.Opacity ?? plugin.Config.Opacity;
 
     // The other plugin's window it is docked with decides the size, so there is nothing to fold then.
     private bool Folded => Dock.Folded && !Joined;
@@ -59,7 +60,8 @@ public sealed class PanelWindow : Window
     // Beside the chat and its side tabs, one next to the other for as long as there is room.
     private void FirstPlace()
     {
-        (Size, SizeCondition) = (UI.Draw.WindowSize(280, 220), ImGuiCond.FirstUseEver);
+        var pins = Dock.Find(Convs.Pinned) is not null;
+        (Size, SizeCondition) = (pins ? UI.Draw.WindowSize(380, 90) : UI.Draw.WindowSize(280, 220), ImGuiCond.FirstUseEver);
         var (chat, side) = (plugin.Window, plugin.Side);
         var whole = chat.Whole;
         var view = Screens.Of(whole.At, whole.Size);
@@ -237,7 +239,7 @@ public sealed class PanelWindow : Window
         var c = plugin.Config;
         var moving = panels.Moving == Dock.Id;
         var ghost = moving && (panels.Over is not null || panels.OverMain is not null);
-        BgAlpha = c.Opacity * (ghost ? 0.5f : 1);
+        BgAlpha = Solid * (ghost ? 0.5f : 1);
         // Dalamud only uses this for one that is outside the game, where it is a window of its own to Windows.
         IsTopMost = OnTop;
         Flags =
@@ -398,7 +400,7 @@ public sealed class PanelWindow : Window
         var side = Dock.Beside;
         var dl = ImGui.GetWindowDrawList();
         var (from, to) = (At, At + DrawnSize);
-        dl.AddRectFilled(from, to, Theme.Alpha(t.Bg, plugin.Config.Opacity * Fade), UI.Draw.Px(12), plugin.Window.Corners(side));
+        dl.AddRectFilled(from, to, Theme.Alpha(t.Bg, Solid * Fade), UI.Draw.Px(12), plugin.Window.Corners(side));
         var line = Theme.Alpha(t.Ink, 0.14f * Fade);
         var inset = UI.Draw.Px(6);
         if (side is DockSide.Left or DockSide.Right)
@@ -730,8 +732,20 @@ public sealed class PanelWindow : Window
         using var id = ImRaii.PushId(open);
         var panel = panels.All[open];
         panel.Draw(leaf.Size, Panels.Head, Fade);
+        if (open == Convs.Pinned && panels.Fitting > 0 && --panels.Fitting == 0)
+            Fit(panel.Beyond);
         if (panel.Input.Active || ImGui.IsWindowHovered(ImGuiHoveredFlags.ChildWindows))
             plugin.Looking(open, panel.Input.Active);
+    }
+
+    // Taller, so that all of what was pinned is in sight: there is no scrolling while clicks go through.
+    private void Fit(float more)
+    {
+        if (more < 1 || Fixed || Folded || Dock.Small || Dock.Locked || !Dock.Alone())
+            return;
+        var most = Screens.Of(At, DrawnSize).Size.Y * 0.7f;
+        if (DrawnSize.Y < most)
+            Place(At, DrawnSize with { Y = Math.Min(most, DrawnSize.Y + MathF.Ceiling(more)) });
     }
 
     private void Tabs(DockPart leaf, List<string> tabs, string open, float room, float tall)
@@ -966,12 +980,26 @@ public sealed class PanelWindow : Window
             plugin.Save();
         }
 
+        var solid = Solid * 100;
+        ImGui.SetNextItemWidth(UI.Draw.Px(150));
+        if (ImGui.SliderFloat("##opacity", ref solid, 0, 100, "Opacity %.0f%%", ImGuiSliderFlags.AlwaysClamp))
+            Dock.Opacity = solid / 100;
+        if (ImGui.IsItemDeactivatedAfterEdit())
+            plugin.Save();
+        if (Dock.Opacity is not null && ImGui.Selectable("Same opacity as the rest"))
+        {
+            Dock.Opacity = null;
+            plugin.Save();
+        }
+
         if (Convs.IsTab(conv) && ImGui.Selectable("Edit this tab…"))
             plugin.Settings.EditTab(conv);
         if (plugin.Unanswered(conv) && ImGui.Selectable("No answer needed"))
             plugin.NeedsNoAnswer(conv);
         if (ImGui.Selectable("Back to the main window"))
             plugin.Window.TogglePop(conv);
+        if (conv == Convs.Pinned && ImGui.Selectable("Unpin everything"))
+            plugin.Window.UnpinAll();
         if (Convs.IsTell(conv) && ImGui.Selectable("Close this tell"))
             plugin.Window.ClosePop(conv);
     }

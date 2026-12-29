@@ -112,7 +112,8 @@ public sealed partial class StreamView
                     Flat = rows || !m.HasSender,
                     Right = m.Mine && !rows && m.HasSender,
                     Time = time == shown && !day ? "" : time,
-                    Tag = TagOf(m, mixed),
+                    // A pinned macro says where it is from by itself.
+                    Tag = TagOf(m, mixed && !(key.Conv == Convs.Pinned && Convs.IsEvents(m.Conv))),
                     New = first,
                     Day = day,
                 }
@@ -486,7 +487,7 @@ public sealed partial class StreamView
             sb.PushColorRgba(t.Dim);
         MessageText.AppendBody(
             sb,
-            body,
+            Columns.Align(body),
             words,
             new MessageText.Style(b.Right ? on : t.Accent, on != 0 ? on : t.Link, rp, talk && plugin.Config.Places ? FindPlaces : null),
             urls,

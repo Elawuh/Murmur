@@ -154,6 +154,7 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             TestLinedUp();
             TestClickThrough();
             TestReopen();
+            TestPins();
         }
         if (part is "" or "docking")
         {
