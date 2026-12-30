@@ -598,7 +598,10 @@ public sealed partial class WebChat(Plugin plugin) : IDisposable
         if (plugin.Character.Length == 0)
             return Error("You aren't logged in");
         // As it will be sent, so that nothing turns into a command later.
-        var line = string.Concat(Emoji.ToShortcodes(text.ReplaceLineEndings(" ")).Where(c => !char.IsControl(c))).Trim();
+        var line = string.Concat(Emoji.ToShortcodes(text.TrimStart('\r', '\n').ReplaceLineEndings(" ")).Where(c => !char.IsControl(c)))
+            .TrimEnd();
+        if (plugin.Outbox.MeansCommand(line, sent) || !Game.Outbox.IsCommand(line.TrimStart()))
+            line = line.TrimStart();
         if (line.Length == 0)
             return Error("There's nothing to send");
         if (line.Length > MostText)

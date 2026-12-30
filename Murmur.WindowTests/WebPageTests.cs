@@ -166,7 +166,6 @@ public sealed partial class WindowTests
             var bad in new[]
             {
                 "/logout",
-                " /logout",
                 "\n/logout",
                 "\u0001/logout",
                 "/p /logout",
@@ -184,6 +183,12 @@ public sealed partial class WindowTests
             var to in new[] { "", "ls7", "battle", "tell:A@B", "tell:Juno Farrow@X /logout", "tell:Juno\nFarrow Marsh@Omega", "side:zone" }
         )
             Ok("web: nowhere else: " + to.ReplaceLineEndings(" "), Error(Send(to, "hello")) == "Pick a channel first");
+        Send("say", " /logout");
+        Ok("web: a space before it makes it text", raw == "/say /logout", raw);
+        sent.RemoveAt(sent.Count - 1);
+        c.SpaceIsText = false;
+        Ok("web: unless that is off", Error(Send("say", " /logout")).StartsWith("Only channels"), raw);
+        c.SpaceIsText = true;
         Send("say", "one\n/logout");
         Ok("web: lines become one", raw == "/say one /logout", raw);
         sent.RemoveAt(sent.Count - 1);
