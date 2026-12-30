@@ -1,3 +1,4 @@
+using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility.Raii;
 using Murmur.Core;
@@ -244,6 +245,15 @@ public sealed partial class SettingsWindow
             ImGui.EndTable();
         }
 
+        if (plugin.AllLinkshells.ToList() is { Count: > 0 } shells)
+        {
+            Section("Your linkshells");
+            using var table = ImRaii.Table("shells", 2);
+            if (table)
+                foreach (var conv in shells)
+                    Picked(Names.Of(conv), conv, plugin.Theme.Colour(conv));
+        }
+
         if (c.Colours.Count > 0 && ImGui.Button("Reset to theme colours"))
         {
             c.Colours.Clear();
@@ -257,44 +267,35 @@ public sealed partial class SettingsWindow
 
         void People()
         {
-            foreach (var (who, colour) in c.PeopleColours.ToList())
-            {
-                using var id = ImRaii.PushId(who);
-                var now = colour;
-                if (Names.Mask.On)
-                {
-                    UI.Draw.Words(Names.Mask.Name(who.Split('@')[0]));
-                    ImGui.SameLine();
-                }
-                if (Colours.Edit((Names.Mask.On ? "" : who.Replace("@", ", ")) + "##c", ref now, out var done))
-                {
-                    c.PeopleColours[who] = now;
-                    plugin.Restyle();
-                }
-                if (done)
-                    plugin.Save();
-                ImGui.SameLine();
-                if (ImGui.SmallButton("Remove"))
-                    Remove(who);
-            }
-
-            foreach (var who in c.PeopleLooks.Keys.Where(k => !c.PeopleColours.ContainsKey(k)).ToList())
+            foreach (var who in c.PeopleColours.Keys.Union(c.PeopleLooks.Keys).ToList())
             {
                 using var id = ImRaii.PushId(who);
                 var (name, world) = (who.Split('@')[0], who.Split('@')[^1]);
-                UI.Draw.Words(Names.Mask.On ? Names.Mask.Name(name) : $"{name}, {world}");
-                ImGui.SameLine();
-                if (ImGui.SmallButton("Remove"))
-                    Remove(who);
-            }
-        }
+                var t = plugin.Theme;
+                var at = ImGui.GetCursorScreenPos() + new Vector2(UI.Draw.Px(2), ImGui.GetStyle().FramePadding.Y);
+                var shown = Names.Mask.Name(name);
+                NameArt.Text(at, t.NamePaint(name), shown);
+                var wide = UI.Draw.Size(shown).X;
+                if (!Names.Mask.On)
+                {
+                    UI.Draw.Text(at + new Vector2(wide + UI.Draw.Px(6), 0), t.Dim, world);
+                    wide += UI.Draw.Px(6) + UI.Draw.Size(world).X;
+                }
 
-        void Remove(string who)
-        {
-            c.PeopleColours.Remove(who);
-            c.PeopleLooks.Remove(who);
-            plugin.Restyle();
-            plugin.Save();
+                ImGui.Dummy(new Vector2(Math.Max(wide + UI.Draw.Px(8), UI.Draw.Px(210)), ImGui.GetFrameHeight()));
+                ImGui.SameLine();
+                if (ImGui.Button("Change…"))
+                    ImGui.OpenPopup("look");
+                ImGui.SameLine();
+                if (ImGui.Button("Remove"))
+                    Looks.Forget(plugin, who);
+                using var menu = ImRaii.Popup("look");
+                if (!menu)
+                    continue;
+                Looks.Person(plugin, who, name);
+                // It gets longer when more is switched on.
+                Screens.KeepMenu();
+            }
         }
 
         void Own(string label, ref uint colour)

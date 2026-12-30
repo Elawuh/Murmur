@@ -151,27 +151,7 @@ public sealed partial class ChatWindow
         using var menu = ImRaii.Menu("Colour");
         if (!menu)
             return;
-        for (var i = 0; i < plugin.Theme.NameSet.Count; i++)
-        {
-            var c = plugin.Theme.NameSet[i];
-            if (i % 8 > 0)
-                ImGui.SameLine(0, UI.Draw.Px(3));
-            if (
-                ImGui.ColorButton(
-                    "##c" + i,
-                    ImGui.ColorConvertU32ToFloat4(c),
-                    ImGuiColorEditFlags.NoTooltip | (c == folder.Colour ? ImGuiColorEditFlags.None : ImGuiColorEditFlags.NoBorder),
-                    new Vector2(UI.Draw.Px(22))
-                )
-            )
-            {
-                folder.Colour = c;
-                plugin.Save();
-            }
-        }
-
-        var now = folder.Colour != 0 ? folder.Colour : plugin.Theme.Dim;
-        if (Colours.Edit("Pick any colour…", ref now, out var done))
+        if (Colours.Choose(plugin.Theme, folder.Colour != 0 ? folder.Colour : plugin.Theme.Dim, 8, out var now, out var done))
             folder.Colour = now;
         if (done)
             plugin.Save();

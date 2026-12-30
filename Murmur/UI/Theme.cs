@@ -189,7 +189,8 @@ public sealed class Theme
         return NameSet[Assigned.Of(name)];
     }
 
-    public uint Colour(string conv) => Picked(Key(conv)) ?? Plain(conv);
+    // A linkshell's own colour goes before the one for all of them.
+    public uint Colour(string conv) => (Convs.IsLinkshell(conv) ? Picked(conv) : null) ?? Picked(Key(conv)) ?? Plain(conv);
 
     private uint Plain(string conv) =>
         conv switch

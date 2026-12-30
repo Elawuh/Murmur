@@ -471,6 +471,8 @@ public sealed partial class ChatWindow
                     plugin.Config.QuietShells.Add(conv);
                 plugin.Save();
             }
+
+            ShellColour(conv);
         }
 
         if (Convs.IsTell(conv) && Convs.ReplyTarget(conv) is { } t && ImGui.Selectable("Player options…"))
@@ -492,6 +494,29 @@ public sealed partial class ChatWindow
             plugin.Settings.NewTab();
         if (plugin.Config.HiddenTabs.Count > 0 && ImGui.Selectable("Hidden tabs…"))
             plugin.Settings.EditTab("");
+    }
+
+    private void ShellColour(string conv)
+    {
+        using var menu = ImRaii.Menu("Colour");
+        if (!menu)
+            return;
+        var own = plugin.Config.Colours;
+        if (Colours.Choose(plugin.Theme, plugin.Theme.Colour(conv), 8, out var now, out var done))
+        {
+            own[conv] = now;
+            plugin.Restyle();
+        }
+
+        if (own.ContainsKey(conv) && ImGui.Selectable("Same as the others"))
+        {
+            own.Remove(conv);
+            plugin.Restyle();
+            done = true;
+        }
+
+        if (done)
+            plugin.Save();
     }
 
     public static bool CanPop(string conv) => conv is not (Convs.Home or Convs.Mentions or Convs.Log or Convs.Battle);

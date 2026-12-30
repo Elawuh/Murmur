@@ -77,8 +77,12 @@ public sealed class Plugin : IDalamudPlugin
 
     public FrameCost Cost { get; } = new();
 
-    public IEnumerable<string> Linkshells =>
-        joined.Except(Config.QuietShells).Union(Store.Linkshells).OrderBy(c => c[0] == 'c').ThenBy(c => c[2]);
+    public IEnumerable<string> AllLinkshells => Joined([]);
+
+    public IEnumerable<string> Linkshells => Joined(Config.QuietShells);
+
+    private IEnumerable<string> Joined(IEnumerable<string> without) =>
+        joined.Except(without).Union(Store.Linkshells).OrderBy(c => c[0] == 'c').ThenBy(c => c[2]);
 
     public HoverFocus HoverFocus { get; }
 

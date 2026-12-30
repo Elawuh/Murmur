@@ -310,60 +310,7 @@ public sealed partial class ChatWindow
         using var menu = ImRaii.Menu("Name colour");
         if (!menu)
             return;
-        var key = plugin.Alts.Of(who.Name, who.World) is { } g ? g.Who[0] : Alts.Key(who.Name, who.World);
-        var now = plugin.Theme.NameColour(who.Name);
-        var i = 0;
-        foreach (var c in plugin.Theme.NameSet)
-        {
-            var v = ImGui.ColorConvertU32ToFloat4(c);
-            if (i++ % 6 != 0)
-                ImGui.SameLine();
-            if (
-                ImGui.ColorButton(
-                    "##c" + i,
-                    in v,
-                    ImGuiColorEditFlags.NoTooltip | (c == now ? ImGuiColorEditFlags.None : ImGuiColorEditFlags.NoBorder),
-                    new Vector2(UI.Draw.Px(22))
-                )
-            )
-                Pick(c);
-        }
-
-        if (Colours.Edit("Pick any colour…", ref now, out var done))
-        {
-            plugin.Config.PeopleColours[key] = now;
-            plugin.Restyle();
-        }
-        if (done)
-            plugin.Save();
-        ImGui.Separator();
-        var looks = plugin.Config.PeopleLooks;
-        var look = NameArt.LookOf(who.Name).Copy();
-        if (Looks.Edit(look, plugin.Theme, plugin.Theme.NameColour(who.Name), out var stop))
-        {
-            looks[key] = look;
-            plugin.Restyle();
-        }
-        if (stop)
-            plugin.Save();
-        if (
-            (plugin.Config.PeopleColours.ContainsKey(key) || looks.ContainsKey(key))
-            && ImGui.Selectable("Back to automatic", false, ImGuiSelectableFlags.DontClosePopups)
-        )
-        {
-            looks.Remove(key);
-            Pick(null);
-        }
-
-        void Pick(uint? c)
-        {
-            if (c is { } v)
-                plugin.Config.PeopleColours[key] = v;
-            else
-                plugin.Config.PeopleColours.Remove(key);
-            plugin.Restyle();
-            plugin.Save();
-        }
+        Looks.Person(plugin, plugin.Alts.Of(who.Name, who.World) is { } g ? g.Who[0] : Alts.Key(who.Name, who.World), who.Name);
     }
 
     private void PlaceMenu()

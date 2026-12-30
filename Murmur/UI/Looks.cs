@@ -5,6 +5,41 @@ namespace Murmur.UI;
 
 public static class Looks
 {
+    // Everything about how someone's name looks.
+    public static void Person(Plugin plugin, string key, string name)
+    {
+        var (colours, looks) = (plugin.Config.PeopleColours, plugin.Config.PeopleLooks);
+        if (Colours.Choose(plugin.Theme, plugin.Theme.NameColour(name), 6, out var now, out var done))
+        {
+            colours[key] = now;
+            plugin.Restyle();
+        }
+
+        ImGui.Separator();
+        var look = NameArt.LookOf(name).Copy();
+        if (Edit(look, plugin.Theme, plugin.Theme.NameColour(name), out var stop))
+        {
+            looks[key] = look;
+            plugin.Restyle();
+        }
+
+        if (done || stop)
+            plugin.Save();
+        if (
+            (colours.ContainsKey(key) || looks.ContainsKey(key))
+            && ImGui.Selectable("Back to automatic", false, ImGuiSelectableFlags.DontClosePopups)
+        )
+            Forget(plugin, key);
+    }
+
+    public static void Forget(Plugin plugin, string key)
+    {
+        plugin.Config.PeopleColours.Remove(key);
+        plugin.Config.PeopleLooks.Remove(key);
+        plugin.Restyle();
+        plugin.Save();
+    }
+
     public static bool Edit(NameLook look, Theme t, uint colour, out bool done)
     {
         done = false;
