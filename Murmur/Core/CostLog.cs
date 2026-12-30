@@ -15,14 +15,18 @@ public sealed class CostLog(FrameCost cost, string file, Func<string> about, Fun
     private readonly double[] sum = new double[Parts.Length];
     private readonly long[] bytes = new long[Parts.Length];
     private readonly List<string> lines = [];
+    private readonly GameFrames game = new();
     private int seconds,
-        slow;
+        slow,
+        waits;
     private string started = "";
     private Task writing = Task.CompletedTask;
 
     // After each frame, and whether that was the last one of a second.
-    public void Frame(bool second)
+    public void Frame(bool second, double whole = 0, Doing doing = Doing.Nothing)
     {
+        if (game.Add(whole, doing) && waits++ < MostSlow)
+            lines.Add($"{DateTime.Now:yyyy-MM-dd HH:mm:ss} long {Number(whole)}: Murmur {Number(cost.LastTotal)} | {doing}");
         if (cost.LastTotal > Slow && slow++ < MostSlow)
             lines.Add(
                 Line("slow", cost.LastTotal, p => cost.Last(p), _ => "") + $" | cleaning {Number(cost.LastCleaning)} | {cost.LastNotes}"
@@ -38,10 +42,14 @@ public sealed class CostLog(FrameCost cost, string file, Func<string> about, Fun
         if (++seconds < Seconds)
             return;
         var total = Parts.Where(p => p != Part.Settings).Sum(p => sum[(int)p]);
-        lines.Add(Line("average", total, p => sum[(int)p], p => $"/{Number(cost.Highest(p))}/{bytes[(int)p]}B") + $" | {about()}");
+        lines.Add(
+            Line("average", total, p => sum[(int)p], p => $"/{Number(cost.Highest(p))}/{bytes[(int)p]}B")
+                + (game.Take() is { Length: > 0 } g ? $" | {g}" : "")
+                + $" | {about()}"
+        );
         if (setup() is var now && now != started)
             lines.Insert(0, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} setup {started = now}");
-        (seconds, slow) = (0, 0);
+        (seconds, slow, waits) = (0, 0, 0);
         Array.Clear(sum);
         Array.Clear(bytes);
         Write([.. lines]);

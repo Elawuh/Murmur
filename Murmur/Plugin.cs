@@ -1054,14 +1054,19 @@ public sealed class Plugin : IDalamudPlugin
     private string Circumstances() =>
         $"{ImGui.GetIO().Framerate:0} fps, {Panels.All.Count} popouts, chat {(Window.Tucked ? "minimised" : "open")}{(Busy() ? ", busy" : "")}";
 
-    private void OnUpdate(Dalamud.Plugin.Services.IFramework _)
+    private void OnUpdate(Dalamud.Plugin.Services.IFramework game)
     {
+        // Of the frame before, so what was going on is asked before anything changes.
+        var doing =
+            HoverFocus.Holds ? Doing.Focus
+            : HoverFocus.Pointing ? Doing.Pointing
+            : Doing.Nothing;
         using (Cost.Of(Part.Rest))
             Update();
         Cost.Always = Profiling;
         var second = Cost.Frame();
         if (Cost.Always && Cost.On)
-            costLog.Frame(second);
+            costLog.Frame(second, game.UpdateDelta.TotalMilliseconds, doing);
     }
 
     private void Update()

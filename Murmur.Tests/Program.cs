@@ -2205,6 +2205,14 @@ Ok(
     slow.Frame();
     Ok("cost: slow steps are named", slow.LastNotes == "slow one 5.0", slow.LastNotes);
 
+    var whole = new GameFrames();
+    var stood = Enumerable.Range(0, 50).Count(_ => whole.Add(20, Doing.Nothing));
+    Ok("game frames: an even pace is never long", stood == 0, stood);
+    Ok("game frames: a sudden wait is", whole.Add(60, Doing.Focus) && !whole.Add(25, Doing.Focus) && !whole.Add(0, Doing.Focus));
+    var told = whole.Take();
+    Ok("game frames: told apart by what was going on", told == "frame 20.0/20.0 x50, focus 42.5/60.0 x2", told);
+    Ok("game frames: and then from the start", whole.Take() == "");
+
     var pace = new Pace();
     TimeSpan Took(double ms) => pace.Rest(TimeSpan.FromMilliseconds(ms), TimeSpan.FromSeconds(3));
     Ok("pace: one slow look changes nothing", Took(80) == default && Took(2) == default && Took(3) == default);

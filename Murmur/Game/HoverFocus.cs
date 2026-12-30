@@ -4,7 +4,8 @@ namespace Murmur.Game;
 
 public sealed class HoverFocus(Func<bool> enabled) : IDisposable
 {
-    private static readonly TimeSpan Settle = TimeSpan.FromSeconds(0.12),
+    // The game and other plugins do a lot for each new target, so running down a list should not change it for everyone.
+    private static readonly TimeSpan Settle = TimeSpan.FromSeconds(0.3),
         Leave = TimeSpan.FromSeconds(0.1);
 
     public Func<string, string, ulong> Find = (name, world) => GameActions.Nearby(name, world)?.GameObjectId ?? 0;
@@ -19,6 +20,10 @@ public sealed class HoverFocus(Func<bool> enabled) : IDisposable
     private bool looked;
     private ulong ours,
         before;
+
+    public bool Pointing => Now() - seen <= Leave;
+
+    public bool Holds => ours != 0;
 
     public void Over(string name, string world)
     {
