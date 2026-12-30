@@ -89,7 +89,7 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
         Murmur.UI.Draw.OpenUpdates = () => { };
         At("stand-ins ready");
         Plugin.MakeSpeller = () => new PretendSpeller();
-        plugin = new Plugin(Svc.Interface);
+        plugin = new Plugin(TakeServices());
         At("plugin started");
         plugin.EmojiArt.Sheet = () => GameIcons.Sheet;
         (firstStart, plugin.Config.Welcome, plugin.Start.IsOpen) = (plugin.Start.IsOpen, false, false);
@@ -625,12 +625,35 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             Directory.Delete(dir, true);
         Set(
             Fake.Of<Dalamud.Plugin.IDalamudPluginInterface>(
+                ("Create", _ => GiveServices()),
                 ("get_UiBuilder", _ => ui),
                 ("GetPluginConfigDirectory", _ => dir),
                 ("get_InstalledPlugins", _ => Array.Empty<Dalamud.Plugin.IExposedPlugin>()),
                 ("get_AssemblyLocation", _ => new FileInfo(Path.Combine(AppContext.BaseDirectory, "Murmur.dll")))
             )
         );
+    }
+
+    private static readonly Dictionary<PropertyInfo, object?> services = [];
+
+    // Dalamud only fills these in when the plugin asks for it, so nothing may use them before that.
+    private static Dalamud.Plugin.IDalamudPluginInterface TakeServices()
+    {
+        var pi = Svc.Interface;
+        foreach (var p in typeof(Svc).GetProperties(BindingFlags.Static | BindingFlags.Public).Where(p => p.CanWrite))
+        {
+            services[p] = p.GetValue(null);
+            p.SetValue(null, null);
+        }
+
+        return pi;
+    }
+
+    private static object? GiveServices()
+    {
+        foreach (var (p, o) in services)
+            p.SetValue(null, o);
+        return null;
     }
 
     private static void Provide(Assembly dalamud, Type t, object o) =>

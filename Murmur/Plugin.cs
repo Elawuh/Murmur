@@ -80,7 +80,7 @@ public sealed class Plugin : IDalamudPlugin
     public FrameCost Cost { get; } = new();
 
     // Loaded from a folder rather than installed: whoever that is works on it.
-    public bool ForDevs { get; set; } = Svc.Interface.IsDev;
+    public bool ForDevs { get; set; }
 
     public IEnumerable<string> AllLinkshells => Joined([]);
 
@@ -219,6 +219,7 @@ public sealed class Plugin : IDalamudPlugin
     public Plugin(IDalamudPluginInterface pi)
     {
         pi.Create<Svc>();
+        ForDevs = pi.IsDev;
         file = new SettingsFile(
             () => pi.GetPluginConfig() as Configuration,
             pi.SavePluginConfig,
