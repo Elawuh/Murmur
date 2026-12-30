@@ -2,27 +2,150 @@ using System.Diagnostics;
 
 namespace Murmur.Core;
 
-// How long Murmur takes of each frame, as an average over the last second.
-public sealed class FrameCost
+public enum Part
 {
-    private long spent;
+    Messages,
+    TextBox,
+    Tabs,
+    ChatWindow,
+    Popouts,
+    SideTabs,
+    Pills,
+    ServerBar,
+    OtherWindows,
+    NewMessages,
+    Pairs,
+    Watchers,
+    Moodles,
+    People,
+    Keys,
+    Browser,
+    Saving,
+    Rest,
+
+    // Left out of the total: it is only there while someone looks at the numbers.
+    Settings,
+}
+
+// The slowest frame of a short while, and what took the most of it.
+public readonly record struct Moment(double Milliseconds, Part Most);
+
+// How long Murmur takes of each frame, as an average over the last second. Time in one part inside another only
+// counts for the inner one, so that together they are the total. Only for the game's own thread.
+public sealed class FrameCost(Func<long>? clock = null)
+{
+    private const int Outside = -1;
+    private const int Remembered = 10;
+
+    public const int Moments = 200;
+
+    private static readonly int Parts = Enum.GetValues<Part>().Length;
+
+    private readonly Func<long> clock = clock ?? Stopwatch.GetTimestamp;
+    private readonly long[] frame = new long[Parts];
+    private readonly long[] last = new long[Parts];
+    private readonly long[] sum = new long[Parts];
+    private readonly double[] average = new double[Parts];
+    private readonly long[,] highest = new long[Remembered, Parts];
+    private readonly Moment[] moments = new Moment[Moments];
+
+    private int current = Outside;
+    private long from;
     private int frames;
-    private long since = Stopwatch.GetTimestamp();
+    private int second;
+    private long? since;
+    private long moment;
 
     public double Milliseconds { get; private set; }
 
-    public static long Now => Stopwatch.GetTimestamp();
+    // The frame that just ended.
+    public double LastTotal { get; private set; }
 
-    public void Add(long ticks) => spent += ticks;
+    public double Last(Part p) => InMilliseconds(last[(int)p]);
 
-    public void Frame() => Frame(Now);
+    public double Average(Part p) => average[(int)p];
 
-    public void Frame(long now)
+    // In one frame, over the last ten seconds.
+    public double Highest(Part p)
     {
+        var most = 0L;
+        for (var i = 0; i < Remembered; i++)
+            most = Math.Max(most, highest[i, (int)p]);
+        return InMilliseconds(most);
+    }
+
+    // The last ten seconds, oldest first.
+    public Moment At(int i) => moments[(moment + 1 + i) % Moments];
+
+    public Timing Of(Part p)
+    {
+        var before = current;
+        Switch(before == (int)Part.Settings ? before : (int)p);
+        return new Timing(this, before);
+    }
+
+    // Whether a second is over, and the averages are new.
+    public bool Frame()
+    {
+        var now = clock();
+        since ??= now;
         frames++;
+        Remember(now);
+        for (var i = 0; i < Parts; i++)
+        {
+            sum[i] += frame[i];
+            highest[second, i] = Math.Max(highest[second, i], frame[i]);
+            (last[i], frame[i]) = (frame[i], 0);
+        }
+
         if (now - since < Stopwatch.Frequency)
-            return;
-        Milliseconds = spent * 1000d / Stopwatch.Frequency / frames;
-        (spent, frames, since) = (0, 0, now);
+            return false;
+        Milliseconds = 0;
+        second = (second + 1) % Remembered;
+        for (var i = 0; i < Parts; i++)
+        {
+            average[i] = InMilliseconds(sum[i]) / frames;
+            if (i != (int)Part.Settings)
+                Milliseconds += average[i];
+            (sum[i], highest[second, i]) = (0, 0);
+        }
+
+        (frames, since) = (0, now);
+        return true;
+    }
+
+    private void Remember(long now)
+    {
+        var at = now / (Stopwatch.Frequency * Remembered / Moments);
+        // Nothing was measured while the game stood still.
+        for (var i = Math.Max(moment + 1, at - Moments + 1); i <= at; i++)
+            moments[i % Moments] = default;
+        moment = at;
+        var (total, most) = (0L, 0);
+        for (var i = 0; i < (int)Part.Settings; i++)
+        {
+            total += frame[i];
+            if (frame[i] > frame[most])
+                most = i;
+        }
+
+        LastTotal = InMilliseconds(total);
+        if (LastTotal > moments[at % Moments].Milliseconds)
+            moments[at % Moments] = new Moment(LastTotal, (Part)most);
+    }
+
+    private static double InMilliseconds(long ticks) => ticks * 1000d / Stopwatch.Frequency;
+
+    private void Switch(int to)
+    {
+        var now = clock();
+        if (current != Outside)
+            frame[current] += now - from;
+        (current, from) = (to, now);
+    }
+
+    public readonly struct Timing(FrameCost cost, int before) : IDisposable
+    {
+        public void Dispose() => cost.Switch(before);
     }
 }

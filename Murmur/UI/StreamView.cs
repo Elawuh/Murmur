@@ -86,6 +86,7 @@ public sealed partial class StreamView(Plugin plugin, string id, bool written = 
 
     public void Draw(Vector2 size, string conv, IReadOnlyList<ChatMessage> messages, int newVersion, bool mixed, string empty)
     {
+        using var _ = plugin.Cost.Of(Part.Messages);
         if (conv != key.Conv)
             StopChoosing();
         var at = ImGui.GetCursorPos();

@@ -13,6 +13,9 @@ public sealed class TabFolder
     public uint Colour;
     public List<string> Tabs = [];
 
+    // Not to be tidied away while it is empty.
+    public bool Kept;
+
     public string Key() => Convs.Folder + Id;
 
     // Looked at by the serializer. Tells come and go.
@@ -101,5 +104,5 @@ public static class TabFolders
         return parts.SelectMany(p => p).ToList();
     }
 
-    public static void Tidy(List<TabFolder> all) => all.RemoveAll(f => f.Tabs.Count == 0);
+    public static void Tidy(List<TabFolder> all) => all.RemoveAll(f => f.Tabs.Count == 0 && !f.Kept);
 }

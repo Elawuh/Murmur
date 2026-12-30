@@ -81,6 +81,7 @@ public sealed class CatchUpWindow : Window
 
     public override void Draw()
     {
+        using var _ = plugin.Cost.Of(Part.OtherWindows);
         var t = plugin.Theme;
         var dl = ImGui.GetWindowDrawList();
         var rows = Rows;

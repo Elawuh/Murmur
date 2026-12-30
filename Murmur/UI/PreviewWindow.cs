@@ -26,10 +26,13 @@ public sealed class PreviewWindow : Window
 
     public int Up => notes.Count(n => n.Up);
 
-    public int Waiting => notes.Count(n => !n.Up);
+    public int Waiting => notes.Count(n => !n.Up && !Held(n));
 
     // What a minimised popout says next to its button, oldest first.
-    public List<Note> Spoken(string dock) => spoken.FindAll(n => n.Dock == dock);
+    public List<Note> Spoken(string dock) => spoken.FindAll(n => n.Dock == dock && (n.Shown > 0 || !Held(n)));
+
+    // Until a fight or cutscene is over. What was already there runs out as usual.
+    private bool Held(Note n) => plugin.Config.CalmPreviews && (plugin.Config.CalmTells || !n.Tell) && plugin.Busy();
 
     public PreviewWindow(Plugin plugin)
         : base(
@@ -77,6 +80,8 @@ public sealed class PreviewWindow : Window
         {
             (same.Message, same.Added, same.Left) = (m, Now(), plugin.Config.PreviewSeconds);
             same.More++;
+            if (Held(same))
+                same.Up = false;
             if (same.Tell)
             {
                 notes.Remove(same);
@@ -86,7 +91,7 @@ public sealed class PreviewWindow : Window
         }
 
         notes.Add(new Note { Message = m, Added = Now() });
-        if (Waiting > MaxWaiting)
+        if (notes.Count(n => !n.Up) > MaxWaiting)
             notes.Remove(notes.FirstOrDefault(n => !n.Up && !n.Tell) ?? notes.First(n => !n.Up));
     }
 
@@ -96,18 +101,17 @@ public sealed class PreviewWindow : Window
             return;
         var had = spoken.Find(n => n.Dock == dock && n.Message.Conv == m.Conv);
         spoken.RemoveAll(n => n == had);
-        spoken.Add(
-            new Note
-            {
-                Message = m,
-                Added = Now(),
-                Dock = dock,
-                Left = plugin.Config.PreviewSeconds,
-                Shown = had?.Shown ?? 0,
-                More = had is null ? 0 : had.More + 1,
-            }
-        );
-        if (Spoken(dock) is var all && all.Count > Math.Clamp(plugin.Config.PreviewMax, 1, 8))
+        var note = new Note
+        {
+            Message = m,
+            Added = Now(),
+            Dock = dock,
+            Left = plugin.Config.PreviewSeconds,
+            More = had is null ? 0 : had.More + 1,
+        };
+        note.Shown = had is null || Held(note) ? 0 : had.Shown;
+        spoken.Add(note);
+        if (spoken.FindAll(n => n.Dock == dock) is var all && all.Count > Math.Clamp(plugin.Config.PreviewMax, 1, 8))
             spoken.Remove(all[0]);
     }
 
@@ -175,11 +179,13 @@ public sealed class PreviewWindow : Window
 
     public override bool DrawConditions()
     {
+        foreach (var n in notes.Where(n => !n.Up && Held(n)))
+            n.Added = Now();
         notes.RemoveAll(n => !n.Up && Now() - n.Added > TimeSpan.FromMinutes(5));
         calls.RemoveAll(c => (Now() - c.Since).TotalSeconds >= c.Seconds);
         if (!plugin.Config.Previews)
             notes.Clear();
-        return notes.Count + calls.Count > 0 && plugin.Config.Shown && ChatWindow.GameReady && plugin.Window.Width > 0;
+        return Up + Waiting + calls.Count > 0 && plugin.Config.Shown && ChatWindow.GameReady && plugin.Window.Width > 0;
     }
 
     public override void PreDraw()
@@ -200,6 +206,7 @@ public sealed class PreviewWindow : Window
 
     public override void Draw()
     {
+        using var _ = plugin.Cost.Of(Part.Pills);
         var t = plugin.Theme;
         var dl = ImGui.GetWindowDrawList();
         var (h, x) = (Tall, UI.Draw.Px(24));
@@ -311,7 +318,7 @@ public sealed class PreviewWindow : Window
     private void FillPlaces()
     {
         var most = Math.Clamp(plugin.Config.PreviewMax, 1, 8);
-        var tells = notes.Count(n => n.Tell && !n.Up);
+        var tells = notes.Count(n => n.Tell && !n.Up && !Held(n));
         while (tells > 0 && Up >= most && notes.FindLast(n => n.Up && !n.Tell) is { } back)
         {
             back.Up = false;
@@ -319,7 +326,7 @@ public sealed class PreviewWindow : Window
         }
         while (Up > most)
             (notes.FindLast(n => n.Up && !n.Tell) ?? notes.FindLast(n => n.Up))!.Up = false;
-        foreach (var next in notes.Where(n => !n.Up).OrderByDescending(n => n.Tell).Take(most - Up).ToList())
+        foreach (var next in notes.Where(n => !n.Up && !Held(n)).OrderByDescending(n => n.Tell).Take(most - Up).ToList())
         {
             next.Up = true;
             next.Shown = 0;
@@ -356,7 +363,7 @@ public sealed class PreviewWindow : Window
         if (next)
             notes.RemoveAll(n => n.Up);
         if (clear)
-            notes.Clear();
+            notes.RemoveAll(n => n.Up || !Held(n));
     }
 
     public sealed class Note

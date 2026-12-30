@@ -4,6 +4,7 @@ using Dalamud.Interface;
 using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Windowing;
+using Murmur.Core;
 
 namespace Murmur.UI;
 
@@ -157,9 +158,8 @@ public sealed partial class SettingsWindow : Window
 
     public override void Draw()
     {
-        var from = Core.FrameCost.Now;
+        using var _ = plugin.Cost.Of(Part.Settings);
         DrawPages();
-        plugin.Cost.Add(from - Core.FrameCost.Now);
     }
 
     private void DrawPages()

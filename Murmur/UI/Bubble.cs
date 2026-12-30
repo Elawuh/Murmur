@@ -69,6 +69,7 @@ public sealed class Bubble : Window
 
     public override void Draw()
     {
+        using var _ = plugin.Cost.Of(Part.OtherWindows);
         var t = plugin.Theme;
         var tells = plugin.Store.Tells.Sum(plugin.Store.Unread);
         var home = plugin.Config.CountHome ? plugin.Window.Missed : 0;

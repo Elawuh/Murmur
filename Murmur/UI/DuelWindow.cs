@@ -97,6 +97,7 @@ public sealed class DuelWindow : Window
 
     public override void Draw()
     {
+        using var _ = plugin.Cost.Of(Part.OtherWindows);
         var t = plugin.Theme;
         var side = UI.Draw.Px(20);
         var width = ImGui.GetWindowWidth();

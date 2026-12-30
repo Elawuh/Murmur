@@ -1,0 +1,65 @@
+using System.Globalization;
+
+namespace Murmur.Core;
+
+// Writes down how long the parts of Murmur take, to look at afterwards. Only for whoever works on it, and only numbers.
+public sealed class CostLog(FrameCost cost, string file, Func<string> about)
+{
+    private const double Slow = 3;
+    private const int Seconds = 10,
+        MostSlow = 20;
+    private const long Longest = 2_000_000;
+
+    private static readonly Part[] Parts = Enum.GetValues<Part>();
+
+    private readonly double[] sum = new double[Parts.Length];
+    private readonly List<string> lines = [];
+    private int seconds,
+        slow;
+    private Task writing = Task.CompletedTask;
+
+    // After each frame, and whether that was the last one of a second.
+    public void Frame(bool second)
+    {
+        if (cost.LastTotal > Slow && slow++ < MostSlow)
+            lines.Add(Line("slow", cost.LastTotal, p => cost.Last(p), _ => ""));
+        if (!second)
+            return;
+        foreach (var p in Parts)
+            sum[(int)p] += cost.Average(p) / Seconds;
+        if (++seconds < Seconds)
+            return;
+        var total = Parts.Where(p => p != Part.Settings).Sum(p => sum[(int)p]);
+        lines.Add(Line("average", total, p => sum[(int)p], p => "/" + Number(cost.Highest(p))) + $" | {about()}");
+        (seconds, slow) = (0, 0);
+        Array.Clear(sum);
+        Write([.. lines]);
+        lines.Clear();
+    }
+
+    private static string Line(string what, double total, Func<Part, double> of, Func<Part, string> more)
+    {
+        var parts = Parts.Where(p => of(p) >= 0.0005).OrderByDescending(of).Select(p => $"{p} {Number(of(p))}{more(p)}");
+        return $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {what} {Number(total)}: {string.Join(", ", parts)}";
+    }
+
+    private static string Number(double ms) => ms.ToString("0.000", CultureInfo.InvariantCulture);
+
+    private void Write(string[] all) =>
+        writing = writing.ContinueWith(
+            _ =>
+            {
+                try
+                {
+                    if (new FileInfo(file) is { Exists: true, Length: > Longest })
+                        File.Delete(file);
+                    File.AppendAllLines(file, all);
+                }
+                catch (IOException)
+                {
+                    // It is only for looking at, and the next lines come in ten seconds.
+                }
+            },
+            TaskScheduler.Default
+        );
+}

@@ -107,6 +107,7 @@ public sealed class WatchPopup : Window
 
     public override void Draw()
     {
+        using var _ = plugin.Cost.Of(Part.Pills);
         var now = DateTime.Now;
         var since = now - lastDraw is var d && d > TimeSpan.Zero && d < TimeSpan.FromSeconds(0.5) ? d.TotalSeconds : 0;
         lastDraw = now;

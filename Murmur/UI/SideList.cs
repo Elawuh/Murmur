@@ -85,6 +85,7 @@ public sealed partial class SideList(Plugin plugin)
     // Without a title the tab above it already says what it is. The edge is where a card about someone goes.
     public void Draw(string id, Vector2 origin, Vector2 size, float alpha, (float X, bool Left) beside, bool title)
     {
+        using var _ = plugin.Cost.Of(Part.SideTabs);
         (panel, fade, edge, titled) = (size.X, alpha, beside, title);
         if (id == Convs.Around)
             Sort();

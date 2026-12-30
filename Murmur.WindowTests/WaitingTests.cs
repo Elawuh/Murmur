@@ -3,6 +3,7 @@ using Dalamud.Bindings.ImGui;
 using Dalamud.Game.Text;
 using Murmur.Core;
 using Murmur.Game;
+using Murmur.Store;
 using Murmur.UI;
 
 public sealed unsafe partial class WindowTests
@@ -12,6 +13,7 @@ public sealed unsafe partial class WindowTests
     private void TestWaiting()
     {
         TestCalm();
+        TestHeldPills();
         TestFavourites();
         TestUnanswered();
         TestCatchUp();
@@ -78,6 +80,57 @@ public sealed unsafe partial class WindowTests
         Frames(20);
         w.Open(there);
         Frames(3);
+        w.Open(Convs.Home);
+        Frames(3);
+    }
+
+    private void TestHeldPills()
+    {
+        var (c, w, p, fight) = (plugin.Config, plugin.Window, plugin.Previews, true);
+        var (before, clockWas, clock) = (plugin.Busy, p.Now, DateTime.Now);
+        plugin.Busy = () => fight;
+        p.Now = () => clock;
+        void Wait(double s)
+        {
+            for (var i = 0; i < s * 20; i++)
+            {
+                clock = clock.AddSeconds(0.05);
+                Frames(1);
+            }
+        }
+        void Clear()
+        {
+            p.Drop((ChatMessage _) => true);
+            Frames(2);
+        }
+        w.Open(Convs.Novice);
+        Away();
+        Clear();
+        Say(XivChatType.FreeCompany, "Tam Reed", "right away");
+        Wait(1);
+        Ok("held pills: off until you turn it on", p is { Up: 1, Waiting: 0 }, (p.Up, p.Waiting));
+        c.CalmPreviews = true;
+        Say(XivChatType.FreeCompany, "Tam Reed", "and more");
+        Say(XivChatType.Party, "Hale Winter", "later");
+        Say(XivChatType.TellIncoming, "Sela Marsh", "a tell comes through");
+        Wait(1);
+        Ok("held pills: only the tell shows in a fight", p is { Up: 1, Waiting: 0 }, (p.Up, p.Waiting));
+        c.CalmTells = true;
+        Say(XivChatType.TellIncoming, "Sela Marsh", "or not");
+        Wait(1);
+        Ok("held pills: tells too, if you want", p is { Up: 0, Waiting: 0 }, (p.Up, p.Waiting));
+        Wait(7 * 60);
+        fight = false;
+        Wait(1);
+        Ok("held pills: all there after a long fight", p.Up == 3, (p.Up, p.Waiting));
+        Shot("q0-held-pills");
+        fight = true;
+        Wait(1);
+        Ok("held pills: what is showing stays", p.Up == 3, p.Up);
+        Wait(c.PreviewSeconds);
+        Ok("held pills: and runs out as usual", p.Up == 0, p.Up);
+        (c.CalmPreviews, c.CalmTells, plugin.Busy, p.Now) = (false, false, before, clockWas);
+        Clear();
         w.Open(Convs.Home);
         Frames(3);
     }

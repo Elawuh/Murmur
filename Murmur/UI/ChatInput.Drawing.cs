@@ -178,6 +178,7 @@ public sealed partial class ChatInput
 
     public void Draw(float width, float alpha)
     {
+        using var _ = plugin.Cost.Of(Part.TextBox);
         var t = plugin.Theme;
         var pad = UI.Draw.Px(6);
         width -= pad * 2;

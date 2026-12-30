@@ -141,6 +141,7 @@ public sealed class SidePanel : Window
 
     public override void Draw()
     {
+        using var _ = plugin.Cost.Of(Part.SideTabs);
         if (ImGui.IsWindowHovered(ImGuiHoveredFlags.RootAndChildWindows | ImGuiHoveredFlags.AllowWhenBlockedByActiveItem))
             plugin.Window.Wake();
         Key = ImGuiP.GetCurrentWindow().ID;

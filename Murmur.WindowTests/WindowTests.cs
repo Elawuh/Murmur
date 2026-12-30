@@ -84,6 +84,7 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
         Murmur.UI.Draw.OpenLink = links.Add;
         Murmur.UI.Draw.OpenFile = links.Add;
         Murmur.UI.Draw.Copy = copied.Add;
+        Murmur.UI.Draw.Paste = () => copied.LastOrDefault() ?? "";
         Murmur.Game.UpdateCheck.Fetch = (_, _) => Task.FromResult("[]");
         Murmur.UI.Draw.OpenUpdates = () => { };
         At("stand-ins ready");
@@ -151,6 +152,9 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             TestOlder();
             TestTwoGames();
             TestCharacters();
+            TestShellsPerCharacter();
+            TestThemeText();
+            TestShareTheme();
             TestSymbols();
             TestChannelColours();
             TestLongLists();
@@ -360,12 +364,12 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             step = "new frame";
             ImGui.NewFrame();
             step = "prepare";
-            var from = Murmur.Core.FrameCost.Now;
+            var cost = plugin.Cost.Of(Murmur.Core.Part.Rest);
             plugin.PrepareDraw();
             if (plugin.ShouldDraw())
                 foreach (var w in windows.Windows.OfType<Window>().ToList())
                     DrawWindow(w);
-            plugin.Cost.Add(Murmur.Core.FrameCost.Now - from);
+            cost.Dispose();
             step = "render";
             alsoDraw?.Invoke();
             ImGui.Render();

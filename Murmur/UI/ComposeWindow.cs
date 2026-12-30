@@ -93,6 +93,7 @@ public sealed class ComposeWindow : Window
 
     public override void Draw()
     {
+        using var _ = plugin.Cost.Of(Part.OtherWindows);
         var t = plugin.Theme;
         var input = plugin.Window.Input;
         var full = ImGui.GetContentRegionAvail().X;

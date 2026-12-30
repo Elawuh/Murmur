@@ -337,6 +337,7 @@ public sealed partial class PanelWindow : Window
 
     public override unsafe void Draw()
     {
+        using var _ = plugin.Cost.Of(Part.Popouts);
         var me = ImGuiP.GetCurrentWindow();
         Key = me.ID;
         Joined = ImGui.IsWindowDocked();

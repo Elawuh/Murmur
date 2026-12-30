@@ -31,6 +31,7 @@ public sealed class ServerBar(Plugin plugin)
 
     public void Draw(float width, float fade)
     {
+        using var _ = plugin.Cost.Of(Part.ServerBar);
         var (h, gap, pad) = (Height(), UI.Draw.Px(12), UI.Draw.Px(10));
         var origin = ImGui.GetCursorPos();
         var (x, end) = (origin.X + pad, origin.X + width - pad);

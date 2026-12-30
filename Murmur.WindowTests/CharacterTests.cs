@@ -2,6 +2,7 @@ using System.Numerics;
 using Dalamud.Game.Text;
 using Murmur;
 using Murmur.Core;
+using Murmur.UI;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
@@ -61,6 +62,236 @@ public sealed unsafe partial class WindowTests
         Ok("two games: quick enough, even with a big file", watch.ElapsedMilliseconds < 200, watch.ElapsedMilliseconds);
     }
 
+    private void Play(string name)
+    {
+        foreach (var n in new[] { "", name })
+        {
+            character = n;
+            typeof(Plugin).GetField("nextCheck", Any)!.SetValue(plugin, default(DateTime));
+            Frames(3);
+        }
+    }
+
+    private void TestShellsPerCharacter()
+    {
+        var (c, first) = (plugin.Config, character);
+        var (read, nameOf) = (plugin.ReadLinkshells, Names.LinkshellName);
+        var mine = new Dictionary<string, string>
+        {
+            ["ls1"] = "Cedar Lantern",
+            ["ls2"] = "Quiet Harbour",
+            ["cw1"] = "Moonlit Teahouse",
+        };
+        var alts = new Dictionary<string, string> { ["ls1"] = "Copper Kettle", ["cw2"] = "Moonlit Teahouse" };
+        var now = mine;
+        plugin.ReadLinkshells = () => [.. now.Keys];
+        Names.LinkshellName = conv => now.GetValueOrDefault(conv, "");
+        void Look(int times = 3)
+        {
+            for (var i = 0; i < times; i++)
+            {
+                typeof(Plugin).GetField("nextCheck", Any)!.SetValue(plugin, default(DateTime));
+                Frames(2);
+            }
+        }
+        void Switch(string name, Dictionary<string, string> shells)
+        {
+            now = [];
+            Play(name);
+            now = shells;
+            Look();
+        }
+        (c.Shells, c.ShellsBefore, c.ShellCharacters) = ([], null, []);
+        c.TellPopouts.Clear();
+        c.Popouts.Clear();
+        plugin.SyncPopouts();
+
+        // As it was when every character shared them.
+        c.Colours["ls1"] = 0xFF112233;
+        c.Tabs.Add(
+            new CustomTab
+            {
+                Id = "tab:77",
+                Name = "Friends",
+                From = ["ls1", "cw1"],
+            }
+        );
+        c.Folders.Add(
+            new TabFolder
+            {
+                Id = "77",
+                Name = "Shells",
+                Tabs = ["cw1", "ls2"],
+            }
+        );
+        plugin.TabsChanged();
+        Look();
+        Ok("shells: nothing changes at first", c.Colours.GetValueOrDefault("ls1") == 0xFF112233 && c.Tabs[^1].From.Count == 2);
+        Ok("shells: each is known", c.Shells.Count == 3, string.Join(", ", c.Shells.Keys));
+        c.Colours["cw1"] = 0xFF445566;
+        c.QuietShells.Add("ls2");
+        plugin.ShowInHome("ls2", false);
+        plugin.Window.TogglePop("ls1");
+        plugin.Window.TogglePop("cw1");
+        Frames(3);
+        plugin.SaveQuietly();
+
+        Switch("Tam Reed", alts);
+        Ok("shells: another character starts with what was shared", c.Colours.GetValueOrDefault("ls1") == 0xFF112233);
+        Ok(
+            "shells: the same one is found under another number",
+            c.Colours.GetValueOrDefault("cw2") == 0xFF445566 && !c.Colours.ContainsKey("cw1"),
+            string.Join(", ", c.Colours.Keys)
+        );
+        Ok("shells: in your own tab as well", c.Tabs[^1].From.Order().SequenceEqual(["cw2", "ls1"]), string.Join(",", c.Tabs[^1].From));
+        var folder = c.Folders.Find(f => f.Id == "77");
+        Ok("shells: and in its folder", folder is { Tabs: ["cw2"] }, folder is null ? "gone" : string.Join(",", folder.Tabs));
+        Ok("shells: what was set for one that isn't here is not", !c.QuietShells.Contains("ls2") && c.HomeFrom!.Contains("ls2"));
+        c.Colours["ls1"] = 0xFF778899;
+        TabFolders.Put(c.Folders, null, "cw2");
+        plugin.Save();
+        TabFolders.Tidy(c.Folders);
+
+        Switch(first, mine);
+        Ok(
+            "shells: back to the first one's colours",
+            c.Colours.GetValueOrDefault("ls1") == 0xFF112233 && c.Colours.GetValueOrDefault("cw1") == 0xFF445566
+        );
+        Ok("shells: hidden and out of Home again", c.QuietShells.Contains("ls2") && !c.HomeFrom!.Contains("ls2"));
+        folder = c.Folders.Find(f => f.Id == "77");
+        Ok(
+            "shells: a folder that was empty elsewhere is still there",
+            folder is { Tabs: ["ls2"] },
+            folder is null ? "gone" : string.Join(",", folder.Tabs)
+        );
+        Ok("shells: popouts are back", c.Popouts.Order().SequenceEqual(["cw1", "ls1"]), string.Join(",", c.Popouts));
+
+        // Leaving the first linkshell moves the others up.
+        now = new() { ["ls1"] = "Quiet Harbour", ["cw3"] = "Moonlit Teahouse" };
+        Look();
+        Ok(
+            "shells: a new number keeps its settings",
+            c.QuietShells is ["ls1"] && !c.Colours.ContainsKey("ls1"),
+            string.Join(",", c.QuietShells)
+        );
+        Ok("shells: a popout follows its linkshell", c.Popouts.Contains("cw3") && !c.Popouts.Contains("cw1"), string.Join(",", c.Popouts));
+        Ok("shells: also its window", c.Docks.Exists(d => d.Find("cw3") is not null) && !c.Docks.Exists(d => d.Find("cw1") is not null));
+        now = [];
+        Look(4);
+        Ok("shells: a moment without any changes nothing", c.QuietShells is ["ls1"]);
+
+        c.Tabs.RemoveAll(t => t.Id == "tab:77");
+        c.Folders.RemoveAll(f => f.Id == "77");
+        plugin.TabsChanged();
+        Ok("shells: a deleted tab is forgotten", !c.Shells.Values.Any(s => s.In.ContainsKey("tab:77") || s.In.ContainsKey("folder:77")));
+        now = [];
+        Play(first);
+        c.Popouts.Clear();
+        c.TellPopouts.Clear();
+        c.QuietShells.Clear();
+        foreach (var key in c.Colours.Keys.Where(Convs.IsLinkshell).ToList())
+            c.Colours.Remove(key);
+        c.HomeFrom = [.. Sources.AtFirst];
+        (c.Shells, c.ShellsBefore, c.ShellCharacters) = ([], null, []);
+        (plugin.ReadLinkshells, Names.LinkshellName) = (read, nameOf);
+        plugin.TabsChanged();
+        plugin.Store.Clear();
+        plugin.Window.Open(Convs.Home);
+        Frames(3);
+    }
+
+    private void TestShareTheme()
+    {
+        var c = plugin.Config;
+        var (theme, colours) = (c.Theme, c.Colours.ToDictionary());
+        SettingsPage("Colours", true);
+        c.Theme = "Smoke";
+        c.Colours[Convs.Company] = 0xFF00FF00;
+        Click("Copy");
+        Ok("share theme: copied", copied[^1].StartsWith("Murmur theme: Smoke fc=00ff00"), copied[^1]);
+        c.Colours.Remove(Convs.Company);
+        copied.Add("look: `Murmur theme: back=102030 side=0a1520 message=203040 text=ffffff faint=a0b0c0 accent=ffcc66 yell=112233`");
+        Click("Paste");
+        Frames(3);
+        Shot("share-theme");
+        Ok("share theme: pasted", c.Theme == Theme.OwnName && c.MyTheme.Bg == 0xFF302010 && c.Colours.ContainsKey("yell"), c.Theme);
+        Click("Undo");
+        Ok("share theme: undone", c.Theme == "Smoke" && !c.Colours.ContainsKey("yell"), c.Theme);
+        copied.Add("just some text");
+        Click("Paste");
+        Ok("share theme: anything else does nothing", c.Theme == "Smoke" && Paint.Letters().Contains("Nothemetopaste"));
+        c.Theme = theme;
+        c.Colours.Clear();
+        foreach (var (k, v) in colours)
+            c.Colours[k] = v;
+        plugin.Restyle();
+        plugin.Settings.IsOpen = false;
+        Frames(3);
+
+        // The first with that name is on the line of "Share theme".
+        void Click(string button)
+        {
+            var row = LineOf("Sharetheme");
+            var x =
+                row.X
+                + Murmur.UI.Draw.Px(130)
+                + (
+                    button switch
+                    {
+                        "Copy" => 10,
+                        "Paste" => 62,
+                        _ => 118,
+                    }
+                );
+            ClickOn(x, row.Y + 8);
+            Frames(3);
+        }
+    }
+
+    private void TestThemeText()
+    {
+        var c = new Configuration
+        {
+            Theme = Theme.OwnName,
+            MyTheme = Theme.All[0].Copy(),
+            Colours =
+            {
+                ["fc"] = 0xFF112233,
+                ["ls3"] = 0xFF445566,
+                ["job:tank"] = 0xFF778899,
+            },
+            PeopleColours = { ["Juno Farrow@Gilgamesh"] = 1 },
+        };
+        var text = ThemeText.Write(c);
+        Ok("theme text: nothing about people or your own linkshells", !text.Contains("Juno") && !text.Contains("ls3"), text);
+        var read = ThemeText.Read("try this\r\n```\r\n" + text.ToUpperInvariant() + "\r\n```");
+        Ok(
+            "theme text: comes back the same",
+            read?.Own is { } o && o.Bg == c.MyTheme.Bg && o.Accent == c.MyTheme.Accent && read.Colours.Count == 2,
+            text
+        );
+        var other = new Configuration { Colours = { ["ls1"] = 5, ["party"] = 6 } };
+        read!.Use(other);
+        Ok(
+            "theme text: using it replaces the shared colours only",
+            other.Theme == Theme.OwnName && other.Colours.Count == 3 && other.Colours["ls1"] == 5 && other.Colours["fc"] == 0xFF112233
+        );
+        c.Theme = "Paper";
+        Ok("theme text: a built-in one goes by name", ThemeText.Read(ThemeText.Write(c)) is { Name: "Paper", Own: null, Colours.Count: 2 });
+        foreach (
+            var bad in new[]
+            {
+                "",
+                "hello",
+                "Murmur theme:",
+                "Murmur theme: back=102030",
+                "Murmur theme: back=zzzzzz",
+                new string('x', 9000) + text,
+            }
+        )
+            Ok("theme text: not from " + bad[..Math.Min(30, bad.Length)], ThemeText.Read(bad) is null);
+    }
+
     private void TestCharacters()
     {
         const string Hale = "Hale Winter",
@@ -68,15 +299,6 @@ public sealed unsafe partial class WindowTests
         var (w, c, here) = (plugin.Window, plugin.Config, plugin.HomeWorld);
         var (hers, his) = (Convs.Tell(Hale, here), Convs.Tell(Juno, here));
         var first = character;
-        void Play(string name)
-        {
-            foreach (var n in new[] { "", name })
-            {
-                character = n;
-                typeof(Plugin).GetField("nextCheck", Any)!.SetValue(plugin, default(DateTime));
-                Frames(3);
-            }
-        }
         string Popped() => string.Join(" ", c.Popouts.Order());
 
         c.Popouts.Clear();

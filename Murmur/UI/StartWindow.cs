@@ -2,6 +2,7 @@ using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Windowing;
+using Murmur.Core;
 
 namespace Murmur.UI;
 
@@ -50,6 +51,7 @@ public sealed class StartWindow : Window
 
     public override void Draw()
     {
+        using var _ = plugin.Cost.Of(Part.OtherWindows);
         var c = plugin.Config;
         UI.Draw.Words("Welcome to Murmur", plugin.Theme.Accent);
         ImGui.Spacing();

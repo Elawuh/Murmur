@@ -124,6 +124,66 @@ public sealed partial class SettingsWindow
         ImGui.SameLine();
 
         ImGui.NewLine();
+        ShareTheme(c);
+    }
+
+    private Configuration? unpasted;
+    private string shared = "";
+
+    private void ShareTheme(Configuration c)
+    {
+        Label("Share theme");
+        if (Button("Copy"))
+        {
+            UI.Draw.Copy(ThemeText.Write(c));
+            shared = "Copied";
+        }
+
+        if (ImGui.IsItemHovered())
+            UI.Draw.Tip("Theme and channel colours, as text.");
+        ImGui.SameLine();
+        if (Button("Paste"))
+        {
+            var theme = ThemeText.Read(UI.Draw.Paste());
+            shared = theme is null ? "No theme to paste" : "";
+            if (theme is not null)
+            {
+                unpasted = new Configuration
+                {
+                    Theme = c.Theme,
+                    MyTheme = c.MyTheme,
+                    Colours = new Dictionary<string, uint>(c.Colours),
+                };
+                theme.Use(c);
+                Recolour();
+            }
+        }
+
+        if (unpasted is { } was)
+        {
+            ImGui.SameLine();
+            if (ImGui.Button("Undo"))
+            {
+                (c.Theme, c.MyTheme) = (was.Theme, was.MyTheme);
+                c.Colours.Clear();
+                foreach (var (key, colour) in was.Colours)
+                    c.Colours[key] = colour;
+                (unpasted, shared) = (null, "");
+                Recolour();
+            }
+        }
+
+        if (shared.Length > 0)
+        {
+            ImGui.SameLine();
+            ImGui.TextDisabled(shared);
+        }
+
+        void Recolour()
+        {
+            plugin.Restyle();
+            plugin.Save();
+        }
     }
 
     private void TextByChannel(Configuration c) =>

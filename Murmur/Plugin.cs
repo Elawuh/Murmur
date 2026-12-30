@@ -36,6 +36,7 @@ public sealed class Plugin : IDalamudPlugin
     private bool used;
     private int coloured;
     private readonly SettingsFile file;
+    private readonly CostLog costLog;
     private DateTime draftsSaved;
     public ChatInput? Typed;
     public Unnoticed Unnoticed { get; } = new();
@@ -78,12 +79,17 @@ public sealed class Plugin : IDalamudPlugin
 
     public FrameCost Cost { get; } = new();
 
+    // Loaded from a folder rather than installed: whoever that is works on it.
+    public bool ForDevs { get; set; } = Svc.Interface.IsDev;
+
     public IEnumerable<string> AllLinkshells => Joined([]);
 
     public IEnumerable<string> Linkshells => Joined(Config.QuietShells);
 
     private IEnumerable<string> Joined(IEnumerable<string> without) =>
         joined.Except(without).Union(Store.Linkshells).OrderBy(c => c[0] == 'c').ThenBy(c => c[2]);
+
+    public ShellSettings Shells { get; }
 
     public HoverFocus HoverFocus { get; }
 
@@ -258,6 +264,8 @@ public sealed class Plugin : IDalamudPlugin
         NameLengths = new NameLengths(this);
         NameChanges = new NameChanges(this);
         Alts = new Alts(Config.Alts, Renames);
+        Shells = new ShellSettings(this);
+        costLog = new CostLog(Cost, Path.Combine(pi.GetPluginConfigDirectory(), "performance.txt"), Circumstances);
         Favourites = new Favourites(Config.Favourites, Alts);
         ChatTwoFile = Path.Combine(Path.GetDirectoryName(pi.GetPluginConfigDirectory()) ?? "", "ChatTwo.json");
         OldChat = new OldChat(Path.GetDirectoryName(pi.GetPluginConfigDirectory()) ?? "", History, (e, what) =>
@@ -540,7 +548,12 @@ public sealed class Plugin : IDalamudPlugin
     private void Write()
     {
         if (Character.Length > 0)
-            Config.TellPopouts[Character] = OwnTells.Of(Config.Popouts, Config.Docks);
+        {
+            Shells.Keep();
+            var shells = Shells.Now is { Count: > 0 } now ? now.ToDictionary() : Config.TellPopouts.GetValueOrDefault(Character)?.Shells;
+            Config.TellPopouts[Character] = OwnTells.Of(Config.Popouts, Config.Docks, shells);
+        }
+
         file.Save(Config);
     }
 
@@ -936,6 +949,13 @@ public sealed class Plugin : IDalamudPlugin
         Svc.Framework.RunOnTick(SyncPopouts);
     }
 
+    public void ShellsChanged()
+    {
+        Restyle();
+        UseHome();
+        TabsChanged();
+    }
+
     public void TabsChanged()
     {
         Store.SetTabs(Config.Tabs);
@@ -953,12 +973,16 @@ public sealed class Plugin : IDalamudPlugin
         Svc.Framework.RunOnTick(SyncPopouts);
     }
 
+    private string Circumstances() =>
+        $"{ImGui.GetIO().Framerate:0} fps, {Panels.All.Count} popouts, chat {(Window.Tucked ? "minimised" : "open")}{(Busy() ? ", busy" : "")}";
+
     private void OnUpdate(Dalamud.Plugin.Services.IFramework _)
     {
-        var from = FrameCost.Now;
-        Update();
-        Cost.Add(FrameCost.Now - from);
-        Cost.Frame();
+        using (Cost.Of(Part.Rest))
+            Update();
+        var second = Cost.Frame();
+        if (ForDevs)
+            costLog.Frame(second);
     }
 
     private void Update()
@@ -970,9 +994,12 @@ public sealed class Plugin : IDalamudPlugin
                 nextCheck = DateTime.Now.AddSeconds(1);
                 OtherChatActive = OtherPlugins.IsOn(OtherPlugins.ChatTwo);
                 CheckCharacter();
-                SaveDrafts();
-                if (used)
-                    SaveQuietly();
+                using (Cost.Of(Part.Saving))
+                {
+                    SaveDrafts();
+                    if (used)
+                        SaveQuietly();
+                }
                 if (UI.Theme.Assigned.Changes != coloured)
                 {
                     coloured = UI.Theme.Assigned.Changes;
@@ -985,20 +1012,7 @@ public sealed class Plugin : IDalamudPlugin
                 if (Config.UpdateNotice)
                     Updates.Update(DateTime.Now);
                 if (Character.Length > 0)
-                    NameChanges.Update();
-                if (Character.Length > 0 && Config.OnlineDots)
-                    Online.Update();
-                if (Character.Length > 0 && People.Refresh())
-                    StyleStamp++;
-                if (Character.Length > 0 && NameLengths.Refresh())
-                    StyleStamp++;
-                var allJobs = (Config.JobIcons && Config.JobIconsAll) || (Config.JobColours && Config.NameColours);
-                if (Character.Length > 0 && (Config.JobIcons || Config.HideNames || allJobs))
-                    Jobs.Refresh(allJobs);
-                if (Character.Length > 0 && Config.HideNames && LearnNames())
-                    StyleStamp++;
-                if (Character.Length > 0)
-                    PartyWatch.Update();
+                    UpdatePeople();
                 if (Config.Spelling && (Window.Input.HasText || Panels.All.Values.Any(p => p.Input.HasText)))
                     Spelling.Refresh();
                 var shells = Character.Length > 0 ? ReadLinkshells() : [];
@@ -1012,25 +1026,33 @@ public sealed class Plugin : IDalamudPlugin
                         shells.Count(c => c[0] == 'c')
                     );
                 }
+
+                if (Character.Length > 0)
+                    Shells.Update(shells);
             }
 
             Absence.Update();
             Reminders.Update();
-            Web.Update();
+            using (Cost.Of(Part.Browser))
+                Web.Update();
             Openings.Update();
-            keys.Update();
+            using (Cost.Of(Part.Keys))
+                keys.Update();
             TypingSound.Update(IsTyping, Config.TypingSounds, DateTime.Now);
             HoverFocus.Update();
-            Watchers.Update();
+            using (Cost.Of(Part.Watchers))
+                Watchers.Update();
             var sides = Side.DrawConditions();
-            Moodles.Update(
-                Config.Moodles && ((sides && Side.Tab.Length > 0) || Panels.Showing(Convs.Around) || Panels.Showing(Convs.Looking))
-            );
-            PairStats.Update(
-                Character.Length > 0 && (Side.HasPairs || (PreferredSync.Works && Side.ReadsPairs)),
-                Side.HasPairs && (sides || Panels.Showing(Convs.Pairs)),
-                Side.Shows(SidePanel.Pairs)
-            );
+            using (Cost.Of(Part.Moodles))
+                Moodles.Update(
+                    Config.Moodles && ((sides && Side.Tab.Length > 0) || Panels.Showing(Convs.Around) || Panels.Showing(Convs.Looking))
+                );
+            using (Cost.Of(Part.Pairs))
+                PairStats.Update(
+                    Character.Length > 0 && (Side.HasPairs || (PreferredSync.Works && Side.ReadsPairs)),
+                    Side.HasPairs && (sides || Panels.Showing(Convs.Pairs)),
+                    Side.Shows(SidePanel.Pairs)
+                );
             Standing.Update();
             CatchUp.Update(Config.CatchUp && Standing.Now.Away, Absence.Seen);
             EmoteBack.Update();
@@ -1048,6 +1070,24 @@ public sealed class Plugin : IDalamudPlugin
         }
     }
 
+    private void UpdatePeople()
+    {
+        using var _ = Cost.Of(Part.People);
+        NameChanges.Update();
+        if (Config.OnlineDots)
+            Online.Update();
+        if (People.Refresh())
+            StyleStamp++;
+        if (NameLengths.Refresh())
+            StyleStamp++;
+        var allJobs = (Config.JobIcons && Config.JobIconsAll) || (Config.JobColours && Config.NameColours);
+        if (Config.JobIcons || Config.HideNames || allJobs)
+            Jobs.Refresh(allJobs);
+        if (Config.HideNames && LearnNames())
+            StyleStamp++;
+        PartyWatch.Update();
+    }
+
     private void CheckCharacter()
     {
         var name = Svc.ClientState.IsLoggedIn && Svc.Player.IsLoaded ? Svc.Player.CharacterName : "";
@@ -1055,6 +1095,7 @@ public sealed class Plugin : IDalamudPlugin
         var now = name.Length > 0 && world.Length > 0 ? $"{name}@{world}" : "";
         if (now == Character)
             return;
+        Shells.LoggedOut();
         Character = now;
         if (now.Length == 0)
         {
@@ -1067,7 +1108,11 @@ public sealed class Plugin : IDalamudPlugin
         // Before there were lists for each character, whoever logs in first keeps what is there.
         if (Config.TellPopouts.Count > 0)
         {
-            (Config.TellPopouts.GetValueOrDefault(now) ?? new OwnTells()).Use(Config.Popouts, Config.Docks, Renames.Conv);
+            (Config.TellPopouts.GetValueOrDefault(now) ?? new OwnTells { Shells = Config.ShellsBefore is null ? null : [] }).Use(
+                Config.Popouts,
+                Config.Docks,
+                Renames.Conv
+            );
             SyncPopouts();
         }
         else
@@ -1181,10 +1226,9 @@ public sealed class Plugin : IDalamudPlugin
     {
         if (!ShouldDraw())
             return;
-        var from = FrameCost.Now;
+        using var _ = Cost.Of(Part.Rest);
         PrepareDraw();
         using (Fonts.Main.Available ? Fonts.Main.Push() : null)
             windows.Draw();
-        Cost.Add(FrameCost.Now - from);
     }
 }

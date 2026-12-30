@@ -69,6 +69,45 @@ public sealed unsafe partial class WindowTests
         var page = Paint.Letters();
         Ok("performance: says what a frame costs", page.Contains("msofeachframe") && plugin.Cost.Milliseconds >= 0, page);
         Ok("performance: sync switches show with a sync plugin on", page.Contains("Syncpairs") && page.Contains("AnimationsandVFX"), page);
+        Ok("performance: no breakdown for others", !page.Contains("Breakdown"), page);
+        plugin.ForDevs = true;
+        Frames(3);
+        var node = LineOf("Breakdown");
+        ClickOn(node.X + 8, node.Y + 9);
+        Frames(120);
+        Shot("performance-breakdown");
+        page = Paint.Letters();
+        Ok("performance: breakdown for me", page.Contains("Restofthechatwindow") && page.Contains("Everythingelse"), page);
+        var parts = Enum.GetValues<Part>().Where(p => p != Part.Settings).ToList();
+        Ok(
+            "performance: the parts are the total",
+            Math.Abs(parts.Sum(plugin.Cost.Average) - plugin.Cost.Milliseconds) < 0.0001,
+            plugin.Cost.Milliseconds
+        );
+        Ok(
+            "performance: what is drawn is measured",
+            new[] { Part.Messages, Part.TextBox, Part.Tabs, Part.ChatWindow, Part.Rest }.All(p => plugin.Cost.Average(p) > 0),
+            string.Join(", ", parts.Select(p => $"{p} {plugin.Cost.Average(p):0.000}"))
+        );
+        var folder = Directory.CreateTempSubdirectory("murmur-cost").FullName;
+        var file = Path.Combine(folder, "performance.txt");
+        var log = new CostLog(plugin.Cost, file, () => "two popouts");
+        for (var i = 0; i < 10; i++)
+            log.Frame(true);
+        for (var until = DateTime.Now.AddSeconds(3); !File.Exists(file) && DateTime.Now < until; )
+            Thread.Sleep(20);
+        Thread.Sleep(50);
+        var written = File.ReadAllLines(file);
+        Ok(
+            "performance: written down every ten seconds",
+            written.Length == 1
+                && written[0].Contains(" average ")
+                && written[0].Contains("Messages ")
+                && written[0].EndsWith("two popouts"),
+            string.Join(" / ", written)
+        );
+        Directory.Delete(folder, true);
+        plugin.ForDevs = false;
         OtherPlugins.State = _ => PluginState.Off;
         Frames(3);
         page = Paint.Letters();

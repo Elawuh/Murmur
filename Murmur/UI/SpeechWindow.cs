@@ -2,6 +2,7 @@ using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Windowing;
+using Murmur.Core;
 
 namespace Murmur.UI;
 
@@ -76,6 +77,7 @@ public sealed class SpeechWindow : Window
 
     public override void Draw()
     {
+        using var _ = plugin.Cost.Of(Part.Pills);
         var now = plugin.Previews.Now();
         var since = now - lastDraw is var d && d > TimeSpan.Zero && d < TimeSpan.FromSeconds(0.5) ? d.TotalSeconds : 0;
         lastDraw = now;

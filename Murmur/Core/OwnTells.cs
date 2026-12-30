@@ -1,24 +1,30 @@
 namespace Murmur.Core;
 
-// The tells a character has popped out, and the windows they are in. Every other popout is shared.
+// The tells and linkshells a character has popped out, and the windows they are in. Every other popout is shared.
 [Serializable]
 public sealed class OwnTells
 {
     public List<string> Tells = [];
     public List<Dock> Docks = [];
 
-    public static OwnTells Of(IEnumerable<string> popouts, IEnumerable<Dock> docks) =>
-        new()
-        {
-            Tells = popouts.Where(Convs.IsTell).ToList(),
-            Docks = docks.Where(d => d.Tabs().Any(Convs.IsTell)).Select(d => d.Copy()).ToList(),
-        };
+    // Which linkshell each number was. Without this it is from when only tells were kept apart.
+    public Dictionary<string, string>? Shells;
+
+    public static OwnTells Of(IEnumerable<string> popouts, IEnumerable<Dock> docks, Dictionary<string, string>? shells)
+    {
+        var own = new OwnTells { Shells = shells };
+        own.Tells = popouts.Where(own.Has).ToList();
+        own.Docks = docks.Where(d => d.Tabs().Any(own.Has)).Select(d => d.Copy()).ToList();
+        return own;
+    }
+
+    private bool Has(string conv) => Convs.IsTell(conv) || (Shells is not null && Convs.IsLinkshell(conv));
 
     // Swaps whatever another character left behind for these. Docks.Sync has to tidy up afterwards.
     public void Use(List<string> popouts, List<Dock> docks, Func<string, string> now)
     {
         var tells = Tells.Select(now).Distinct().ToList();
-        popouts.RemoveAll(p => Convs.IsTell(p) && !tells.Contains(p));
+        popouts.RemoveAll(p => Has(p) && !tells.Contains(p));
         var missing = tells.Except(popouts).ToHashSet();
         popouts.AddRange(missing);
         foreach (var d in Docks.Select(d => d.Copy()))

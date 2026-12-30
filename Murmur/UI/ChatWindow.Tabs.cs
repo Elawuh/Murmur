@@ -11,6 +11,7 @@ public sealed partial class ChatWindow
 {
     private void DrawRail(float width, float height)
     {
+        using var _ = plugin.Cost.Of(Part.Tabs);
         using var child = ImRaii.Child(
             "rail",
             new Vector2(width, height),

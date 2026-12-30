@@ -129,6 +129,8 @@ public sealed class Configuration : IPluginConfiguration
     public int PreviewMax = 3;
     public bool CallPreviews = true;
     public bool SpeechBubbles = true;
+    public bool CalmPreviews;
+    public bool CalmTells;
     public bool KeepFocus = true;
     public SendKey OtherSend;
     public bool PanelInput = true;
@@ -245,6 +247,11 @@ public sealed class Configuration : IPluginConfiguration
 
     // By character. The ones in the two lists above belong to whoever is logged in.
     public Dictionary<string, OwnTells> TellPopouts = [];
+
+    // What is set for each linkshell. The lists here have the numbers of whoever is logged in.
+    public Dictionary<string, OwnShell> Shells = [];
+    public Dictionary<string, OwnShell>? ShellsBefore;
+    public List<string> ShellCharacters = [];
     public bool KeepPopped;
 
     // Only those that aren't the same as in the game.

@@ -5,6 +5,7 @@ using Dalamud.Interface;
 using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Windowing;
+using Murmur.Core;
 using Murmur.Store;
 
 namespace Murmur.UI;
@@ -170,6 +171,7 @@ public sealed class LogWindow : Window, IDisposable
 
     public override void Draw()
     {
+        using var _ = plugin.Cost.Of(Part.OtherWindows);
         if (character != plugin.Character)
             Reload();
         if (DateTime.Now >= readAt)

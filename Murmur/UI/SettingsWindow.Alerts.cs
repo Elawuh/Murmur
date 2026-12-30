@@ -64,6 +64,12 @@ public sealed partial class SettingsWindow
             Slider("Show for", ref seconds, 3, 60, "%d seconds");
             c.PreviewSeconds = seconds;
             Slider("Max at once", ref c.PreviewMax, 1, 8, "%d");
+            Check("Hold in fights and cutscenes", ref c.CalmPreviews, "They show afterwards.");
+            if (c.CalmPreviews)
+            {
+                using var further = ImRaii.PushIndent();
+                Check("Tells too", ref c.CalmTells);
+            }
         }
 
         Check("Duty pops and ready checks", ref c.CallPreviews);

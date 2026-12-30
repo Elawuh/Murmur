@@ -17,6 +17,7 @@ public static class Draw
     public static Action<string> OpenFile = path =>
         System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true })?.Dispose();
     public static Action<string> Copy = s => ImGui.SetClipboardText(s);
+    public static Func<string> Paste = () => ImGui.GetClipboardText();
     public static Action<string> OpenInstaller = name =>
         Svc.Interface.OpenPluginInstallerTo(PluginInstallerOpenKind.InstalledPlugins, name);
     public static System.Action OpenUpdates = () =>

@@ -31,6 +31,7 @@ public sealed partial class ChatListener : IDisposable
 
     private void OnMessage(IChatMessage e)
     {
+        using var _ = plugin.Cost.Of(Part.NewMessages);
         try
         {
             if (Read(e) is { } m)

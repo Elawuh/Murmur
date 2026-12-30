@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Numerics;
 using System.Text;
@@ -2135,6 +2136,42 @@ Ok(
     "sizes read well",
     (ModCost.Size(0), ModCost.Size(5000), ModCost.Size(186 * Mb), ModCost.Size(2150 * Mb)) == ("0 MB", "<1 MB", "186 MB", "2.1 GB")
 );
+{
+    var time = Stopwatch.Frequency;
+    var ms = Stopwatch.Frequency / 1000;
+    var cost = new FrameCost(() => time);
+    for (var i = 0; i < 101; i++)
+    {
+        using (cost.Of(Part.Rest))
+        {
+            time += ms;
+            using (cost.Of(Part.Messages))
+                time += (i == 50 ? 7 : 2) * ms;
+            time += ms;
+            using (cost.Of(Part.Settings))
+            using (cost.Of(Part.Messages))
+                time += ms;
+        }
+
+        cost.Frame();
+        time += 5 * ms;
+    }
+
+    var near = (double a, double b) => Math.Abs(a - b) < 0.1;
+    Ok("cost: time inside another part counts once", near(cost.Average(Part.Rest), 2) && near(cost.Average(Part.Messages), 2.05));
+    Ok("cost: settings are left out", near(cost.Average(Part.Settings), 1) && near(cost.Milliseconds, 4.05));
+    Ok("cost: the highest is of one frame", near(cost.Highest(Part.Messages), 7) && near(cost.Highest(Part.Rest), 2));
+    var moments = Enumerable.Range(0, FrameCost.Moments).Select(cost.At).ToList();
+    Ok(
+        "cost: the graph shows the slow one",
+        near(moments.Max(m => m.Milliseconds), 9) && moments.MaxBy(m => m.Milliseconds).Most == Part.Messages
+    );
+    Ok("cost: the graph ends now", moments[^1].Milliseconds > 0 && moments[0].Milliseconds == 0);
+    time += 60 * Stopwatch.Frequency;
+    cost.Frame();
+    Ok("cost: a long wait empties the graph", Enumerable.Range(0, FrameCost.Moments).All(i => cost.At(i).Milliseconds == 0));
+}
+
 Ok("counts read well", (ModCost.Count(950), ModCost.Count(240_400), ModCost.Count(1_240_000)) == ("950", "240k", "1.2M"));
 {
     var dir = Path.Combine(Path.GetTempPath(), "murmur-keep-" + Guid.NewGuid().ToString("N"));

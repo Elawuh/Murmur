@@ -566,6 +566,7 @@ public sealed partial class ChatWindow : Window
 
     public override void Draw()
     {
+        using var _ = plugin.Cost.Of(Part.ChatWindow);
         lastFrame = ImGui.GetFrameCount();
         At = ImGui.GetWindowPos();
         Width = ImGui.GetWindowWidth();
