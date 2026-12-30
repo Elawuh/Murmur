@@ -35,6 +35,7 @@ public sealed partial class SettingsWindow
         Check("Switch channel with /p, /fc, /r...", ref c.SwitchAsTyped);
         Check("A space before / sends it as text", ref c.SpaceIsText, "So a line can start with /shrug.");
         Check("Confirm before Shout, Yell and FC", ref c.AskFirst, "Only when you were last talking somewhere else.");
+        Check("Keep messages sent too fast", ref c.TakeBack, "Back in the text box when the game refuses them.");
         Check("Show who <t> is", ref c.ShowMeant, "Above the text box while you type.");
         Check("Text box in popouts", ref c.PanelInput, "Or right-click a popout's name.");
         Label("Character count");

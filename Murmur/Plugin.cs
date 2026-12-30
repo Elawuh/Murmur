@@ -260,11 +260,11 @@ public sealed class Plugin : IDalamudPlugin
         Names.Mask.On = Config.HideNames;
         UI.Draw.BarColour = c => Config.NameColours ? Theme.NameColour(Names.Mask.Who(c)) : Theme.Accent;
         Names.Tab = id => Config.Tabs.Find(t => t.Id == id);
-        Names.Folder = key => Config.Folders.Find(f => f.Key() == key);
+        Names.Folder = key => InBar().Find(f => f.Key() == key);
         Names.PluginName = id => Config.PluginNames.GetValueOrDefault(id, id);
         Store.NamesOf = id => [id, Names.PluginName(id)];
         Store.SetTabs(Config.Tabs);
-        Store.SetFolders(Config.Folders);
+        Store.SetFolders([.. Config.Folders, AllTells]);
         Config.HomeFrom ??= Sources.FromBefore(Config.HomeWithout, Config.HomeTells);
         UseHome();
 
@@ -615,12 +615,22 @@ public sealed class Plugin : IDalamudPlugin
         Write();
     }
 
+    private static readonly TabFolder AllTells = new() { Id = Convs.Tells, Tabs = [Convs.AnyTell] };
+
+    // The folders of the main window. Tells that are in one of your own stay there.
+    public List<TabFolder> InBar()
+    {
+        if (!Config.TellFolder || HidesTells || TellsAtHome)
+            return Config.Folders;
+        Config.Tells.Tabs = Store.Tells.Where(t => TabFolders.Of(Config.Folders, t) is null).ToList();
+        return [.. Config.Folders, Config.Tells];
+    }
+
     private void FoldersChanged()
     {
-        if (!Store.SetFolders(Config.Folders))
-            return;
         // What was read from further back belonged to other tabs.
-        Older.Forget();
+        if (Store.SetFolders([.. Config.Folders, AllTells]))
+            Older.Forget();
         if (Convs.IsFolder(Window.View) && Names.Folder(Window.View) is null)
             Window.Open(Convs.Home);
     }

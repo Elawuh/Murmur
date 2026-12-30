@@ -56,7 +56,7 @@ public static class Sources
         {
             Say or Yell or Shout or Emote => Convs.Near,
             Alliance => Convs.Party,
-            Tells => "tell:@",
+            Tells => Convs.AnyTell,
             _ => source,
         };
 

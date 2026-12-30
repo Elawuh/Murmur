@@ -213,7 +213,18 @@ public sealed partial class SettingsWindow
         if (ImGui.BeginTable("channels", 3))
         {
             foreach (
-                var conv in new[] { Convs.Near, Convs.Company, Convs.Party, "ls1", "cw1", "tell:@", Convs.Novice, Convs.Pvp, Convs.Alerts }
+                var conv in new[]
+                {
+                    Convs.Near,
+                    Convs.Company,
+                    Convs.Party,
+                    "ls1",
+                    "cw1",
+                    Convs.AnyTell,
+                    Convs.Novice,
+                    Convs.Pvp,
+                    Convs.Alerts,
+                }
             )
                 Picked(
                     conv switch
@@ -221,7 +232,7 @@ public sealed partial class SettingsWindow
                         Convs.Near => "Say",
                         "ls1" => "Linkshells",
                         "cw1" => "Cross-world LS",
-                        "tell:@" => "Tells",
+                        Convs.AnyTell => "Tells",
                         _ => Names.Of(conv),
                     },
                     Theme.Key(conv),

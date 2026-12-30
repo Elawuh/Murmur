@@ -57,7 +57,10 @@ public sealed partial class ChatWindow
         var t = plugin.Theme;
         var middle = at + new Vector2(side / 2);
         var own = folder.Icon != 0;
-        var colour = folder.Colour != 0 ? folder.Colour : t.Dim;
+        var colour =
+            folder.Colour != 0 ? folder.Colour
+            : folder.Id == Convs.Tells ? t.Colour(Convs.AnyTell)
+            : t.Dim;
         UI.Draw.Icon(
             own ? (FontAwesomeIcon)folder.Icon : FontAwesomeIcon.Folder,
             middle,
@@ -205,6 +208,8 @@ public sealed partial class ChatWindow
         // Its tabs stay. Not now: they are being drawn.
         Svc.Framework.RunOnTick(() =>
         {
+            if (folder.Id == Convs.Tells)
+                plugin.Config.TellFolder = false;
             plugin.Config.Folders.Remove(folder);
             plugin.Config.TabOrder.Remove(folder.Key());
             plugin.Save();

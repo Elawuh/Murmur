@@ -135,6 +135,7 @@ public sealed class MessageStore
     public bool Covers(string view, string conv, string kind) =>
         (view == conv && !(Kind.IsPlugin(kind) && Convs.IsEvents(conv)))
         || (view == Convs.Home && InHome(kind))
+        || (view == Convs.AnyTell && Convs.IsTell(conv))
         || (Convs.IsTab(view) && tabs.FirstOrDefault(t => t.Id == view) is { } t && t.Has(kind))
         || (Convs.IsFolder(view) && InFolder(view).Any(c => Covers(c, conv, kind)));
 

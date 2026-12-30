@@ -20,6 +20,10 @@ public sealed unsafe class Outbox(AutoTranslate phrases)
 
     public DateTime LastSent { get; private set; }
 
+    // Which line was sent last, and which one the game is being given at the moment.
+    public int Last { get; private set; }
+    public int Now { get; private set; }
+
     public int Budget(Target t) => Splitter.Limit - Encoding.UTF8.GetByteCount(t.Prefix);
 
     public List<string> Parts(string text, Target t, int alreadySent = 0) =>
@@ -82,15 +86,21 @@ public sealed unsafe class Outbox(AutoTranslate phrases)
 
         LastSent = DateTime.Now;
         Sending?.Invoke(line);
+        var number = ++Last;
         Svc.Framework.RunOnTick(() =>
         {
             try
             {
+                Now = number;
                 Submit(bytes);
             }
             catch (Exception e)
             {
                 Svc.Log.Error(e, "Could not send a chat line");
+            }
+            finally
+            {
+                Now = 0;
             }
         });
         return null;

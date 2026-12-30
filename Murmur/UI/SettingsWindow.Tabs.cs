@@ -91,6 +91,8 @@ public sealed partial class SettingsWindow
 
         ImGui.NewLine();
         BuiltIn(c);
+        using (ImRaii.Disabled(plugin.TellsAtHome))
+            Check("All tells in one folder", ref c.TellFolder, "For the ones that aren't in a popout.");
 
         Section("Popouts");
         using (ImRaii.Disabled(plugin.TellsAtHome))

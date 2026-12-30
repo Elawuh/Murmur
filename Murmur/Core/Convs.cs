@@ -37,6 +37,10 @@ public static class Convs
     // Everything from the tabs in a folder.
     public const string Folder = "folder:";
 
+    // The one that all tells can be in, and what stands for all of them.
+    public const string Tells = "tells",
+        AnyTell = "tell:@";
+
     public static bool IsFolder(string id) => id.StartsWith(Folder, StringComparison.Ordinal);
 
     // Shows more than one chat.

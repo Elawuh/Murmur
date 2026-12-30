@@ -203,6 +203,18 @@ public sealed class Configuration : IPluginConfiguration
     public List<string> TabOrder = [];
     public List<Core.TabFolder> Folders = [];
 
+    // Whether all tells are in a folder, and how it looks.
+    public bool TellFolder;
+    public Core.TabFolder Tells = new()
+    {
+        Id = Core.Convs.Tells,
+        Name = "Tells",
+        Icon = (int)Dalamud.Interface.FontAwesomeIcon.Comments,
+    };
+
+    // What the game wouldn't send that fast goes back into the text box.
+    public bool TakeBack = true;
+
     // Popouts to read in only.
     public List<string> NoTextBox = [];
     public Dictionary<string, DateTime> ClosedTells = [];

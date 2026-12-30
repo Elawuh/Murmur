@@ -14,6 +14,9 @@ public sealed class TabFolder
     public List<string> Tabs = [];
 
     public string Key() => Convs.Folder + Id;
+
+    // Looked at by the serializer. Tells come and go.
+    public bool ShouldSerializeTabs() => Id != Convs.Tells;
 }
 
 public static class TabFolders

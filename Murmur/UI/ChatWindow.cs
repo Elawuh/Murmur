@@ -358,10 +358,11 @@ public sealed partial class ChatWindow : Window
         plugin.Previews.Seen(conv);
         if (changed && Convs.IsTell(conv) && Convs.ReplyTarget(conv) is { } friend)
             plugin.Online.Look(friend.Name, friend.World);
-        if (
-            Input.Returning(conv, Names.ReplyTarget(conv)) is { } t
-            && (Input.Target.Conv != t.Conv || Convs.IsTab(conv) || Names.ReplyTarget(conv) is null)
-        )
+        var own = Names.ReplyTarget(conv);
+        // Among all tells, to whoever was last.
+        if (conv == plugin.Config.Tells.Key() && Input.Target.Chan != Chan.Tell && plugin.Store.Tells.FirstOrDefault() is { } last)
+            own = Convs.ReplyTarget(last);
+        if (Input.Returning(conv, own) is { } t && (Input.Target.Conv != t.Conv || Convs.IsTab(conv) || own is null))
             Input.SetTarget(t);
     }
 

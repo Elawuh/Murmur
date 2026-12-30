@@ -47,7 +47,7 @@ public sealed unsafe partial class WindowTests
         Ok("chat 2 tabs: only some of the game log", Of("Talking") == "log:npcs", Of("Talking"));
         Ok(
             "chat 2 tabs: notices don't bring in a whole channel",
-            Of("System") == "alerts:echo alerts:sales log:system log:errors log:other log:crafting",
+            Of("System") == "alerts:echo alerts:sales log:system log:errors log:crafting log:other",
             Of("System")
         );
         Ok("chat 2 tabs: battle", Of("Fight") == "battle log:npcs", Of("Fight"));

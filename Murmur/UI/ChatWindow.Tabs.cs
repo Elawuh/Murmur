@@ -45,7 +45,7 @@ public sealed partial class ChatWindow
                     Jump(from, false, above);
                 if (down is { } below)
                     Jump(from + new Vector2(0, tall), true, below);
-                foreach (var row in TabFolders.Rows(tabs, plugin.Config.Folders))
+                foreach (var row in TabFolders.Rows(tabs, plugin.InBar()))
                 {
                     if (row.Hidden)
                     {
@@ -171,12 +171,15 @@ public sealed partial class ChatWindow
     public bool Slide(string conv, float y)
     {
         var folders = plugin.Config.Folders;
-        var rows = TabFolders.Rows(Rail(), folders);
+        var rows = TabFolders.Rows(Rail(), plugin.InBar());
         var from = TabFolders.Of(folders, conv);
         plugin.Panels.Into = null;
         if (conv != Convs.Home && rows.Exists(r => r.IsHead))
         {
             var spot = TabFolders.Where(rows, r => middles.GetValueOrDefault(r.IsHead ? r.Folder!.Key() : r.Conv), UI.Draw.Px(14), conv, y);
+            // Nothing can be put there. A tell from another folder goes back to it by itself.
+            if (spot.Folder == plugin.Config.Tells)
+                spot = default;
             if (spot is { Folder: { } closed, Closed: true })
             {
                 plugin.Panels.Into = closed;

@@ -150,6 +150,7 @@ public sealed unsafe partial class WindowTests
         w.Open(Convs.Home);
         plugin.Store.Clear();
 
+        TestTellFolder();
         c.TellWindow = true;
         c.TellTabs = TabStyle.Side;
         string[] names = ["Juno Farrow", "Sela Marsh", "Hale Winter", "Miri Ashdown", "Corin Bly", "Hazel Frost"];
@@ -278,5 +279,67 @@ public sealed unsafe partial class WindowTests
         ImGui.SetWindowPos(w.WindowName, new Vector2(20, 220));
         ImGui.SetWindowSize(w.WindowName, new Vector2(400, 285));
         Frames(4);
+    }
+
+    private void TestTellFolder()
+    {
+        var (w, c) = (plugin.Window, plugin.Config);
+        var middles = (Dictionary<string, float>)typeof(ChatWindow).GetField("middles", Any)!.GetValue(w)!;
+        plugin.Store.Clear();
+        c.Folders.Clear();
+        (c.TellWindow, c.TellFolder) = (false, true);
+        plugin.Save();
+        w.Open(Convs.Home);
+        string[] names = ["Juno Farrow", "Sela Marsh", "Hale Winter"];
+        foreach (var n in names)
+            Say(XivChatType.TellIncoming, n, "hello from " + n.Split(' ')[0]);
+        Say(XivChatType.Say, "Corin Bly", "not a tell");
+        Frames(4);
+        string Of(int i) => Convs.Tell(names[i], plugin.HomeWorld);
+        var key = c.Tells.Key();
+        Vector2 Icon(string conv) => new(38, middles.GetValueOrDefault(conv));
+        void Press(string conv)
+        {
+            Frames(2);
+            ClickOn(Icon(conv).X, Icon(conv).Y);
+            Frames(4);
+        }
+
+        string All() => string.Join(" | ", plugin.Store.Get(key).Select(m => m.Text));
+        Ok("tell folder: in front of the tells", Enumerable.Range(0, 3).All(i => Icon(key).Y > 0 && Icon(Of(i)).Y > Icon(key).Y));
+        w.Input.SetTarget(new Target(Chan.Party));
+        Press(key);
+        ImGui.GetIO().AddMousePosEvent(700, 40);
+        Frames(3);
+        Shot("9f-tell-folder");
+        Ok("tell folder: writes to the last one", w.Input.Target.Conv == plugin.Store.Tells.First(), w.Input.Target);
+        Ok("tell folder: shows all of them", w.View == key && All() == "hello from Juno | hello from Sela | hello from Hale", All());
+        Say(XivChatType.TellIncoming, "Miri Ashdown", "me too");
+        Frames(4);
+        Ok("tell folder: with someone new", All().EndsWith("me too") && c.Tells.Tabs.Count == 4, All());
+        Press(key);
+        w.Open(Convs.Home);
+        Say(XivChatType.TellIncoming, "Miri Ashdown", "hello?");
+        Frames(4);
+        Shot("9g-tell-folder-closed");
+        Ok("tell folder: closed", c.Tells.Folded && Icon(Of(0)).Y == Icon(key).Y);
+        w.NewFolder("Friends", Of(1));
+        Frames(3);
+        Ok(
+            "tell folder: one of your own keeps its tells",
+            c.Folders is [{ Name: "Friends" }] && !c.Tells.Tabs.Contains(Of(1)) && c.Tells.Tabs.Count == 3
+        );
+        Ok("tell folder: names aren't written down for it", !Newtonsoft.Json.JsonConvert.SerializeObject(c.Tells).Contains("Juno"));
+        w.Open(key);
+        c.TellFolder = false;
+        plugin.Save();
+        Frames(3);
+        Ok("tell folder: off", w.View == Convs.Home && Icon(Of(0)).Y != Icon(Of(2)).Y, w.View);
+        c.Tells.Folded = false;
+        c.Folders.Clear();
+        c.TabOrder.Clear();
+        plugin.Save();
+        plugin.Store.Clear();
+        Frames(3);
     }
 }

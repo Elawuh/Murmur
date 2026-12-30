@@ -58,6 +58,37 @@ public sealed partial class ChatInput
         Focus();
     }
 
+    private string takenBack = "";
+    private bool several;
+
+    // Messages of their own don't get numbers the way parts of a long one do.
+    private bool Several => several && (partsSent > 0 || text == takenBack);
+
+    // What the game refused because it came too fast, each on a line of its own to be sent again. Not if something
+    // else is being written.
+    public bool TakeBack(Target t, string unsent)
+    {
+        if (!plugin.Config.TakeBack || t.Prefix != Target.Prefix)
+            return false;
+        var apart = $"{SoftWrap.Break} ";
+        if (partsSent > 0)
+        {
+            // The rest of it is still there.
+            takenBack = unsent + apart + text;
+            partsSent--;
+        }
+        else if (string.IsNullOrWhiteSpace(text))
+            (takenBack, several) = (unsent, false);
+        else if (text == takenBack)
+            (takenBack, several) = (takenBack + apart + unsent, true);
+        else
+            return false;
+        Note();
+        SetText(takenBack, takenBack.Length);
+        Note();
+        return true;
+    }
+
     public bool Takes(Target t) =>
         own is null
         || Own().Any(o => o.Prefix == t.Prefix)

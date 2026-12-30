@@ -358,7 +358,11 @@ public sealed partial class ChatInput
             return;
         }
 
-        var line = plugin.Config.NumberParts && !Outbox() ? Splitter.Number(parts[0], partsSent + 1, partsSent + parts.Count) : parts[0];
+        var line =
+            plugin.Config.NumberParts && !Outbox() && !Several
+                ? Splitter.Number(parts[0], partsSent + 1, partsSent + parts.Count)
+                : parts[0];
+        var to = Outbox() ? CommandParser.Parse(line).Target : Target;
         if (plugin.Outbox.Send(line, Target) is { } problem)
         {
             Fail(problem);
@@ -366,13 +370,12 @@ public sealed partial class ChatInput
             return;
         }
 
-        var to = Outbox() ? CommandParser.Parse(line).Target : Target;
         if (to is not null && to.Chan != Chan.Echo)
             spoke = (to, DateTime.Now);
         if (to is not null)
         {
             plugin.Online.Wrote(to);
-            plugin.Unsent.Sent(to, parts[0]);
+            plugin.Unsent.Sent(to, parts[0], this);
         }
         (question, meant) = (("", default), false);
         sentLines.Remove(parts[0]);

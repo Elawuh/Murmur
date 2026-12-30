@@ -182,6 +182,8 @@ public sealed class Older(MessageStore store, History history, Renames renames, 
 
         if (view == Convs.Mentions)
             return new Filter { Mentions = true };
+        if (view == Convs.AnyTell)
+            return new Filter { Kinds = (conv, _) => Convs.IsTell(conv) };
         if ((view == Convs.Home ? store.HomeFrom : tab(view)?.From.ToHashSet()) is { } from)
             return new Filter { Kinds = (conv, type) => Kind.MayHave(from, conv, type) };
         return new Filter { Convs = Convs.IsTell(view) ? Names(view) : [view] };

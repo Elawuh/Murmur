@@ -21,6 +21,86 @@ public sealed unsafe partial class WindowTests
         Frames(4);
     }
 
+    private void TestTooFast()
+    {
+        const string Wait = "Your message was not heard. You must wait before using /tell, /say, /yell, or /shout again.";
+        var (w, c) = (plugin.Window, plugin.Config);
+        void SendLine(string s)
+        {
+            Type(s);
+            plugin.Box.Send();
+            Frames(3);
+        }
+        void Heard(string s) => Say(XivChatType.Say, plugin.PlayerName, s);
+        void Fresh()
+        {
+            Clear();
+            plugin.Store.Clear();
+            plugin.Unsent.Clear();
+            w.Open(Convs.Near);
+            w.Input.SetTarget(new Target(Chan.Say));
+            w.Focus(null, "");
+            Frames(3);
+        }
+
+        Fresh();
+        SendLine("one");
+        Heard("one");
+        SendLine("two");
+        NotSent(749, Wait);
+        Ok("too fast: back in the box", Text() == "two", Text());
+        Ok("too fast: without a button for it as well", plugin.Store.Get(Convs.Near)[^1] is { Unsent: null } m && m.Text == Wait);
+        Shot("90b-too-fast");
+        var gone = new List<string>();
+        var before = plugin.Outbox.Submit;
+        plugin.Outbox.Submit = b => gone.Add(System.Text.Encoding.UTF8.GetString(b));
+        Frames(120);
+        Ok("too fast: nothing is sent by itself", gone.Count == 0 && Text() == "two", string.Join(" | ", gone));
+        plugin.Box.Send();
+        Frames(3);
+        Ok("too fast: Enter sends it", gone is ["/say two"] && Text() == "", string.Join(" | ", gone));
+
+        Fresh();
+        SendLine("one");
+        SendLine("two");
+        SendLine("three");
+        Heard("one");
+        NotSent(749, Wait);
+        NotSent(749, Wait);
+        Ok("too fast: several, each on a line", Text() == "two¶ three", Text());
+        gone.Clear();
+        plugin.Box.Send();
+        Frames(3);
+        plugin.Box.Send();
+        Frames(3);
+        Ok("too fast: several, one after the other", gone is ["/say two", "/say three"], string.Join(" | ", gone));
+
+        Fresh();
+        plugin.Outbox.Submit = _ => NotSent(749, Wait);
+        SendLine("at once");
+        Ok("too fast: when the game says so at once", Text() == "at once", Text());
+        plugin.Outbox.Submit = b => gone.Add(System.Text.Encoding.UTF8.GetString(b));
+
+        Fresh();
+        SendLine("two");
+        Type("something else");
+        NotSent(749, Wait);
+        Ok(
+            "too fast: not into something else",
+            Text() == "something else" && plugin.Store.Get(Convs.Near)[^1].Unsent?.Text == "two",
+            Text()
+        );
+
+        Fresh();
+        c.TakeBack = false;
+        SendLine("two");
+        NotSent(749, Wait);
+        Ok("too fast: can be off", Text() == "" && plugin.Store.Get(Convs.Near)[^1].Unsent?.Text == "two", Text());
+        c.TakeBack = true;
+        plugin.Outbox.Submit = before;
+        Fresh();
+    }
+
     private void TestUnsent()
     {
         const string Hale = "Hale Winter";
@@ -89,6 +169,7 @@ public sealed unsafe partial class WindowTests
         NotSent(3876, "Unable to send message. Chat is muted.");
         Ok("not sent: works for other channels", plugin.Store.Get(Convs.Company) is [{ Unsent.Text: "hello all" }]);
         plugin.Config.AskFirst = true;
+        TestTooFast();
         plugin.Store.Clear();
         w.Open(Convs.Home);
         Clear();

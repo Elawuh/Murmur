@@ -4,6 +4,7 @@ using Lumina.Excel.Sheets;
 using Lumina.Text;
 using Murmur.Core;
 using Murmur.Store;
+using Murmur.UI;
 
 namespace Murmur.Game;
 
@@ -16,12 +17,14 @@ public sealed class Unsent : IDisposable
 
     // Rows of the game's LogMessage sheet, so it works in every language.
     private static readonly HashSet<uint> TellFailed = [49, 50, 55, 690, 691, 1642, 3832, 3872, 3873, 3874, 7485, 7486, 9743],
-        AnyFailed = [483, 484, 749, 1641, 1643, 3831, 3876, 3881, 7382, 7472];
+        AnyFailed = [483, 484, 749, 1641, 1643, 3810, 3831, 3876, 3881, 7382, 7472],
+        // Nothing wrong with those, only too soon after the last one.
+        TooFast = [749, 3810];
 
     private readonly Plugin plugin;
     private readonly List<Message> sent = [];
 
-    private sealed record Message(Target To, string Text, DateTime When)
+    private sealed record Message(Target To, string Text, DateTime When, int Number, ChatInput From)
     {
         public bool Arrived;
     }
@@ -36,12 +39,12 @@ public sealed class Unsent : IDisposable
 
     public void Clear() => sent.Clear();
 
-    public void Sent(Target to, string text)
+    public void Sent(Target to, string text, ChatInput from)
     {
         Forget();
         if (to is { Chan: Chan.Tell, World.Length: 0 })
             to = to with { World = plugin.HomeWorld };
-        sent.Add(new Message(to, text, DateTime.Now));
+        sent.Add(new Message(to, text, DateTime.Now, plugin.Outbox.Last, from));
     }
 
     public void OnReceived(ChatMessage m)
@@ -60,13 +63,20 @@ public sealed class Unsent : IDisposable
                 return;
             Forget();
             var could = sent.Where(s => s.To.Chan == Chan.Tell || AnyFailed.Contains(e.LogMessageId)).ToList();
-            if ((could.Find(s => !s.Arrived) ?? could.LastOrDefault()) is not { } failed)
+            var fast = TooFast.Contains(e.LogMessageId);
+            // It may answer while it is given the line.
+            var failed = could.Find(s => s.Number == plugin.Outbox.Now)
+                ?? could.Find(s => !s.Arrived)
+                ?? (fast ? null : could.LastOrDefault());
+            if (failed is null)
                 return;
             sent.Remove(failed);
             var why = Text(e);
             var body = new SeStringBuilder().Append(why).ToArray();
             // Not from inside the game's own handling of the line.
             Svc.Framework.RunOnTick(() =>
+            {
+                var back = fast && failed.From.TakeBack(failed.To, failed.Text);
                 plugin.Listener.Put(
                     new ChatMessage
                     {
@@ -76,10 +86,10 @@ public sealed class Unsent : IDisposable
                         Body = body,
                         Text = why,
                         Quiet = true,
-                        Unsent = (failed.To, failed.Text),
+                        Unsent = back ? null : (failed.To, failed.Text),
                     }
-                )
-            );
+                );
+            });
         }
         catch (Exception ex)
         {
