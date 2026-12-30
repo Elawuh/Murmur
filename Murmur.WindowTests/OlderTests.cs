@@ -44,6 +44,9 @@ public sealed unsafe partial class WindowTests
         }
 
         (plugin.Unsent.Least, c.HeldPause) = (0.4f, 0);
+        // What an earlier check left above the text box goes away by itself.
+        for (var until = DateTime.Now.AddSeconds(6); DateTime.Now < until && Paint.Letters().Contains("stillrunning"); )
+            Frames(1);
         Fresh();
         SendLine("one");
         Heard("one");
