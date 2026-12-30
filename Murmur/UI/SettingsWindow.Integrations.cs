@@ -27,6 +27,7 @@ public sealed partial class SettingsWindow
         }
 
         ImGui.TextDisabled("All optional.");
+        WebPart(c);
 
         Section("Clashes with");
         if (!ImGui.BeginTable("clashes", 3))

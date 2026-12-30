@@ -161,6 +161,16 @@ public sealed class Configuration : IPluginConfiguration
     public Dictionary<string, Dictionary<string, string>> Drafts = [];
     public List<Reminder> Reminders = [];
     public bool Places = true;
+
+    // The chat in a browser.
+    public bool Web;
+    public bool WebAtHome;
+    public bool WebSends = true;
+    public int WebPort = 27270;
+    public string WebCode = "";
+
+    // Only hashes, with when they were last used.
+    public Dictionary<string, DateTime> WebKeys = [];
     public bool DutyMode = true;
     public string DutyView = Convs.Party;
     public bool InDutyLayout;

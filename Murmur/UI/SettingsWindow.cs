@@ -74,7 +74,7 @@ public sealed partial class SettingsWindow : Window
         style = null;
     }
 
-    public override void OnClose() => confirmDelete = confirmTab = false;
+    public override void OnClose() => confirmDelete = confirmTab = codeShown = false;
 
     public override void OnOpen() => find = "";
 

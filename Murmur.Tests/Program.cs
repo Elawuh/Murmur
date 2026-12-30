@@ -727,6 +727,7 @@ using (var h = new History(tmp, (e, _) => bad = e))
         Ok("stars: not without a character", stars.Count == 0);
     }
     RightToLeftTests.Run(Ok);
+    WebTests.Run(Ok);
     var due = new Reminder { At = new(2026, 3, 1, 12, 0, 0) };
     Ok("reminder: at its time", !due.IsDue(new(2026, 3, 1, 11, 59, 0), false) && due.IsDue(new(2026, 3, 1, 12, 0, 0), true));
     Ok("reminder: or after the duty", !new Reminder().IsDue(DateTime.Now, true) && new Reminder().IsDue(DateTime.Now, false));

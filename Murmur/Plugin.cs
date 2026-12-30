@@ -41,6 +41,7 @@ public sealed class Plugin : IDalamudPlugin
     public Unnoticed Unnoticed { get; } = new();
     public Stars Stars { get; }
     public Reminders Reminders { get; }
+    public Web.WebChat Web { get; }
     public CatchUp CatchUp { get; } = new();
     public Favourites Favourites { get; }
 
@@ -229,6 +230,7 @@ public sealed class Plugin : IDalamudPlugin
         Stars = new Stars(History, (e, what) => Svc.Log.Error(e, "{What}", what));
         Reminders = new Reminders(this);
         Updates = new UpdateCheck(pi.SourceRepository, UpdateCheck.Own);
+        Web = new Web.WebChat(this);
         Phrases = new AutoTranslate(Svc.Data.Excel, s => Svc.Evaluator.Evaluate(s).ExtractText());
         Outbox = new Outbox(Phrases);
         Spelling = new Spelling(MakeSpeller, GameWords, e => Svc.Log.Warning(e, "Spelling can't be checked")) { OwnWords = KnownWords };
@@ -332,6 +334,7 @@ public sealed class Plugin : IDalamudPlugin
         Unsent = new Unsent(this);
         Listener.Received += Unsent.OnReceived;
         Listener.Received += Online.OnReceived;
+        Listener.Received += Web.OnReceived;
         PartyWatch = new PartyWatch(this);
         Calls = new Calls(this);
 
@@ -410,6 +413,7 @@ public sealed class Plugin : IDalamudPlugin
         Svc.Interface.UiBuilder.OpenMainUi -= ToggleShown;
         Svc.Interface.UiBuilder.OpenConfigUi -= Settings.Toggle;
         Svc.Commands.RemoveHandler(Command);
+        Web.Dispose();
         links.Dispose();
         Older.Forget();
         Openings.Dispose();
@@ -1005,6 +1009,7 @@ public sealed class Plugin : IDalamudPlugin
 
             Absence.Update();
             Reminders.Update();
+            Web.Update();
             Openings.Update();
             keys.Update();
             TypingSound.Update(IsTyping, Config.TypingSounds, DateTime.Now);
@@ -1105,6 +1110,7 @@ public sealed class Plugin : IDalamudPlugin
             Panels.Forget();
         }
 
+        Web.StartOver();
         SayWhatsNew();
     }
 

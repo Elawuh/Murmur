@@ -12,10 +12,14 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile
-      Include="..\Murmur\Core\*.cs;..\Murmur\Text\*.cs;..\Murmur\Store\*.cs;..\Murmur\UI\EmojiRaster.cs"
+      Include="..\Murmur\Core\*.cs;..\Murmur\Text\*.cs;..\Murmur\Store\*.cs;..\Murmur\UI\EmojiRaster.cs;..\Murmur\Web\Gate.cs;..\Murmur\Web\WebServer.cs"
       LinkBase="Linked"
     />
     <EmbeddedResource Include="..\Murmur\Resources\emoji.txt" LogicalName="Murmur.emoji.txt" />
+    <EmbeddedResource
+      Include="..\Murmur\Web\page.*"
+      LogicalName="Murmur.web.%(Filename)%(Extension)"
+    />
     <Reference Include="Dalamud">
       <HintPath>$(Lib)Dalamud.dll</HintPath>
     </Reference>

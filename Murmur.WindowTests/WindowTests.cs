@@ -137,6 +137,7 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             TestKeys();
             TestPluginIcons();
             TestPluginTags();
+            TestWebPage();
         }
         if (part is "" or "tools")
         {
@@ -191,6 +192,8 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
         }
         if (part is "fonts")
             TestFonts();
+        if (part is "web")
+            ShowWebPage();
         if (part is "sizes")
             TakeSizes();
         if (part is "syncs")
