@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Diagnostics;
 using FFXIVClientStructs.FFXIV.Client.Sound;
 using Murmur.Core;
 
@@ -11,22 +12,30 @@ public sealed unsafe partial class SyncInside
     public const string Lightless = "Lightless",
         PlayerSync = "PlayerSync";
     private const string LightFinder = "LightlessSync.Services.LightFinder.";
-    private static readonly TimeSpan ListsLast = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan ListsLast = TimeSpan.FromSeconds(30);
+    private const int ListsAtOnce = 3;
 
     private readonly HashSet<string> warned = [];
     private readonly SoundLog sounds = new();
     private readonly Dictionary<string, (DateTime At, string[] Paths)> animations = [];
     private bool told;
+    private int lists;
 
     public bool Effects = true;
 
     // Notes and the names of syncshells, which only the open list shows.
     public bool Notes = true;
 
+    // How long each plugin took to answer.
+    public string Took { get; private set; } = "";
+
     public List<SyncPair> Read(Func<string, string, bool> remembered)
     {
         var all = new List<SyncPair>();
+        (Took, lists) = ("", 0);
         foreach (var (id, name, _) in People.SyncPlugins)
+        {
+            var from = Stopwatch.GetTimestamp();
             Try(name, "read its pairs", () =>
             {
                 if (Find(id) is { } found)
@@ -36,6 +45,9 @@ public sealed unsafe partial class SyncInside
                             : ReadPlayerSync(found, uid => remembered(name, uid))
                     );
             });
+            Took += $"{name} {Stopwatch.GetElapsedTime(from).TotalMilliseconds:0.0} ";
+        }
+
         if (all.Count > 0 && Notes && !told)
         {
             told = true;
@@ -56,17 +68,19 @@ public sealed unsafe partial class SyncInside
         var all = new List<SyncPair>();
         foreach (var pair in Items(Call(manager, "EnumeratePairs")))
         {
-            // Most are not around, so this is asked first.
+            // Most are not around, and whether they are paused takes the plugin longer to say.
             var visible = Get(pair, "IsVisible") is true;
-            var paused = Get(pair, "IsPaused") is true;
-            if (!visible && !paused)
-                continue;
             var uid = Uid(pair);
             if (!visible && !remembered(uid))
                 continue;
+            var paused = Get(pair, "IsPaused") is true;
+            if (!visible && !paused)
+                continue;
             var ids = Items(Get(pair, "UserPair.Groups")).Select(g => g.ToString()!).ToList();
-            var shells = ids.Select(gid => ShellName(f, Lightless, OutOf(manager, "TryGetGroupByGid", gid)) is { Length: > 0 } s ? s : gid)
-                .ToList();
+            var shells = !Notes
+                ? ids
+                : ids.Select(gid => ShellName(f, Lightless, OutOf(manager, "TryGetGroupByGid", gid)) is { Length: > 0 } s ? s : gid)
+                    .ToList();
             var state = paused ? null : Call(pair, "GetDisplayRuntimeState", true, true);
             var sound = state is null ? null : Get(state, "RecentSoundActivity");
             all.Add(
@@ -110,13 +124,13 @@ public sealed unsafe partial class SyncInside
         var all = new List<SyncPair>();
         foreach (var pair in Items(shellsOf?.Keys))
         {
-            // Most are not around, so this is asked first.
+            // Most are not around, and whether they are paused takes the plugin longer to say.
             var visible = Get(pair, "IsVisible") is true;
-            var paused = Get(pair, "IsPaused") is true;
-            if (!visible && !paused)
-                continue;
             var uid = Uid(pair);
             if (!visible && !remembered(uid))
+                continue;
+            var paused = Get(pair, "IsPaused") is true;
+            if (!visible && !paused)
                 continue;
             var shells = Items(shellsOf![pair]).ToList();
             var (key, now) = ("p" + uid, DateTime.UtcNow);
@@ -130,7 +144,7 @@ public sealed unsafe partial class SyncInside
                     PlayerSync,
                     uid,
                     SyncPair.KindOf(Get(pair, "IsDirectlyPaired") is true, shells.ConvertAll(IsZone)),
-                    shells.Where(s => !IsZone(s)).Select(s => ShellName(f, PlayerSync, s)).Where(s => s.Length > 0).ToList()
+                    Notes ? shells.Where(s => !IsZone(s)).Select(s => ShellName(f, PlayerSync, s)).Where(s => s.Length > 0).ToList() : []
                 )
                 {
                     ShellIds = shells.Where(s => !IsZone(s)).Select(s => Get(s, "Group.GID")).OfType<string>().ToList(),
@@ -222,14 +236,15 @@ public sealed unsafe partial class SyncInside
     private static IEnumerable<object> FinderPlayers(Found f) =>
         Items(Call(f.Service(LightFinder + "LightFinderPlayerService"), "GetNearbyPlayers"));
 
-    // The lists are long, so they are not gone through every time.
+    // The lists are long, so they are not gone through every time, and only a few at once.
     private string[] Animations(string key, object pair, Func<IEnumerable<object>> paths)
     {
         if (!Effects || Get(pair, "IsPaused") is true || Off(pair).HasFlag(PairParts.Animations))
             return [];
         var now = DateTime.UtcNow;
-        if (animations.TryGetValue(key, out var known) && now - known.At < ListsLast)
-            return known.Paths;
+        var had = animations.TryGetValue(key, out var known);
+        if ((had && now - known.At < ListsLast) || lists++ >= ListsAtOnce)
+            return known.Paths ?? [];
         var found = paths().OfType<string>().Where(p => p.EndsWith(".pap", StringComparison.OrdinalIgnoreCase)).ToArray();
         animations[key] = (now, found);
         return found;

@@ -245,7 +245,7 @@ public sealed class PairStats(Plugin plugin) : IDisposable
             met.TryAdd(pair, who);
         // Someone who is paused counts as gone, so only who they were before tells that they are still here.
         var syncs = (ReadSyncs ?? inside.Read)((plugin, uid) => met.ContainsKey((plugin, uid)));
-        Step("read");
+        Step($"read {inside.Took}");
         var near = plugin.People.ReadNearby().DistinctBy(p => (p.Name, p.World)).ToList();
         var pairs = new List<(nint Address, string Name, string World, List<SyncPair> Syncs)>();
         foreach (var (address, name, world) in near)
