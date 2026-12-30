@@ -244,6 +244,13 @@ public sealed partial class WindowTests
             letters.Contains("Passcode") && !letters.Contains(c.WebCode) && !letters.Contains(c.WebCode.Replace("-", ""))
         );
         Shot("95-web-settings");
+        copied.Clear();
+        ClickOn(208, 377);
+        Ok(
+            "web: the passcode copied without showing it",
+            copied.SequenceEqual([c.WebCode]),
+            string.Join(" ", copied.Select(x => x.Length))
+        );
         plugin.Settings.IsOpen = false;
 
         plugin.Web.NewCode();

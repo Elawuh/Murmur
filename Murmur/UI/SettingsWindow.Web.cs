@@ -56,6 +56,9 @@ public sealed partial class SettingsWindow
         Label("Passcode");
         ImGui.TextUnformatted(codeShown ? c.WebCode : "••••-••••");
         ImGui.SameLine();
+        if (ImGui.SmallButton("Copy##code"))
+            UI.Draw.Copy(c.WebCode);
+        ImGui.SameLine();
         if (ImGui.SmallButton(codeShown ? "Hide##code" : "Show##code"))
             codeShown = !codeShown;
         ImGui.SameLine();
