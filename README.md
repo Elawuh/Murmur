@@ -14,4 +14,10 @@ Add this in `/xlsettings` > Experimental > Custom Plugin Repositories, then inst
 https://raw.githubusercontent.com/elawuh/Murmur/main/repo.json
 ```
 
+Or use [Afterglow Plugins](https://github.com/elawuh/afterglow-plugins), one link for Murmur and other plugins from our community:
+
+```
+https://raw.githubusercontent.com/elawuh/afterglow-plugins/main/repo.json
+```
+
 `/murmur config` opens settings.
