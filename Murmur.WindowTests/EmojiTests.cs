@@ -1,3 +1,4 @@
+using Dalamud.Bindings.ImGui;
 using Dalamud.Game.Text;
 using Lumina.Excel.Sheets;
 using Murmur;
@@ -45,7 +46,14 @@ public sealed unsafe partial class WindowTests
         {
             plugin.Config.Layout = layout;
             plugin.Save();
-            Ok("in either layout", See() is var both && both.Contains("howwhar") && both.Contains("first"), both);
+            Ok("in either layout", See() is var both && both.Contains("whataboutthatgame") && both.Contains("first"), both);
+            // The first of them may be above what fits.
+            ImGui.GetIO().AddMousePosEvent(plugin.Window.At.X + 200, plugin.Window.At.Y + 120);
+            Frames(2);
+            ImGui.GetIO().AddMouseWheelEvent(0, 10);
+            Ok("also the first one, further up", See() is var up && up.Contains("howwhar"), up);
+            ImGui.GetIO().AddMouseWheelEvent(0, -20);
+            Frames(3);
         }
     }
 }
