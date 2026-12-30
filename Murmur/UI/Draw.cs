@@ -56,7 +56,7 @@ public static class Draw
 
             if (i == text.Length)
                 break;
-            var (min, max) = Shape(ImGui.GetFont(), 'H');
+            var (min, max) = Letter('H');
             Bar(
                 List,
                 new Vector2(at.X, at.Y + ((min.Y + max.Y) / 2)),
@@ -176,6 +176,15 @@ public static class Draw
         return g == null ? default : (new Vector2(g->X0, g->Y0), new Vector2(g->X1, g->Y1));
     }
 
+    // A letter as it is drawn now. With another scale in Dalamud's settings that isn't the size its font was made in.
+    private static (Vector2 Min, Vector2 Max) Letter(char c)
+    {
+        var font = ImGui.GetFont();
+        var (min, max) = Shape(font, c);
+        var scale = ImGui.GetFontSize() / font.FontSize;
+        return (min * scale, max * scale);
+    }
+
     // How far the letters of a line are below its middle.
     public static float Low() => -Top(ImGui.GetTextLineHeight() / 2);
 
@@ -183,14 +192,14 @@ public static class Draw
     public static float Foot(bool small = false)
     {
         using var f = small ? Small() : null;
-        return Shape(ImGui.GetFont(), 'H').Max.Y;
+        return Letter('H').Max.Y;
     }
 
     // Where a line starts for its letters to have their middle here. The line itself has more room above them than below.
     public static float Top(float middle, bool small = false)
     {
         using var f = small ? Small() : null;
-        var (min, max) = Shape(ImGui.GetFont(), 'H');
+        var (min, max) = Letter('H');
         return MathF.Floor(middle - ((min.Y + max.Y) / 2) + 0.5f);
     }
 
@@ -216,10 +225,9 @@ public static class Draw
 
     private static Vector2 Middle(string text)
     {
-        var font = ImGui.GetFont();
-        var tall = Shape(font, char.IsDigit(text[0]) ? '0' : 'H');
-        var from = new Vector2(Shape(font, text[0]).Min.X, tall.Min.Y);
-        return (from + new Vector2(Width(text[..^1]) + Shape(font, text[^1]).Max.X, tall.Max.Y)) / 2;
+        var tall = Letter(char.IsDigit(text[0]) ? '0' : 'H');
+        var from = new Vector2(Letter(text[0]).Min.X, tall.Min.Y);
+        return (from + new Vector2(Width(text[..^1]) + Letter(text[^1]).Max.X, tall.Max.Y)) / 2;
     }
 
     public static void Icon(FontAwesomeIcon icon, Vector2 centre, uint colour, float px, ImDrawListPtr? on = null)
@@ -252,7 +260,7 @@ public static class Draw
 
     private static Vector2 IconAt(char icon, Vector2 centre, float px, out Vector2 middle)
     {
-        var (min, max) = Shape(ImGui.GetFont(), icon);
+        var (min, max) = Letter(icon);
         var offset = (min + max) / 2 * (px / ImGui.GetFontSize());
         var at = Round(centre - offset);
         middle = at + offset;
