@@ -175,7 +175,15 @@ public sealed class Theme
         : Convs.IsLinkshell(conv) ? conv[..2]
         : conv;
 
-    public static Theme Get(string name) => name == OwnName && own is not null ? own : Array.Find(All, t => t.Name == name) ?? All[0];
+    public static Theme Get(string name)
+    {
+        if (name == OwnName && own is not null)
+            return own;
+        foreach (var t in All)
+            if (t.Name == name)
+                return t;
+        return All[0];
+    }
 
     public static bool HasPicked(string name) => people.ContainsKey(Main(name));
 

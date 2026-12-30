@@ -46,11 +46,16 @@ public sealed class FrameCost(Func<long>? clock = null)
     private readonly long[] last = new long[Parts];
     private readonly long[] sum = new long[Parts];
     private readonly double[] average = new double[Parts];
+    private readonly long[] made = new long[Parts];
+    private readonly long[] bytes = new long[Parts];
     private readonly long[,] highest = new long[Remembered, Parts];
     private readonly Moment[] moments = new Moment[Moments];
 
     private int current = Outside;
     private long from;
+    private long had;
+    private TimeSpan cleaned;
+    private TimeSpan cleaning;
     private int frames;
     private int second;
     private long? since;
@@ -62,6 +67,12 @@ public sealed class FrameCost(Func<long>? clock = null)
     public double LastTotal { get; private set; }
 
     public double Last(Part p) => InMilliseconds(last[(int)p]);
+
+    // Of that, how long everything stood still for .NET to clean up memory, which any plugin can be the reason for.
+    public double LastCleaning { get; private set; }
+
+    // Memory asked for in each frame, which has to be cleaned up later.
+    public long Bytes(Part p) => bytes[(int)p];
 
     public double Average(Part p) => average[(int)p];
 
@@ -91,6 +102,7 @@ public sealed class FrameCost(Func<long>? clock = null)
         since ??= now;
         frames++;
         Remember(now);
+        (LastCleaning, cleaning) = (cleaning.TotalMilliseconds, TimeSpan.Zero);
         for (var i = 0; i < Parts; i++)
         {
             sum[i] += frame[i];
@@ -105,6 +117,7 @@ public sealed class FrameCost(Func<long>? clock = null)
         for (var i = 0; i < Parts; i++)
         {
             average[i] = InMilliseconds(sum[i]) / frames;
+            (bytes[i], made[i]) = (made[i] / frames, 0);
             if (i != (int)Part.Settings)
                 Milliseconds += average[i];
             (sum[i], highest[second, i]) = (0, 0);
@@ -138,10 +151,19 @@ public sealed class FrameCost(Func<long>? clock = null)
 
     private void Switch(int to)
     {
-        var now = clock();
+        var (now, has) = (clock(), GC.GetAllocatedBytesForCurrentThread());
         if (current != Outside)
+        {
             frame[current] += now - from;
-        (current, from) = (to, now);
+            made[current] += has - had;
+        }
+
+        // Only on the way in and out, as this takes longer.
+        if (current == Outside)
+            cleaned = GC.GetTotalPauseDuration();
+        else if (to == Outside)
+            cleaning += GC.GetTotalPauseDuration() - cleaned;
+        (current, from, had) = (to, now, has);
     }
 
     public readonly struct Timing(FrameCost cost, int before) : IDisposable

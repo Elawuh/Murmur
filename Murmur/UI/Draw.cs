@@ -251,8 +251,10 @@ public static class Draw
 
     private static Vector2 Middle(string text)
     {
-        var across = Letter(text[0]).Min.X + text[..^1].Sum(Advance) + Letter(text[^1]).Max.X;
-        if (!text.All(char.IsDigit))
+        var across = Letter(text[0]).Min.X + Letter(text[^1]).Max.X;
+        for (var i = 0; i < text.Length - 1; i++)
+            across += Advance(text[i]);
+        if (text.AsSpan().ContainsAnyExceptInRange('0', '9'))
             return new Vector2(across / 2, Halfway("H"));
         // All at one height, except in fonts where some numbers stand lower than others.
         var (usual, own) = (Halfway("0"), Halfway(text));
@@ -267,7 +269,17 @@ public static class Draw
         }
     }
 
-    public static float Halfway(string text) => (text.Min(c => Letter(c).Min.Y) + text.Max(c => Letter(c).Max.Y)) / 2;
+    public static float Halfway(string text)
+    {
+        var (top, bottom) = (float.MaxValue, float.MinValue);
+        foreach (var c in text)
+        {
+            var (min, max) = Letter(c);
+            (top, bottom) = (Math.Min(top, min.Y), Math.Max(bottom, max.Y));
+        }
+
+        return (top + bottom) / 2;
+    }
 
     public static void Icon(FontAwesomeIcon icon, Vector2 centre, uint colour, float px, ImDrawListPtr? on = null)
     {
@@ -281,14 +293,16 @@ public static class Draw
         FontAwesomeIcon icon,
         Vector2 centre,
         float px,
-        Func<Vector2, float, IEnumerable<(Vector4 Part, uint Colour)>> parts
+        Func<Vector2, float, List<(Vector4 Part, bool First)>> parts,
+        uint first,
+        uint second
     )
     {
         using var f = IconFontOf(ref px);
         var s = icon.ToIconString();
         var at = IconAt(s[0], centre, px, out var middle);
-        foreach (var (part, colour) in parts(middle, px))
-            List.AddText(ImGui.GetFont(), px, at, colour, s, 0, in part);
+        foreach (var (part, isFirst) in parts(middle, px))
+            List.AddText(ImGui.GetFont(), px, at, isFirst ? first : second, s, 0, in part);
     }
 
     private static IDisposable IconFontOf(ref float px)
@@ -314,7 +328,8 @@ public static class Draw
         float iconPx,
         uint colour,
         uint hover,
-        float alpha = 1
+        float alpha = 1,
+        string more = ""
     )
     {
         var at = ImGui.GetCursorScreenPos();
@@ -322,7 +337,7 @@ public static class Draw
         if (ImGui.IsItemHovered())
         {
             List.AddRectFilled(at, at + new Vector2(side), Theme.Alpha(hover, alpha), side * 0.28f);
-            Tip(name);
+            Tip(name + more);
         }
 
         Icon(icon, at + new Vector2(side / 2), Theme.Alpha(colour, alpha), iconPx);

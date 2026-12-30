@@ -51,38 +51,51 @@ public static class SyncLook
         var (light, player) = (by.Contains(SyncInside.Lightless), by.Contains(SyncInside.PlayerSync));
         px *= 1.15f;
         if (light && player)
-            UI.Draw.Icon(FontAwesomeIcon.Link, centre, px, (middle, size) => Links(middle, size / 8, lightless, playerSync));
+            UI.Draw.Icon(FontAwesomeIcon.Link, centre, px, Links, lightless, playerSync);
         else if (light || player)
             UI.Draw.Icon(FontAwesomeIcon.Link, centre, light ? lightless : playerSync, px);
     }
 
     // Row by row, since the links wind around each other: the left one, the right one, and maybe both again.
-    private static IEnumerable<(Vector4 Part, uint Colour)> Links(Vector2 middle, float unit, uint left, uint right)
+    private static List<(Vector4 Part, bool First)> Links(Vector2 middle, float size)
     {
+        var unit = size / 8;
+        Span<float> at = stackalloc float[Gap.Length * 2];
+        links.Clear();
         for (var y = MathF.Floor(middle.Y - (unit * 4.5f)); y < middle.Y + (unit * 4.5f); y++)
         {
             var row = (y + 0.5f - middle.Y) / unit;
             var from = middle.X - (unit * 6);
             var isLeft = true;
-            foreach (var x in Crossings(row).Order().Append(6))
+            var crossings = at[..Crossings(row, at)];
+            crossings.Sort();
+            for (var i = 0; i <= crossings.Length; i++)
             {
+                var x = i < crossings.Length ? crossings[i] : 6;
                 var to = middle.X + (x * unit);
-                yield return (new Vector4(from, y, to, y + 1), isLeft ? left : right);
+                links.Add((new Vector4(from, y, to, y + 1), isLeft));
                 (from, isLeft) = (to, !isLeft);
             }
         }
+
+        return links;
     }
 
-    private static IEnumerable<float> Crossings(float y)
+    private static readonly List<(Vector4, bool)> links = [];
+
+    private static int Crossings(float y, Span<float> at)
     {
+        var n = 0;
         for (var i = 1; i < Gap.Length; i++)
         {
             var (a, b) = (Gap[i - 1], Gap[i]);
             if (a.Y <= y != b.Y <= y)
-                yield return a.X + ((b.X - a.X) * (y - a.Y) / (b.Y - a.Y));
+                at[n++] = a.X + ((b.X - a.X) * (y - a.Y) / (b.Y - a.Y));
             if (-a.Y <= y != -b.Y <= y)
-                yield return -(a.X + ((b.X - a.X) * (-y - a.Y) / (b.Y - a.Y)));
+                at[n++] = -(a.X + ((b.X - a.X) * (-y - a.Y) / (b.Y - a.Y)));
         }
+
+        return n;
     }
 
     public static FontAwesomeIcon Icon(PairKind kind) =>

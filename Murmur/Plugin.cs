@@ -30,7 +30,8 @@ public sealed class Plugin : IDalamudPlugin
     private readonly LinkCatcher links;
     private DateTime nextCheck;
     private int updateErrors;
-    private bool summoned;
+    private bool summoned,
+        hides;
     private int lastAsked = -10;
     private DateTime away;
     private bool used;
@@ -183,23 +184,32 @@ public sealed class Plugin : IDalamudPlugin
 
     public Unsent Unsent { get; }
 
-    private bool CanTake => Config.Shown && !OtherChatActive && Svc.ClientState.IsLoggedIn && (Window.Ready || WaitsInPose);
+    private bool CanTake => Config.Shown && !OtherChatActive && Svc.ClientState.IsLoggedIn && (Window.Ready || WaitsForEnter);
 
     public bool TakesInput => Config.TakeKeys && CanTake;
 
     // With the game's chat hidden, its own box would open where nobody can see it.
     public bool TakesMenus => (Config.TakeKeys || Config.HideNative) && CanTake;
 
-    private bool Posing => !Config.ShowInGpose && Svc.ClientState.IsGPosing;
+    // Away in group pose or in a fight, but Enter brings it up.
+    private bool Hides =>
+        (!Config.ShowInGpose && Svc.ClientState.IsGPosing)
+        || (Config.HideInFights && Svc.Condition[ConditionFlag.InCombat] && !Settings.IsOpen);
 
-    private bool WaitsInPose => Posing && !summoned && ImGui.GetFrameCount() - lastAsked <= 2;
+    // Group pose has a condition of its own that sounds like a cutscene. The game's chat and keys are left alone in here.
+    private bool InCutscene =>
+        Config.HideInCutscenes
+        && !Svc.ClientState.IsGPosing
+        && (Svc.Condition[ConditionFlag.OccupiedInCutSceneEvent] || Svc.Condition[ConditionFlag.WatchingCutscene78]);
+
+    private bool WaitsForEnter => Hides && !summoned && ImGui.GetFrameCount() - lastAsked <= 2;
 
     // The game's chat comes back whenever ours can't show, except while loading and until we have drawn again.
     private bool HidesNative =>
         Config is { HideNative: true, Shown: true }
         && !OtherChatActive
         && Svc.ClientState.IsLoggedIn
-        && (Window.Ready || WaitsInPose || DateTime.Now < loadingUntil);
+        && (Window.Ready || WaitsForEnter || DateTime.Now < loadingUntil);
 
     public bool HidesTells => Config.HideNames && Config.HideTells;
 
@@ -359,8 +369,9 @@ public sealed class Plugin : IDalamudPlugin
         pi.UiBuilder.Draw += Draw;
         pi.UiBuilder.OpenMainUi += ToggleShown;
         pi.UiBuilder.OpenConfigUi += Settings.Toggle;
-        // Whether anything shows in group pose is decided in ShouldDraw, so that Enter can still bring it up.
-        pi.UiBuilder.DisableGposeUiHide = true;
+        // ShouldDraw decides about these, so that Enter can still bring it up in group pose.
+        pi.UiBuilder.DisableGposeUiHide = pi.UiBuilder.DisableCutsceneUiHide = true;
+        pi.UiBuilder.DisableUserUiHide = !Config.HideWithGame;
         History.Prune(Config.HistoryDays, TellDays);
     }
 
@@ -449,7 +460,7 @@ public sealed class Plugin : IDalamudPlugin
 
     public void Summon()
     {
-        if (!Posing)
+        if (!Hides)
             return;
         summoned = true;
         away = DateTime.Now;
@@ -457,15 +468,22 @@ public sealed class Plugin : IDalamudPlugin
 
     public bool ShouldDraw()
     {
+        if (InCutscene)
+            return false;
         lastAsked = ImGui.GetFrameCount();
-        if (!Posing)
+        var hid = hides;
+        hides = Hides;
+        if (!hides)
         {
             summoned = false;
             return true;
         }
+        // A fight can start in the middle of a sentence.
+        if (!hid && IsTyping)
+            Summon();
         if (!summoned)
             return false;
-        if (Window.InUse)
+        if (Window.InUse || IsTyping)
             away = DateTime.Now;
         else if (DateTime.Now - away > TimeSpan.FromSeconds(2))
             summoned = false;
@@ -770,7 +788,7 @@ public sealed class Plugin : IDalamudPlugin
     // Whether it flashes when something is said there.
     public bool CanFlash(string conv) => Convs.IsTell(conv) ? Config.FlashTells : Config.FlashFor.Contains(conv);
 
-    public bool Flashes(string conv) => !(Config.CalmFlash && Busy()) && Waits(conv);
+    public bool Flashes(string conv) => Waits(conv) && !(Config.CalmFlash && Busy());
 
     public Func<bool> Busy = () =>
         Svc.Condition[ConditionFlag.InCombat]
@@ -787,8 +805,10 @@ public sealed class Plugin : IDalamudPlugin
         if (Convs.IsTab(conv))
         {
             foreach (var c in Config.FlashFor)
-                if (New(c) && Sources.In(c).Any(kind => Store.Covers(conv, c, kind)))
-                    return true;
+                if (New(c))
+                    foreach (var kind in Sources.In(c))
+                        if (Store.Covers(conv, c, kind))
+                            return true;
             foreach (var (c, kind) in Unnoticed.Stars)
                 if (Store.Covers(conv, c, kind))
                     return true;
@@ -1055,6 +1075,7 @@ public sealed class Plugin : IDalamudPlugin
                     Side.Shows(SidePanel.Pairs)
                 );
             Standing.Update();
+            Unsent.Update();
             CatchUp.Update(Config.CatchUp && Standing.Now.Away, Absence.Seen);
             EmoteBack.Update();
             Calls.Update();

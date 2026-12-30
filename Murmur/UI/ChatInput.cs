@@ -106,7 +106,10 @@ public sealed partial class ChatInput
     private string Notice =>
         DateTime.Now < errorUntil ? error
         : Asking ? $"This goes to {Names.Of(Target)}. Enter again to send it"
+        : plugin.Unsent.WaitingIn(this) is > 0 and var n ? $"{n} waiting. Click to take back"
         : "";
+
+    private bool ShowsWaiting => DateTime.Now >= errorUntil && !Asking && plugin.Unsent.WaitingIn(this) > 0;
 
     private static float BarHeight => UI.Draw.Fit(UI.Draw.Px(32));
 
@@ -363,7 +366,16 @@ public sealed partial class ChatInput
                 ? Splitter.Number(parts[0], partsSent + 1, partsSent + parts.Count)
                 : parts[0];
         var to = Outbox() ? CommandParser.Parse(line).Target : Target;
-        if (plugin.Outbox.Send(line, Target) is { } problem)
+        var part = parts.Count > 1 || partsSent > 0;
+        var held = to is not null && plugin.Unsent.Holds(to);
+        if (
+            (
+                !held ? plugin.Outbox.Send(line, Target)
+                : part ? "The messages before it are still waiting"
+                : plugin.Unsent.Hold(to!, line, Target, this)
+            ) is
+            { } problem
+        )
         {
             Fail(problem);
             Focus();
@@ -375,7 +387,8 @@ public sealed partial class ChatInput
         if (to is not null)
         {
             plugin.Online.Wrote(to);
-            plugin.Unsent.Sent(to, parts[0], this);
+            if (!held)
+                plugin.Unsent.Sent(to, line, Target, parts[0], part, this);
         }
         (question, meant) = (("", default), false);
         sentLines.Remove(parts[0]);

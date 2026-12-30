@@ -15,18 +15,44 @@ public sealed unsafe partial class SyncInside
 
     private static Found Needed(string name) => Running(name) ?? throw new InvalidOperationException("It is not running.");
 
+    // While several things are read in a row, the plugins are only looked for once. Forgotten right after that.
+    private static Dictionary<string, Found?>? found;
+
+    public static IDisposable Once()
+    {
+        found = [];
+        return new Forgetting();
+    }
+
+    private sealed class Forgetting : IDisposable
+    {
+        public void Dispose() => found = null;
+    }
+
     private static Found? Find(string id)
+    {
+        if (found is null)
+            return LookFor(id);
+        if (!found.TryGetValue(id, out var known))
+            found[id] = known = LookFor(id);
+        return known;
+    }
+
+    // Dalamud's own, so this can be kept.
+    private static readonly Lazy<MethodInfo> manager = new(() =>
+    {
+        var dalamud = typeof(IDalamudPlugin).Assembly;
+        return dalamud
+            .GetType("Dalamud.Service`1", true)!
+            .MakeGenericType(dalamud.GetType("Dalamud.Plugin.Internal.PluginManager", true)!)
+            .GetMethod("Get", BindingFlags.Public | BindingFlags.Static, Type.EmptyTypes)!;
+    });
+
+    private static Found? LookFor(string id)
     {
         if (!OtherPlugins.IsOn(id))
             return null;
-        var dalamud = typeof(IDalamudPlugin).Assembly;
-        var type = dalamud.GetType("Dalamud.Plugin.Internal.PluginManager", true)!;
-        var plugins = dalamud
-            .GetType("Dalamud.Service`1", true)!
-            .MakeGenericType(type)
-            .GetMethod("Get", BindingFlags.Public | BindingFlags.Static, Type.EmptyTypes)!
-            .Invoke(null, null);
-        foreach (var p in Items(Get(plugins, "InstalledPlugins")))
+        foreach (var p in Items(Get(manager.Value.Invoke(null, null), "InstalledPlugins")))
         {
             if (Get(p, "InternalName") as string != id || Field(p, "instance") is not { } plugin)
                 continue;
@@ -68,11 +94,34 @@ public sealed unsafe partial class SyncInside
         return from;
     }
 
-    private static object? Call(object from, string method, params object[] with) =>
-        (
-            from.GetType().GetMethod(method, Any, [.. with.Select(w => w.GetType())])
-            ?? throw new MissingMethodException(from.GetType().Name, method)
-        ).Invoke(from, with);
+    // The same goes for methods, and for the numbers behind the names of an enum.
+    private static readonly ConditionalWeakTable<Type, Dictionary<(string Name, Type? First, int Count), MethodInfo>> methods = [];
+    private static readonly ConditionalWeakTable<Type, Dictionary<string, int>> values = [];
+
+    public static object? Call(object from, string method, params object[] with)
+    {
+        var known = methods.GetOrCreateValue(from.GetType());
+        var key = (method, with.Length > 0 ? with[0].GetType() : null, with.Length);
+        // What is called all the time has one value at most, or two of the same type.
+        var keep = with.Length < 2 || (with.Length == 2 && with[0].GetType() == with[1].GetType());
+        if (!keep || !known.TryGetValue(key, out var found))
+        {
+            found = from.GetType().GetMethod(method, Any, [.. with.Select(w => w.GetType())])
+                ?? throw new MissingMethodException(from.GetType().Name, method);
+            if (keep)
+                known[key] = found;
+        }
+
+        return found.Invoke(from, with);
+    }
+
+    public static int ValueOf(Type type, string name)
+    {
+        var known = values.GetOrCreateValue(type);
+        if (!known.TryGetValue(name, out var value))
+            known[name] = value = Convert.ToInt32(Enum.Parse(type, name));
+        return value;
+    }
 
     // What a constructor has a default for can be left out.
     public static object Make(Type type, params object[] with)
@@ -106,8 +155,15 @@ public sealed unsafe partial class SyncInside
 
     private sealed record Found(Assembly Assembly, IServiceProvider Services)
     {
-        public object Service(string type) =>
-            Services.GetService(Assembly.GetType(type, true)!) ?? throw new MissingMemberException("There is no " + type);
+        private readonly Dictionary<string, object> asked = [];
+
+        public object Service(string type)
+        {
+            if (!asked.TryGetValue(type, out var service))
+                asked[type] = service = Services.GetService(Assembly.GetType(type, true)!)
+                    ?? throw new MissingMemberException("There is no " + type);
+            return service;
+        }
 
         // Texts stand for the names of enum values.
         public void Publish(string message, params object[] with)

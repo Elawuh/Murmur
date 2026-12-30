@@ -13,6 +13,7 @@ public sealed class CostLog(FrameCost cost, string file, Func<string> about)
     private static readonly Part[] Parts = Enum.GetValues<Part>();
 
     private readonly double[] sum = new double[Parts.Length];
+    private readonly long[] bytes = new long[Parts.Length];
     private readonly List<string> lines = [];
     private int seconds,
         slow;
@@ -22,17 +23,22 @@ public sealed class CostLog(FrameCost cost, string file, Func<string> about)
     public void Frame(bool second)
     {
         if (cost.LastTotal > Slow && slow++ < MostSlow)
-            lines.Add(Line("slow", cost.LastTotal, p => cost.Last(p), _ => ""));
+            lines.Add(Line("slow", cost.LastTotal, p => cost.Last(p), _ => "") + $" | cleaning {Number(cost.LastCleaning)}");
         if (!second)
             return;
         foreach (var p in Parts)
+        {
             sum[(int)p] += cost.Average(p) / Seconds;
+            bytes[(int)p] += cost.Bytes(p) / Seconds;
+        }
+
         if (++seconds < Seconds)
             return;
         var total = Parts.Where(p => p != Part.Settings).Sum(p => sum[(int)p]);
-        lines.Add(Line("average", total, p => sum[(int)p], p => "/" + Number(cost.Highest(p))) + $" | {about()}");
+        lines.Add(Line("average", total, p => sum[(int)p], p => $"/{Number(cost.Highest(p))}/{bytes[(int)p]}B") + $" | {about()}");
         (seconds, slow) = (0, 0);
         Array.Clear(sum);
+        Array.Clear(bytes);
         Write([.. lines]);
         lines.Clear();
     }

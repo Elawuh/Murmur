@@ -43,52 +43,93 @@ public sealed unsafe partial class WindowTests
             Frames(3);
         }
 
+        (plugin.Unsent.Least, c.HeldPause) = (0.4f, 0);
         Fresh();
         SendLine("one");
         Heard("one");
         SendLine("two");
         NotSent(749, Wait);
-        Ok("too fast: back in the box", Text() == "two", Text());
-        Ok("too fast: without a button for it as well", plugin.Store.Get(Convs.Near)[^1] is { Unsent: null } m && m.Text == Wait);
+        Ok("too fast: it waits, and says so", Text() == "" && Paint.Letters().Contains("1waiting"), Text());
         Shot("90b-too-fast");
         var gone = new List<string>();
         var before = plugin.Outbox.Submit;
         plugin.Outbox.Submit = b => gone.Add(System.Text.Encoding.UTF8.GetString(b));
-        Frames(120);
-        Ok("too fast: nothing is sent by itself", gone.Count == 0 && Text() == "two", string.Join(" | ", gone));
-        plugin.Box.Send();
-        Frames(3);
-        Ok("too fast: Enter sends it", gone is ["/say two"] && Text() == "", string.Join(" | ", gone));
+        void Wait4(int n, double seconds)
+        {
+            for (var until = DateTime.Now.AddSeconds(seconds); DateTime.Now < until && gone.Count < n; )
+                Frames(1);
+            Frames(3);
+        }
+        SendLine("three");
+        SendLine("four");
+        Type("five, still");
+        Ok("too fast: later ones queue up behind it", gone.Count == 0 && Paint.Letters().Contains("3waiting"), string.Join(" | ", gone));
+        Wait4(1, 4);
+        Heard("two");
+        Ok("too fast: they go one at a time", gone is ["/say two"], string.Join(" | ", gone));
+        Wait4(3, 5);
+        Ok("too fast: in the order they were entered", gone is ["/say two", "/say three", "/say four"], string.Join(" | ", gone));
+        Ok("too fast: without touching what you write", Text() == "five, still", Text());
+        Ok("too fast: nor any reports", !plugin.Store.Get(Convs.Near).Any(m => m.Text == Wait));
 
+        // The third was on its way before the game refused the second.
         Fresh();
+        gone.Clear();
         SendLine("one");
         SendLine("two");
         SendLine("three");
         Heard("one");
         NotSent(749, Wait);
+        SendLine("four");
         NotSent(749, Wait);
-        Ok("too fast: several, each on a line", Text() == "two¶ three", Text());
         gone.Clear();
-        plugin.Box.Send();
-        Frames(3);
-        plugin.Box.Send();
-        Frames(3);
-        Ok("too fast: several, one after the other", gone is ["/say two", "/say three"], string.Join(" | ", gone));
+        Wait4(3, 8);
+        Ok("too fast: also when the refusal comes late", gone is ["/say two", "/say three", "/say four"], string.Join(" | ", gone));
 
         Fresh();
-        plugin.Outbox.Submit = _ => NotSent(749, Wait);
-        SendLine("at once");
-        Ok("too fast: when the game says so at once", Text() == "at once", Text());
+        gone.Clear();
+        SendLine("one");
+        Heard("one");
+        SendLine("two");
+        NotSent(749, Wait);
+        SendLine("three");
+        w.Input.SetTarget(new Target(Chan.Party));
+        SendLine("to others");
+        Ok("too fast: other channels don't wait", gone.Contains("/party to others"), string.Join(" | ", gone));
+        w.Input.SetTarget(new Target(Chan.Say));
+        Type("four");
+        var line = LineOf("2waiting");
+        ClickOn(line.X + 20, line.Y + 6);
+        gone.Clear();
+        Wait4(1, 2.5);
+        Ok("too fast: a click takes them back", Text() == "two¶ three¶ four" && gone.Count == 0, Text());
+
+        Fresh();
+        gone.Clear();
+        plugin.Outbox.Submit = b =>
+        {
+            gone.Add("");
+            NotSent(749, Wait);
+        };
+        SendLine("never");
+        Wait4(3, 8);
+        Ok("too fast: it is tried again when the game says so at once", gone.Count == 3 && Text() == "");
         plugin.Outbox.Submit = b => gone.Add(System.Text.Encoding.UTF8.GetString(b));
 
         Fresh();
+        gone.Clear();
         SendLine("two");
-        Type("something else");
-        NotSent(749, Wait);
+        for (var i = 0; i < 5; i++)
+        {
+            NotSent(749, Wait);
+            if (i < 4)
+                Wait4(i + 2, 7);
+        }
+
         Ok(
-            "too fast: not into something else",
-            Text() == "something else" && plugin.Store.Get(Convs.Near)[^1].Unsent?.Text == "two",
-            Text()
+            "too fast: after a few times it is up to you",
+            gone.Count == 5 && plugin.Store.Get(Convs.Near)[^1].Unsent?.Text == "two",
+            gone.Count
         );
 
         Fresh();
@@ -97,6 +138,7 @@ public sealed unsafe partial class WindowTests
         NotSent(749, Wait);
         Ok("too fast: can be off", Text() == "" && plugin.Store.Get(Convs.Near)[^1].Unsent?.Text == "two", Text());
         c.TakeBack = true;
+        (plugin.Unsent.Least, c.HeldPause) = (1, 1);
         plugin.Outbox.Submit = before;
         Fresh();
     }

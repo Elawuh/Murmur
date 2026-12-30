@@ -9,7 +9,8 @@ using Murmur.UI;
 namespace Murmur.Game;
 
 // The game reports a message it couldn't send in its log only. This puts the report into the conversation as well,
-// and keeps the text so that it can be sent again.
+// and keeps the text so that it can be sent again. One that only came too soon waits here, with those entered after it, and
+// they go out in order a moment apart: still one message for each Enter.
 public sealed class Unsent : IDisposable
 {
     private static readonly TimeSpan Answered = TimeSpan.FromSeconds(3),
@@ -23,9 +24,28 @@ public sealed class Unsent : IDisposable
 
     private readonly Plugin plugin;
     private readonly List<Message> sent = [];
+    private readonly List<Message> waiting = [];
+    private const int MostTries = 5,
+        MostWaiting = 20;
+    public float Least = 1;
+    private DateTime due;
+    private int entered;
+    private string lastTo = "",
+        lastWhy = "";
 
-    private sealed record Message(Target To, string Text, DateTime When, int Number, ChatInput From)
+    // Via is what the text box was set to, which a command can differ from.
+    private sealed class Message(Target to, string line, Target via, string text, bool part, ChatInput from, int order)
     {
+        public readonly Target To = to,
+            Via = via;
+        public readonly string Line = line,
+            Text = text;
+        public readonly bool Part = part;
+        public readonly ChatInput From = from;
+        public readonly int Order = order;
+        public DateTime When = DateTime.Now;
+        public int Number,
+            Tries;
         public bool Arrived;
     }
 
@@ -37,19 +57,108 @@ public sealed class Unsent : IDisposable
 
     public void Dispose() => Svc.Chat.LogMessage -= OnLog;
 
-    public void Clear() => sent.Clear();
-
-    public void Sent(Target to, string text, ChatInput from)
+    public void Clear()
     {
+        sent.Clear();
+        waiting.Clear();
+        due = default;
+    }
+
+    // Part is one of a long message, whose rest is still in the text box.
+    public void Sent(Target to, string line, Target via, string text, bool part, ChatInput from)
+    {
+        if (to.Chan == Chan.Echo)
+            return;
         Forget();
-        if (to is { Chan: Chan.Tell, World.Length: 0 })
-            to = to with { World = plugin.HomeWorld };
-        sent.Add(new Message(to, text, DateTime.Now, plugin.Outbox.Last, from));
+        var m = New(to, line, via, text, part, from);
+        m.Number = plugin.Outbox.Last;
+        sent.Add(m);
+    }
+
+    private Message New(Target to, string line, Target via, string text, bool part, ChatInput from) =>
+        new(to is { Chan: Chan.Tell, World.Length: 0 } ? to with { World = plugin.HomeWorld } : to, line, via, text, part, from, ++entered);
+
+    // Whether something entered now has to wait behind others.
+    public bool Holds(Target to) =>
+        (waiting.Count > 0 || DateTime.Now < due)
+        && (IsLimited(to.Chan) || to.Prefix == lastTo || waiting.Exists(m => m.To.Prefix == to.Prefix));
+
+    // These share one limit.
+    private static bool IsLimited(Chan c) => c is Chan.Say or Chan.Yell or Chan.Shout or Chan.Tell;
+
+    public string? Hold(Target to, string line, Target via, ChatInput from)
+    {
+        if (waiting.Count >= MostWaiting)
+            return "Too many messages are waiting";
+        plugin.Outbox.Ready(line, via, out var problem);
+        if (problem is null)
+            waiting.Add(New(to, line, via, line, false, from));
+        return problem;
+    }
+
+    public int WaitingIn(ChatInput box)
+    {
+        var n = 0;
+        foreach (var m in waiting)
+            if (m.From == box)
+                n++;
+        return n;
+    }
+
+    public List<string> TakeBack(ChatInput box)
+    {
+        var mine = waiting.Where(m => m.From == box).Select(m => m.Text).ToList();
+        waiting.RemoveAll(m => m.From == box);
+        return mine;
+    }
+
+    public void Update()
+    {
+        if (waiting.Count == 0 || DateTime.Now < due || !ChatWindow.GameReady)
+            return;
+        if (!plugin.Config.TakeBack)
+        {
+            GiveUp();
+            return;
+        }
+
+        Forget();
+        var m = waiting[0];
+        waiting.RemoveAt(0);
+        if (plugin.Outbox.Send(m.Line, m.Via) is { } problem)
+        {
+            Report(m, problem, false);
+            return;
+        }
+
+        (m.When, m.Number, m.Arrived) = (DateTime.Now, plugin.Outbox.Last, false);
+        sent.Add(m);
+        WaitAfter(m);
+    }
+
+    // Longer each time it was refused.
+    private void WaitAfter(Message m)
+    {
+        lastTo = m.To.Prefix;
+        due = DateTime.Now + TimeSpan.FromSeconds(Math.Max(Least, plugin.Config.HeldPause) * (m.Tries + 1));
+    }
+
+    private void GiveUp()
+    {
+        var all = waiting.ToList();
+        waiting.Clear();
+        due = default;
+        foreach (var m in all)
+            Report(m, lastWhy, false);
     }
 
     public void OnReceived(ChatMessage m)
     {
-        if (m.Mine && !Convs.IsEmote(m.Type) && sent.Find(s => !s.Arrived && s.To.Conv == m.Conv) is { } there)
+        if (!m.Mine || Convs.IsEmote(m.Type) || sent.Count == 0)
+            return;
+        var there = sent.Find(s => !s.Arrived && s.To.Conv == m.Conv && s.Text == m.Text)
+            ?? sent.Find(s => !s.Arrived && s.To.Conv == m.Conv);
+        if (there is not null)
             there.Arrived = true;
     }
 
@@ -72,30 +181,45 @@ public sealed class Unsent : IDisposable
                 return;
             sent.Remove(failed);
             var why = Text(e);
-            var body = new SeStringBuilder().Append(why).ToArray();
-            // Not from inside the game's own handling of the line.
-            Svc.Framework.RunOnTick(() =>
+            if (!fast || failed.Part || !plugin.Config.TakeBack)
             {
-                var back = fast && failed.From.TakeBack(failed.To, failed.Text);
-                plugin.Listener.Put(
-                    new ChatMessage
-                    {
-                        Time = DateTime.Now,
-                        Type = XivChatType.ErrorMessage,
-                        Conv = failed.To.Conv,
-                        Body = body,
-                        Text = why,
-                        Quiet = true,
-                        Unsent = back ? null : (failed.To, failed.Text),
-                    }
-                );
-            });
+                Report(failed, why, fast);
+                return;
+            }
+
+            // Back to where it was, in front of what came after it.
+            failed.Tries++;
+            lastWhy = why;
+            var at = waiting.FindIndex(m => m.Order > failed.Order);
+            waiting.Insert(at < 0 ? waiting.Count : at, failed);
+            WaitAfter(failed);
+            if (failed.Tries >= MostTries)
+                GiveUp();
         }
         catch (Exception ex)
         {
             Svc.Log.Error(ex, "Could not read why a message wasn't sent");
         }
     }
+
+    private void Report(Message failed, string why, bool toBox) =>
+        // Not from inside the game's own handling of the line.
+        Svc.Framework.RunOnTick(() =>
+        {
+            var back = toBox && failed.From.TakeBack(failed.To, failed.Text);
+            plugin.Listener.Put(
+                new ChatMessage
+                {
+                    Time = DateTime.Now,
+                    Type = XivChatType.ErrorMessage,
+                    Conv = failed.To.Conv,
+                    Body = new SeStringBuilder().Append(why).ToArray(),
+                    Text = why,
+                    Quiet = true,
+                    Unsent = back ? null : (failed.To, failed.Text),
+                }
+            );
+        });
 
     private static string Text(ILogMessage e)
     {

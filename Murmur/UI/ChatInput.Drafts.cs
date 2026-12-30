@@ -89,6 +89,18 @@ public sealed partial class ChatInput
         return true;
     }
 
+    // In front of what is being written, each on a line of its own.
+    private void TakeAllBack(List<string> lines)
+    {
+        if (text.Length > 0)
+            lines.Add(text);
+        (takenBack, several) = (string.Join($"{SoftWrap.Break} ", lines), lines.Count > 1);
+        Note();
+        SetText(takenBack, takenBack.Length);
+        Note();
+        Focus();
+    }
+
     public bool Takes(Target t) =>
         own is null
         || Own().Any(o => o.Prefix == t.Prefix)

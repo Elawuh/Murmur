@@ -142,6 +142,9 @@ public sealed class Configuration : IPluginConfiguration
     public bool TakeKeys = true;
     public bool HideNative;
     public bool ShowInGpose;
+    public bool HideInCutscenes = true;
+    public bool HideInFights;
+    public bool HideWithGame = true;
     public bool HighlightMyName = true;
     public List<string> HighlightWords = [];
     public BattleScope Battle = BattleScope.Mine;

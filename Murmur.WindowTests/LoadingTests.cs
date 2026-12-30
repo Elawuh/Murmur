@@ -3,6 +3,7 @@ using Murmur.Game;
 public sealed unsafe partial class WindowTests
 {
     private bool loading;
+    private Dalamud.Game.ClientState.Conditions.ConditionFlag? during;
 
     private void TestLoading()
     {

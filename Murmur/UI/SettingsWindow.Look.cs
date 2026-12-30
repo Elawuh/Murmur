@@ -82,7 +82,6 @@ public sealed partial class SettingsWindow
         Check("Lock all windows", ref locked, "", () => c.LockAll(locked));
         var through = c.ClickThrough && c.Docks.TrueForAll(d => d.ClickThrough);
         Check("Click through all windows", ref through, "Turn it off with the button on top.", () => c.ClickThroughAll(through));
-        Check("Show in group pose", ref c.ShowInGpose, "Enter still opens it when off.");
         Check("Hide game chat", ref c.HideNative);
         NeedsChat2Off();
         if (Button("Reset window positions"))
@@ -93,6 +92,13 @@ public sealed partial class SettingsWindow
             ImGui.TextDisabled("Enter opens the hidden chat. Turn on chat keys in Typing.");
 
         Check("Small animations", ref c.Animate);
+
+        Section("Hide");
+        Check("In cutscenes", ref c.HideInCutscenes);
+        var pose = !c.ShowInGpose;
+        Check("In group pose", ref pose, "Enter still opens it.", () => c.ShowInGpose = !pose);
+        Check("In fights", ref c.HideInFights, "Enter still opens it.");
+        Check("With the game's interface", ref c.HideWithGame, "", () => Svc.Interface.UiBuilder.DisableUserUiHide = !c.HideWithGame);
 
         Section("Buttons along the top");
         ToolPart(c);

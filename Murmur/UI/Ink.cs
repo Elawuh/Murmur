@@ -39,9 +39,12 @@ public static class Ink
             return known.GetValueOrDefault(c, whole);
         // Until it has been looked at, the box has to do.
         if (fonts.TryAdd(cut, []))
-            Look(() => Learn(cut));
+            LookAt(cut);
         return fonts[cut].GetValueOrDefault(c, whole);
     }
+
+    // On its own, or every letter drawn would create an object for the lambda.
+    private static void LookAt(Cut cut) => Look(() => Learn(cut));
 
     public static Action<Action> Look = work => Task.Run(work);
 

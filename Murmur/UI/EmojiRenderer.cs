@@ -164,8 +164,11 @@ public sealed class EmojiRenderer : IDisposable
         if (broken)
             return default;
         var n = Emoji.Match(state.Span[at..], out var file);
-        if (n == 0)
-            return default;
+        return n == 0 ? default : Picture(state, n, file);
+    }
+
+    private SeStringReplacementEntity Picture(scoped in SeStringDrawState state, int n, string file)
+    {
         var big = state.LineHeight > state.FontSize * 2;
         var size = MathF.Round(big ? state.LineHeight * 0.88f : state.FontSize * 1.12f);
         return new SeStringReplacementEntity(

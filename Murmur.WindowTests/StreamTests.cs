@@ -510,6 +510,7 @@ public sealed unsafe partial class WindowTests
         Frames(3);
         Ok("or always shows if you like", Paint.Letters().Contains("duringthepose"));
         config.ShowInGpose = false;
+        TestHiding();
         posing = false;
         Frames(3);
         Ok("and is back after the pose", Paint.Letters().Contains("duringthepose"));

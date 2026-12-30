@@ -192,7 +192,16 @@ public sealed partial class ChatInput
                 DateTime.Now < errorUntil ? t.Colour(Convs.Alerts, Dalamud.Game.Text.XivChatType.ErrorMessage) : t.Accent,
                 UI.Draw.Fit(notice, width)
             );
-            ImGui.SetCursorPos(new Vector2(left, ImGui.GetCursorPosY() + RowHeight));
+            var below = ImGui.GetCursorPosY() + RowHeight;
+            if (ShowsWaiting)
+            {
+                if (ImGui.InvisibleButton("waiting", new Vector2(Math.Max(1, width), RowHeight)))
+                    TakeAllBack(plugin.Unsent.TakeBack(this));
+                else if (ImGui.IsItemHovered())
+                    ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
+            }
+
+            ImGui.SetCursorPos(new Vector2(left, below));
         }
 
         if (Big) { }

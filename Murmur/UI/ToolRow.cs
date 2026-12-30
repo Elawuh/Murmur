@@ -39,6 +39,8 @@ public sealed class ToolRow(Plugin plugin)
         ("novice", "Novice Network"),
     ];
 
+    private const string More = "\nRight-click for options, drag to move";
+
     private string dragged = "",
         chosen = "";
 
@@ -128,10 +130,8 @@ public sealed class ToolRow(Plugin plugin)
         if (folds)
         {
             var most = (int)((width - UI.Draw.Px(75)) / step) - 1;
-            foreach (var kept in new[] { false, true })
-            foreach (var id in Spare)
-                if (tools.Count > most)
-                    tools.RemoveAll(o => o.Id == id && !o.Lit && Pinned.Contains(id) == kept);
+            if (tools.Count > most)
+                Spared(tools, most);
         }
 
         var right = x + step;
@@ -140,8 +140,7 @@ public sealed class ToolRow(Plugin plugin)
             ImGui.SetCursorPos(new Vector2(x, y));
             if (o.Id == "through")
                 Through = (ImGui.GetCursorScreenPos(), side);
-            var tip = folds ? $"{o.Tip}\nRight-click for options, drag to move" : o.Tip;
-            var hit = UI.Draw.IconButton(o.Id, o.Icon, tip, side, UI.Draw.Px(o.Px), o.Colour ?? t.Dim, t.Raise, fade);
+            var hit = UI.Draw.IconButton(o.Id, o.Icon, o.Tip, side, UI.Draw.Px(o.Px), o.Colour ?? t.Dim, t.Raise, fade, folds ? More : "");
             if (folds && ImGui.IsItemClicked(ImGuiMouseButton.Right))
             {
                 chosen = o.Id;
@@ -172,6 +171,14 @@ public sealed class ToolRow(Plugin plugin)
         }
 
         return x + step;
+    }
+
+    private void Spared(List<Tool> tools, int most)
+    {
+        foreach (var kept in new[] { false, true })
+        foreach (var id in Spare)
+            if (tools.Count > most)
+                tools.RemoveAll(o => o.Id == id && !o.Lit && Pinned.Contains(id) == kept);
     }
 
     // While one of these is on, its button is the way back.

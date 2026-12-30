@@ -208,6 +208,8 @@ public sealed class PairStats(Plugin plugin) : IDisposable
     // The addresses are only good for this frame, so they are read and used right here.
     private void Look(bool open, DateTime now)
     {
+        using var _ = SyncInside.Once();
+        inside.Notes = open;
         foreach (var (pair, who) in plugin.PreferredSync.Known)
             met.TryAdd(pair, who);
         // Someone who is paused counts as gone, so only who they were before tells that they are still here.
@@ -404,17 +406,19 @@ public sealed class PairStats(Plugin plugin) : IDisposable
         public Heard? Animation { get; init; }
         public Heard? Vfx { get; init; }
 
-        public PairParts Off =>
+        // Worked out once, because the list shows them every frame.
+        public PairParts Off { get; } =
             Syncs.Aggregate(
                 PairParts.Animations | PairParts.Vfx | PairParts.Sounds,
                 (all, s) => all & s.Off,
                 all => Syncs.Count == 0 ? PairParts.None : all
             );
 
-        public bool Paused => Syncs.Count > 0 && Syncs.All(s => s.Paused);
+        public bool Paused { get; } = Syncs.Count > 0 && Syncs.All(s => s.Paused);
 
-        public Heard? Sound => Syncs.Where(s => s.Sound is not null).OrderByDescending(s => s.Sound!.Value.Last).FirstOrDefault()?.Sound;
+        public Heard? Sound { get; } =
+            Syncs.Where(s => s.Sound is not null).OrderByDescending(s => s.Sound!.Value.Last).FirstOrDefault()?.Sound;
 
-        public PairKind? Kind => Syncs.Count == 0 ? null : Syncs.Min(s => s.Kind);
+        public PairKind? Kind { get; } = Syncs.Count == 0 ? null : Syncs.Min(s => s.Kind);
     }
 }

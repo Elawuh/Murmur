@@ -112,16 +112,29 @@ public sealed class MessageStore
         }
 
         if (newMentions.Count > 0)
-            newMentions.RemoveAll(m => views.Any(v => Covers(v, m.Conv, m.Kind)));
+            for (var i = newMentions.Count - 1; i >= 0; i--)
+                if (AnyCovers(views, newMentions[i].Conv, newMentions[i].Kind))
+                    newMentions.RemoveAt(i);
         (ChatMessage Message, int Order)? first = null;
-        foreach (var k in unread.Keys.Where(k => views.Any(v => Covers(v, k.Conv, k.Kind))).ToList())
+        // Removing is fine while going through a dictionary.
+        foreach (var k in unread.Keys)
         {
+            if (!AnyCovers(views, k.Conv, k.Kind))
+                continue;
             unread.Remove(k);
             if (firstUnread.Remove(k, out var f) && (first is null || f.Order < first.Value.Order))
                 first = f;
         }
 
         return first?.Message;
+    }
+
+    private bool AnyCovers(IEnumerable<string> views, string conv, string kind)
+    {
+        foreach (var v in views)
+            if (Covers(v, conv, kind))
+                return true;
+        return false;
     }
 
     public void MarkUnread(ChatMessage m)
@@ -133,12 +146,29 @@ public sealed class MessageStore
             newMentions.Add(m);
     }
 
-    public bool Covers(string view, string conv, string kind) =>
-        (view == conv && !(Kind.IsPlugin(kind) && Convs.IsEvents(conv)))
-        || (view == Convs.Home && InHome(kind))
-        || (view == Convs.AnyTell && Convs.IsTell(conv))
-        || (Convs.IsTab(view) && tabs.FirstOrDefault(t => t.Id == view) is { } t && t.Has(kind))
-        || (Convs.IsFolder(view) && InFolder(view).Any(c => Covers(c, conv, kind)));
+    // Asked many times a frame, so without lambdas, which would create an object each time.
+    public bool Covers(string view, string conv, string kind)
+    {
+        if (view == conv && !(Kind.IsPlugin(kind) && Convs.IsEvents(conv)))
+            return true;
+        if (view == Convs.Home)
+            return InHome(kind);
+        if (view == Convs.AnyTell)
+            return Convs.IsTell(conv);
+        if (Convs.IsTab(view))
+        {
+            foreach (var t in tabs)
+                if (t.Id == view)
+                    return t.Has(kind);
+            return false;
+        }
+
+        if (Convs.IsFolder(view))
+            foreach (var c in InFolder(view))
+                if (Covers(c, conv, kind))
+                    return true;
+        return false;
+    }
 
     public IReadOnlyList<string> InFolder(string folder) => folders.GetValueOrDefault(folder) ?? [];
 

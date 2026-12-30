@@ -215,6 +215,11 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             (W, H) = (1114, 706);
             TakeOverview();
         }
+        if (part is "cost")
+        {
+            (W, H) = (1114, 706);
+            TestCost();
+        }
         if (part is "readme")
         {
             (W, H) = (1114, 706);
@@ -581,7 +586,14 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
                 ("AddHandler", _ => true)
             )
         );
-        Set(Fake.Of<ICondition>(("get_Item", a => loading && a![0] is Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas)));
+        Set(
+            Fake.Of<ICondition>(
+                ("get_Item", a =>
+                    a![0] is Dalamud.Game.ClientState.Conditions.ConditionFlag f
+                    && (f == during || (loading && f == Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas))
+                )
+            )
+        );
         Set(Fake.Of<IGameConfig>());
         Set(Fake.Of<IGameGui>());
         Set(Fake.Of<IAddonLifecycle>());

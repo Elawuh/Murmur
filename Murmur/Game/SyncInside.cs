@@ -20,6 +20,9 @@ public sealed unsafe partial class SyncInside
 
     public bool Effects = true;
 
+    // Notes and the names of syncshells, which only the open list shows.
+    public bool Notes = true;
+
     public List<SyncPair> Read(Func<string, string, bool> remembered)
     {
         var all = new List<SyncPair>();
@@ -33,7 +36,7 @@ public sealed unsafe partial class SyncInside
                             : ReadPlayerSync(found, uid => remembered(name, uid))
                     );
             });
-        if (all.Count > 0 && !told)
+        if (all.Count > 0 && Notes && !told)
         {
             told = true;
             Svc.Log.Info(
@@ -232,13 +235,20 @@ public sealed unsafe partial class SyncInside
         return found;
     }
 
-    private static PairParts Off(object pair) =>
-        Get(pair, "UserPair.OwnPermissions") is { } own
-            ? SyncPair.Parts.Where(p => (Convert.ToInt32(own) & Flag(own, p)) != 0).Aggregate(PairParts.None, (all, p) => all | p)
-            : PairParts.None;
+    private static PairParts Off(object pair)
+    {
+        var off = PairParts.None;
+        if (Get(pair, "UserPair.OwnPermissions") is not { } own)
+            return off;
+        var set = Convert.ToInt32(own);
+        foreach (var p in SyncPair.Parts)
+            if ((set & Flag(own, p)) != 0)
+                off |= p;
+        return off;
+    }
 
     private static int Flag(object own, PairParts part) =>
-        Convert.ToInt32(Enum.Parse(own.GetType(), "Disable" + (part == PairParts.Vfx ? "VFX" : part.ToString())));
+        ValueOf(own.GetType(), "Disable" + (part == PairParts.Vfx ? "VFX" : part.ToString()));
 
     private static string Uid(object pair) => Get(pair, "UserData.UID") as string ?? "";
 
@@ -274,7 +284,7 @@ public sealed unsafe partial class SyncInside
             : Items((Get(manager, "Groups") as IDictionary)?.Values).FirstOrDefault(s => Get(s, "Group.GID") as string == id);
     }
 
-    private static int PausedFlag(object shell) => Convert.ToInt32(Enum.Parse(Get(shell, "GroupUserPermissions")!.GetType(), "Paused"));
+    private static int PausedFlag(object shell) => ValueOf(Get(shell, "GroupUserPermissions")!.GetType(), "Paused");
 
     // As the plugins do it: your own note first, then its name, then its code.
     private string ShellName(Found f, string plugin, object? shell) =>
@@ -285,6 +295,8 @@ public sealed unsafe partial class SyncInside
     private string Note(Found f, string plugin, string method, string id)
     {
         var note = "";
+        if (!Notes)
+            return note;
         Try(plugin, "read your notes", () =>
             note = Call(f.Service(Root(plugin) + ".Services.ServerConfiguration.ServerConfigurationManager"), method, id) as string ?? ""
         );

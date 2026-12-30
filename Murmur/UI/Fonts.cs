@@ -199,11 +199,11 @@ public sealed class Fonts : IDisposable
         );
     }
 
-    public IFontHandle Icons(int px)
+    public IFontHandle Icons(int px) => icons.TryGetValue(px, out var h) ? h : NewIcons(px);
+
+    private IFontHandle NewIcons(int px)
     {
-        if (icons.TryGetValue(px, out var h))
-            return h;
-        h = icons[px] = Svc.Interface.UiBuilder.FontAtlas.NewDelegateFontHandle(e =>
+        var h = icons[px] = Svc.Interface.UiBuilder.FontAtlas.NewDelegateFontHandle(e =>
             e.OnPreBuild(tk => tk.AddFontAwesomeIconFont(new SafeFontConfig { SizePx = px }))
         );
         h.ImFontChanged += (_, _) => Interlocked.Increment(ref changes);
