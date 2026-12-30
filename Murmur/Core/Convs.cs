@@ -18,6 +18,14 @@ public static class Convs
         Pinned = "pinned",
         Hidden = "";
 
+    // The lists from the side tabs.
+    public const string Side = "side:",
+        Looking = Side + "looking",
+        Around = Side + "zone",
+        Pairs = Side + "pairs";
+
+    public static bool IsSide(string id) => id.StartsWith(Side, StringComparison.Ordinal);
+
     public static string Tell(string name, string world) => $"tell:{name}@{world}";
 
     public static string Tell((string Name, string World) who) => Tell(who.Name, who.World);

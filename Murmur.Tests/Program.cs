@@ -422,6 +422,11 @@ if (Directory.Exists(sq))
     Ok("player name", tab.Find("hey mir", true).Items[0] is { Kind: SuggestKind.Player, Insert: "Miri Ashdown " });
     Ok("/t name", tab.Find("/t mir", false).Items[0].Insert == "Miri Ashdown@Gilgamesh ");
     Ok("placeholders", tab.Find("over <po", false).Items is [{ Label: "<pos>" }]);
+    Ok(
+        "placeholders: who they stand for",
+        string.Join(" ", Placeholders.In("<t> <T> <hp> <1> a<b >c <bogus> <t>")) == "<t> <T> <1>",
+        string.Join(" ", Placeholders.In("<t> <T> <hp> <1> a<b >c <bogus> <t>"))
+    );
     Suggestion Word(SuggestKind kind, string label, string detail, string? insert = null) => new(kind, label, detail, insert ?? label);
     var trips = new Trips(
         [Word(SuggestKind.Address, "Moonlit Tavern", "Siren, Mist, Ward 5, Plot 10", "Siren Mist w5 p10")],

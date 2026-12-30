@@ -10,6 +10,7 @@ public sealed class Panel
 {
     private readonly Plugin plugin;
     private readonly StreamView stream;
+    private readonly SideList? list;
     private long drawn = -10000;
 
     public string Conv { get; }
@@ -17,7 +18,7 @@ public sealed class Panel
     public ChatSearch Search { get; }
     public ToolRow Row { get; }
 
-    public bool CanType => plugin.Config.PanelInput && Input.Settled();
+    public bool CanType => list is null && plugin.Config.PanelInput && Input.Settled();
 
     public bool Typing => !plugin.Config.NoTextBox.Contains(Conv) && CanType;
 
@@ -29,6 +30,7 @@ public sealed class Panel
     {
         this.plugin = plugin;
         Conv = conv;
+        list = Convs.IsSide(conv) ? new SideList(plugin) : null;
         stream = new StreamView(plugin, "stream");
         (Search, Row) = (new ChatSearch(plugin, conv), new ToolRow(plugin));
         Input = new ChatInput(plugin, conv, stream.ScrollToEnd);
@@ -64,6 +66,15 @@ public sealed class Panel
     public void Draw(Vector2 size, float head, float fade)
     {
         drawn = Environment.TickCount64;
+        if (list is not null)
+        {
+            var at = ImGui.GetWindowPos();
+            var view = Screens.Of(at, size);
+            var left = at.X + (size.X / 2) > view.Pos.X + (view.Size.X / 2);
+            list.Draw(Conv, new Vector2(0, head), size - new Vector2(0, head), fade, (left ? at.X : at.X + size.X, left), false);
+            return;
+        }
+
         if (plugin.Store.MarkRead(Conv) is { } first)
             stream.NewFrom = first;
         if (size.X < UI.Draw.Px(70))

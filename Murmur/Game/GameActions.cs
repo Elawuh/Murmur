@@ -191,6 +191,16 @@ public sealed unsafe class GameActions(Plugin plugin)
             .Objects.OfType<IPlayerCharacter>()
             .FirstOrDefault(p => p.Name.TextValue == name && (world.Length == 0 || p.HomeWorld.ValueNullable?.Name.ExtractText() == world));
 
+    // Who a placeholder like <t> stands for right now.
+    public static unsafe string NameFor(string sign)
+    {
+        var names = PronounModule.Instance();
+        if (names == null)
+            return "";
+        var o = names->ResolvePlaceholder(sign, 1, 0);
+        return o == null ? "" : o->NameString;
+    }
+
     public static void Target(IPlayerCharacter p) => Svc.Targets.Target = p;
 
     public static void OpenPlate(string name, string world) =>

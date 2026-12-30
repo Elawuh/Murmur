@@ -63,7 +63,13 @@ public sealed partial class PanelWindow : Window
     private void FirstPlace()
     {
         var pins = Dock.Find(Convs.Pinned) is not null;
-        (Size, SizeCondition) = (pins ? UI.Draw.WindowSize(380, 90) : UI.Draw.WindowSize(280, 220), ImGuiCond.FirstUseEver);
+        var list = Dock.Tabs().All(Convs.IsSide);
+        (Size, SizeCondition) = (
+            pins ? UI.Draw.WindowSize(380, 90)
+            : list ? UI.Draw.WindowSize(230, 240)
+            : UI.Draw.WindowSize(280, 220),
+            ImGuiCond.FirstUseEver
+        );
         var (chat, side) = (plugin.Window, plugin.Side);
         var whole = chat.Whole;
         var view = Screens.Of(whole.At, whole.Size);
@@ -461,22 +467,36 @@ public sealed partial class PanelWindow : Window
         var open = Dock.Root.Leaves().Select(l => l.Open).FirstOrDefault(tabs.Contains) ?? tabs[0];
         var names = string.Join(
             '\n',
-            tabs.OrderBy(c => c == open ? 0 : 1).Select(c => Names.Of(c) + (plugin.Unseen(c) is > 0 and var n ? $", {n} unread" : ""))
+            tabs.OrderBy(c => c == open ? 0 : 1)
+                .Select(c =>
+                    Convs.IsSide(c)
+                        ? SideList.CountText(plugin, c)
+                        : Names.Of(c) + (plugin.Unseen(c) is > 0 and var n ? $", {n} unread" : "")
+                )
         );
         var flash = tabs.Exists(plugin.Flashes);
         var many = Convs.IsTell(open) && tabs.Count(Convs.IsTell) > 1;
-        if (Bubble.Button(plugin, tabs.Sum(plugin.Store.Unread), flash, many || !Convs.IsTell(open), names, (at, side, alpha) =>
-            {
-                if (many)
-                    UI.Draw.Icon(
-                        FontAwesomeIcon.Comments,
-                        at + new Vector2(side / 2),
-                        Theme.Alpha(flash ? plugin.Theme.On : plugin.Theme.Colour(open), alpha),
-                        UI.Draw.Px(15)
-                    );
-                else
-                    ChatWindow.Face(plugin, open, at, side, alpha, flash);
-            }))
+        if (
+            Bubble.Button(
+                plugin,
+                tabs.Sum(c => c == Convs.Looking ? plugin.Watchers.Count : plugin.Store.Unread(c)),
+                flash,
+                many || !Convs.IsTell(open),
+                names,
+                (at, side, alpha) =>
+                {
+                    if (many)
+                        UI.Draw.Icon(
+                            FontAwesomeIcon.Comments,
+                            at + new Vector2(side / 2),
+                            Theme.Alpha(flash ? plugin.Theme.On : plugin.Theme.Colour(open), alpha),
+                            UI.Draw.Px(15)
+                        );
+                    else
+                        ChatWindow.Face(plugin, open, at, side, alpha, flash);
+                }
+            )
+        )
             Svc.Framework.RunOnTick(Restore);
         if (ImGui.IsItemActive() && ImGui.IsMouseDragging(ImGuiMouseButton.Left) && !Dock.Locked)
             panels.Pick = (Dock.Id, null);
@@ -621,6 +641,17 @@ public sealed partial class PanelWindow : Window
         if (LetsThrough)
         {
             if (corner)
+                yield return p.Row.ClickThrough(Dock);
+            yield break;
+        }
+
+        if (Convs.IsSide(p.Conv))
+        {
+            if (corner)
+                yield return new("hide", FontAwesomeIcon.Minus, "Minimise", () => Svc.Framework.RunOnTick(Minimise));
+            foreach (var o in p.Row.Shared(p.Conv, p.Input, () => { }, Dock).Where(o => o.Id is "names" or "lock"))
+                yield return o;
+            if (corner && !Joined)
                 yield return p.Row.ClickThrough(Dock);
             yield break;
         }

@@ -75,10 +75,25 @@ public sealed partial class ChatInput
             }
     }
 
-    // Emotes you don't have say which plugin plays them.
+    // Emotes you don't have say which plugin plays them, and <t> who it is now.
     private Completer.Result Find(string head)
     {
         var found = completer.Find(head, asked);
+        if (found.Items is [{ Kind: SuggestKind.Placeholder }, ..])
+            return found with
+            {
+                Items =
+                [
+                    .. found.Items.Select(s =>
+                        Placeholders.IsSomeone(s.Label) && NameFor(s.Label) is { Length: > 0 } name
+                            ? s with
+                            {
+                                Detail = $"{Names.Mask.Name(name)} · {s.Detail}",
+                            }
+                            : s
+                    ),
+                ],
+            };
         if (found.Items.All(s => s.Kind != SuggestKind.Emote) || GameActions.Bypass is not { } plays)
             return found;
         return found with

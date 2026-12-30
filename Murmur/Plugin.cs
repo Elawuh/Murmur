@@ -948,11 +948,13 @@ public sealed class Plugin : IDalamudPlugin
             HoverFocus.Update();
             Watchers.Update();
             var sides = Side.DrawConditions();
-            Moodles.Update(Config.Moodles && sides && Side.Tab.Length > 0);
+            Moodles.Update(
+                Config.Moodles && ((sides && Side.Tab.Length > 0) || Panels.Showing(Convs.Around) || Panels.Showing(Convs.Looking))
+            );
             PairStats.Update(
                 Character.Length > 0 && (Side.HasPairs || (PreferredSync.Works && Side.ReadsPairs)),
-                sides && Side.HasPairs,
-                sides && Side.Tab == SidePanel.Pairs
+                Side.HasPairs && (sides || Panels.Showing(Convs.Pairs)),
+                Side.Shows(SidePanel.Pairs)
             );
             Standing.Update();
             CatchUp.Update(Config.CatchUp && Standing.Now.Away, Absence.Seen);

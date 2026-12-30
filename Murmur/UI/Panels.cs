@@ -36,7 +36,17 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
     public (string Dock, Vector2? At)? Pick { get; set; }
 
     public bool Visible(string conv) =>
-        all.ContainsKey(conv) && !(plugin.HidesTells && Convs.IsTell(conv)) && (conv != Convs.Pinned || plugin.Store.Get(conv).Count > 0);
+        all.ContainsKey(conv)
+        && !(plugin.HidesTells && Convs.IsTell(conv))
+        && (conv != Convs.Pinned || plugin.Store.Get(conv).Count > 0)
+        && (!Convs.IsSide(conv) || plugin.Side.Has(conv[Convs.Side.Length..]));
+
+    public bool Showing(string conv) => all.GetValueOrDefault(conv) is { Showing: true };
+
+    // The button of the popout with it, while it is minimised to one.
+    public (Vector2 At, Vector2 Size)? ButtonWith(string conv) => WindowOf(conv) is { Dock.Small: true } w ? (w.At, w.DrawnSize) : null;
+
+    public void Stir(string conv) => WindowOf(conv)?.Stir();
 
     public Panel? For(string conv) => Ready && Visible(conv) ? all[conv] : null;
 
@@ -279,7 +289,16 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
         if (press is { Dock: null } tab && ImGui.IsMousePosValid())
         {
             var at = ImGui.GetMousePos();
-            if (plugin.Window.OnTabs(at, UI.Draw.Px(12)))
+            if (Convs.IsSide(tab.Conv))
+            {
+                Sliding |= Vector2.Distance(at, tab.At) >= UI.Draw.Px(12);
+                if (Sliding)
+                {
+                    press = null;
+                    PullOut(tab.Conv);
+                }
+            }
+            else if (plugin.Window.OnTabs(at, UI.Draw.Px(12)))
                 Sliding |= (Sliding || Math.Abs(at.Y - tab.At.Y) >= UI.Draw.Px(5)) && plugin.Window.Slide(tab.Conv, at.Y);
             else if (ChatWindow.CanPop(tab.Conv))
             {
@@ -320,7 +339,10 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
         var under = g.HoveredWindowUnderMovingWindow.IsNull ? 0 : g.HoveredWindowUnderMovingWindow.RootWindow.ID;
         var mouse = ImGui.GetMousePos();
         if (plugin.Window.CanFocus && (under == 0 || under == plugin.Window.Key || under == plugin.Side.Key))
-            OverMain = plugin.Window.SideAt(mouse);
+            OverMain =
+                under != 0 && under == plugin.Side.Key && moving.Dock.Tabs().All(Convs.IsSide)
+                    ? DockSide.Middle
+                    : plugin.Window.SideAt(mouse);
         if (windows.Values.FirstOrDefault(w => w.Key == under && w != moving && w.Dock is { Small: false, Locked: false }) is not { } onto)
             return;
         foreach (var l in onto.Dock.Root.Leaves().Where(l => l.Tabs.Exists(Visible)))
@@ -562,7 +584,9 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
         c.Popouts.RemoveAll(tabs.Contains);
         Sync();
         // With all tells in one window, opening one would send it straight back there.
-        if (!(plugin.TellWindow && Convs.IsTell(front)))
+        if (Convs.IsSide(front))
+            plugin.Side.Show(front[Convs.Side.Length..]);
+        else if (!(plugin.TellWindow && Convs.IsTell(front)))
             plugin.Window.Open(front);
         plugin.Save();
     }

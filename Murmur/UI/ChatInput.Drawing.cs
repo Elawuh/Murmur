@@ -77,7 +77,7 @@ public sealed partial class ChatInput
             h += PreviewHeight(width);
         if (Notice.Length > 0)
             h += RowHeight;
-        return h;
+        return h + (Standing().Count > 0 ? RowHeight : 0);
     }
 
     private bool NeedsPreview() => PreviewBytes() is { Length: > 0 } && fancy;
@@ -197,8 +197,36 @@ public sealed partial class ChatInput
             }
         }
 
+        if (!Big && Standing() is { Count: > 0 } signs)
+        {
+            ImGui.SetCursorPosX(left);
+            DrawMeant(signs, width);
+            ImGui.SetCursorPos(new Vector2(left, ImGui.GetCursorPosY() + RowHeight));
+        }
+
         ImGui.SetCursorPosX(left);
         DrawBar(width, alpha);
+    }
+
+    private void DrawMeant(List<(string Sign, string Name)> signs, float width)
+    {
+        var t = plugin.Theme;
+        var at = ImGui.GetCursorScreenPos() + new Vector2(UI.Draw.Px(6), 0);
+        var end = at.X + width - UI.Draw.Px(12);
+        foreach (var (sign, name) in signs)
+        {
+            UI.Draw.Text(at, t.Dim, sign);
+            at.X += UI.Draw.Size(sign).X + UI.Draw.Px(5);
+            var shown = UI.Draw.Fit(name.Length > 0 ? Names.Mask.Name(name) : "nobody", end - at.X);
+            UI.Draw.Text(
+                at,
+                name.Length > 0 ? t.NameColour(name) : t.Colour(Convs.Alerts, Dalamud.Game.Text.XivChatType.ErrorMessage),
+                shown
+            );
+            at.X += UI.Draw.Size(shown).X + UI.Draw.Px(12);
+            if (at.X > end - UI.Draw.Px(40))
+                return;
+        }
     }
 
     private void DrawBar(float width, float alpha)

@@ -2,6 +2,7 @@ using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Windowing;
+using Murmur.Core;
 
 namespace Murmur.UI;
 
@@ -40,15 +41,33 @@ public sealed class WatchPopup : Window
         ShowCloseButton = false;
     }
 
+    private Vector2 spot;
+    private bool onLeft;
+
     public void Add(string name, string world)
     {
-        if (!plugin.Config.WatchPopup || plugin.Config.InDutyLayout || !plugin.Window.CanFocus || plugin.Side.Tab == SidePanel.Looking)
+        if (!plugin.Config.WatchPopup || plugin.Config.InDutyLayout || !plugin.Window.CanFocus)
+            return;
+        plugin.Panels.Stir(Convs.Looking);
+        if (Place() is null)
             return;
         if (who.Count == 0)
             shown = 0;
         who.Remove((name, world));
         who.Add((name, world));
         left = Stay;
+    }
+
+    // At its tab, or at the button of its popout. Nowhere while the list itself can be seen.
+    private (Vector2 At, bool Left)? Place()
+    {
+        if (!plugin.IsPopped(Convs.Looking))
+            return plugin.Side.Tab == SidePanel.Looking ? null : (plugin.Side.Pointer, plugin.Side.OnLeft);
+        if (plugin.Panels.ButtonWith(Convs.Looking) is not { } b)
+            return null;
+        var view = Screens.Of(b.At, b.Size);
+        var left = b.At.X + (b.Size.X / 2) > view.Pos.X + (view.Size.X / 2);
+        return (b.At + new Vector2(left ? 0 : b.Size.X, b.Size.Y / 2), left);
     }
 
     public override bool DrawConditions()
@@ -60,21 +79,20 @@ public sealed class WatchPopup : Window
             && plugin.Config is { InDutyLayout: false, WatchPopup: true, Watchers: true, Shown: true }
             && ChatWindow.GameReady
             && !plugin.Window.Away
-            && plugin.Side.Tab != SidePanel.Looking
+            && Place() is { } place
         )
+        {
+            (spot, onLeft) = place;
             return true;
+        }
+
         who.Clear();
         return false;
     }
 
     public override void PreDraw()
     {
-        var side = plugin.Side;
-        ImGui.SetNextWindowPos(
-            side.Pointer + new Vector2(UI.Draw.Px(side.OnLeft ? -3 : 3), 0),
-            ImGuiCond.Always,
-            new Vector2(side.OnLeft ? 1 : 0, 0.5f)
-        );
+        ImGui.SetNextWindowPos(spot + new Vector2(UI.Draw.Px(onLeft ? -3 : 3), 0), ImGuiCond.Always, new Vector2(onLeft ? 1 : 0, 0.5f));
         style = new ChatWindow.Stack2(
             plugin.Theme.Push(UI.Draw.Scale),
             ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, Vector2.Zero).Push(ImGuiStyleVar.WindowMinSize, Vector2.One)
@@ -122,13 +140,13 @@ public sealed class WatchPopup : Window
 
         var dl = ImGui.GetWindowDrawList();
         var back = Theme.Alpha(hover ? t.Raise : t.Bg, 0.95f * alpha);
-        var from = at + new Vector2(plugin.Side.OnLeft ? 0 : tip, 0);
+        var from = at + new Vector2(onLeft ? 0 : tip, 0);
         dl.AddRectFilled(from, from + box, back, UI.Draw.Px(8));
-        var (edge, mid) = (plugin.Side.OnLeft ? from.X + box.X : from.X, at.Y + (box.Y / 2));
+        var (edge, mid) = (onLeft ? from.X + box.X : from.X, at.Y + (box.Y / 2));
         dl.AddTriangleFilled(
             new Vector2(edge, mid - tip),
             new Vector2(edge, mid + tip),
-            new Vector2(edge + (plugin.Side.OnLeft ? tip : -tip), mid),
+            new Vector2(edge + (onLeft ? tip : -tip), mid),
             back
         );
         var y = at.Y + ((box.Y - ImGui.GetTextLineHeight()) / 2);

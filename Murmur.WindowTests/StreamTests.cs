@@ -23,6 +23,7 @@ public sealed unsafe partial class WindowTests
 
     private void ReplaceGameCalls()
     {
+        Murmur.UI.ChatInput.NameFor = _ => "";
         plugin.PartyWatch.Read = () => party;
         plugin.EmoteBack.IsNear = (n, _) => n != "Corin Bly";
         plugin.EmoteBack.Target = (n, wo) => aimed.Add((n, wo));

@@ -33,6 +33,7 @@ public sealed partial class SettingsWindow
         ImGui.NewLine();
         Check("Switch channel with /p, /fc, /r...", ref c.SwitchAsTyped);
         Check("Confirm before Shout, Yell and FC", ref c.AskFirst, "Only when you were last talking somewhere else.");
+        Check("Show who <t> is", ref c.ShowMeant, "Above the text box while you type.");
         Check("Text box in popouts", ref c.PanelInput, "Or right-click a popout's name.");
         Label("Character count");
         foreach (var (kind, name) in new[] { (RoomLeft.Number, "Number"), (RoomLeft.Bar, "Bar"), (RoomLeft.Off, "Off") })

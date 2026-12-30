@@ -33,32 +33,6 @@ public sealed class Completer(
 {
     private const int Max = 60;
 
-    private static readonly (string, string)[] Placeholders =
-    [
-        ("<t>", "Current target"),
-        ("<me>", "Your name"),
-        ("<tt>", "Target of target"),
-        ("<mo>", "Under the mouse"),
-        ("<f>", "Focus target"),
-        ("<lt>", "Last target"),
-        ("<le>", "Last enemy"),
-        ("<r>", "Last to send you a tell"),
-        ("<b>", "Companion"),
-        ("<hp>", "Your HP"),
-        ("<hpp>", "Your HP in percent"),
-        ("<mp>", "Your MP"),
-        ("<thpp>", "Target's HP in percent"),
-        ("<pos>", "Your position"),
-        ("<flag>", "Your map flag"),
-        ("<item>", "Last linked item"),
-        ("<job>", "Your job"),
-        ("<class>", "Your job"),
-        ("<se.1>", "Sound effect 1 to 16"),
-        ("<1>", "Party member 1 to 8"),
-        ("<2>", "Party member"),
-        ("<3>", "Party member"),
-    ];
-
     public Result Find(string before, bool asked)
     {
         if (before.StartsWith('/') && !before.Contains(' '))
@@ -97,8 +71,8 @@ public sealed class Completer(
             return new(
                 word,
                 Placeholders
-                    .Where(p => p.Item1.StartsWith(w, StringComparison.OrdinalIgnoreCase))
-                    .Select(p => new Suggestion(SuggestKind.Placeholder, p.Item1, p.Item2, p.Item1))
+                    .All.Where(p => p.Sign.StartsWith(w, StringComparison.OrdinalIgnoreCase))
+                    .Select(p => new Suggestion(SuggestKind.Placeholder, p.Sign, p.Detail, p.Sign))
                     .ToList()
             );
 

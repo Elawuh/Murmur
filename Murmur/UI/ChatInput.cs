@@ -86,6 +86,23 @@ public sealed partial class ChatInput
 
     public bool Asking => question.To == Target.Prefix && text.Length > 0 && DateTime.Now - question.At < TimeSpan.FromSeconds(15);
 
+    // Replaced in tests.
+    public static Func<string, string> NameFor = GameActions.NameFor;
+
+    // Who <t> and the like stand for. Not while the list is open, which says it as well.
+    private List<(string Sign, string Name)> Standing()
+    {
+        if (!plugin.Config.ShowMeant || !text.Contains('<') || (list.Items.Count > 0 && active))
+            return [];
+        if (meantFor != text || (DateTime.Now - meantAt).TotalSeconds > 0.2)
+            (meantFor, meantAt, stands) = (text, DateTime.Now, Placeholders.In(text).Select(s => (s, NameFor(s))).ToList());
+        return stands;
+    }
+
+    private string meantFor = "";
+    private DateTime meantAt;
+    private List<(string Sign, string Name)> stands = [];
+
     private string Notice =>
         DateTime.Now < errorUntil ? error
         : Asking ? $"This goes to {Names.Of(Target)}. Enter again to send it"

@@ -6,7 +6,7 @@ using Murmur.Game;
 
 namespace Murmur.UI;
 
-public sealed partial class SidePanel
+public sealed partial class SideList
 {
     private void PairTotal(Vector2 origin, float head)
     {
@@ -19,7 +19,7 @@ public sealed partial class SidePanel
             PairSort.Triangles => (FontAwesomeIcon.DrawPolygon, "By triangles. Click for sounds"),
             _ => (FontAwesomeIcon.VolumeUp, "By last modded sound. Click for memory"),
         };
-        if (UI.Draw.IconButton("by", icon, tip, side, UI.Draw.Px(11), t.Dim, t.Raise, plugin.Window.Fade))
+        if (UI.Draw.IconButton("by", icon, tip, side, UI.Draw.Px(11), t.Dim, t.Raise, fade))
         {
             c.PairSort = (PairSort)(((int)c.PairSort + 1) % 3);
             plugin.Save();
@@ -41,7 +41,7 @@ public sealed partial class SidePanel
     private void SyncButtons(Vector2 origin, float head, float end)
     {
         var (t, side, gap) = (plugin.Theme, UI.Draw.Px(20), UI.Draw.Px(4));
-        var x = UI.Draw.Px(12) + UI.Draw.Size("Pairs").X + UI.Draw.Px(5);
+        var x = titled ? UI.Draw.Px(17) + UI.Draw.Size("Pairs").X : UI.Draw.Px(8);
         var all = plugin.People.Syncs.Select(n => (Name: n, Count: plugin.PairStats.CountIn(n))).ToList();
         float Wide(int count) => UI.Draw.Size(count.ToString(), true).X + gap;
         var numbers = x + all.Sum(s => side + Wide(s.Count)) <= end;
@@ -191,7 +191,7 @@ public sealed partial class SidePanel
             from + new Vector2(UI.Draw.Px(21), UI.Draw.Px(2)),
             t.NamePaint(f.Name, t.Ink),
             UI.Draw.Fit(Names.Mask.Name(f.Name), width - UI.Draw.Px(21) - side),
-            plugin.Window.Fade
+            fade
         );
     }
 
@@ -345,7 +345,7 @@ public sealed partial class SidePanel
             from + new Vector2(start, UI.Draw.Px(2)),
             t.NamePaint(p.Name, t.Ink),
             UI.Draw.Fit(Names.Mask.Name(p.Name), x - start - UI.Draw.Px(4)),
-            faded * plugin.Window.Fade
+            faded * fade
         );
         if (ShowsIds(p))
             Ids(p, from + new Vector2(start, h - UI.Draw.Px(2)), width - start - UI.Draw.Px(6), faded);

@@ -155,6 +155,7 @@ public sealed class Configuration : IPluginConfiguration
     public bool NumberParts = true;
     public float HeldPause = 1;
     public RoomLeft RoomLeft = RoomLeft.Number;
+    public bool ShowMeant = true;
     public Dictionary<string, Dictionary<string, string>> Drafts = [];
     public bool Places = true;
     public bool DutyMode = true;

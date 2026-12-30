@@ -29,6 +29,7 @@ public static class Names
             Convs.Log => "Game log",
             Convs.Battle => "Battle",
             Convs.Pinned => "Pinned",
+            _ when Convs.IsSide(conv) => SideList.Title(conv),
             _ when Convs.IsTell(conv) => Mask.Name(Convs.ReplyTarget(conv)!.Name),
             _ when Convs.IsLinkshell(conv) => Shell(conv),
             _ => conv,
@@ -76,6 +77,7 @@ public static class Names
             Convs.Log => FontAwesomeIcon.List,
             Convs.Battle => FontAwesomeIcon.Skull,
             Convs.Pinned => FontAwesomeIcon.Thumbtack,
+            _ when Convs.IsSide(conv) => SideList.Icon(conv),
             _ => conv[0] == 'c' ? FontAwesomeIcon.Globe : FontAwesomeIcon.Link,
         };
 
