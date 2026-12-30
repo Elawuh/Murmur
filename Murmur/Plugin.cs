@@ -478,7 +478,13 @@ public sealed class Plugin : IDalamudPlugin
     }
 
     private bool IsMutedPerson(ChatMessage m) =>
-        Mutes.All.Count > 0 && m.Conv != Convs.Battle && ((!m.Mine && m.Name.Length > 0 && Mutes.Has(m.Name, m.World)) || IsMuted(m.Conv));
+        Mutes.All.Count > 0
+        && m.Conv != Convs.Battle
+        && (
+            (m.Translation is { } t && Mutes.Has(t.Name, t.World))
+            || (!m.Mine && m.Name.Length > 0 && Mutes.Has(m.Name, m.World))
+            || IsMuted(m.Conv)
+        );
 
     public bool IsMuted(string conv) =>
         Mutes.All.Count > 0 && Convs.IsTell(conv) && Convs.ReplyTarget(conv) is { } t && Mutes.Has(t.Name, t.World);

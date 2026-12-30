@@ -265,7 +265,7 @@ public sealed partial class StreamView
     {
         // Its letters are the other way around on the screen.
         if (l.Turned)
-            return said && l == b.Lines[0] && b.Head is null ? $"{l.Message.Name}: {l.Message.Text}" : l.Message.Text;
+            return said && l == b.Lines[0] && b.Head is null ? $"{l.Message.Name}: {l.Message.Text}" : l.Message.Said;
         var letters = l.Letters ?? Read(l, Params(b, l, Math.Max(1, l.Size.X + 1)));
         var part = PartOf(ends, letters);
         return letters.Text(part.From, part.To, said);

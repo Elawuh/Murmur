@@ -108,10 +108,19 @@ public sealed partial class ChatListener : IDisposable
         var text = MessageText.Plain(body);
         if (text.Length == 0)
             return null;
+        // It goes where that was said, as the same kind of message.
+        var quiet = false;
+        ChatMessage? translates = null;
+        if (
+            type == XivChatType.Echo
+            && plugin.Config.Translations
+            && Translation.Read(text) is { } translation
+            && plugin.Store.Translated(translation, text, DateTime.Now) is { } of
+        )
+            (translates, conv, type, name, world, mine, quiet) = (of, of.Conv, of.Type, "", "", false, true);
         var time = e.Timestamp > 0 ? DateTimeOffset.FromUnixTimeSeconds(e.Timestamp).LocalDateTime : DateTime.Now;
 
         int[]? rolls = null;
-        var quiet = false;
         if (type == XivChatType.RandomNumber && DeathRoll.Read(text, name) is { } random)
         {
             var me =
@@ -122,13 +131,13 @@ public sealed partial class ChatListener : IDisposable
             rolls = deathRoll.Add(random.Roll, random.Max, time);
             quiet = plugin.Duel.OnRoll(new Roll(me, "", text, random.Roll, random.Max));
         }
-        else if (!Convs.IsEvents(conv) && MessageText.Dice(body, DiceWord) is { } dice && Duel.ReadDice(dice) is { } thrown)
+        else if (!quiet && !Convs.IsEvents(conv) && MessageText.Dice(body, DiceWord) is { } dice && Duel.ReadDice(dice) is { } thrown)
         {
             rolls = deathRoll.Add(thrown.Roll, thrown.Max, time);
             quiet = plugin.Duel.OnRoll(new Roll(mine, name, dice, thrown.Roll, thrown.Max));
         }
 
-        var talk = !Convs.IsEvents(conv);
+        var talk = !Convs.IsEvents(conv) && name.Length > 0;
         return new ChatMessage
         {
             Time = time,
@@ -141,6 +150,7 @@ public sealed partial class ChatListener : IDisposable
             Text = text,
             Rolls = rolls,
             Quiet = quiet,
+            Of = translates,
             Job = type is XivChatType.Party or XivChatType.CrossParty or XivChatType.Alliance ? plugin.Jobs.Names.Of(name, world) : (byte)0,
             Fighters = conv == Convs.Battle ? Fighters(text, e.SourceKind) : null,
             Mention = !mine && talk && !Convs.IsEmote(type) && MessageText.Find(text, plugin.HighlightWords).At >= 0,

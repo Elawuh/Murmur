@@ -31,7 +31,7 @@ public sealed partial class StreamView
             }
             if (at >= 0 && (!atEnd || Holding))
                 for (var i = from; i < messages.Count; i++)
-                    if (!messages[i].Mine && !Hidden(messages[i]))
+                    if (messages[i] is { Mine: false, Translation: null } && !Hidden(messages[i]))
                         behind++;
         }
 
@@ -58,6 +58,8 @@ public sealed partial class StreamView
             skipped++;
             return;
         }
+        if (m.Translation is not null && PutUnder(m))
+            return;
         var c = plugin.Config;
         var first = ReferenceEquals(m, NewFrom);
         var rows = c.Layout == Layout.Rows;
@@ -142,6 +144,60 @@ public sealed partial class StreamView
             arrived.Add((prev, line));
         prev.Messages++;
         prev.Size = default;
+    }
+
+    // A translation goes into the block of what was said, below that.
+    private bool PutUnder(ChatMessage m)
+    {
+        for (var i = blocks.Count - 1; i >= 0; i--)
+        {
+            var b = blocks[i];
+            var at = b.Lines.FindLastIndex(l => l.All.Any(o => m.Of is { } of ? o == of : m.Translation!.IsOf(o)));
+            if (at < 0)
+                continue;
+            while (at + 1 < b.Lines.Count && b.Lines[at + 1].Message.Translation is not null)
+                at++;
+            var line = new Line
+            {
+                Message = m,
+                Urls = [],
+                Places = [],
+                Bytes = [],
+                Born = fresh ? ImGui.GetTime() : 0,
+            };
+            line.Bytes = ComposeUnder(m, b, line.Urls);
+            b.Lines.Insert(at + 1, line);
+            if (fresh)
+                arrived.Add((b, line));
+            b.Messages++;
+            b.Size = default;
+            return true;
+        }
+
+        return false;
+    }
+
+    private byte[] ComposeUnder(ChatMessage m, Block b, List<string> urls)
+    {
+        var sb = new SeStringBuilder();
+        urls.Clear();
+        AppendTranslation(sb, m, b, urls);
+        return sb.ToArray();
+    }
+
+    // Softer than what was said.
+    private void AppendTranslation(SeStringBuilder sb, ChatMessage m, Block b, List<string> urls)
+    {
+        var t = plugin.Theme;
+        var ink = b.Ink != 0 ? Theme.Mix(b.Ink, b.Back, 0.25f) : t.Dim;
+        var body = System.Text.Encoding.UTF8.GetBytes(m.Said);
+        if (Names.Mask.On)
+            body = MessageText.Hide(body, Names.Mask, KindOf(m));
+        sb.PushColorRgba(ink).PushLink(MessageText.TranslatedLink, 0, 0, 0).Append(EmojiRenderer.TranslatedMark).PopLink().Append(" ");
+        if (RightToLeft.Any(body))
+            sb.Append(RightToLeft.Start.ToString());
+        MessageText.AppendBody(sb, body, [], new MessageText.Style(ink, b.Ink != 0 ? b.Ink : t.Link, null, null), urls);
+        sb.PopColor();
     }
 
     // Macros and plugins draw lines between things. Two of those are the end of one thing and the start of the next.
@@ -283,7 +339,7 @@ public sealed partial class StreamView
         if (named)
         {
             sb.PushLink(MessageText.SenderLink, 0, 0, 0);
-            WriteName(sb, m.Name);
+            WriteName(sb, m.Name, t.Colour(m.Conv, m.Type));
             sb.PopLink();
         }
 
@@ -299,7 +355,7 @@ public sealed partial class StreamView
                 sb.PushLink(MessageText.TargetLink, (uint)i, 0, 0);
             if (link && !mask.On && g.Targets[i].Split('@') is var parts)
             {
-                WriteName(sb, parts[0]);
+                WriteName(sb, parts[0], t.Colour(m.Conv, m.Type));
                 if (parts.Length > 1)
                     MessageText.AppendNames(sb, "@" + parts[1]);
             }
@@ -323,7 +379,7 @@ public sealed partial class StreamView
     }
 
     // A name inside a line, in its own colour.
-    private void WriteName(SeStringBuilder sb, string name)
+    private void WriteName(SeStringBuilder sb, string name, uint plain)
     {
         if (!plugin.Config.NameColours || Names.Mask.On)
         {
@@ -331,7 +387,7 @@ public sealed partial class StreamView
             return;
         }
 
-        var paint = plugin.Theme.NamePaint(name);
+        var paint = plugin.Theme.NamePaint(name, null, plain);
         sb.PushColorRgba(paint.Plain ? paint.Colour : paint.Ink);
         if (paint.Glow != 0)
             sb.PushEdgeColorRgba(paint.Edge);
@@ -395,9 +451,10 @@ public sealed partial class StreamView
         {
             var c = plugin.Config;
             var away = m.World.Length > 0 && m.World != plugin.HomeWorld;
-            var paint = t.NamePaint(m.Name, t.Accent);
+            var plain = InkOf(b);
+            var paint = t.NamePaint(m.Name, t.Accent, plain);
             var shown = mask.On ? mask.Name(m.Name) : plugin.NameLengths.Of(m.Name, m.World);
-            sb.PushLink(MessageText.SenderLink, 0, 0, 0).PushColorRgba(c.NameColours ? t.NameColour(m.Name) : t.Accent);
+            sb.PushLink(MessageText.SenderLink, 0, 0, 0).PushColorRgba(c.NameColours ? t.NameColour(m.Name, plain) : t.Accent);
             if (c.JobIcons && JobNames.Icon(m.Job) is > 0 and var job)
                 sb.AppendIcon(job).Append(" ");
             if (paint.Plain)
@@ -469,6 +526,21 @@ public sealed partial class StreamView
             : new MessageText.RpColours(t.Speech, t.Action, t.Ooc);
         places.Clear();
         var body = plugin.Config.JobIcons && m.Fighters is { } people ? MessageText.AddJobs(m.Body, people) : m.Body;
+        // Down to the colour of the text around it.
+        var plain = t.Colour(m.Conv, m.Type);
+        if (Theme.AlertStrength < 1 && (m.Conv == Convs.Alerts || m.PluginTag.Length > 0))
+            body = MessageText.Recolour(body, c => Theme.Mix(plain, c, Theme.AlertStrength), id => Theme.GameColour(id, t.Light));
+        if (m.Translation is { } translation)
+        {
+            // What it translates isn't here.
+            if (mask.On)
+                mask.Learn(translation.Name, true);
+            WriteName(sb, translation.Name, plain);
+            sb.Append("  ");
+            AppendTranslation(sb, m, b, urls);
+            return sb.ToArray();
+        }
+
         if (mask.On)
             body = MessageText.Hide(body, mask, KindOf(m));
         else if (m.IsEmote && plugin.Config.NameColours)
@@ -481,13 +553,17 @@ public sealed partial class StreamView
                     if (MessageText.Find(name, words).At >= 0)
                         to.Append(name);
                     else
-                        WriteName(to, name);
+                        WriteName(to, name, plain);
                 }
             );
         if (plugin.Config.PluginTags && plugin.PluginTags.Of(m) is { } from)
         {
             body = PluginTag.Remove(body);
-            sb.Append(plugin.EmojiArt.MarkOf(from) + " ").PushColorRgba(t.NameColour(from.Name)).Append(from.Name).PopColor().Append("  ");
+            sb.Append(plugin.EmojiArt.MarkOf(from) + " ")
+                .PushColorRgba(t.PluginColour(from.Name, plain))
+                .Append(from.Name)
+                .PopColor()
+                .Append("  ");
         }
 
         var aside = m.Conv == Convs.Party && m.Name.Length == 0;
@@ -518,19 +594,7 @@ public sealed partial class StreamView
     // One message by itself, for somewhere else than a window.
     public Written Write(ChatMessage m)
     {
-        var rows = plugin.Config.Layout == Layout.Rows;
-        var b = new Block
-        {
-            First = m,
-            Flat = rows || !m.HasSender,
-            Right = m.Mine && !rows && m.HasSender,
-            Time = "",
-            Tag = "",
-            New = false,
-            Day = false,
-        };
-        b.Back = b.Right ? plugin.Theme.Mine(m.Conv, m.Type) : plugin.Theme.Bubble(m.Conv);
-        b.Ink = b.Right ? Theme.InkOn(b.Back) : 0;
+        var b = Alone(m);
         var head = new SeStringBuilder();
         Header(head, m, b);
         var urls = new List<string>();
@@ -548,6 +612,27 @@ public sealed partial class StreamView
             b.Right,
             m.HasSender && Emoji.Only(m.Text) is > 0 and <= 8
         );
+    }
+
+    // Only the translation, for the block of what it translates.
+    public byte[] WriteUnder(ChatMessage m) => ComposeUnder(m, Alone(m.Of!), []);
+
+    private Block Alone(ChatMessage m)
+    {
+        var rows = plugin.Config.Layout == Layout.Rows;
+        var b = new Block
+        {
+            First = m,
+            Flat = rows || !m.HasSender,
+            Right = m.Mine && !rows && m.HasSender,
+            Time = "",
+            Tag = "",
+            New = false,
+            Day = false,
+        };
+        b.Back = b.Right ? plugin.Theme.Mine(m.Conv, m.Type) : plugin.Theme.Bubble(m.Conv);
+        b.Ink = b.Right ? Theme.InkOn(b.Back) : 0;
+        return b;
     }
 
     // The tag says where it is from. Mixed is the one in a chat with messages from everywhere.
@@ -573,7 +658,7 @@ public sealed partial class StreamView
     public static string TextOf(ChatMessage m)
     {
         if (!Names.Mask.On)
-            return m.Text;
+            return m.Said;
         Names.Mask.Learn(m.Name, true);
         return MessageText.Plain(MessageText.Hide(m.Body, Names.Mask, KindOf(m)));
     }

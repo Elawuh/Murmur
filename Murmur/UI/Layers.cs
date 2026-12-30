@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Dalamud.Bindings.ImGui;
 
 namespace Murmur.UI;
@@ -41,7 +42,31 @@ public sealed unsafe class Layers(Plugin plugin)
             wanted.Clear();
         }
 
+        RaiseRing(g);
         KeepUp(g, popouts.Where(p => p is { OnTop: true, Joined: false } && p.DrawConditions()).Select(p => p.Key).ToHashSet());
+    }
+
+    // Cherry Pie opens its ring at the mouse without bringing it forward, so it would be under the window you used last.
+    private static void RaiseRing(ImGuiContextPtr g)
+    {
+        var rings = new List<uint>();
+        var covered = false;
+        for (var i = 0; i < g.Windows.Size; i++)
+        {
+            var w = g.Windows[i];
+            if (!w.WasActive || (w.Flags & (ImGuiWindowFlags.ChildWindow | ImGuiWindowFlags.Tooltip)) != 0)
+                continue;
+            if (
+                (w.Flags & ImGuiWindowFlags.NoFocusOnAppearing) != 0
+                && MemoryMarshal.CreateReadOnlySpanFromNullTerminated(w.Name).StartsWith("CherryPie_"u8)
+            )
+                rings.Add(w.ID);
+            else if (rings.Count > 0)
+                covered = true;
+        }
+
+        if (covered)
+            rings.ForEach(Front);
     }
 
     private static bool UnderMouse(PanelWindow p)

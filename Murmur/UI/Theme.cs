@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.Text;
@@ -178,10 +179,27 @@ public sealed class Theme
 
     public static bool HasPicked(string name) => people.ContainsKey(Main(name));
 
-    public NameArt.Paint NamePaint(string name, uint? without = null) =>
-        NameArt.Of(this, name, config?.NameColours == false && without is { } w ? w : NameColour(name));
+    // Plain is the text it stands in, which it fades into.
+    public NameArt.Paint NamePaint(string name, uint? without = null, uint? plain = null) =>
+        NameArt.Of(this, name, config?.NameColours == false && without is { } w ? w : FullColour(name), NameStrength, plain ?? Ink);
 
-    public uint NameColour(string name)
+    private static float NameStrength => (config?.NameStrength ?? 100) / 100f;
+    public static float AlertStrength => (config?.AlertStrength ?? 100) / 100f;
+
+    public uint NameColour(string name, uint? plain = null) => Mix(plain ?? Ink, FullColour(name), NameStrength);
+
+    public uint PluginColour(string name, uint? plain = null) => Mix(plain ?? Ink, FullColour(name), AlertStrength);
+
+    // One of the game's text colours, which has a set for dark windows and one for light.
+    public static uint GameColour(uint id, bool light)
+    {
+        if (Svc.Data.GetExcelSheet<Lumina.Excel.Sheets.UIColor>().GetRowOrDefault(id) is not { } row)
+            return 0xFFFFFFFF;
+        return BinaryPrimitives.ReverseEndianness(light ? row.Light : row.Dark);
+    }
+
+    // As it was picked, for where it can be changed.
+    public uint FullColour(string name)
     {
         name = Main(name);
         if (people.TryGetValue(name, out var picked))

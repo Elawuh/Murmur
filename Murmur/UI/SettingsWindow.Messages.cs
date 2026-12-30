@@ -51,10 +51,20 @@ public sealed partial class SettingsWindow
         }
     }
 
+    private void Strength(string label, ref int value)
+    {
+        var before = value;
+        Slider(label, ref value, 0, 100, "%d%%");
+        if (value != before)
+            plugin.Restyle();
+    }
+
     private void Messages(Configuration c)
     {
         Section("Names");
         Check("Coloured names", ref c.NameColours);
+        if (c.NameColours)
+            Strength("Colour strength", ref c.NameStrength);
         if (Looks.Edit(c.EveryName, plugin.Theme, 0, out var look))
             plugin.Restyle();
         if (look)
@@ -82,6 +92,7 @@ public sealed partial class SettingsWindow
         Section("Messages");
         Check("24-hour clock", ref c.Clock24);
         Check("Plugin icons", ref c.PluginTags, "Instead of [Plugin].");
+        Strength("Plugin colours", ref c.AlertStrength);
         Check("Big emoji", ref c.BigEmoji, "When a message is only emoji.");
         Check("Small animations", ref c.Animate);
         Check("Combine repeated messages", ref c.CollapseRepeats);

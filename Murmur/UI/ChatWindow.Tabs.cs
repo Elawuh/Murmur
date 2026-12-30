@@ -279,7 +279,7 @@ public sealed partial class ChatWindow
             var box = new Vector2(UI.Draw.Fit(UI.Draw.Px(little ? 15 : 19), little));
             var from = UI.Draw.Round(mid - (box / 2));
             var name = Convs.ReplyTarget(conv)!.Name;
-            var paint = t.NamePaint(name, t.Colour(conv));
+            var paint = t.NamePaint(name, t.Colour(conv), t.Colour(conv));
             NameArt.Square(ImGui.GetWindowDrawList(), from, from + box, paint, UI.Draw.Px(little ? 5 : 6), alpha);
             var letter = Names.Mask.On ? "" : name[..1];
             UI.Draw.Centred(from, box, Theme.Alpha(t.Bg, alpha), letter, little);

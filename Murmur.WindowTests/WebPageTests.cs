@@ -119,6 +119,19 @@ public sealed partial class WindowTests
         var unread = plugin.Store.Unread(Convs.Party);
         Post("/api/read", new { chat = folder.Key() });
         Ok("web: reading a folder reads what is in it", unread > 0 && plugin.Store.Unread(Convs.Party) == 0, unread);
+        Say(XivChatType.Party, "Hale Winter", "merci");
+        Say(XivChatType.Echo, "", $"[Babel] [Party] Hale Winter@{plugin.HomeWorld}: thank you");
+        var last = Get("/api/messages?chat=party").GetProperty("messages").EnumerateArray().TakeLast(2).ToArray();
+        Ok(
+            "web: a translation belongs to what was said",
+            last[1].GetProperty("of").GetInt32() == last[0].GetProperty("n").GetInt32()
+                && last[1].GetProperty("who").GetString() == last[0].GetProperty("who").GetString()
+                && last[1].GetProperty("body").ToString() is var words
+                && words.Contains("thank you")
+                && words.Contains("translated")
+                && !words.Contains("Babel"),
+            last[1]
+        );
         c.Folders.Clear();
         plugin.Save();
         plugin.Window.Open(Convs.Home);

@@ -1,6 +1,7 @@
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility.Raii;
 using Murmur.Game;
+using Murmur.Text;
 
 namespace Murmur.UI;
 
@@ -13,6 +14,8 @@ public sealed partial class SettingsWindow
         ("Lifestream", "Lifestream", "Travel to addresses in chat, suggestions for /li"),
         ("PlayerTrack", NameChanges.PlayerTrack, "Follows players' new names and worlds"),
         ("Bypass Emote", OtherPlugins.BypassEmote, "Emotes you don't own in the list, and to return"),
+        ("Babel", Translation.Babel, "Translations show in the chat they're from"),
+        ("Cherry Pie", "CherryPie", "Its ring opens above Murmur"),
         ("Chat Alerts", "ChatAlerts", "Keeps its highlighted words"),
     ];
 
@@ -27,6 +30,8 @@ public sealed partial class SettingsWindow
         }
 
         ImGui.TextDisabled("All optional.");
+        if (OtherPlugins.IsOn(Translation.Babel))
+            Check("Babel translations in the chat they're from", ref c.Translations, "Otherwise in Alerts.");
         WebPart(c);
 
         Section("Clashes with");

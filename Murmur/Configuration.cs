@@ -80,6 +80,13 @@ public sealed class Configuration : IPluginConfiguration
     public bool SyncIcon = true;
     public bool JobIcons = true;
     public bool PluginTags = true;
+
+    // How much of their colour names and plugin alerts keep, in percent.
+    public int NameStrength = 100,
+        AlertStrength = 100;
+
+    // Babel's, in the chat where it was said.
+    public bool Translations = true;
     public List<string> MutedPlugins = [];
     public bool Animate = true;
     public bool HideNames;

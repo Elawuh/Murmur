@@ -53,6 +53,9 @@ public sealed class PreviewWindow : Window
 
     public void OnReceived(ChatMessage m)
     {
+        // Time to read it again.
+        if (m.Of is { } of && notes.Concat(spoken).FirstOrDefault(n => n.Message == of) is { } known)
+            known.Left = Math.Max(known.Left, plugin.Config.PreviewSeconds);
         var talk = !Convs.IsTell(m.Conv) && !m.Mention;
         var small = plugin.Panels.Minimised(m.Conv);
         if (m.Mine || m.Quiet || (plugin.HidesTells && Convs.IsTell(m.Conv)) || m.Conv is Convs.Log or Convs.Battle)
@@ -230,8 +233,12 @@ public sealed class PreviewWindow : Window
         var more = note.More > 0 ? $"+{note.More}" : "";
         var ms = UI.Draw.Size(more, true);
         var mw = more.Length > 0 ? ms.X + UI.Draw.Px(6) : 0;
-        plugin.NeedLetters(m.Text);
-        var text = UI.Draw.FitMessage(StreamView.TextOf(m), most - UI.Draw.Px(26) - ww - mw - x);
+        // There is only room for one of them.
+        var words = m.Translated ?? m;
+        if (words != m)
+            ww += UI.Draw.Px(18);
+        plugin.NeedLetters(words.Text);
+        var text = UI.Draw.FitMessage(StreamView.TextOf(words), most - UI.Draw.Px(26) - ww - mw - x);
         var tw = UI.Draw.Size(text).X;
         var w = UI.Draw.Px(26) + ww + tw + mw;
         var at = ImGui.GetCursorScreenPos();
@@ -250,6 +257,8 @@ public sealed class PreviewWindow : Window
         {
             note.Left = Math.Max(note.Left + since, FadeOut);
         }
+        if (hover && words != m)
+            UI.Draw.Tip(StreamView.TextOf(m));
 
         var back = Theme.Alpha(hover ? t.Raise : t.Bg, 0.92f * alpha);
         dl.AddRectFilled(at, at + new Vector2(w + x, h), back, h / 2);
@@ -273,6 +282,13 @@ public sealed class PreviewWindow : Window
         var y = UI.Draw.Top(at.Y + (h / 2));
         if (who.Length > 0)
             NameArt.Text(new Vector2(at.X + UI.Draw.Px(24), y), t.NamePaint(m.Name, c), who, alpha);
+        if (words != m)
+            UI.Draw.Icon(
+                FontAwesomeIcon.Language,
+                new Vector2(at.X + UI.Draw.Px(12.5f) + ww, at.Y + (h / 2)),
+                Theme.Alpha(t.Dim, alpha),
+                UI.Draw.Px(11)
+            );
         UI.Draw.Text(new Vector2(at.X + UI.Draw.Px(24) + ww, y), Theme.Alpha(t.Ink, alpha), text);
         if (more.Length > 0)
             UI.Draw.Text(

@@ -346,6 +346,17 @@ function add(m, now) {
   const line = make("p", m.big ? "big" : "");
   const said = make("bdi", "body");
   runs(said, m.body);
+  line.dataset.n = m.n;
+  let above = m.of && $("said").querySelector(`p[data-n="${m.of}"]`);
+  if (above) {
+    while (above.nextElementSibling?.dataset.of) above = above.nextElementSibling;
+    line.dataset.of = m.of;
+    line.append(said);
+    above.after(line);
+    if (now) line.classList.add("fresh");
+    return;
+  }
+
   if (same && !rows && m.who && !m.flat && !was.mine === !m.mine && m.at - was.at < FIVE_MINUTES) {
     line.append(said);
     tail.block.append(line);
@@ -374,7 +385,7 @@ function add(m, now) {
   tail = { last: m, block, line: said, times: null, count: 1, time: t };
 }
 
-const MARKS = { friend: "\uf500", company: "\uf024", player: "\uf0c1", lightless: "\uf0c1", both: "\uf0c1" };
+const MARKS = { translated: "\uf1ab", friend: "\uf500", company: "\uf024", player: "\uf0c1", lightless: "\uf0c1", both: "\uf0c1" };
 const picture = (kind, what, className, alt) => {
   const i = make("img", className);
   i.src = `/api/picture?${kind}=${encodeURIComponent(what)}`;
@@ -390,7 +401,7 @@ function runs(to, list, art) {
     if (r.emoji) to.append(picture("emoji", r.emoji, "emoji", letters(r.emoji)));
     else if (r.icon) { const p = picture("icon", r.icon, "icon", ""); p.onerror = () => p.remove(); to.append(p); }
     else if (r.mark === "world") { const p = picture("icon", 88, "icon", ""); p.onerror = () => p.remove(); to.append(p); }
-    else if (r.mark) { const k = make("i", "fa mark " + r.mark, MARKS[r.mark]); k.dataset.icon = MARKS[r.mark]; to.append(k); }
+    else if (r.mark) { const k = make("i", "fa mark " + r.mark, MARKS[r.mark]); k.dataset.icon = MARKS[r.mark]; if (r.mark === "translated") k.title = "Translated by Babel"; to.append(k); }
     else if (r.plugin !== undefined) {
       const p = picture("plugin", r.plugin, "face", ""), name = list.slice(i + 1).find(n => n.text?.trim());
       // Its first letter, as in the game, for one without a picture.

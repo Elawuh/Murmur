@@ -17,6 +17,7 @@ public static partial class MessageText
     public const LinkMacroPayloadType TargetLink = (LinkMacroPayloadType)0x64;
     public const LinkMacroPayloadType OthersLink = (LinkMacroPayloadType)0x65;
     public const LinkMacroPayloadType HaulLink = (LinkMacroPayloadType)0x66;
+    public const LinkMacroPayloadType TranslatedLink = (LinkMacroPayloadType)0x67;
     public const uint CrossWorldIcon = 88;
 
     [GeneratedRegex(@"\b(?:https?://|www\.)[^\s<>""«»]+[^\s<>""«».,;:!?')\]]", RegexOptions.IgnoreCase)]
@@ -186,6 +187,37 @@ public static partial class MessageText
         // A message cut off inside a link must not make the rest of the block clickable.
         if (inLink)
             sb.PopLink();
+    }
+
+    // Every colour in it goes through change. Both are 0xAABBGGRR. The game's own ones only have a number.
+    public static byte[] Recolour(byte[] body, Func<uint, uint> change, Func<uint, uint> gameColour)
+    {
+        var sb = new SeStringBuilder();
+        foreach (var p in new ReadOnlySeStringSpan(body))
+        {
+            if (p.Type != ReadOnlySePayloadType.Macro || !IsColour(p.MacroCode))
+            {
+                sb.Append(p);
+                continue;
+            }
+
+            var edge = p.MacroCode is MacroCode.EdgeColor or MacroCode.EdgeColorType;
+            if (IsPop(p))
+            {
+                _ = edge ? sb.PopEdgeColor() : sb.PopColor();
+                continue;
+            }
+
+            p.TryGetExpression(out var e);
+            e.TryGetUInt(out var c);
+            // Written out, blue comes last.
+            c = p.MacroCode is MacroCode.Color or MacroCode.EdgeColor
+                ? (c & 0xFF00FF00) | ((c & 0xFF) << 16) | ((c >> 16) & 0xFF)
+                : gameColour(c);
+            _ = edge ? sb.PushEdgeColorRgba(change(c)) : sb.PushColorRgba(change(c));
+        }
+
+        return sb.ToArray();
     }
 
     private static bool IsColour(MacroCode code) =>

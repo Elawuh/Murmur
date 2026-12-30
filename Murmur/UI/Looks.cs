@@ -9,7 +9,7 @@ public static class Looks
     public static void Person(Plugin plugin, string key, string name)
     {
         var (colours, looks) = (plugin.Config.PeopleColours, plugin.Config.PeopleLooks);
-        if (Colours.Choose(plugin.Theme, plugin.Theme.NameColour(name), 6, out var now, out var done))
+        if (Colours.Choose(plugin.Theme, plugin.Theme.FullColour(name), 6, out var now, out var done))
         {
             colours[key] = now;
             plugin.Restyle();
@@ -17,7 +17,7 @@ public static class Looks
 
         ImGui.Separator();
         var look = NameArt.LookOf(name).Copy();
-        if (Edit(look, plugin.Theme, plugin.Theme.NameColour(name), out var stop))
+        if (Edit(look, plugin.Theme, plugin.Theme.FullColour(name), out var stop))
         {
             looks[key] = look;
             plugin.Restyle();

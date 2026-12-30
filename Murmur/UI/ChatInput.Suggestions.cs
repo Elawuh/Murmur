@@ -217,7 +217,7 @@ public sealed partial class ChatInput
                     if (s.From is { } owner && room - used > UI.Draw.Px(24))
                     {
                         var name = UI.Draw.Fit(owner.Name, room - used, true);
-                        UI.Draw.Text(new Vector2(x + used, y + UI.Draw.Px(1)), plugin.Theme.NameColour(owner.Name), name, true);
+                        UI.Draw.Text(new Vector2(x + used, y + UI.Draw.Px(1)), plugin.Theme.PluginColour(owner.Name), name, true);
                         used += UI.Draw.Size(name, true).X + UI.Draw.Px(8);
                     }
 

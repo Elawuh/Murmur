@@ -116,6 +116,7 @@ span.face { display: inline-block; align-content: center; text-align: center; fo
 .mark { display: inline-block; font-size: .86em; margin-left: .32em; vertical-align: .02em; }
 .mark.player, .mark.lightless, .mark.both { font-size: .9em; }
 .mark.friend { color: var(--friend); } .mark.company { color: var(--company); } .mark.player { color: var(--player); } .mark.lightless { color: var(--lightless); }
+.mark.translated { margin-left: 0; }
 .mark.both { position: relative; color: var(--player); }
 .mark.both::before { content: attr(data-icon); position: absolute; inset: 0; color: var(--lightless); }
 .mark.both::before { clip-path: polygon(0 0, 55% 0, 57.5% 18.1%, 61% 25%, 65% 32.5%, 67.2% 45%, 65% 62.5%, 62% 67.2%, 57% 67.7%, 51.5% 64.4%, 50% 61.2%, 49% 55.6%, 50% 50%, 51% 44.4%, 50% 38.8%, 48.5% 35.6%, 43% 32.3%, 38% 32.8%, 35% 37.5%, 32.8% 55%, 35% 67.5%, 39% 75%, 42.5% 81.9%, 45% 100%, 0 100%); }

@@ -35,7 +35,25 @@ public static unsafe class NameArt
 
     public static NameLook LookOf(string name) => looks.GetValueOrDefault(Theme.Main(name)) ?? every;
 
-    public static Paint Of(Theme t, string name, uint colour)
+    public static Paint Of(Theme t, string name, uint colour, float strength, uint plain)
+    {
+        var p = Of(t, name, colour);
+        if (strength >= 1)
+            return p;
+        if (strength <= 0)
+            return new Paint(plain, 0, 0, 0, false);
+        uint Less(uint c) => c == 0 ? 0 : Theme.Mix(plain, c, strength);
+        return p with
+        {
+            Colour = Less(p.Colour),
+            To = Less(p.To),
+            Glow = Less(p.Glow),
+            GlowTo = Less(p.GlowTo),
+            Strength = p.Strength * strength,
+        };
+    }
+
+    private static Paint Of(Theme t, string name, uint colour)
     {
         var look = LookOf(name);
         if (Names.Mask.On || !(look.Glow || look.Gradient))

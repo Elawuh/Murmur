@@ -1,4 +1,5 @@
 using Murmur.Core;
+using Murmur.Text;
 
 namespace Murmur.Store;
 
@@ -233,6 +234,12 @@ public sealed class MessageStore
             Closed.Remove(m.Conv);
         if (!convs.TryGetValue(m.Conv, out var list))
             convs[m.Conv] = list = [];
+        if (m.Translation is { } translation)
+        {
+            m.Of ??= Newest(list, translation, m.Text, m.Time);
+            m.Of?.Translated = m;
+        }
+
         Push(list, m);
         if (m.Own.Length == 0 && mixed.TryGetValue(m.Conv, out var rest))
             Push(rest, m);
@@ -400,6 +407,33 @@ public sealed class MessageStore
             .ThenBy(m => m.Number)
             .TakeLast(max)
             .ToList();
+    }
+
+    // The newest message it can be of. None if that is long ago, or Babel has a tab of its own.
+    public ChatMessage? Translated(Translation t, string text, DateTime now)
+    {
+        if (tabs.Any(tab => tab.From.Contains(Kind.FromPlugin + Translation.Babel)))
+            return null;
+        return convs
+            .Where(c => !Convs.IsEvents(c.Key))
+            .Select(c => Newest(c.Value, t, text, now))
+            .OfType<ChatMessage>()
+            .MaxBy(m => (Translation.Repeats(text, m), m.Number));
+    }
+
+    private static ChatMessage? Newest(List<ChatMessage> list, Translation t, string text, DateTime now)
+    {
+        ChatMessage? found = null;
+        for (var i = list.Count - 1; i >= 0 && now - list[i].Time < TimeSpan.FromHours(1); i--)
+        {
+            if (!t.IsOf(list[i]))
+                continue;
+            if (Translation.Repeats(text, list[i]))
+                return list[i];
+            found ??= list[i];
+        }
+
+        return found;
     }
 
     public static List<ChatMessage> Search(IEnumerable<ChatMessage> among, string q, int max) =>

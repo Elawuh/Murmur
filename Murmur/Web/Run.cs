@@ -134,6 +134,7 @@ public sealed record Run(
         : c == EmojiRenderer.SyncMark[0] ? "player"
         : c == EmojiRenderer.LightlessMark[0] ? "lightless"
         : c == EmojiRenderer.BothSyncsMark[0] ? "both"
+        : c == EmojiRenderer.TranslatedMark[0] ? "translated"
         : null;
 
     // The game's own symbols are only in the game's font.

@@ -528,7 +528,7 @@ public sealed partial class StreamView(Plugin plugin, string id, bool written = 
 
         void Put(Line l, int id, Vector2 to, float room, bool named)
         {
-            var paint = named && Named(l.Message, b) ? t.NamePaint(l.Message.Name, t.Accent) : default;
+            var paint = named && Named(l.Message, b) ? t.NamePaint(l.Message.Name, t.Accent, InkOf(b)) : default;
             var before = dl.VtxBuffer.Size;
             if (picture)
             {
@@ -736,6 +736,10 @@ public sealed partial class StreamView(Plugin plugin, string id, bool written = 
                 if (r.Clicked && Convs.ReplyTarget(l.Message.Conv, l.Message.Type) is { } target)
                     plugin.Window.Focus(target, "");
                 return;
+            case MessageText.TranslatedLink:
+                UI.Draw.Tip("Translated by Babel");
+                linkType = -1;
+                break;
             case MessageText.UrlLink when arg < l.Urls.Count:
                 UI.Draw.Tip(l.Urls[(int)arg]);
                 if (right)
@@ -807,7 +811,7 @@ public sealed partial class StreamView(Plugin plugin, string id, bool written = 
                         World = l.Message.World,
                         Mine = l.Message.Mine,
                         Body = l.Message.Body,
-                        Text = l.Emotes is { } many ? many.Text() : string.Join("\n", l.All.Select(m => m.Text)),
+                        Text = l.Emotes is { } many ? many.Text() : string.Join("\n", l.All.Select(m => m.Said)),
                     },
                 Selecting && SelectedText() is { Length: > 0 } text ? () => Take(text) : null,
                 () => Choose(l, false),

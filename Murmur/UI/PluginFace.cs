@@ -22,7 +22,7 @@ public static class PluginFace
 
         if (from.Picture is null)
             plugin.PluginArt.Want(from.Id);
-        var colour = plugin.Theme.NameColour(from.Name);
+        var colour = plugin.Theme.PluginColour(from.Name);
         dl.AddRectFilled(at, at + new Vector2(size), Theme.Alpha(colour, 0.22f * alpha), round);
         var letter = from.Name[..Math.Min(1, from.Name.Length)].ToUpperInvariant();
         UI.Draw.Centred(at, new Vector2(size), Theme.Alpha(colour, alpha), letter, true);

@@ -101,7 +101,8 @@ public sealed partial class WebChat(Plugin plugin) : IDisposable
         Paint? Paint,
         List<Run>? Head,
         List<Run> Body,
-        List<string>? In
+        List<string>? In,
+        int? Of = null
     );
 
     // Why it isn't running although it should be.
@@ -406,7 +407,7 @@ public sealed partial class WebChat(Plugin plugin) : IDisposable
             plugin.Unseen(conv),
             tell ? null : Run.Letter(Names.Icon(conv)),
             Convs.IsLinkshell(conv) ? conv[2..] : null,
-            tell ? Of(t.NamePaint(name, t.Colour(conv))) : null,
+            tell ? Of(t.NamePaint(name, t.Colour(conv), t.Colour(conv))) : null,
             plugin.Flashes(conv) ? true : null,
             plugin.Unanswered(conv) ? true : null,
             dot.Is == Presence.Unknown ? null : dot.Is.ToString().ToLowerInvariant(),
@@ -541,6 +542,18 @@ public sealed partial class WebChat(Plugin plugin) : IDisposable
 
     private Said View(ChatMessage m)
     {
+        // A translation comes under what it translates, or in a block like that one's if the page doesn't have it.
+        if (m is { Translation: not null, Of: { } of })
+            return View(of) with
+            {
+                N = m.Number,
+                At = new DateTimeOffset(m.Time).ToUnixTimeMilliseconds(),
+                Mine = null,
+                Ping = null,
+                Big = null,
+                Body = Run.Read(written.WriteUnder(m), [], _ => 0xFFFFFFFF),
+                Of = of.Number,
+            };
         var w = written.Write(m);
         var light = (w.Right ? Theme.Bright(w.Back) > 0.45f : plugin.Theme.Light) ? 1 : 0;
         var head = Run.Read(w.Head, [], Colour);
@@ -561,7 +574,7 @@ public sealed partial class WebChat(Plugin plugin) : IDisposable
             Hex(w.TagInk),
             Hex(w.Ink),
             Hex(w.Back),
-            head.Count > 0 ? Of(plugin.Theme.NamePaint(m.Name, plugin.Theme.Accent)) : null,
+            head.Count > 0 ? Of(plugin.Theme.NamePaint(m.Name, plugin.Theme.Accent, w.Ink)) : null,
             head.Count > 0 ? head : null,
             Run.Read(w.Body, w.Urls, Colour),
             null

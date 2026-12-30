@@ -1,5 +1,6 @@
 using Dalamud.Game.Text;
 using Murmur.Core;
+using Murmur.Text;
 
 namespace Murmur.Store;
 
@@ -30,7 +31,22 @@ public sealed class ChatMessage
     public (Target To, string Text)? Unsent { get; set; }
 
     // The name a plugin put in front of it, if that is what it looks like.
-    public string PluginTag => field ??= Name.Length == 0 && Conv is Convs.Alerts or Convs.Log ? Murmur.Text.PluginTag.Read(Text) : "";
+    public string PluginTag =>
+        field ??=
+            Name.Length == 0 && (Conv is Convs.Alerts or Convs.Log || Translation is not null) ? Murmur.Text.PluginTag.Read(Text) : "";
+
+    // When it was put in the chat of what it translates. Nothing else has no sender there and starts like that.
+    public Translation? Translation => Name.Length == 0 && !Convs.IsEvents(Conv) ? translation ??= Translation.Read(Text) : null;
+    private Translation? translation;
+
+    // What it translates, if that is known.
+    public ChatMessage? Of { get; set; }
+
+    // The other way around: its translation, once there is one.
+    public ChatMessage? Translated { get; set; }
+
+    // The text without what Babel put in front of it.
+    public string Said => Translation is { } t ? t.Words(Text, Of) : Text;
 
     // Set when that plugin has a tab of its own.
     public string Own { get; set; } = "";
