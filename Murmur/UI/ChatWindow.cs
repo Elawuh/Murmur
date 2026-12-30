@@ -49,6 +49,7 @@ public sealed partial class ChatWindow : Window
     private int lastFrame = -10,
         tuckedFrame = -10;
     private ChatMessage? newFrom;
+    private string selected = "";
     private System.Action? toPicture,
         toPins;
 
@@ -499,9 +500,16 @@ public sealed partial class ChatWindow : Window
         popup = "item";
     }
 
-    public void OpenMessage(ChatMessage m, System.Action? picture = null, System.Action? pins = null, List<ChatMessage>? all = null)
+    public void OpenMessage(
+        ChatMessage m,
+        string selected = "",
+        System.Action? picture = null,
+        System.Action? pins = null,
+        List<ChatMessage>? all = null
+    )
     {
         message = m;
+        this.selected = selected;
         (toPicture, toPins, behind) = (picture, pins, all ?? [m]);
         popup = "message";
     }

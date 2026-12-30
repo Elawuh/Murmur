@@ -16,7 +16,7 @@ public static unsafe class Paint
 
     public static string Letters(ImDrawListPtr list) => string.Concat(Glyphs(list.Handle).Select(g => g.Letter));
 
-    public static Vector2? Find(string letters)
+    public static Vector2? Find(string letters, bool last = false)
     {
         var dd = ImGui.GetDrawData();
         for (var n = dd.CmdListsCount - 1; n >= 0; n--)
@@ -24,7 +24,7 @@ public static unsafe class Paint
             var all = Glyphs(dd.CmdLists[n]);
             var at = string.Concat(all.Select(g => g.Letter)).IndexOf(letters, StringComparison.Ordinal);
             if (at >= 0)
-                return all[at].At - new Vector2(0, 4);
+                return all[last ? at + letters.Length - 1 : at].At - new Vector2(0, 4);
         }
 
         return null;

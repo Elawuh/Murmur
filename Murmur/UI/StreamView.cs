@@ -136,6 +136,7 @@ public sealed partial class StreamView(Plugin plugin, string id)
             version = -1;
             last = null;
             blocks.Clear();
+            Deselect();
             skipped = 0;
             glide = 0;
         }
@@ -162,6 +163,7 @@ public sealed partial class StreamView(Plugin plugin, string id)
         if (!child)
             return;
         (scrolled, most, seen) = (ImGui.GetScrollY(), ImGui.GetScrollMaxY(), ImGui.GetWindowHeight());
+        StartSelecting();
         var rows = plugin.Config.Layout == Layout.Rows;
         var pad = UI.Draw.Px(8);
         var width = ImGui.GetWindowWidth() - pad - UI.Draw.Px(2);
@@ -238,6 +240,7 @@ public sealed partial class StreamView(Plugin plugin, string id)
         var end = y + UI.Draw.Px(4);
         ImGui.SetCursorPos(new Vector2(0, end));
         ImGui.Dummy(new Vector2(1, 0));
+        StopSelecting();
 
         if (pull >= 0)
         {
@@ -541,11 +544,17 @@ public sealed partial class StreamView(Plugin plugin, string id)
 
             ImGui.PushID(id);
             ImGui.SetCursorPos(local + to);
-            var anew = DrawText(b, l, dl, Params(b, l, room, Shown(l)), out var r);
+            // Letting go of the mouse at the end is no click.
+            var busy = dragging && Selecting;
+            var style = Params(b, l, room, Shown(l));
+            if (chosen is null)
+                SelectIn(b, l, at + to, style, onButton || onLeftOff || onDismiss || replyHover || goHover);
+            before = dl.VtxBuffer.Size;
+            var anew = DrawText(b, l, dl, style, out var r);
             if (!paint.Plain)
                 NameArt.Shade(dl, before, paint, Shown(l) * ImGui.GetStyle().Alpha);
             plugin.EmojiArt.DrawBars();
-            if (anew && chosen is null && !onButton && !onLeftOff && !onDismiss)
+            if (anew && !busy && chosen is null && !onButton && !onLeftOff && !onDismiss)
                 Interact(l, r);
             ImGui.PopID();
         }
@@ -793,6 +802,7 @@ public sealed partial class StreamView(Plugin plugin, string id)
                         Body = l.Message.Body,
                         Text = l.Emotes is { } many ? many.Text() : string.Join("\n", l.All.Select(m => m.Text)),
                     },
+                Selecting ? SelectedText() : "",
                 () => Choose(l, false),
                 key.Conv == Convs.Pinned ? null : () => Choose(l, true),
                 [.. l.All]
@@ -865,13 +875,14 @@ public sealed partial class StreamView(Plugin plugin, string id)
         {
             get;
             set =>
-                (field, Pictures, Icons, Kept, written, OnRight) = (
+                (field, Pictures, Icons, Kept, written, OnRight, Letters) = (
                     value,
                     EmojiRenderer.Any(value),
                     value.AsSpan().IndexOf(IconStart) >= 0,
                     null,
                     null,
-                    false
+                    false,
+                    null
                 );
         }
 
@@ -880,6 +891,10 @@ public sealed partial class StreamView(Plugin plugin, string id)
 
         // Hebrew or Arabic, which is lined up on the other side.
         public bool OnRight { get; private set; }
+
+        public bool Turned => written is not null;
+
+        public Letters? Letters;
 
         public void Lay(SeStringDrawParams p)
         {
