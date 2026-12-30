@@ -83,6 +83,7 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
         Setup(game);
         Murmur.UI.Draw.OpenLink = links.Add;
         Murmur.UI.Draw.OpenFile = links.Add;
+        Murmur.UI.Draw.ShowFile = links.Add;
         Murmur.UI.Draw.Copy = copied.Add;
         Murmur.UI.Draw.Paste = () => copied.LastOrDefault() ?? "";
         Murmur.Game.UpdateCheck.Fetch = (_, _) => Task.FromResult("[]");
@@ -386,6 +387,14 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             ImGui.Render();
             step = "between frames";
         }
+    }
+
+    // Until everything that was said is in the files, however busy the computer is.
+    private void Saved()
+    {
+        var queue = (System.Collections.ICollection)typeof(Murmur.Store.History).GetField("queue", Any)!.GetValue(plugin.History)!;
+        SpinWait.SpinUntil(() => queue.Count == 0, 30000);
+        Thread.Sleep(400);
     }
 
     private static string step = "start";

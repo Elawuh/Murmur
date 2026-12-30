@@ -2,8 +2,8 @@ using System.Globalization;
 
 namespace Murmur.Core;
 
-// Writes down how long the parts of Murmur take, to look at afterwards. Only for whoever works on it, and only numbers.
-public sealed class CostLog(FrameCost cost, string file, Func<string> about)
+// Writes down how long the parts of Murmur take, to look at afterwards or send along. Never with names or messages.
+public sealed class CostLog(FrameCost cost, string file, Func<string> about, Func<string> setup)
 {
     private const double Slow = 3;
     private const int Seconds = 10,
@@ -17,6 +17,7 @@ public sealed class CostLog(FrameCost cost, string file, Func<string> about)
     private readonly List<string> lines = [];
     private int seconds,
         slow;
+    private string started = "";
     private Task writing = Task.CompletedTask;
 
     // After each frame, and whether that was the last one of a second.
@@ -38,6 +39,8 @@ public sealed class CostLog(FrameCost cost, string file, Func<string> about)
             return;
         var total = Parts.Where(p => p != Part.Settings).Sum(p => sum[(int)p]);
         lines.Add(Line("average", total, p => sum[(int)p], p => $"/{Number(cost.Highest(p))}/{bytes[(int)p]}B") + $" | {about()}");
+        if (setup() is var now && now != started)
+            lines.Insert(0, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} setup {started = now}");
         (seconds, slow) = (0, 0);
         Array.Clear(sum);
         Array.Clear(bytes);

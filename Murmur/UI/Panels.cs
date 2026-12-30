@@ -393,6 +393,15 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
         Later();
     }
 
+    // Back to the main window, except those popped out one by one.
+    public void Scatter()
+    {
+        var c = plugin.Config;
+        foreach (var d in c.Docks.Where(d => d.Tells))
+            c.Popouts.RemoveAll(t => Convs.IsTell(t) && d.Find(t) is not null);
+        Later();
+    }
+
     public void Forget()
     {
         var c = plugin.Config;
@@ -583,7 +592,7 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
         var tabs = dock.Tabs().ToList();
         c.Popouts.RemoveAll(tabs.Contains);
         Sync();
-        // With all tells in one window, opening one would send it straight back there.
+        // With all tells in one popout, opening one would send it straight back there.
         if (Convs.IsSide(front))
             plugin.Side.Show(front[Convs.Side.Length..]);
         else if (!(plugin.TellWindow && Convs.IsTell(front)))

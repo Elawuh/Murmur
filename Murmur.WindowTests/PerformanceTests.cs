@@ -72,7 +72,25 @@ public sealed unsafe partial class WindowTests
         var page = Paint.Letters();
         Ok("performance: says what a frame costs", page.Contains("msofeachframe") && plugin.Cost.Milliseconds >= 0, page);
         Ok("performance: sync switches show with a sync plugin on", page.Contains("Syncpairs") && page.Contains("AnimationsandVFX"), page);
-        Ok("performance: no breakdown for others", !page.Contains("Breakdown"), page);
+        Ok("performance: no breakdown for others", !page.Contains("Breakdown") && !page.Contains("Showlog"), page);
+        Ok("performance: off for others, until they turn it on", page.Contains("Profiling") && !plugin.Profiling);
+        var box = LineOf("Profiling");
+        ClickOn(box.X - 12, box.Y + 9);
+        Frames(3);
+        page = Paint.Letters();
+        Ok("performance: they can", plugin.Profiling && page.Contains("Breakdown") && page.Contains("Showlog"), page);
+        Shot("performance-friend");
+        Directory.CreateDirectory(Path.GetDirectoryName(plugin.CostFile)!);
+        File.AppendAllText(plugin.CostFile, "");
+        links.Clear();
+        var show = LineOf("Showlog");
+        ClickOn(show.X + 5, show.Y + 6);
+        Ok("performance: and show the log to send it", links.SequenceEqual([plugin.CostFile]), string.Join(" ", links));
+        links.Clear();
+        ClickOn(box.X - 12, box.Y + 9);
+        Frames(3);
+        Ok("performance: and off again", !plugin.Profiling && !plugin.Cost.Always);
+        plugin.Config.Profiling = null;
         plugin.ForDevs = true;
         Frames(3);
         Ok("performance: a switch for profiling", Paint.Letters().Contains("Profiling"));
@@ -86,6 +104,14 @@ public sealed unsafe partial class WindowTests
         SettingsPage("Performance", true);
         var node = LineOf("Breakdown");
         ClickOn(node.X + 8, node.Y + 9);
+        var shown = 0;
+        for (var i = 0; i < 10; i++)
+        {
+            Frames(1);
+            shown += Paint.Letters().Contains("Restofthechatwindow") ? 1 : 0;
+        }
+
+        Ok("performance: the breakdown stays open", shown == 10, shown);
         for (var until = DateTime.Now.AddSeconds(3); plugin.Cost.Milliseconds == 0 && DateTime.Now < until; )
             Frames(1);
         Shot("performance-breakdown");
@@ -104,7 +130,7 @@ public sealed unsafe partial class WindowTests
         );
         var folder = Directory.CreateTempSubdirectory("murmur-cost").FullName;
         var file = Path.Combine(folder, "performance.txt");
-        var log = new CostLog(plugin.Cost, file, () => "two popouts");
+        var log = new CostLog(plugin.Cost, file, () => "two popouts", () => "Murmur 1.2.3");
         for (var i = 0; i < 10; i++)
             log.Frame(true);
         for (var until = DateTime.Now.AddSeconds(3); !File.Exists(file) && DateTime.Now < until; )
@@ -113,14 +139,15 @@ public sealed unsafe partial class WindowTests
         var written = File.ReadAllLines(file);
         Ok(
             "performance: written down every ten seconds",
-            written.Length == 1
-                && written[0].Contains(" average ")
-                && written[0].Contains("Messages ")
-                && written[0].EndsWith("two popouts"),
+            written.Length == 2
+                && written[0].EndsWith("setup Murmur 1.2.3")
+                && written[1].Contains(" average ")
+                && written[1].Contains("Messages ")
+                && written[1].EndsWith("two popouts"),
             string.Join(" / ", written)
         );
         Directory.Delete(folder, true);
-        plugin.ForDevs = false;
+        (plugin.ForDevs, plugin.Config.Profiling) = (false, null);
         OtherPlugins.State = _ => PluginState.Off;
         Frames(3);
         page = Paint.Letters();

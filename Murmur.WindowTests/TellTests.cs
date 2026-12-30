@@ -209,14 +209,44 @@ public sealed unsafe partial class WindowTests
         }
         void Press(string id) => typeof(Murmur.UI.ChatWindow).GetMethod("Tuck", Any)!.Invoke(w, []);
 
-        Each("from our menu", () =>
+        void Ours()
         {
             w.OpenPlayer(Hale, here);
             Frames(4);
             var at = Paint.Find("Sendatell") ?? new Vector2(-1);
             ClickOn(at.X + 4, at.Y + 4);
-        });
+        }
+        Each("from our menu", Ours);
         c.TakeKeys = true;
+        foreach (var (how, start) in new (string, Action)[] { ("our", Ours), ("the game's", () => Game("", (Hale, here))) })
+        foreach (
+            var (name, set) in new (string, Action)[]
+            {
+                ("plainly", () => { }),
+                ("popped out", () => w.TogglePop(tell)),
+                ("with a tells window", () => c.TellWindow = true),
+                ("minimised", () => Press("hide")),
+            }
+        )
+        {
+            Clean();
+            c.TellFromHome = true;
+            set();
+            Frames(6);
+            start();
+            Wait(0.3);
+            Ok($"tell in Home from {how} menu, {name}", Ready() == "main" && w.View == Convs.Home, Ready() + " " + w.View);
+            w.Open(Convs.Company);
+            start();
+            Wait(0.3);
+            Ok(
+                $"tell in Home from {how} menu, {name}: only if that was open",
+                w.View == tell || Ready() == "popout",
+                Ready() + " " + w.View
+            );
+        }
+
+        c.TellFromHome = false;
         var stopped = true;
         Each("from the player menu", () => stopped &= Game("", (Hale, here)));
         Each("from the friends list", () => stopped &= Game($"/tell {Hale}@{here} "));

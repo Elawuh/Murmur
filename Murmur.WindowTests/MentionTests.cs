@@ -211,7 +211,7 @@ public sealed unsafe partial class WindowTests
         plugin.History.Add(plugin.Character, Old(today.AddDays(-4), "Wren was here"));
         for (var i = 0; i < 700; i++)
             plugin.History.Add(plugin.Character, Old(today.AddDays(-3).AddSeconds(i), "say " + i, i % 2 == 0 ? Hale : Juno));
-        Thread.Sleep(600);
+        Saved();
         var lines = plugin.Config.LoadLines;
         plugin.Config.LoadLines = 50;
         typeof(Murmur.Plugin).GetProperty("Character")!.SetValue(plugin, "");

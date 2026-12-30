@@ -84,6 +84,10 @@ public sealed class Plugin : IDalamudPlugin
     // Loaded from a folder rather than installed: whoever that is works on it.
     public bool ForDevs { get; set; }
 
+    public bool Profiling => Config.Profiling ?? ForDevs;
+
+    public string CostFile { get; }
+
     public IEnumerable<string> AllLinkshells => Joined([]);
 
     public IEnumerable<string> Linkshells => Joined(Config.QuietShells);
@@ -277,7 +281,8 @@ public sealed class Plugin : IDalamudPlugin
         NameChanges = new NameChanges(this);
         Alts = new Alts(Config.Alts, Renames);
         Shells = new ShellSettings(this);
-        costLog = new CostLog(Cost, Path.Combine(pi.GetPluginConfigDirectory(), "performance.txt"), Circumstances);
+        CostFile = Path.Combine(pi.GetPluginConfigDirectory(), "performance.txt");
+        costLog = new CostLog(Cost, CostFile, Circumstances, Setup);
         Favourites = new Favourites(Config.Favourites, Alts);
         ChatTwoFile = Path.Combine(Path.GetDirectoryName(pi.GetPluginConfigDirectory()) ?? "", "ChatTwo.json");
         OldChat = new OldChat(Path.GetDirectoryName(pi.GetPluginConfigDirectory()) ?? "", History, (e, what) =>
@@ -1023,6 +1028,27 @@ public sealed class Plugin : IDalamudPlugin
         Svc.Framework.RunOnTick(SyncPopouts);
     }
 
+    // For a log someone else sends: the version, and what they have switched off.
+    private string Setup()
+    {
+        var c = Config;
+        var off = new[]
+        {
+            (c.PairTab, "sync pairs"),
+            (c.PairEffects, "animations"),
+            (c.Broadcasts, "broadcasts"),
+            (c.SyncIcon, "sync icons"),
+            (c.Watchers, "targeting"),
+            (c.ZoneTab, "nearby"),
+            (c.Moodles, "moodles"),
+            (c.OnlineDots, "online"),
+            (c.BarInChat, "server bar"),
+            (c.JobIcons, "job icons"),
+            (c.Spelling, "spelling"),
+        }.Where(s => !s.Item1);
+        return $"Murmur {GetType().Assembly.GetName().Version}, {c.Layout}, {Environment.ProcessorCount} threads, off: {string.Join(", ", off.Select(s => s.Item2))}";
+    }
+
     private string Circumstances() =>
         $"{ImGui.GetIO().Framerate:0} fps, {Panels.All.Count} popouts, chat {(Window.Tucked ? "minimised" : "open")}{(Busy() ? ", busy" : "")}";
 
@@ -1030,7 +1056,7 @@ public sealed class Plugin : IDalamudPlugin
     {
         using (Cost.Of(Part.Rest))
             Update();
-        Cost.Always = ForDevs && Config.Profiling;
+        Cost.Always = Profiling;
         var second = Cost.Frame();
         if (Cost.Always && Cost.On)
             costLog.Frame(second);

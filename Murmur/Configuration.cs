@@ -103,7 +103,8 @@ public sealed class Configuration : IPluginConfiguration
     public bool PairTab = true;
 
     // Only for whoever works on Murmur.
-    public bool Profiling = true;
+    // Unless chosen, only for whoever works on Murmur.
+    public bool? Profiling;
     public bool PairEffects = true;
     public PairSort PairSort;
     public bool PairIds = true;
@@ -222,6 +223,9 @@ public sealed class Configuration : IPluginConfiguration
     // Only read once, for settings from before HomeFrom.
     public List<string> HomeWithout = [];
     public bool HomeTells;
+
+    // A tell started from a menu is written in Home, if that is what's open.
+    public bool TellFromHome;
     public List<string> QuietShells = [];
     public List<string> Popouts = [];
 

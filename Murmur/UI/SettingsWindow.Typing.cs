@@ -37,6 +37,7 @@ public sealed partial class SettingsWindow
         Check("Confirm Shout, Yell and FC", ref c.AskFirst, "When you last talked elsewhere.");
         Check("Keep messages sent too fast", ref c.TakeBack, "They follow in order.");
         Check("Show who <t> is", ref c.ShowMeant, "Above the text box.");
+        StayHome(c);
         PopoutInput(c);
         Label("Character count");
         foreach (var (kind, name) in new[] { (RoomLeft.Number, "Number"), (RoomLeft.Bar, "Bar"), (RoomLeft.Off, "Off") })

@@ -230,7 +230,7 @@ public sealed unsafe partial class WindowTests
         var stream = (StreamView)typeof(ChatWindow).GetField("stream", Any)!.GetValue(w)!;
         var tell = Convs.Tell(Hale, here);
         var who = plugin.Character;
-        void Saved(DateTime time, string conv, string name, string text)
+        void Put(DateTime time, string conv, string name, string text)
         {
             var bytes = Encoding.UTF8.GetBytes(text);
             plugin.History.Add(
@@ -271,13 +271,13 @@ public sealed unsafe partial class WindowTests
         plugin.Store.Clear();
         w.Open(Convs.Home);
         for (var i = 0; i < 3; i++)
-            Saved(today.AddDays(-20).AddHours(20).AddMinutes(i), tell, Hale, "three weeks ago " + i);
-        Saved(today.AddDays(-3).AddHours(9), Convs.Company, Hale, "company");
+            Put(today.AddDays(-20).AddHours(20).AddMinutes(i), tell, Hale, "three weeks ago " + i);
+        Put(today.AddDays(-3).AddHours(9), Convs.Company, Hale, "company");
         for (var i = 0; i < 700; i++)
-            Saved(today.AddDays(-3).AddHours(10).AddSeconds(i / 2), Convs.Near, Juno, "say " + i);
+            Put(today.AddDays(-3).AddHours(10).AddSeconds(i / 2), Convs.Near, Juno, "say " + i);
         for (var i = 700; i < 760; i++)
-            Saved(today.AddDays(-1).AddHours(10).AddSeconds(i), Convs.Near, Juno, "say " + i);
-        Thread.Sleep(700);
+            Put(today.AddDays(-1).AddHours(10).AddSeconds(i), Convs.Near, Juno, "say " + i);
+        Saved();
         var lines = plugin.Config.LoadLines;
         plugin.Config.LoadLines = 100;
         Again();

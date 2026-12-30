@@ -467,6 +467,16 @@ public sealed partial class ChatWindow : Window
         Search.ShowOnly(name, world);
     }
 
+    public bool TellFromHome(Target to)
+    {
+        if (!plugin.Config.TellFromHome || View != Convs.Home)
+            return false;
+        Untuck();
+        Input.ReplyTo(to);
+        plugin.Summon();
+        return true;
+    }
+
     public void Answer(string conv)
     {
         Open(conv);

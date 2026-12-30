@@ -60,7 +60,8 @@ public sealed partial class ChatWindow
         card.Divide();
         if (ImGui.Selectable("Send a tell"))
         {
-            Answer(Convs.Tell(who.Name, who.World));
+            if (!TellFromHome(new Target(Chan.Tell, 0, who.Name, who.World)))
+                Answer(Convs.Tell(who.Name, who.World));
         }
 
         if (ImGui.Selectable("Invite to party"))

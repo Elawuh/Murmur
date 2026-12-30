@@ -66,6 +66,7 @@ public sealed partial class SettingsWindow
         Section("Home");
         SourceBoxes("home", c.HomeFrom!, plugin.ShowInHome);
         ImGui.TextDisabled("Channels left out don't show previews.");
+        StayHome(c);
 
         Section("Built-in tabs");
         Label("Battle");
@@ -104,10 +105,12 @@ public sealed partial class SettingsWindow
 
         Section("Popouts");
         using (ImRaii.Disabled(plugin.TellsAtHome))
-            Check("All tells in one window", ref c.TellWindow, "", () =>
+            Check("All tells in one popout", ref c.TellWindow, "", () =>
             {
                 if (plugin.TellWindow)
                     plugin.Panels.Gather();
+                else
+                    plugin.Panels.Scatter();
             });
         Label("Tell tabs in popouts");
         foreach (var (style, name) in PanelWindow.Styles)
@@ -129,6 +132,12 @@ public sealed partial class SettingsWindow
         Slider("Fade after", ref c.PopoutFade, 3, 60, "%d seconds");
         ImGui.TextDisabled("Right-click a popout's name to make it fade.");
         Layouts(c);
+    }
+
+    private void StayHome(Configuration c)
+    {
+        if (!plugin.TellsAtHome)
+            Check("Right-click tell stays in Home", ref c.TellFromHome, "Instead of opening their tab or popout.");
     }
 
     private string layout = "";

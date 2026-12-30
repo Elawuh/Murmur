@@ -34,6 +34,8 @@ public sealed partial class SettingsWindow
         (Part.Rest, "Everything else"),
     ];
 
+    private bool breakdown;
+
     private void Performance(Configuration c)
     {
         plugin.Cost.Ask();
@@ -42,11 +44,12 @@ public sealed partial class SettingsWindow
         );
         if (ImGui.IsItemHovered())
             UI.Draw.Tip("60 fps is 16.7 ms per frame.");
-        if (plugin.ForDevs)
-        {
-            Check("Profiling", ref c.Profiling, "Measures all the time and writes performance.txt");
+        var profiling = plugin.Profiling;
+        Check("Profiling", ref profiling, "Keeps a log. No names or messages in it.", () => c.Profiling = profiling);
+        if (profiling)
+            ShowLog();
+        if (profiling || plugin.ForDevs)
             Breakdown();
-        }
 
         ImGui.TextDisabled("Anything switched off here stops running.");
 
@@ -75,10 +78,24 @@ public sealed partial class SettingsWindow
         Check("Check spelling", ref c.Spelling, "Only runs while you type.", StartSpelling);
     }
 
+    private void ShowLog()
+    {
+        ImGui.SameLine();
+        var there = File.Exists(plugin.CostFile);
+        using (ImRaii.Disabled(!there))
+            if (Button("Show log"))
+                UI.Draw.ShowFile(plugin.CostFile);
+        if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
+            UI.Draw.Tip(there ? "Opens its folder." : "Ready in ten seconds.");
+    }
+
     private void Breakdown()
     {
+        // Kept here, as a page that starts to scroll would forget it.
+        ImGui.SetNextItemOpen(breakdown);
         using var node = ImRaii.TreeNode("Breakdown");
-        if (!node)
+        breakdown = node.Success;
+        if (!breakdown)
             return;
         Graph();
         using var table = ImRaii.Table("cost", 4, ImGuiTableFlags.SizingFixedFit);

@@ -148,9 +148,13 @@ public sealed unsafe partial class OpenCatcher : IDisposable
         if (waiting is not { } now)
             return;
         waiting = null;
-        if (now.To is { Chan: Chan.Tell } to)
-            plugin.Window.Open(to.Conv);
-        plugin.Window.Focus(now.To, now.Text);
+        if (now.To is not { Chan: Chan.Tell } to || !plugin.Window.TellFromHome(to))
+        {
+            if (now.To is { Chan: Chan.Tell, Conv: var conv })
+                plugin.Window.Open(conv);
+            plugin.Window.Focus(now.To, now.Text);
+        }
+
         Svc.Log.Information("Took over the game's chat box for {Channel}", now.To?.Chan.ToString() ?? "typing");
     }
 
