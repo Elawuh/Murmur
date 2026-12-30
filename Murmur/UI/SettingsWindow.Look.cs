@@ -94,6 +94,9 @@ public sealed partial class SettingsWindow
 
         Check("Small animations", ref c.Animate);
 
+        Section("Buttons along the top");
+        ToolPart(c);
+
         Section("Duties");
         DutyPart(c);
 
@@ -135,6 +138,25 @@ public sealed partial class SettingsWindow
             part = solid / 100;
         if (ImGui.IsItemDeactivatedAfterEdit())
             plugin.Save();
+    }
+
+    private void ToolPart(Configuration c)
+    {
+        if (!ImGui.BeginTable("tools", 3))
+            return;
+        foreach (var (id, name) in ToolRow.Buttons)
+        {
+            ImGui.TableNextColumn();
+            var on = !c.HiddenTools.Contains(id);
+            Check(name, ref on, "", () =>
+            {
+                c.HiddenTools.Remove(id);
+                if (!on)
+                    c.HiddenTools.Add(id);
+            });
+        }
+
+        ImGui.EndTable();
     }
 
     private void DutyPart(Configuration c)

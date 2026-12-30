@@ -54,6 +54,7 @@ public sealed class Configuration : IPluginConfiguration
     public bool PopToolsFolded = true;
     public List<string>? PinnedTools;
     public List<string>? ToolOrder;
+    public List<string> HiddenTools = [];
     public Layout Layout = Layout.Blocks;
     public bool RowColours = true;
     public bool BlockColours;

@@ -1,6 +1,7 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
+using Dalamud.Interface.Utility.Raii;
 using Murmur.Core;
 
 namespace Murmur.UI;
@@ -20,7 +21,26 @@ public sealed class ToolRow(Plugin plugin)
     // What a narrow window goes without, first to last.
     private static readonly string[] Spare = ["through", "lock", "logs", "names", "afk", "duel", "fold", "pop", "only"];
 
-    private string dragged = "";
+    // Those that can be taken away.
+    public static readonly (string Id, string Name)[] Buttons =
+    [
+        ("find", "Search"),
+        ("hide", "Minimise"),
+        ("only", "Show one player"),
+        ("pop", "Pop out"),
+        ("fold", "Collapse"),
+        ("duel", "Death roll"),
+        ("afk", "Away"),
+        ("logs", "Chat logs"),
+        ("names", "Hide names"),
+        ("lock", "Lock"),
+        ("through", "Click through"),
+        ("party", "Leave party"),
+        ("novice", "Novice Network"),
+    ];
+
+    private string dragged = "",
+        chosen = "";
 
     private List<string> Pinned => plugin.Config.PinnedTools ??= ["find", "hide"];
 
@@ -103,6 +123,7 @@ public sealed class ToolRow(Plugin plugin)
         var y = origin.Y + ((height - side) / 2);
         var x = origin.X + width - side - UI.Draw.Px(5);
         var few = folded;
+        all = all.FindAll(o => !Removed(o));
         var tools = folds ? Ordered(all).Where(o => !few || o.Lit || Pinned.Contains(o.Id)).ToList() : all;
         if (folds)
         {
@@ -119,16 +140,12 @@ public sealed class ToolRow(Plugin plugin)
             ImGui.SetCursorPos(new Vector2(x, y));
             if (o.Id == "through")
                 Through = (ImGui.GetCursorScreenPos(), side);
-            var pinned = Pinned.Contains(o.Id);
-            var tip = folds ? $"{o.Tip}\nRight-click to {(pinned ? "unpin" : "pin")}, drag to move" : o.Tip;
+            var tip = folds ? $"{o.Tip}\nRight-click for options, drag to move" : o.Tip;
             var hit = UI.Draw.IconButton(o.Id, o.Icon, tip, side, UI.Draw.Px(o.Px), o.Colour ?? t.Dim, t.Raise, fade);
             if (folds && ImGui.IsItemClicked(ImGuiMouseButton.Right))
             {
-                if (pinned)
-                    Pinned.Remove(o.Id);
-                else
-                    Pinned.Add(o.Id);
-                plugin.SaveQuietly();
+                chosen = o.Id;
+                ImGui.OpenPopup("tool");
             }
 
             if (folds && ImGui.IsItemActive() && ImGui.IsMouseDragging(ImGuiMouseButton.Left))
@@ -138,6 +155,7 @@ public sealed class ToolRow(Plugin plugin)
             x -= step;
         }
 
+        Menu();
         Drag(all, tools, ImGui.GetWindowPos().X + right, step);
         if (folds)
         {
@@ -154,6 +172,51 @@ public sealed class ToolRow(Plugin plugin)
         }
 
         return x + step;
+    }
+
+    // While one of these is on, its button is the way back.
+    private bool Removed(Tool o) => plugin.Config.HiddenTools.Contains(o.Id) && !(o.Lit && o.Id is ("through" or "find" or "only"));
+
+    private void Menu()
+    {
+        using var pad = ImRaii
+            .PushStyle(ImGuiStyleVar.WindowPadding, new Vector2(UI.Draw.Px(10), UI.Draw.Px(8)))
+            .Push(ImGuiStyleVar.ItemSpacing, new Vector2(UI.Draw.Px(6), UI.Draw.Px(5)));
+        using var menu = ImRaii.Popup("tool");
+        if (!menu)
+            return;
+        var pinned = Pinned.Contains(chosen);
+        if (ImGui.Selectable(pinned ? "Unpin" : "Pin"))
+        {
+            if (pinned)
+                Pinned.Remove(chosen);
+            else
+                Pinned.Add(chosen);
+            plugin.SaveQuietly();
+        }
+
+        if (Buttons.Any(n => n.Id == chosen))
+        {
+            if (ImGui.Selectable("Remove"))
+            {
+                plugin.Config.HiddenTools.Add(chosen);
+                plugin.SaveQuietly();
+            }
+        }
+
+        if (Buttons.Where(b => plugin.Config.HiddenTools.Contains(b.Id)).ToList() is { Count: > 0 } removed)
+        {
+            using var back = ImRaii.Menu("Add back");
+            if (back)
+                foreach (var (id, name) in removed)
+                    if (ImGui.MenuItem(name))
+                    {
+                        plugin.Config.HiddenTools.Remove(id);
+                        plugin.SaveQuietly();
+                    }
+        }
+
+        Screens.KeepMenu();
     }
 
     // The player's own order, once they have dragged one. New ones go where they are by default.

@@ -100,7 +100,20 @@ public sealed unsafe partial class WindowTests
         var all = Row();
         Ok("toolbar: everything is there at first", Ids(all) == "find hide only duel afk logs names lock fold", Ids(all));
         Shot("74-toolbar");
+        void Choose(Vector2 at, string what)
+        {
+            Click(at, 1);
+            Frames(3);
+            var line = LineOf(what);
+            ClickOn(line.X + 6, line.Y + 7);
+            Frames(3);
+        }
+
         Click(all["duel"], 1);
+        Frames(3);
+        Shot("74e-toolbar-menu");
+        ClickOn(W - 3, 3);
+        Choose(all["duel"], "Pin");
         Ok("toolbar: a right-click pins and does nothing else", config.PinnedTools!.Contains("duel") && !plugin.Duel.IsOpen);
         Click(all["fold"]);
         var few = Row();
@@ -111,12 +124,65 @@ public sealed unsafe partial class WindowTests
         var lit = few["duel"];
         Click(new Vector2(few["unfold"].X, lit.Y));
         Ok("toolbar: one that is switched on stays too, to switch it off", !config.HideNames);
-        Click(few["duel"], 1);
+        Choose(few["duel"], "Unpin");
         few = Row();
         Ok("toolbar: a right-click unpins", Ids(few) == "find hide unfold", Ids(few));
         Click(few["unfold"]);
         all = Row();
         Ok("toolbar: and all are back", Ids(all) == "find hide only duel afk logs names lock fold", Ids(all));
+
+        Choose(all["logs"], "Remove");
+        Choose(all["only"], "Remove");
+        var less = Row();
+        Ok("toolbar: ones you don't want can go", Ids(less) == "find hide duel afk names lock fold", Ids(less));
+        Click(less["afk"], 1);
+        Frames(3);
+        var add = LineOf("Addback");
+        ClickOn(add.X + 6, add.Y + 7);
+        Frames(20);
+        Shot("74g-toolbar-add");
+        var one = LineOf("Showoneplayer");
+        ClickOn(one.X + 6, one.Y + 7);
+        Ok("toolbar: and be added back from the same menu", !config.HiddenTools.Contains("only"), string.Join(" ", config.HiddenTools));
+        config.HiddenTools.Add("only");
+        config.HiddenTools.AddRange(["through", "lock"]);
+        (config.ClickThrough, config.Locked) = (true, true);
+        Frames(3);
+        Ok("toolbar: clicking through keeps its way back", w.At != default && Shown("through") && !Shown("lock"));
+        (config.ClickThrough, config.Locked) = (false, false);
+        Frames(3);
+        Ok("toolbar: only while it's on", !Shown("through"));
+        config.HiddenTools.Add("find");
+        Ok("toolbar: no search button", !Shown("find"));
+        w.Search.Start();
+        Frames(3);
+        Ok("toolbar: but one to leave a search", Shown("find"));
+        w.Search.Close();
+        Frames(3);
+        SettingsPage("Look", true);
+        ImGui.GetIO().AddMousePosEvent(400, 400);
+        for (var i = 0; i < 12 && !Paint.Letters().Contains("Chatlogs"); i++)
+        {
+            ImGui.GetIO().AddMouseWheelEvent(0, -1);
+            Frames(2);
+        }
+
+        ImGui.GetIO().AddMouseWheelEvent(0, -1);
+        Frames(3);
+        var back = LineOf("Chatlogs");
+        ClickOn(back.X + 6, back.Y + 8);
+        Ok("toolbar: back on in the settings", !config.HiddenTools.Contains("logs") && config.HiddenTools.Contains("only"));
+        Shot("74f-toolbar-settings");
+        plugin.Settings.IsOpen = false;
+        config.HiddenTools.Clear();
+        Frames(3);
+
+        bool Shown(string id)
+        {
+            var row = w.GetType().GetField("row", Any)!.GetValue(w)!;
+            var tools = (IEnumerable<Murmur.UI.Tool>)w.GetType().GetMethod("Tools", Any)!.Invoke(w, null)!;
+            return tools.Any(o => o.Id == id && !(bool)row.GetType().GetMethod("Removed", Any)!.Invoke(row, [o])!);
+        }
 
         void DragTo(Vector2 from, Vector2 to)
         {
