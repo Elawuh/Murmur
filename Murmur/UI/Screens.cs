@@ -1,10 +1,12 @@
 using System.Numerics;
+using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
 using Dalamud.Bindings.ImGui;
 
 namespace Murmur.UI;
 
 // Windows can be dragged out of the game. What belongs to one then has the monitor to stay on, not the game.
-public static class Screens
+public static unsafe partial class Screens
 {
     public static Func<List<(Vector2 At, Vector2 Size)>> Monitors = Read;
 
@@ -29,6 +31,51 @@ public static class Screens
 
     // The game, and what is outside of it.
     public static int Windows => ImGui.GetPlatformIO().Viewports.Size;
+
+    // Whose they are, for finding out which one the game stops for. A window can have somebody's name in its title, so
+    // that never goes in: one nobody is known for only has its number.
+    public static string Outside(IReadOnlyCollection<string> plugins)
+    {
+        List<string> found = [];
+        ref var all = ref ImGui.GetPlatformIO().Viewports;
+        for (var i = 1; i < all.Size; i++)
+        {
+            var view = (ImGuiViewportP*)all[i].Handle;
+            if (view->Window is null)
+                continue;
+            var root = view->Window->RootWindowPopupTree is not null ? view->Window->RootWindowPopupTree : view->Window;
+            if (root == view->Window && root->ParentWindow is not null)
+                root = root->ParentWindow->RootWindow;
+            var (own, owner) = (Title(view->Window), Title(root));
+            var size = view->ImGuiViewport.Size;
+            found.Add($"{WhoseWindow(own, owner, view->Window->Flags, view->Window->ID, plugins)} {size.X:0}x{size.Y:0}");
+        }
+
+        return string.Join("; ", found);
+    }
+
+    private static string Title(ImGuiWindow* window) => Marshal.PtrToStringUTF8((nint)window->Name) ?? "";
+
+    public static string WhoseWindow(string own, string owner, ImGuiWindowFlags flags, uint id, IReadOnlyCollection<string> plugins)
+    {
+        var kind =
+            flags.HasFlag(ImGuiWindowFlags.Tooltip) ? "tooltip"
+            : flags.HasFlag(ImGuiWindowFlags.ChildMenu) ? "menu"
+            : flags.HasFlag(ImGuiWindowFlags.Popup) ? "popup"
+            : "window";
+        foreach (var title in new[] { own, owner })
+        {
+            if (Ours().Match(title) is { Success: true } ours)
+                return $"{(ours.Groups[1].Value is { Length: > 0 } part ? "Murmur " + part : "Murmur")} {kind}";
+            if (plugins.Where(p => p.Length > 3 && title.Contains(p, StringComparison.OrdinalIgnoreCase)).MaxBy(p => p.Length) is { } known)
+                return $"{known} {kind}";
+        }
+
+        return $"unknown {kind} {id:X8}";
+    }
+
+    [GeneratedRegex("###Murmur([A-Za-z]*)")]
+    private static partial Regex Ours();
 
     public static (Vector2 Pos, Vector2 Size) Game => (ImGui.GetMainViewport().Pos, ImGui.GetMainViewport().Size);
 

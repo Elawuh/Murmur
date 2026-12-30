@@ -1,6 +1,7 @@
 using System.Text;
 using Dalamud.Bindings.ImGui;
 using Murmur.Core;
+using Murmur.Game;
 using Murmur.UI;
 
 public sealed unsafe partial class WindowTests
@@ -139,6 +140,23 @@ public sealed unsafe partial class WindowTests
         at = LineOf("/sayhey");
         ClickOn(at.X + 6, at.Y + 6, 1);
         Frames(6);
+        at = LineOf("Favourite");
+        ClickOn(at.X + 6, at.Y + 6);
+        Frames(4);
+        Shot("80h-kept-action");
+        Ok(
+            "favourites: an action goes on top",
+            config.ActionKept is ["sayhey"] && Paint.Letters() is var seen && seen.IndexOf("Favourites") < seen.IndexOf("Youractions"),
+            Paint.Letters()
+        );
+        TestKeptMacros(picker);
+        at = LineOf("/sayhey");
+        ClickOn(at.X + 6, at.Y + 6, 1);
+        Frames(6);
+        at = LineOf("Edit");
+        ClickOn(at.X + 6, at.Y + 6);
+        Frames(6);
+        config.ActionKept.Clear();
         Ok("commands: a right-click edits it", plugin.ActionEditor.IsOpen && Paint.Letters().Contains("2of15lines"), Paint.Letters());
         at = Paint.Find("Delete")!.Value;
         ClickOn(at.X + 6, at.Y + 6);
@@ -153,6 +171,51 @@ public sealed unsafe partial class WindowTests
         Frames(3);
 
         TestAdding();
+    }
+
+    private void TestKeptMacros(Picker picker)
+    {
+        var (c, ask) = (plugin.Config, GameActions.AskMacros);
+        var tab = picker.GetType().GetField("tab", Any)!;
+        GameActions.AskMacros = shared => shared ? [] : [new("Pull timer", 0, false, 4), new("Rest here", 0, false, 7)];
+        void Again(int which)
+        {
+            Press(ImGuiKey.Escape);
+            tab.SetValue(picker, which);
+            picker.Open();
+            Frames(8);
+        }
+
+        Again(3);
+        var at = LineOf("Resthere");
+        ClickOn(at.X + 6, at.Y + 6, 1);
+        Frames(4);
+        Shot("80i-kept-macro");
+        var seen = Paint.Letters();
+        Ok("favourites: a game macro too", c.MacroKept.Count == 1 && Count(seen, "Resthere") == 2 && Count(seen, "Pulltimer") == 1, seen);
+        c.MacroKept.Clear();
+        GameActions.AskMacros = ask;
+
+        Again(2);
+        var phrase = plugin.Phrases.Search("").First(p => p.Text == "English language");
+        at = LineOf(phrase.Text.Replace(" ", ""));
+        ClickOn(at.X + 6, at.Y + 6, 1);
+        Frames(4);
+        Shot("80j-kept-phrase");
+        seen = Paint.Letters();
+        Ok("favourites: a phrase", c.PhraseKept.SequenceEqual([phrase.Text]) && seen.Contains("Allphrases"), seen);
+        c.PhraseKept.Clear();
+
+        Again(5);
+        at = LineOf("Heartsandstars");
+        ClickOn(at.X + 14, at.Y + 34, 1);
+        Frames(4);
+        Shot("80k-kept-symbol");
+        Ok("favourites: a symbol", c.SymbolKept is ["♥"] && Count(Paint.Letters(), "♥") == 2, Paint.Letters());
+        ClickOn(at.X + 14, at.Y + 34, 1);
+        Frames(4);
+        Ok("favourites: and not any more", c.SymbolKept.Count == 0 && !Paint.Letters().Contains("Favourites"), Paint.Letters());
+        Again(3);
     }
 
     private void TestAdding()

@@ -49,6 +49,13 @@ public sealed unsafe partial class WindowTests
         Ok("symbols: none twice", signs.Distinct().Count() == signs.Count);
         Press(ImGuiKey.Escape);
         tab.SetValue(picker, 0);
+        plugin.Config.EmojiKept.Add("pizza");
+        Clear();
+        Type(":pi");
+        Frames(4);
+        Shot("80l-kept-first");
+        Ok("favourites: first in the suggestions", Items()[0] is { Detail: ":pizza:", Kept: true } && Items().Count > 3, Items()[0].Detail);
+        plugin.Config.EmojiKept.Clear();
         Clear();
         Frames(3);
     }

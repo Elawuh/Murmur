@@ -161,11 +161,21 @@ public static unsafe partial class Symbols
     public static void Draw(Plugin plugin, string query, Action<string> insert)
     {
         shown ??= Usable(plugin);
-        var q = query.Trim();
+        var (q, kept) = (query.Trim(), plugin.Config.SymbolKept);
+        var groups = shown;
+        if (q.Length == 0 && kept.Count > 0)
+            groups =
+            [
+                (
+                    Picker.Kept,
+                    kept.Select(k => shown.SelectMany(g => g.All).FirstOrDefault(s => s.Sign == k)).Where(s => s.Sign is not null).ToList()
+                ),
+                .. shown,
+            ];
         var cell = UI.Draw.Px(28);
         var columns = Math.Max(1, (int)(ImGui.GetContentRegionAvail().X / cell));
         var any = false;
-        foreach (var (title, all) in shown)
+        foreach (var (title, all) in groups)
         {
             var found = all.FindAll(s => Drawn(s.Sign) && s.Name.Contains(q, StringComparison.OrdinalIgnoreCase));
             if (found.Count == 0)
@@ -179,13 +189,21 @@ public static unsafe partial class Symbols
                 var at = ImGui.GetCursorScreenPos();
                 if (ImGui.InvisibleButton(title + i, new Vector2(cell)))
                     insert(found[i].Sign);
+                if (ImGui.IsItemClicked(ImGuiMouseButton.Right))
+                {
+                    Picker.Flip(kept, found[i].Sign);
+                    plugin.SaveQuietly();
+                }
+
                 if (ImGui.IsItemHovered())
                 {
                     ImGui.GetWindowDrawList().AddRectFilled(at, at + new Vector2(cell), plugin.Theme.Raise, UI.Draw.Px(6));
-                    UI.Draw.Tip(found[i].Name);
+                    UI.Draw.Tip($"{found[i].Name}\n{Picker.KeepTip(kept, found[i].Sign)}");
                 }
 
                 UI.Draw.Text(UI.Draw.Round(at + ((new Vector2(cell) - UI.Draw.Size(found[i].Sign)) / 2)), plugin.Theme.Ink, found[i].Sign);
+                if (kept.Contains(found[i].Sign))
+                    Picker.Star(plugin, at + new Vector2(cell - UI.Draw.Px(5), UI.Draw.Px(6)));
             }
 
             ImGui.SetCursorPos(from + new Vector2(0, ((found.Count + columns - 1) / columns * cell) + UI.Draw.Px(4)));

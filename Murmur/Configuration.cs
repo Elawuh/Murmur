@@ -175,7 +175,22 @@ public sealed class Configuration : IPluginConfiguration
         EmoteUse = [];
     public List<string> EmojiKept = [],
         EmoteKept = [],
-        CommandKept = [];
+        CommandKept = [],
+        PhraseKept = [],
+        MacroKept = [],
+        ActionKept = [],
+        SymbolKept = [];
+
+    public bool IsKept(Text.SuggestKind kind, string what) =>
+        kind switch
+        {
+            Text.SuggestKind.Emoji => EmojiKept.Contains(what),
+            Text.SuggestKind.Emote => EmoteKept.Contains(what),
+            Text.SuggestKind.Phrase => PhraseKept.Contains(what),
+            Text.SuggestKind.Command => CommandKept.Contains(what) || ActionKept.Contains(what.TrimStart('/')),
+            _ => false,
+        };
+
     public bool NumberParts = true;
     public float HeldPause = 1;
     public RoomLeft RoomLeft = RoomLeft.Number;

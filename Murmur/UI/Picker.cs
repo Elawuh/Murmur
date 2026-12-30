@@ -1,5 +1,6 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
 using Dalamud.Interface.Textures;
 using Dalamud.Interface.Utility.Raii;
 using Murmur.Core;
@@ -10,8 +11,8 @@ namespace Murmur.UI;
 
 public sealed class Picker(Plugin plugin, ChatInput input)
 {
-    private const string Kept = "Favourites",
-        Often = "Often used";
+    public const string Kept = "Favourites";
+    private const string Often = "Often used";
 
     private static readonly string[] Tabs = ["Emoji", "Emotes", "Phrases", "Macros", "Plugins", "Symbols"];
     private int tab;
@@ -24,7 +25,8 @@ public sealed class Picker(Plugin plugin, ChatInput input)
     private readonly HashSet<uint> locked = [];
     private PluginIcon? plays;
     private readonly Dictionary<int, string> heads = [];
-    private List<Phrase> phrases = [];
+    private List<Phrase> phrases = [],
+        keptPhrases = [];
     private List<MacroInfo> macros = [];
     private List<CommandEntry> commands = [];
     private List<CustomCommand> custom = [];
@@ -140,6 +142,8 @@ public sealed class Picker(Plugin plugin, ChatInput input)
                 break;
             case 2:
                 phrases = plugin.Phrases.Search(q).DistinctBy(p => (p.Text, p.GroupId)).Take(q.Length == 0 ? int.MaxValue : 300).ToList();
+                keptPhrases =
+                    q.Length > 0 ? [] : plugin.Config.PhraseKept.Select(k => phrases.Find(p => p.Text == k)).OfType<Phrase>().ToList();
                 break;
             case 3:
                 macros = plugin.Actions.Macros(false).Concat(plugin.Actions.Macros(true)).Where(m => Has(m.Name)).ToList();
@@ -207,13 +211,21 @@ public sealed class Picker(Plugin plugin, ChatInput input)
     {
         if (!ImGui.IsItemClicked(ImGuiMouseButton.Right))
             return;
-        if (!kept.Remove(what))
-            kept.Add(what);
+        Flip(kept, what);
         plugin.SaveQuietly();
         cached = (-1, "");
     }
 
-    private static string KeepTip(List<string> kept, string what) =>
+    public static void Flip(List<string> kept, string what)
+    {
+        if (!kept.Remove(what))
+            kept.Add(what);
+    }
+
+    public static void Star(Plugin plugin, Vector2 middle) =>
+        UI.Draw.Icon(FontAwesomeIcon.Star, middle, plugin.Theme.Accent, UI.Draw.Px(8));
+
+    public static string KeepTip(List<string> kept, string what) =>
         kept.Contains(what) ? "Right-click to unfavourite" : "Right-click to favourite";
 
     private void DrawEmoji()
@@ -263,6 +275,8 @@ public sealed class Picker(Plugin plugin, ChatInput input)
                 var o = at + new Vector2((cell - pic) / 2);
                 if (plugin.EmojiArt.Get(e.File, pic) is { } tex)
                     ImGui.GetWindowDrawList().AddImage(tex.Handle, o, o + new Vector2(pic));
+                if (plugin.Config.EmojiKept.Contains(e.Name))
+                    Star(plugin, at + new Vector2(cell - UI.Draw.Px(5), UI.Draw.Px(6)));
             }
 
             if (++col == columns)
@@ -287,8 +301,8 @@ public sealed class Picker(Plugin plugin, ChatInput input)
         ImGui.Dummy(new Vector2(0, UI.Draw.Px(2)));
     }
 
-    private bool Row(int i, uint icon, string name, string detail, PluginIcon? from = null, PluginIcon? by = null) =>
-        Row(plugin, i, icon, name, detail, from, icon > 0 || from is not null ? 28 : 23, by);
+    private bool Row(int i, uint icon, string name, string detail, PluginIcon? from = null, PluginIcon? by = null, bool star = false) =>
+        Row(plugin, i, icon, name, detail, from, icon > 0 || from is not null ? 28 : 23, by, star);
 
     public static bool Row(
         Plugin plugin,
@@ -298,7 +312,8 @@ public sealed class Picker(Plugin plugin, ChatInput input)
         string detail,
         PluginIcon? from,
         float height,
-        PluginIcon? by = null
+        PluginIcon? by = null,
+        bool star = false
     )
     {
         var h = UI.Draw.Px(height);
@@ -333,7 +348,7 @@ public sealed class Picker(Plugin plugin, ChatInput input)
         detail = UI.Draw.Fit(detail, w * 0.5f, true);
         var dw = detail.Length > 0 ? UI.Draw.Size(detail, true).X + UI.Draw.Px(12) : 0;
         var mark = by is null ? 0 : UI.Draw.Px(15);
-        name = UI.Draw.Fit(name, at.X + w - dw - x - (mark > 0 ? mark + UI.Draw.Px(6) : 0));
+        name = UI.Draw.Fit(name, at.X + w - dw - x - (mark > 0 ? mark + UI.Draw.Px(6) : 0) - (star ? UI.Draw.Px(16) : 0));
         UI.Draw.Text(new Vector2(x, y), plugin.Theme.Ink, name);
         if (by is not null)
             PluginFace.Draw(
@@ -342,6 +357,12 @@ public sealed class Picker(Plugin plugin, ChatInput input)
                 new Vector2(MathF.Round(x + UI.Draw.Size(name).X + UI.Draw.Px(6)), MathF.Round(at.Y + ((h - mark) / 2))),
                 mark
             );
+        if (star)
+        {
+            var after = x + UI.Draw.Size(name).X + (mark > 0 ? mark + UI.Draw.Px(6) : 0);
+            Star(plugin, new Vector2(after + UI.Draw.Px(12), MathF.Round(y) + UI.Draw.Halfway("H")));
+        }
+
         if (detail.Length > 0)
             UI.Draw.Text(new Vector2(at.X + w - dw + UI.Draw.Px(6), y + UI.Draw.Px(1)), plugin.Theme.Dim, detail, true);
         return hit;
@@ -354,7 +375,8 @@ public sealed class Picker(Plugin plugin, ChatInput input)
         {
             Head(i);
             var by = locked.Contains(emotes[i].Id) ? plays : null;
-            var hit = Row(i, emotes[i].Icon, emotes[i].Name, emotes[i].Command, by: by);
+            var star = plugin.Config.EmoteKept.Contains(emotes[i].Command);
+            var hit = Row(i, emotes[i].Icon, emotes[i].Name, emotes[i].Command, by: by, star: star);
             if (ImGui.IsItemHovered())
                 UI.Draw.Tip((by is null ? "" : $"With {by.Name}\n") + KeepTip(plugin.Config.EmoteKept, emotes[i].Command));
             Keep(plugin.Config.EmoteKept, emotes[i].Command);
@@ -372,18 +394,22 @@ public sealed class Picker(Plugin plugin, ChatInput input)
     private void DrawPhrases()
     {
         using var gap = ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, Vector2.Zero);
+        heads.Clear();
+        if (keptPhrases.Count > 0)
+        {
+            (heads[0], heads[keptPhrases.Count]) = (Kept, "All phrases");
+            Head(0);
+            for (var i = 0; i < keptPhrases.Count; i++)
+                PhraseRow(KeptFrom + i, keptPhrases[i]);
+            Head(keptPhrases.Count);
+        }
+
         var clip = new ImGuiListClipper();
         clip.Begin(phrases.Count, UI.Draw.Px(23));
         while (clip.Step())
         {
             for (var i = clip.DisplayStart; i < clip.DisplayEnd; i++)
-            {
-                if (!Row(i, 0, phrases[i].Text, phrases[i].Group))
-                    continue;
-                input.Insert(phrases[i].Token + " ");
-                ImGui.CloseCurrentPopup();
-                input.Focus();
-            }
+                PhraseRow(i, phrases[i]);
         }
 
         clip.End();
@@ -391,50 +417,96 @@ public sealed class Picker(Plugin plugin, ChatInput input)
             ImGui.TextDisabled("No phrases match");
     }
 
+    // Both lists can have the same one.
+    private const int KeptFrom = 1_000_000;
+
+    private void PhraseRow(int i, Phrase p)
+    {
+        var kept = plugin.Config.PhraseKept;
+        var hit = Row(i, 0, p.Text, p.Group, star: kept.Contains(p.Text));
+        if (ImGui.IsItemHovered())
+            UI.Draw.Tip(KeepTip(kept, p.Text));
+        Keep(kept, p.Text);
+        if (!hit)
+            return;
+        input.Insert(p.Token + " ");
+        ImGui.CloseCurrentPopup();
+        input.Focus();
+    }
+
     private void DrawMacros()
     {
         using var gap = ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, Vector2.Zero);
         heads.Clear();
-        (heads[0], heads[-1]) = ("Your actions", "Game macros");
-        Head(0);
-        for (var i = 0; i < custom.Count; i++)
+        (heads[0], heads[1], heads[2]) = (Kept, "Your actions", "Game macros");
+        if (query.Trim().Length == 0)
         {
-            var hit = Row(1000 + i, 0, "/" + custom[i].Name, custom[i].IsShortcut ? custom[i].Lines()[0] : "");
-            var hover = ImGui.IsItemHovered();
-            if (hover)
-                UI.Draw.Tip("Right-click to edit it");
-            // On letting go: before that, the chat underneath would still get the rest of the click.
-            if (hover && ImGui.IsMouseReleased(ImGuiMouseButton.Right))
-            {
-                plugin.ActionEditor.Open(custom[i]);
-                ImGui.CloseCurrentPopup();
-            }
-
-            if (!hit)
-                continue;
-            if (plugin.Commands.Run(custom[i], input.Target) is { } problem)
-                input.Fail(problem);
-            ImGui.CloseCurrentPopup();
+            var actions = custom.FindAll(c => plugin.Config.ActionKept.Contains(c.Name));
+            var games = macros.FindAll(m => plugin.Config.MacroKept.Contains(m.Key));
+            if (actions.Count + games.Count > 0)
+                Head(0);
+            for (var i = 0; i < actions.Count; i++)
+                ActionRow(KeptFrom + 1000 + i, actions[i]);
+            for (var i = 0; i < games.Count; i++)
+                MacroRow(KeptFrom + i, games[i]);
         }
 
+        Head(1);
+        for (var i = 0; i < custom.Count; i++)
+            ActionRow(1000 + i, custom[i]);
         if (Row(999, 0, "New action…", ""))
         {
             plugin.ActionEditor.New();
             ImGui.CloseCurrentPopup();
         }
 
-        ImGui.Dummy(new Vector2(0, UI.Draw.Px(5)));
-        Head(-1);
+        Head(2);
         for (var i = 0; i < macros.Count; i++)
-        {
-            if (!Row(i, macros[i].Icon, macros[i].Name, macros[i].Shared ? "Shared" : ""))
-                continue;
-            plugin.Actions.RunMacro(macros[i]);
-            ImGui.CloseCurrentPopup();
-        }
-
+            MacroRow(i, macros[i]);
         if (macros.Count == 0)
             ImGui.TextDisabled(query.Length > 0 ? "No macros match" : "You have no macros yet");
+    }
+
+    private void ActionRow(int i, CustomCommand c)
+    {
+        var kept = plugin.Config.ActionKept;
+        var hit = Row(i, 0, "/" + c.Name, c.IsShortcut ? c.Lines()[0] : "", star: kept.Contains(c.Name));
+        if (ImGui.IsItemHovered())
+            UI.Draw.Tip("Right-click for options");
+        var edit = false;
+        using (ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, new Vector2(UI.Draw.Px(6), UI.Draw.Px(5))))
+        using (var menu = ImRaii.ContextPopupItem("action" + i))
+            if (menu)
+            {
+                if (ImGui.Selectable(kept.Contains(c.Name) ? "Unfavourite" : "Favourite"))
+                {
+                    Flip(kept, c.Name);
+                    plugin.SaveQuietly();
+                }
+
+                edit = ImGui.Selectable("Edit…");
+            }
+
+        if (edit)
+            plugin.ActionEditor.Open(c);
+        else if (!hit)
+            return;
+        else if (plugin.Commands.Run(c, input.Target) is { } problem)
+            input.Fail(problem);
+        ImGui.CloseCurrentPopup();
+    }
+
+    private void MacroRow(int i, MacroInfo m)
+    {
+        var kept = plugin.Config.MacroKept;
+        var hit = Row(i, m.Icon, m.Name, m.Shared ? "Shared" : "", star: kept.Contains(m.Key));
+        if (ImGui.IsItemHovered())
+            UI.Draw.Tip(KeepTip(kept, m.Key));
+        Keep(kept, m.Key);
+        if (!hit)
+            return;
+        plugin.Actions.RunMacro(m);
+        ImGui.CloseCurrentPopup();
     }
 
     private void DrawCommands()
@@ -444,7 +516,7 @@ public sealed class Picker(Plugin plugin, ChatInput input)
         {
             Head(i);
             var c = commands[i];
-            var hit = Row(i, 0, c.Name, c.From?.Name ?? "", c.From);
+            var hit = Row(i, 0, c.Name, c.From?.Name ?? "", c.From, star: plugin.Config.CommandKept.Contains(c.Name));
             if (ImGui.IsItemHovered())
                 UI.Draw.Tip($"{c.Detail}\n{KeepTip(plugin.Config.CommandKept, c.Name)}".Trim());
             Keep(plugin.Config.CommandKept, c.Name);

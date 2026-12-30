@@ -267,6 +267,12 @@ public sealed partial class ChatInput
                     label = UI.Draw.Fit(label, room);
                     UI.Draw.Text(new Vector2(x, y), t.Ink, label);
                     var used = UI.Draw.Size(label).X + UI.Draw.Px(8);
+                    if (s.Kept && room - used > UI.Draw.Px(12))
+                    {
+                        Picker.Star(plugin, new Vector2(x + used + UI.Draw.Px(4), MathF.Round(y) + UI.Draw.Halfway("H")));
+                        used += UI.Draw.Px(16);
+                    }
+
                     if (s.From is { } owner && room - used > UI.Draw.Px(24))
                     {
                         var name = UI.Draw.Fit(owner.Name, room - used, true);

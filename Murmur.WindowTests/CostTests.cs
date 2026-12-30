@@ -220,5 +220,54 @@ public sealed unsafe partial class WindowTests
         Console.WriteLine($"window checks: plugins asked about {asked / (double)frames:0.0} times a frame, {frames} frames");
         var bytes = parts.Sum(plugin.Cost.Bytes);
         Ok("cost: a quiet moment leaves little to clean up", bytes is > 0 and < 90_000, $"{bytes} bytes a frame");
+
+        // A folder on the bar is looked through for every button there.
+        var alone = plugin.Cost.Bytes(Part.ChatWindow);
+        var folder = BarButtons.Add(plugin.Config.Bar, new BarButton { Folder = true, Name = "More" });
+        for (var i = 0; i < 12; i++)
+            BarButtons.Add(plugin.Config.Bar, new BarButton { Line = "/wave" }, folder);
+        for (until = DateTime.Now.AddSeconds(2.5); DateTime.Now < until; )
+            Frames(1);
+        var more = plugin.Cost.Bytes(Part.ChatWindow) - alone;
+        Ok("cost: a full folder on the bar adds next to nothing", more < 2_000, $"{alone} and {more} more");
+        plugin.Config.Bar.Remove(folder);
+
+        string Whose(string own, string owner, ImGuiWindowFlags flags) =>
+            Screens.WhoseWindow(own, owner, flags, 0x1F, ["Umbra", "Chat", "Penumbra"]);
+        Ok(
+            "windows outside: ours",
+            Whose("Juno Farrow###MurmurPop12", "", 0) == "Murmur Pop window",
+            Whose("Juno Farrow###MurmurPop12", "", 0)
+        );
+        var tip = Whose("##Tooltip_00", "Murmur###MurmurMain", ImGuiWindowFlags.Tooltip);
+        Ok("windows outside: a tooltip of ours", tip == "Murmur Main tooltip", tip);
+        var other = Whose("##Combo_00", "Penumbra v1.5", ImGuiWindowFlags.Popup);
+        Ok("windows outside: another plugin's", other == "Penumbra popup", other);
+        var stranger = Whose("Juno Farrow@Gilgamesh", "", 0);
+        Ok("windows outside: never somebody's name", stranger == "unknown window 0000001F", stranger);
+        // The fields on both sides of the one that is read, and the way from a window to the one it belongs to.
+        var game = (ImGuiViewportP*)ImGui.GetMainViewport().Handle;
+        ImGui.GetBackgroundDrawList(ImGui.GetMainViewport());
+        Ok(
+            "windows outside: read where ImGui has them",
+            sizeof(ImGuiViewport) == (int)((byte*)&game->Idx - (byte*)game)
+                && game->Idx == 0
+                && ImGui.GetFrameCount() - game->LastFrameActive is >= 0 and < 2
+                && game->Window is null
+                && game->DrawListsLastFrame_0 == ImGui.GetFrameCount()
+                && game->LastPos == ImGui.GetMainViewport().Pos,
+            $"{game->Idx} {game->LastFrameActive} {(nint)game->Window} {game->DrawListsLastFrame_0} {ImGui.GetFrameCount()}"
+        );
+        List<string> roots = [];
+        ref var windows = ref ImGui.GetCurrentContext().Handle->Windows;
+        for (var i = 0; i < windows.Size; i++)
+            if (windows[i].Handle->RootWindowPopupTree is not null)
+                roots.Add(System.Runtime.InteropServices.Marshal.PtrToStringUTF8((nint)windows[i].Handle->RootWindowPopupTree->Name)!);
+        Ok(
+            "windows outside: and whose they are",
+            roots.Count > 2 && roots.Contains("Murmur###MurmurMain"),
+            string.Join(", ", roots.Distinct())
+        );
+        Ok("windows outside: none in a test", Screens.Outside([]) == "", Screens.Outside([]));
     }
 }

@@ -374,6 +374,8 @@ public sealed partial class ActionsWindow : Window
                 if (!c.Macro && c.Name.Length > 0)
                 {
                     BarButtons.Renamed(Bar, was, c.Name);
+                    if (plugin.Config.ActionKept.IndexOf(was) is >= 0 and var kept)
+                        plugin.Config.ActionKept[kept] = c.Name;
                     was = c.Name;
                 }
 

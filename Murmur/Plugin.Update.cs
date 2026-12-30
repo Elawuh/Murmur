@@ -34,7 +34,12 @@ public sealed partial class Plugin
     private string Circumstances() =>
         $"{ImGui.GetIO().Framerate:0} fps, {Panels.All.Count} popouts, chat {(Window.Tucked ? "minimised" : "open")}{(Busy() ? ", busy" : "")}";
 
-    private static string Around() => $"{UI.Screens.Windows} windows{(GameActions.OverGameUi() ? ", over the game's UI" : "")}";
+    private static string Around()
+    {
+        var plugins = Svc.Interface.InstalledPlugins.Where(p => p.IsLoaded).SelectMany(p => new[] { p.Name, p.InternalName }).ToList();
+        var outside = UI.Screens.Outside(plugins);
+        return $"{UI.Screens.Windows} windows{(GameActions.OverGameUi() ? ", over the game's UI" : "")}{(outside.Length > 0 ? $" | {outside}" : "")}";
+    }
 
     private void OnUpdate(Dalamud.Plugin.Services.IFramework game)
     {

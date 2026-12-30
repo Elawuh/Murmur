@@ -130,7 +130,8 @@ public sealed partial class ChatInput
             People,
             () => Travel.Trips(plugin.People.FriendList),
             PluginHelp.Of,
-            Abilities.After
+            Abilities.After,
+            (kind, what) => plugin.Config.IsKept(kind, what)
         );
         picker = new Picker(plugin, this);
         marks = new SpellMarks(plugin);

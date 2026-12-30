@@ -126,7 +126,7 @@ public sealed partial class ActionsWindow
                 // On the press: letting go comes after the box has closed this.
                 if (hover && ImGui.IsMouseClicked(ImGuiMouseButton.Left))
                     hit = i;
-                Picker.Row(plugin, i, s.Icon, s.Label, s.Detail, s.From, 26);
+                Picker.Row(plugin, i, s.Icon, s.Label, s.Detail, s.From, 26, star: s.Kept);
             }
         }
 

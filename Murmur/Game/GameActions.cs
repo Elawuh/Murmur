@@ -21,7 +21,11 @@ using Murmur.Text;
 
 namespace Murmur.Game;
 
-public sealed record MacroInfo(string Name, uint Icon, bool Shared, int Index);
+public sealed record MacroInfo(string Name, uint Icon, bool Shared, int Index)
+{
+    // Each character has their own in the same places.
+    public string Key => $"{(Shared ? "shared" : "own")} {Index} {Name}";
+}
 
 public sealed record EmoteInfo(string Name, string Command, uint Icon, uint Id, string Category);
 
@@ -79,7 +83,9 @@ public sealed unsafe class GameActions(Plugin plugin)
         return name.Length > 0 ? (name, world) : null;
     }
 
-    public List<MacroInfo> Macros(bool shared) => Safe(() => ReadMacros(shared), []);
+    public List<MacroInfo> Macros(bool shared) => Safe(() => AskMacros(shared), []);
+
+    public static Func<bool, List<MacroInfo>> AskMacros = ReadMacros;
 
     private static List<MacroInfo> ReadMacros(bool shared)
     {

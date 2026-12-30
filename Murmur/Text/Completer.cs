@@ -17,7 +17,10 @@ public enum SuggestKind
     Option,
 }
 
-public sealed record Suggestion(SuggestKind Kind, string Label, string Detail, string Insert, PluginIcon? From = null, uint Icon = 0);
+public sealed record Suggestion(SuggestKind Kind, string Label, string Detail, string Insert, PluginIcon? From = null, uint Icon = 0)
+{
+    public bool Kept { get; init; }
+}
 
 public sealed record PluginIcon(string Id, string Name, string? Picture);
 
@@ -29,7 +32,8 @@ public sealed class Completer(
     Func<IReadOnlyList<(string Name, string World)>> players,
     Func<Trips?>? trips = null,
     Func<string, CommandHelp?>? help = null,
-    Func<string, Completer.Result?>? abilities = null
+    Func<string, Completer.Result?>? abilities = null,
+    Func<SuggestKind, string, bool>? favourite = null
 )
 {
     private const int Max = 60;
@@ -62,11 +66,7 @@ public sealed class Completer(
         var colon = before.LastIndexOf(':');
         if (colon >= word && before.Length - colon > 2 && (colon == 0 || !char.IsLetterOrDigit(before[colon - 1])))
         {
-            var found = Emoji
-                .Search(before[(colon + 1)..].ToLowerInvariant())
-                .Take(Max)
-                .Select(e => new Suggestion(SuggestKind.Emoji, e.File, $":{e.Name}:", $":{e.Name}: "))
-                .ToList();
+            var found = Faces(before[(colon + 1)..].ToLowerInvariant()).Take(Max).ToList();
             if (found.Count > 0)
                 return new(colon, found);
         }
@@ -102,32 +102,52 @@ public sealed class Completer(
 
         var all = Players(w, p => p.Name + " ").Take(5).Concat(Phrases(w)).ToList();
         if (w.Length > 1)
-            all.AddRange(
-                Emoji
-                    .Search(w.ToLowerInvariant())
-                    .Take(5)
-                    .Select(e => new Suggestion(SuggestKind.Emoji, e.File, $":{e.Name}:", $":{e.Name}: "))
-            );
+            all.AddRange(Faces(w.ToLowerInvariant()).Take(5));
         return new(word, all);
     }
 
+    private bool Kept(SuggestKind kind, string what) => favourite?.Invoke(kind, what) == true;
+
+    // What was typed in full first, then favourites.
+    private static int Rank(string name, string typed, bool kept) =>
+        name.Equals(typed, StringComparison.OrdinalIgnoreCase) ? 0
+        : kept ? 1
+        : 2;
+
+    private IEnumerable<Suggestion> Faces(string q) =>
+        Emoji
+            .Search(q)
+            .Select(e => new Suggestion(SuggestKind.Emoji, e.File, $":{e.Name}:", $":{e.Name}: ")
+            {
+                Kept = Kept(SuggestKind.Emoji, e.Name),
+            })
+            .OrderBy(s => Rank(s.Detail.Trim(':'), q, s.Kept));
+
     private IEnumerable<Suggestion> Phrases(string q) =>
-        phrases.Search(q).DistinctBy(p => p.Text).Take(Max).Select(p => new Suggestion(SuggestKind.Phrase, p.Text, p.Group, p.Token + " "));
+        phrases
+            .Search(q)
+            .DistinctBy(p => p.Text)
+            .Select(p => new Suggestion(SuggestKind.Phrase, p.Text, p.Group, p.Token + " ") { Kept = Kept(SuggestKind.Phrase, p.Text) })
+            .OrderBy(s => Rank(s.Label, q, s.Kept))
+            .Take(Max);
 
     private Result Commands(string q)
     {
         var all = commands();
+        bool Favourite(CommandEntry c) => Kept(c.IsEmote ? SuggestKind.Emote : SuggestKind.Command, c.Name);
         return new(
             0,
             all.Where(c => c.Name.StartsWith(q, StringComparison.OrdinalIgnoreCase))
-                .OrderBy(c => c.Name.Length)
+                .OrderBy(c => Rank(c.Name, q, Favourite(c)))
+                .ThenBy(c => c.Name.Length)
                 .ThenBy(c => c.Name)
                 .Concat(
                     q.Length > 2
                         ? all.Where(c =>
-                            !c.Name.StartsWith(q, StringComparison.OrdinalIgnoreCase)
-                            && c.Name.Contains(q[1..], StringComparison.OrdinalIgnoreCase)
-                        )
+                                !c.Name.StartsWith(q, StringComparison.OrdinalIgnoreCase)
+                                && c.Name.Contains(q[1..], StringComparison.OrdinalIgnoreCase)
+                            )
+                            .OrderByDescending(Favourite)
                         : []
                 )
                 .Take(Max)
@@ -138,7 +158,10 @@ public sealed class Completer(
                     c.Name + " ",
                     c.From,
                     c.Icon
-                ))
+                )
+                {
+                    Kept = Favourite(c),
+                })
                 .ToList()
         );
     }

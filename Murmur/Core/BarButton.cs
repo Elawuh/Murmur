@@ -87,7 +87,19 @@ public static class BarButtons
 
     public static BarButton? FolderOf(List<BarButton> bar, BarButton b) => All(bar).FirstOrDefault(f => f.Items.Contains(b));
 
-    public static BarButton? HasTool(List<BarButton> bar, string tool) => All(bar).FirstOrDefault(b => b.Tool == tool);
+    // Asked for every button of every frame.
+    public static BarButton? HasTool(List<BarButton> bar, string tool)
+    {
+        foreach (var b in bar)
+        {
+            if (b.Tool == tool)
+                return b;
+            if (HasTool(b.Items, tool) is { } inside)
+                return inside;
+        }
+
+        return null;
+    }
 
     // Not into itself.
     public static bool Fits(BarButton b, BarButton? folder) =>

@@ -618,6 +618,19 @@ if (Directory.Exists(sq))
         Ok("known: " + typed, got == wants, got);
     }
     Ok("Tab on nothing lists phrases", tab.Find("", true).Items.Count > 20);
+    CommandEntry[] some = [new("/roll", "", false), new("/rollcall", "", false), new("/rolldice", "", false), new("/troll", "", true)];
+    var starred = new Completer(
+        at,
+        () => some,
+        () => [],
+        favourite: (kind, what) =>
+            (kind, what) is (SuggestKind.Command, "/rolldice") or (SuggestKind.Emote, "/troll") or (SuggestKind.Emoji, "smiley_cat")
+    );
+    string Named(string typed) => string.Join(" ", starred.Find(typed, false).Items.Select(i => i.Label));
+    Ok("favourite commands come first", Named("/ro") == "/rolldice /roll /rollcall /troll", Named("/ro"));
+    Ok("but after what is typed in full", Named("/roll") == "/roll /rolldice /rollcall /troll", Named("/roll"));
+    Ok("favourite emoji too", starred.Find(":smi", false).Items[0] is { Detail: ":smiley_cat:", Kept: true });
+    Ok("and nothing else says it is one", starred.Find(":smi", false).Items.Skip(1).All(i => !i.Kept));
 }
 else
     Console.WriteLine("Game files not found, so those checks were skipped. Set FFXIV_PATH to run them.");
