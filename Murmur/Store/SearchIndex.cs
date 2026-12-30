@@ -12,7 +12,7 @@ namespace Murmur.Store;
 public static class SearchIndex
 {
     // Change the last digit when what is in it changes, or how messages become text.
-    private static readonly byte[] Start = "MURIDX02"u8.ToArray();
+    private static readonly byte[] Start = "MURIDX03"u8.ToArray();
 
     private const string Name = "search.idx";
 

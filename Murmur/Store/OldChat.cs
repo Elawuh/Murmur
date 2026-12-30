@@ -184,8 +184,9 @@ public sealed partial class OldChat(string plugins, History history, Action<Exce
         var conv = Convs.For(type);
         if (!Enum.IsDefined(type) || conv == Convs.Battle || (conv == Convs.Hidden && !tell))
             return null;
-        var player = MessageText.Player(db.Bytes(2));
-        var name = player?.Name ?? MessageText.CleanName(MessageText.Plain(db.Bytes(2)));
+        var sender = Packed.Open(db.Bytes(2));
+        var player = MessageText.Player(sender);
+        var name = player?.Name ?? MessageText.CleanName(MessageText.Plain(sender));
         var world =
             player is { } p ? me.WorldName(p.World)
             : name.Length > 0 ? me.World
@@ -193,7 +194,7 @@ public sealed partial class OldChat(string plugins, History history, Action<Exce
         if (tell)
             conv = Convs.Tell(name, world);
         var mine = type == XivChatType.TellOutgoing || (!tell && name == me.Name && world == me.World);
-        var body = me.Resolve(db.Bytes(3).ToArray());
+        var body = me.Resolve(Packed.Open(db.Bytes(3)));
         return Make(
             DateTimeOffset.FromUnixTimeMilliseconds(db.Number(0)).LocalDateTime,
             type,

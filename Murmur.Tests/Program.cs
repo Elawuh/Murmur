@@ -2429,6 +2429,23 @@ Ok("counts read well", (ModCost.Count(950), ModCost.Count(240_400), ModCost.Coun
         old.Run(only, default) == (3, true),
         string.Join(" ", h.Days(only.Character).Count)
     );
+    // As newer versions of Chat 2 keep it.
+    File.Delete(Path.Combine(root, "ChatTwo", "chat-sqlite.db"));
+    ChatTwoFile.Make(
+        Path.Combine(root, "ChatTwo", "chat-sqlite.db"),
+        [
+            (8, day.AddHours(9), 13, PackedTests.Pack(Player("Tam Reed")), PackedTests.Pack("no rush, "u8, "take your time"u8), false),
+            (8, day.AddHours(10), 10, PackedTests.Pack("Odile Pemberton"u8), PackedTests.Pack("mine"u8), false),
+        ]
+    );
+    var newer = me with { Id = 8, Name = "Odile Pemberton" };
+    Ok("import: the newer Chat 2 too", old.Run(newer, default) is (2, true));
+    var pieces = h.Days(newer.Character).AsEnumerable().Reverse().SelectMany(d => h.Read(newer.Character, d, new Filter())).ToList();
+    Ok(
+        "import: without the lengths of its pieces",
+        pieces is [{ Text: "no rush, take your time", Name: "Tam Reed" }, { Text: "mine", Mine: true }],
+        string.Join(" | ", pieces.Select(m => $"{m.Name}: {m.Text}"))
+    );
     File.WriteAllText(Path.Combine(root, "ChatTwo", "chat-sqlite.db"), "not a database, but something else entirely");
     var broken = me with { Id = 7, Name = "Nell Ashby" };
     Ok(
@@ -2439,6 +2456,8 @@ Ok("counts read well", (ModCost.Count(950), ModCost.Count(240_400), ModCost.Coun
     h.Dispose();
     Directory.Delete(root, true);
 }
+
+PackedTests.Run(Ok);
 
 {
     var today = new DateTime(2026, 12, 29, 21, 30, 0);

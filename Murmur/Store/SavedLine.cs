@@ -95,6 +95,8 @@ public sealed class SavedLine
                         var n = r.CopyString(body);
                         if (Base64.DecodeFromUtf8InPlace(body.AsSpan(0, n), out bodyLength) != OperationStatus.Done)
                             return false;
+                        // Imported before these were known to be packed.
+                        bodyLength = Packed.Open(body.AsSpan(0, bodyLength));
                         break;
                     default:
                         r.Skip();
