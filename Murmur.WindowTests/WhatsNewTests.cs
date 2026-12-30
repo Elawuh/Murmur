@@ -76,7 +76,7 @@ public sealed unsafe partial class WindowTests
         ImGui.SetWindowSize(w.WindowName, new Vector2(460, 520));
         Frames(6);
         var seen = Paint.Letters();
-        var last = new string(news.Changes[^1][2..].Where(char.IsLetter).Take(12).ToArray());
+        var last = news.Changes[^1][2..].Replace(" ", "")[..12];
         Ok("what's new: every line shows", seen.Contains("Updatedto" + news.Version) && seen.Contains(last), seen);
         Shot("89-whats-new");
         plugin.Store.Clear();
