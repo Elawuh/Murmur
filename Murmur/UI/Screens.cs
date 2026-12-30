@@ -43,15 +43,30 @@ public static unsafe partial class Screens
             var view = (ImGuiViewportP*)all[i].Handle;
             if (view->Window is null)
                 continue;
-            var root = view->Window->RootWindowPopupTree is not null ? view->Window->RootWindowPopupTree : view->Window;
-            if (root == view->Window && root->ParentWindow is not null)
-                root = root->ParentWindow->RootWindow;
-            var (own, owner) = (Title(view->Window), Title(root));
+            var (own, owner) = (Title(view->Window), Title(Owner(view->Window)));
             var size = view->ImGuiViewport.Size;
             found.Add($"{WhoseWindow(own, owner, view->Window->Flags, view->Window->ID, plugins)} {size.X:0}x{size.Y:0}");
         }
 
         return string.Join("; ", found);
+    }
+
+    // A tooltip has no parent, only the window it was made in.
+    public static ImGuiWindow* Owner(ImGuiWindow* window)
+    {
+        if (window->Flags.HasFlag(ImGuiWindowFlags.Tooltip) && window->ParentWindowInBeginStack is not null)
+            window = window->ParentWindowInBeginStack;
+        // From a pane to its window, from a menu to what it was opened in, and so on.
+        for (var i = 0; i < 8; i++)
+        {
+            var up = window->RootWindow is not null ? window->RootWindow : window;
+            up = up->RootWindowPopupTree is not null ? up->RootWindowPopupTree : up;
+            if (up == window)
+                break;
+            window = up;
+        }
+
+        return window;
     }
 
     private static string Title(ImGuiWindow* window) => Marshal.PtrToStringUTF8((nint)window->Name) ?? "";

@@ -258,6 +258,16 @@ public sealed unsafe partial class WindowTests
                 && game->LastPos == ImGui.GetMainViewport().Pos,
             $"{game->Idx} {game->LastFrameActive} {(nint)game->Window} {game->DrawListsLastFrame_0} {ImGui.GetFrameCount()}"
         );
+        // The button for settings has one.
+        var spot = plugin.Window.At + new System.Numerics.Vector2(18, plugin.Window.Height - 18);
+        ImGui.GetIO().AddMousePosEvent(spot.X, spot.Y);
+        Frames(6);
+        var owners = "";
+        ref var each = ref ImGui.GetCurrentContext().Handle->Windows;
+        for (var i = 0; i < each.Size; i++)
+            if (each[i].Handle is var one && one->Flags.HasFlag(ImGuiWindowFlags.Tooltip) && one->Active != 0)
+                owners += System.Runtime.InteropServices.Marshal.PtrToStringUTF8((nint)Screens.Owner(one)->Name);
+        Ok("windows outside: a tooltip belongs to what it's over", owners == "Murmur###MurmurMain", owners);
         List<string> roots = [];
         ref var windows = ref ImGui.GetCurrentContext().Handle->Windows;
         for (var i = 0; i < windows.Size; i++)
