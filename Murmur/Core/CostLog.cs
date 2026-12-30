@@ -23,10 +23,12 @@ public sealed class CostLog(FrameCost cost, string file, Func<string> about, Fun
     private Task writing = Task.CompletedTask;
 
     // After each frame, and whether that was the last one of a second.
-    public void Frame(bool second, double whole = 0, Doing doing = Doing.Nothing)
+    public void Frame(bool second, double whole = 0, Doing doing = Doing.Nothing, Func<string>? around = null)
     {
         if (game.Add(whole, doing) && waits++ < MostSlow)
-            lines.Add($"{DateTime.Now:yyyy-MM-dd HH:mm:ss} long {Number(whole)}: Murmur {Number(cost.LastTotal)} | {doing}");
+            lines.Add(
+                $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} long {Number(whole)}: Murmur {Number(cost.LastTotal)} | {doing}{(around is null ? "" : ", " + around())}"
+            );
         if (cost.LastTotal > Slow && slow++ < MostSlow)
             lines.Add(
                 Line("slow", cost.LastTotal, p => cost.Last(p), _ => "") + $" | cleaning {Number(cost.LastCleaning)} | {cost.LastNotes}"

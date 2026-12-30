@@ -27,7 +27,9 @@ public sealed class PersonTip(Plugin plugin)
         {
             Draw(name, world, who, pair, note);
             Moodles.Draw(name, world, moodles, UI.Draw.Px(Wide));
-            tall = ImGui.GetWindowHeight();
+            // The window itself still has the height of whoever was shown before.
+            var style = ImGui.GetStyle();
+            tall = ImGui.GetCursorPosY() - style.ItemSpacing.Y + style.WindowPadding.Y;
         });
     }
 

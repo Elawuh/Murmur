@@ -526,6 +526,7 @@ public sealed partial class ChatWindow
 
     public void ItemTip(ItemPayload i)
     {
+        Screens.TipInGame();
         ImGui.BeginTooltip();
         if (Svc.Data.GetExcelSheet<Item>().GetRowOrDefault(i.ItemId) is { } row && i.Kind != Dalamud.Utility.ItemKind.EventItem)
         {

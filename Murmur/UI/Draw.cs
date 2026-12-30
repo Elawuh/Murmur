@@ -348,6 +348,7 @@ public static class Draw
     public static void Tip(string text, Action? more = null)
     {
         using var pad = ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, new Vector2(Px(8), Px(6)));
+        Screens.TipInGame();
         ImGui.BeginTooltip();
         if (HasBar(text))
             foreach (var line in text.Split('\n'))

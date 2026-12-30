@@ -331,6 +331,32 @@ public sealed unsafe partial class WindowTests
             card
         );
         Ok("card: without the code", !card.Contains("MSS-"), card);
+
+        // Low on the screen, right after the card of someone with much less to say.
+        var place = plugin.Window.At;
+        ImGui.GetIO().AddMousePosEvent(5, 5);
+        ImGui.SetWindowPos("Murmur###MurmurMain", new Vector2(place.X, H - 150));
+        Frames(6);
+        typeof(PersonTip).GetField("tall", Any)!.SetValue(plugin.PersonTip, 20f);
+        var line = ImGui.GetTextLineHeight() + 4;
+        ImGui.GetIO().AddMousePosEvent(plugin.Window.At.X + plugin.Window.Width + 80, plugin.Window.At.Y + 36 + line);
+        var (shown, outside, tallest) = (0, 0, 0f);
+        for (var i = 0; i < 8; i++)
+        {
+            Frames(1);
+            var low = ImGuiP.FindWindowByName("##Tooltip_00");
+            if (low.IsNull || !low.Active || low.Hidden)
+                continue;
+            shown++;
+            tallest = Math.Max(tallest, low.Size.Y);
+            if (low.Pos.Y + low.Size.Y > H || low.ViewportId != ImGui.GetMainViewport().ID)
+                outside++;
+        }
+
+        Ok("card: never sticks out of the game", shown > 3 && outside == 0 && tallest > 100, $"{shown} {outside} {tallest}");
+        ImGui.GetIO().AddMousePosEvent(5, 5);
+        ImGui.SetWindowPos("Murmur###MurmurMain", place);
+        Frames(6);
         plugin.Window.OpenPlayer("Juno Farrow", plugin.HomeWorld);
         Frames(4);
         Later();

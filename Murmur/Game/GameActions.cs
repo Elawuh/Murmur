@@ -320,6 +320,13 @@ public sealed unsafe class GameActions(Plugin plugin)
     public static Func<bool> GameMenuOpen = () =>
         Svc.GameGui.GetAddonByName<AtkUnitBase>("ContextMenu") is var menu && menu != null && menu->IsVisible;
 
+    // Also when one of Murmur's windows lies on top of it.
+    public static unsafe bool OverGameUi()
+    {
+        var stage = AtkStage.Instance();
+        return stage != null && stage->AtkCollisionManager != null && stage->AtkCollisionManager->IntersectingAddon != null;
+    }
+
     public static void PlaceGameMenu()
     {
         if (menuFrames <= 0)

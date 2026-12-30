@@ -1054,6 +1054,8 @@ public sealed class Plugin : IDalamudPlugin
     private string Circumstances() =>
         $"{ImGui.GetIO().Framerate:0} fps, {Panels.All.Count} popouts, chat {(Window.Tucked ? "minimised" : "open")}{(Busy() ? ", busy" : "")}";
 
+    private static string Around() => $"{UI.Screens.Windows} windows{(GameActions.OverGameUi() ? ", over the game's UI" : "")}";
+
     private void OnUpdate(Dalamud.Plugin.Services.IFramework game)
     {
         // Of the frame before, so what was going on is asked before anything changes.
@@ -1066,7 +1068,7 @@ public sealed class Plugin : IDalamudPlugin
         Cost.Always = Profiling;
         var second = Cost.Frame();
         if (Cost.Always && Cost.On)
-            costLog.Frame(second, game.UpdateDelta.TotalMilliseconds, doing);
+            costLog.Frame(second, game.UpdateDelta.TotalMilliseconds, doing, Around);
     }
 
     private void Update()

@@ -18,6 +18,18 @@ public static class Screens
             ParentViewportId = uint.MaxValue,
         };
 
+    // For the next tooltip. As soon as one sticks out of the game it becomes a window of its own to Windows, and making
+    // that stops the game for a moment each time.
+    public static void TipInGame()
+    {
+        var game = ImGui.GetMainViewport().ID;
+        if (ImGui.GetWindowViewport().ID == game)
+            ImGui.SetNextWindowViewport(game);
+    }
+
+    // The game, and what is outside of it.
+    public static int Windows => ImGui.GetPlatformIO().Viewports.Size;
+
     public static (Vector2 Pos, Vector2 Size) Game => (ImGui.GetMainViewport().Pos, ImGui.GetMainViewport().Size);
 
     public static (Vector2 Pos, Vector2 Size) Of(Vector2 at, Vector2 size)
