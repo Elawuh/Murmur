@@ -156,6 +156,8 @@ public sealed class Configuration : IPluginConfiguration
     public float HeldPause = 1;
     public RoomLeft RoomLeft = RoomLeft.Number;
     public bool ShowMeant = true;
+    public bool SpaceIsText = true;
+    public bool TypingSounds = true;
     public Dictionary<string, Dictionary<string, string>> Drafts = [];
     public List<Reminder> Reminders = [];
     public bool Places = true;

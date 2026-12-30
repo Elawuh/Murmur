@@ -97,6 +97,7 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             return Texture.Add(n, n, b);
         };
         plugin.Outbox.Clean = Encoding.UTF8.GetBytes;
+        plugin.TypingSound.Play = heard.Add;
         plugin.Outbox.Submit = b =>
         {
             raw = Encoding.UTF8.GetString(b);
@@ -120,6 +121,9 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             TestTyping();
             TestEmoji();
             TestClearButton();
+            TestSpaceBefore();
+            TestTypingSound();
+            TestScale();
         }
         if (part is "" or "panels")
         {

@@ -14,6 +14,8 @@ public sealed unsafe class Outbox(AutoTranslate phrases)
     public Func<string, byte[]> Clean = CleanInGame;
     public Action<byte[]> Submit = SubmitInGame;
 
+    public Func<bool> SpaceIsText = () => true;
+
     public event Action<string>? Sending;
 
     public DateTime LastSent { get; private set; }
@@ -21,7 +23,9 @@ public sealed unsafe class Outbox(AutoTranslate phrases)
     public int Budget(Target t) => Splitter.Limit - Encoding.UTF8.GetByteCount(t.Prefix);
 
     public List<string> Parts(string text, Target t, int alreadySent = 0) =>
-        IsCommand(text) ? Commands(text) : Splitter.Split(Emoji.ToShortcodes(text), Budget(t), phrases.Measure, alreadySent);
+        MeansCommand(text, alreadySent)
+            ? Commands(text)
+            : Splitter.Split(Emoji.ToShortcodes(text), Budget(t), phrases.Measure, alreadySent).ConvertAll(AsText);
 
     // One for each line that starts with a command, as in a macro.
     private static List<string> Commands(string text)
@@ -44,12 +48,20 @@ public sealed unsafe class Outbox(AutoTranslate phrases)
         return end > 1 && end < line.Length && line[0] == '/' && line[end] > 127 ? $"{line[..end]} {line[end..]}" : line;
     }
 
-    public static bool IsCommand(string text) => text.TrimStart().StartsWith('/');
+    public static bool IsCommand(string line) => line.StartsWith('/');
+
+    // What someone typed. Several lines are a macro, also with a space in front.
+    // The rest of a long message only has one when it is text.
+    public bool MeansCommand(string text, int alreadySent = 0) =>
+        IsCommand(text) || (alreadySent == 0 && IsCommand(text.TrimStart()) && (!SpaceIsText() || text.Contains(SoftWrap.Break)));
+
+    // Keeps a space in front of what would be a command otherwise.
+    private static string AsText(string line) => IsCommand(line) ? " " + line : line;
 
     public byte[] Ready(string line, Target t, out string? problem)
     {
         line = Spaced(Emoji.ToShortcodes(line));
-        var typed = phrases.Encode(line, Clean);
+        var typed = phrases.Encode(line.TrimStart(), Clean);
         byte[] bytes = IsCommand(line) ? typed : [.. Encoding.UTF8.GetBytes(t.Prefix), .. typed];
         problem =
             typed.Length == 0 ? "The game doesn't allow any of those characters in chat."
@@ -61,7 +73,7 @@ public sealed unsafe class Outbox(AutoTranslate phrases)
 
     public string? Send(string line, Target t)
     {
-        line = Emoji.ToShortcodes(line).ReplaceLineEndings(" ").Trim();
+        line = Emoji.ToShortcodes(line).ReplaceLineEndings(" ").TrimEnd();
         if (line.Length == 0)
             return null;
         var bytes = Ready(line, t, out var problem);

@@ -13,7 +13,7 @@ public sealed partial class ChatInput
 {
     public (int Left, int Of) Room(List<string> parts)
     {
-        var command = Game.Outbox.IsCommand(text);
+        var command = Outbox();
         var of = command ? Splitter.Limit : plugin.Outbox.Budget(Target) - (partsSent + parts.Count > 1 ? Splitter.SuffixRoom : 0);
         return (of - (parts.Count == 0 ? 0 : plugin.Phrases.Measure(command ? Emoji.ToShortcodes(parts[^1]) : parts[^1])), of);
     }

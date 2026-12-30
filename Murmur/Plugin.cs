@@ -58,6 +58,7 @@ public sealed class Plugin : IDalamudPlugin
     public AutoTranslate Phrases { get; }
 
     public Outbox Outbox { get; }
+    public TypingSound TypingSound { get; } = new();
 
     public GameActions Actions { get; }
 
@@ -226,6 +227,7 @@ public sealed class Plugin : IDalamudPlugin
             Spelling.Use(Config.SpellLanguage);
         Actions = new GameActions(this);
         Outbox.Sending += OnSending;
+        Outbox.SpaceIsText = () => Config.SpaceIsText;
         using (var game = System.Diagnostics.Process.GetCurrentProcess())
             Mutes = new Mutes(Config.Muted, $"{game.Id}-{game.StartTime.Ticks}");
         Store.Skips = IsMuted;
@@ -594,16 +596,11 @@ public sealed class Plugin : IDalamudPlugin
         StyleStamp++;
     }
 
+    private bool IsTyping => Window.Input.Active || Panels.All.Values.Any(p => p.Input.Active);
+
     private void SaveDrafts(bool now = false)
     {
-        if (
-            Character.Length == 0
-            || (
-                !now
-                && (Window.Input.Active || Panels.All.Values.Any(p => p.Input.Active))
-                && DateTime.Now - draftsSaved < TimeSpan.FromSeconds(10)
-            )
-        )
+        if (Character.Length == 0 || (!now && IsTyping && DateTime.Now - draftsSaved < TimeSpan.FromSeconds(10)))
             return;
         var all = Config.SaveHistory ? Window.Input.Export() : [];
         if (Config.SaveHistory)
@@ -953,6 +950,7 @@ public sealed class Plugin : IDalamudPlugin
             Reminders.Update();
             Openings.Update();
             keys.Update();
+            TypingSound.Update(IsTyping, Config.TypingSounds, DateTime.Now);
             HoverFocus.Update();
             Watchers.Update();
             var sides = Side.DrawConditions();

@@ -248,7 +248,7 @@ public sealed partial class ChatInput
 
     public void Fail(string message) => (error, errorUntil) = (message, DateTime.Now.AddSeconds(5));
 
-    private bool Outbox() => Game.Outbox.IsCommand(text);
+    private bool Outbox() => plugin.Outbox.MeansCommand(text, partsSent);
 
     public (string Text, int Caret)? Correct(string before, string now, int at) =>
         plugin.Config is { Spelling: true, AutoCorrect: true } ? fixer.Step(before, now, at, DateTime.Now) : null;
