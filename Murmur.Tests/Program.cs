@@ -5,6 +5,7 @@ using Dalamud.Game.Text;
 using Lumina;
 using Lumina.Excel.Sheets;
 using Lumina.Text;
+using Lumina.Text.Payloads;
 using Lumina.Text.ReadOnly;
 using Murmur.Core;
 using Murmur.Store;
@@ -288,6 +289,28 @@ byte[] Body(ReadOnlySpan<byte> raw, out List<string> urls, params string[] words
     MessageText.AppendBody(sb, raw, words, style, urls);
     return sb.ToArray();
 }
+string LinkText(byte[] b)
+{
+    var (inside, said) = (false, "");
+    foreach (var p in new ReadOnlySeStringSpan(b))
+        if (p.Type == ReadOnlySePayloadType.Text)
+            said += inside ? Encoding.UTF8.GetString(p.Body) : "";
+        else if (p.MacroCode == MacroCode.Link)
+            inside = p.TryGetExpression(out var e) && e.TryGetUInt(out var kind) && kind == (uint)MessageText.UrlLink;
+    return said;
+}
+
+// How many colours are still on at the end, by the two ways of writing them.
+(int, int) Colours(byte[] b)
+{
+    var (plain, game) = (0, 0);
+    foreach (var p in new ReadOnlySeStringSpan(b))
+        if (p.Type == ReadOnlySePayloadType.Macro && p.MacroCode == MacroCode.Color)
+            plain += p.TryGetExpression(out var e) && e.TryGetUInt(out _) ? 1 : -1;
+        else if (p.Type == ReadOnlySePayloadType.Macro && p.MacroCode == MacroCode.ColorType)
+            game += p.TryGetExpression(out var e) && e.TryGetUInt(out var n) && n > 0 ? 1 : -1;
+    return (plain, game);
+}
 var alert = new Dalamud.Game.Text.SeStringHandling.SeStringBuilder()
     .AddText("hey ")
     .AddUiForeground("Wren", 500)
@@ -324,6 +347,38 @@ var glow = new Dalamud.Game.Text.SeStringHandling.SeStringBuilder().AddUiGlow("g
 Ok("glow survives", Macro(Body(glow, out _)) == Macro(glow), Macro(Body(glow, out _)));
 Body("see https://example.com/a?b=1. ok"u8, out var urls1);
 Ok("web address found, full stop left out", urls1 is ["https://example.com/a?b=1"], string.Join('|', urls1));
+foreach (
+    var (what, pieces, link, rest) in new[]
+    {
+        (
+            "in the middle",
+            new[] { "try https://example.com/", "*wren", "/plugins/main.json now" },
+            "https://example.com/wren/plugins/main.json",
+            " now"
+        ),
+        ("twice", ["www.example.com/", "*wren", "/", "*wren", "/a"], "https://www.example.com/wren/wren/a", ""),
+        ("at the end", ["https://example.com/", "*wren", " and"], "https://example.com/wren", " and"),
+        ("at the start", ["*https", "://example.com/a. ok"], "https://example.com/a", ". ok"),
+        ("beside it", ["*wren", " https://example.com/a ", "*wren"], "https://example.com/a", " wren"),
+    }
+)
+{
+    var said = new Dalamud.Game.Text.SeStringHandling.SeStringBuilder();
+    foreach (var piece in pieces)
+        _ = piece[0] == '*' ? said.AddUiForeground(piece[1..], 500) : said.AddText(piece);
+    var made = Body(said.Build().Encode(), out var found, "Wren");
+    var all = string.Concat(pieces.Select(x => x.TrimStart('*')));
+    Ok(
+        "a highlight leaves a link whole, " + what,
+        found is [var one]
+            && one == link
+            && MessageText.Plain(made) == all
+            && all.EndsWith(rest)
+            && LinkText(made) == link.Replace("https://www", "www"),
+        $"{string.Join('|', found)} {Macro(made)}"
+    );
+    Ok("and its colours still end, " + what, Colours(made) == (0, 0), Macro(made));
+}
 Ok("whole words only", MessageText.Find("Wrench and wren", ["Wren"]) == (11, 4));
 Ok(
     "cut-off link is closed",

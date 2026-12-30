@@ -132,7 +132,7 @@ public static partial class MessageText
         var rp = new RpText.State();
         var coloured = 0;
         var inLink = false;
-        foreach (var p in new ReadOnlySeStringSpan(body))
+        foreach (var p in new ReadOnlySeStringSpan(WholeLinks(body)))
         {
             if (p.Type == ReadOnlySePayloadType.Text)
             {
@@ -171,7 +171,7 @@ public static partial class MessageText
             {
                 switch (p.MacroCode)
                 {
-                    case MacroCode.Color or MacroCode.EdgeColor or MacroCode.ColorType or MacroCode.EdgeColorType:
+                    case var code when IsColour(code):
                         coloured = Math.Max(0, coloured + (IsPop(p) ? -1 : 1));
                         break;
                     case MacroCode.Link:
@@ -186,6 +186,54 @@ public static partial class MessageText
         // A message cut off inside a link must not make the rest of the block clickable.
         if (inLink)
             sb.PopLink();
+    }
+
+    private static bool IsColour(MacroCode code) =>
+        code is MacroCode.Color or MacroCode.EdgeColor or MacroCode.ColorType or MacroCode.EdgeColorType;
+
+    // A plugin that highlights a word inside a web address cuts the address into pieces. Its colours go after it.
+    private static ReadOnlySpan<byte> WholeLinks(ReadOnlySpan<byte> body)
+    {
+        if (body.IndexOf("//"u8) < 0 && body.IndexOf("www"u8) < 0 && body.IndexOf("WWW"u8) < 0)
+            return body;
+        var sb = new SeStringBuilder();
+        var text = new StringBuilder();
+        var colours = new List<(int At, byte[] Raw)>();
+        void Flush()
+        {
+            var whole = text.ToString();
+            var links = colours.Count == 0 ? [] : Url().Matches(whole).ToList();
+            var from = 0;
+            foreach (var (at, raw) in colours)
+            {
+                var to = links.Find(m => m.Index < at && at < m.Index + m.Length) is { } m ? m.Index + m.Length : at;
+                if (to > from)
+                    sb.Append(whole[from..to]);
+                sb.Append(new ReadOnlySeStringSpan(raw));
+                from = to;
+            }
+
+            if (from < whole.Length)
+                sb.Append(whole[from..]);
+            text.Clear();
+            colours.Clear();
+        }
+
+        foreach (var p in new ReadOnlySeStringSpan(body))
+        {
+            if (p.Type == ReadOnlySePayloadType.Text)
+                text.Append(Encoding.UTF8.GetString(p.Body));
+            else if (p.Type == ReadOnlySePayloadType.Macro && IsColour(p.MacroCode))
+                colours.Add((text.Length, new SeStringBuilder().Append(p).ToArray()));
+            else
+            {
+                Flush();
+                sb.Append(p);
+            }
+        }
+
+        Flush();
+        return sb.ToArray();
     }
 
     // "Stop using this colour" is written as colour 0 (by number) or as the stack-pop expression.
