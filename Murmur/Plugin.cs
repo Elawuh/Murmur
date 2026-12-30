@@ -992,8 +992,9 @@ public sealed class Plugin : IDalamudPlugin
                     StyleStamp++;
                 if (Character.Length > 0 && NameLengths.Refresh())
                     StyleStamp++;
-                if (Character.Length > 0 && (Config.JobIcons || Config.HideNames))
-                    Jobs.Refresh();
+                var allJobs = (Config.JobIcons && Config.JobIconsAll) || (Config.JobColours && Config.NameColours);
+                if (Character.Length > 0 && (Config.JobIcons || Config.HideNames || allJobs))
+                    Jobs.Refresh(allJobs);
                 if (Character.Length > 0 && Config.HideNames && LearnNames())
                     StyleStamp++;
                 if (Character.Length > 0)
@@ -1078,7 +1079,7 @@ public sealed class Plugin : IDalamudPlugin
         Online.Clear();
         Unsent.Clear();
         CatchUp.Clear();
-        Jobs.Names.Clear();
+        Jobs.Clear();
         Names.Mask.Clear();
         Watchers.Reset();
         PartyWatch.Clear();

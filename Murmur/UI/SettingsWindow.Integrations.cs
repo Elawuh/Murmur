@@ -11,10 +11,10 @@ public sealed partial class SettingsWindow
     [
         .. People.SyncPlugins.Select(s => (s.Name, s.Plugin, "Sync icons and the pairs list")),
         ("Moodles", "Moodles", "Shows players' Moodles"),
-        ("Lifestream", "Lifestream", "Travel to addresses in chat, suggestions for /li"),
-        ("PlayerTrack", NameChanges.PlayerTrack, "Follows players' new names and worlds"),
-        ("Bypass Emote", OtherPlugins.BypassEmote, "Emotes you don't own in the list, and to return"),
-        ("Babel", Translation.Babel, "Translations show in the chat they're from"),
+        ("Lifestream", "Lifestream", "Travel from chat, /li suggestions"),
+        ("PlayerTrack", NameChanges.PlayerTrack, "Follows name and world changes"),
+        ("Bypass Emote", OtherPlugins.BypassEmote, "Emotes you don't own"),
+        ("Babel", Translation.Babel, "Translations under messages"),
         ("Cherry Pie", "CherryPie", "Its ring opens above Murmur"),
         ("Chat Alerts", "ChatAlerts", "Keeps its highlighted words"),
     ];
@@ -31,8 +31,11 @@ public sealed partial class SettingsWindow
 
         ImGui.TextDisabled("All optional.");
         if (OtherPlugins.IsOn(Translation.Babel))
-            Check("Babel translations in the chat they're from", ref c.Translations, "Otherwise in Alerts.");
-        WebPart(c);
+            Check("Babel translations under messages", ref c.Translations, "Otherwise in Alerts.");
+        if (OtherPlugins.IsOn("Moodles"))
+            Check("Show Moodles", ref c.Moodles);
+        FollowNames(c);
+        Preferred(c);
 
         Section("Clashes with");
         if (!ImGui.BeginTable("clashes", 3))

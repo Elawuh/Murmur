@@ -10,15 +10,21 @@ namespace Murmur.Game;
 public sealed unsafe class Jobs
 {
     public Func<IEnumerable<(string Name, string World, byte Job)>> Read = ReadInGame;
+    public Func<IEnumerable<(string Name, string World, byte Job)>> ReadFar = ListedInGame;
+    private DateTime nextFar;
     private bool warned;
 
     public JobNames Names { get; } = new();
 
-    public void Refresh()
+    public void Refresh(bool everyone = false)
     {
         try
         {
             Names.Set(Read());
+            if (!everyone || DateTime.Now < nextFar)
+                return;
+            nextFar = DateTime.Now.AddSeconds(10);
+            Names.SetFar(ReadFar());
         }
         catch (Exception e)
         {
@@ -26,6 +32,34 @@ public sealed unsafe class Jobs
                 Svc.Log.Warning(e, "Could not look up jobs. Further failures are not logged.");
             warned = true;
         }
+    }
+
+    public void Clear()
+    {
+        Names.Clear();
+        nextFar = default;
+    }
+
+    private static List<(string, string, byte)> ListedInGame()
+    {
+        var found = new List<(string, string, byte)>();
+        var worlds = Svc.Data.GetExcelSheet<World>();
+        void Add(ReadOnlySpan<InfoProxyCommonList.CharacterData> list)
+        {
+            foreach (ref readonly var p in list)
+                if (p.Job != 0 && p.NameString is { Length: > 0 } name && worlds.GetRowOrDefault(p.HomeWorld) is { } w)
+                    found.Add((name, w.Name.ExtractText(), p.Job));
+        }
+
+        if (InfoProxyLinkshellMember.Instance() is var shell && shell != null)
+            Add(shell->CharDataSpan);
+        if (InfoProxyCrossWorldLinkshellMember.Instance() is var cross && cross != null)
+            Add(cross->CharDataSpan);
+        if (InfoProxyFreeCompanyMember.Instance() is var company && company != null)
+            Add(company->CharDataSpan);
+        if (InfoProxyFriendList.Instance() is var friends && friends != null)
+            Add(friends->CharDataSpan);
+        return found;
     }
 
     private static List<(string, string, byte)> ReadInGame()

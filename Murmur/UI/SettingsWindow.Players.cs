@@ -10,11 +10,12 @@ public sealed partial class SettingsWindow
     private void Players(Configuration c)
     {
         Check("Focus target on name hover", ref c.HoverFocus, "Not in combat.");
-        Check("Online status on friends' tells", ref c.OnlineDots);
+        Check("Friends' online status", ref c.OnlineDots, "On their tells.");
         Check("Show Moodles", ref c.Moodles, "Needs the Moodles plugin.");
+        FollowNames(c);
 
-        if (OtherPlugins.IsOn(NameChanges.PlayerTrack))
-            Check("Follow new names and worlds", ref c.FollowNames, "From PlayerTrack.");
+        Section("Names");
+        NamesPart(c);
 
         Section("Side tabs");
         Check("Nearby players", ref c.ZoneTab, "Not in PvP.");
@@ -38,12 +39,11 @@ public sealed partial class SettingsWindow
         if (People.SyncOn && c.PairTab)
         {
             using var indent = ImRaii.PushIndent();
-            Check("IDs and notes", ref c.PairIds, "Your notes from Lightless and PlayerSync.");
+            Check("IDs and notes", ref c.PairIds, "From Lightless and PlayerSync.");
             Check("Active syncshells", ref c.PairShells, "Ones with someone nearby.");
             PairParts(c);
         }
-        if (c.PreferSync.Length > 0 || People.SyncPlugins.All(s => OtherPlugins.IsOn(s.Plugin)))
-            Preferred(c);
+        Preferred(c);
 
         Section("Favourites");
         ImGui.TextDisabled(
@@ -59,12 +59,19 @@ public sealed partial class SettingsWindow
         LongList("alts", Linked);
     }
 
+    private void FollowNames(Configuration c)
+    {
+        if (OtherPlugins.IsOn(NameChanges.PlayerTrack))
+            Check("Follow name changes", ref c.FollowNames, "World changes too, from PlayerTrack.");
+    }
+
     private void Preferred(Configuration c)
     {
         const string None = "Neither",
             Label = "Preferred sync",
-            Help =
-                "People you have in both are paused in the other one. They resume there when this one disconnects or they go offline in it.";
+            Help = "Pauses people in the other one while they're online in this one.";
+        if (c.PreferSync.Length == 0 && !People.SyncPlugins.All(s => OtherPlugins.IsOn(s.Plugin)))
+            return;
         Learn(Label, Help);
         ImGui.SetNextItemWidth(UI.Draw.Px(130));
         using (var combo = ImRaii.Combo(Label, c.PreferSync.Length > 0 ? c.PreferSync : None))
@@ -82,12 +89,7 @@ public sealed partial class SettingsWindow
         if (c.PreferSync != SyncInside.PlayerSync)
             return;
         using var indent = ImRaii.PushIndent();
-        Check(
-            "Count ZoneSync",
-            ref c.PreferZone,
-            "Pauses Lightless for people you only meet through ZoneSync.",
-            plugin.PreferredSync.Changed
-        );
+        Check("Count ZoneSync", ref c.PreferZone, "Also for people you only meet there.", plugin.PreferredSync.Changed);
     }
 
     private void Favourites()

@@ -574,7 +574,7 @@ public sealed partial class WebChat(Plugin plugin) : IDisposable
             Hex(w.TagInk),
             Hex(w.Ink),
             Hex(w.Back),
-            head.Count > 0 ? Of(plugin.Theme.NamePaint(m.Name, plugin.Theme.Accent, w.Ink)) : null,
+            head.Count > 0 ? Of(plugin.Theme.NamePaint(m.Name, plugin.Theme.Accent, w.Ink, m.Job)) : null,
             head.Count > 0 ? head : null,
             Run.Read(w.Body, w.Urls, Colour),
             null

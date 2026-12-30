@@ -27,7 +27,15 @@ public sealed unsafe partial class WindowTests
         c.PeopleColours[$"Sela Marsh@{plugin.HomeWorld}"] = 0xFFFFC040;
         plugin.Restyle();
         SettingsPage("Colours", true);
+        ImGui.GetIO().AddMousePosEvent(300, 300);
         var all = Paint.Letters();
+        for (var i = 0; i < 12 && !all.Contains("Yourlinkshells"); i++)
+        {
+            ImGui.GetIO().AddMouseWheelEvent(0, -1);
+            Frames(2);
+            all = Paint.Letters();
+        }
+
         Ok("shell colours: settings list each of them", all.Contains("Yourlinkshells"), all);
         for (var i = 0; i < 12; i++)
         {

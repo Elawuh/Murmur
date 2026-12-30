@@ -151,11 +151,13 @@ public sealed partial class ChatListener : IDisposable
             Rolls = rolls,
             Quiet = quiet,
             Of = translates,
-            Job = type is XivChatType.Party or XivChatType.CrossParty or XivChatType.Alliance ? plugin.Jobs.Names.Of(name, world) : (byte)0,
+            Job = talk && (IsGroup(type) || !Svc.ClientState.IsPvP) ? plugin.Jobs.Names.Of(name, world) : (byte)0,
             Fighters = conv == Convs.Battle ? Fighters(text, e.SourceKind) : null,
             Mention = !mine && talk && !Convs.IsEmote(type) && MessageText.Find(text, plugin.HighlightWords).At >= 0,
         };
     }
+
+    public static bool IsGroup(XivChatType type) => type is XivChatType.Party or XivChatType.CrossParty or XivChatType.Alliance;
 
     private List<(string Text, byte Job)>? Fighters(string text, XivChatRelationKind source)
     {

@@ -28,6 +28,7 @@ public sealed partial class SettingsWindow
             ("Tabs", Tabs),
             ("Players", Players),
             ("Integrations", Integrations),
+            ("Browser", Browser),
             ("Performance", Performance),
             ("History", HistoryPage),
         ];

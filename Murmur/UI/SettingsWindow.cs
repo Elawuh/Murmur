@@ -143,7 +143,7 @@ public sealed partial class SettingsWindow : Window
     private void NeedsChat2Off()
     {
         if (plugin.OtherChatActive)
-            ImGui.TextDisabled("Doesn't work while Chat 2 is on.");
+            ImGui.TextDisabled("Not while Chat 2 is on.");
     }
 
     private bool Choice(string label, bool on)
@@ -278,9 +278,9 @@ public sealed partial class SettingsWindow : Window
 
     private void HistoryPage(Configuration c)
     {
-        Check("Save chat", ref c.SaveHistory, "On this PC only, drafts included.");
+        Check("Save chat", ref c.SaveHistory, "On this PC only, with drafts.");
         Number("Keep for", ref c.HistoryDays, 3650, 1, "days (0 = forever)");
-        Check("Keep tells for longer or shorter", ref c.TellsApart, "Older messages are removed when the game starts.");
+        Check("Keep tells separately", ref c.TellsApart, "Older ones go when the game starts.");
         if (c.TellsApart)
             Number("Keep tells for", ref c.TellDays, 3650, 1, "days (0 = forever)");
         Number("Load at login", ref c.LoadLines, 10000, 100, "messages");

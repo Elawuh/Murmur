@@ -23,7 +23,7 @@ public sealed partial class SettingsWindow
         Label("Name length");
         var used = Relations.Select(r => c.NameStyles.GetValueOrDefault(r.Item1)).Distinct().ToList();
         ImGui.SetNextItemWidth(UI.Draw.Px(180));
-        using var combo = ImRaii.Combo("##length", used.Count == 1 ? Lengths[(int)used[0]] : "Different for each");
+        using var combo = ImRaii.Combo("##length", used.Count == 1 ? Lengths[(int)used[0]] : "Mixed");
         if (!combo)
             return;
         Kind("Everyone", used.Count == 1 ? used[0] : null, [.. Relations.Select(r => r.Item1)]);
@@ -51,33 +51,50 @@ public sealed partial class SettingsWindow
         }
     }
 
-    private void Strength(string label, ref int value)
-    {
-        var before = value;
-        Slider(label, ref value, 0, 100, "%d%%");
-        if (value != before)
-            plugin.Restyle();
-    }
-
     private void Messages(Configuration c)
     {
         Section("Names");
-        Check("Coloured names", ref c.NameColours);
-        if (c.NameColours)
-            Strength("Colour strength", ref c.NameStrength);
-        if (Looks.Edit(c.EveryName, plugin.Theme, 0, out var look))
-            plugin.Restyle();
-        if (look)
-            plugin.Save();
+        NamesPart(c);
+        ColouredNames(c);
+
+        Section("Messages");
+        Check("24-hour clock", ref c.Clock24);
+        Check("Plugin icons", ref c.PluginTags, "Instead of [Plugin].");
+        PluginColours(c);
+        Check("Big emoji", ref c.BigEmoji, "When there's only emoji.");
+        Check("Small animations", ref c.Animate);
+        Check("Combine repeated messages", ref c.CollapseRepeats);
+        Check("Combine loot, gil and EXP", ref c.TidyLog, "Click to expand.");
+        Check("Clickable places", ref c.Places, "Addresses and coordinates. Travel needs Lifestream.");
+        Check("Ask before opening links", ref c.AskLinks);
+        Check("Return emote button", ref c.EmoteBack);
+        if (c.EmoteBack)
+        {
+            using var indent = ImRaii.PushIndent();
+            Check("Silent emotes too", ref c.SilentEmotes, "Ones without a chat message.");
+        }
+
+        PartyChanges(c);
+
+        Section("Highlighted words");
+        Words(c);
+    }
+
+    private void PartyChanges(Configuration c) => Check("Party joins and leaves", ref c.PartyChanges, "In the Party tab.");
+
+    private void NamesPart(Configuration c)
+    {
         if (ImGui.BeginTable("icons", 2))
         {
-            Cell("Job icons", ref c.JobIcons, "In party, alliance and battle chat.");
+            Cell("Job icons", ref c.JobIcons, "In party, alliance and battle.");
+            if (c.JobIcons)
+                Cell("Job icons in every chat", ref c.JobIconsAll, "When the job is known.");
             Cell("Friend icons", ref c.FriendIcon);
-            Cell("Free Company icons", ref c.CompanyIcon, "On members of your own, outside its chat.");
-            Cell("Sync icons", ref c.SyncIcon, "Your Lightless and PlayerSync pairs.");
-            Cell("World icons", ref c.WorldIcon, "On players from other worlds.");
-            Cell("World names", ref c.ShowWorlds, "On players from other worlds.");
-            Cell("Main character's name on alts", ref c.AltNames, "For characters you've linked.");
+            Cell("Free Company icons", ref c.CompanyIcon, "On your members, outside FC chat.");
+            Cell("Sync icons", ref c.SyncIcon, "On your pairs.");
+            Cell("World icons", ref c.WorldIcon, "From other worlds.");
+            Cell("World names", ref c.ShowWorlds, "From other worlds.");
+            Cell("Main's name on alts", ref c.AltNames, "For linked characters.");
             ImGui.EndTable();
         }
 
@@ -89,24 +106,15 @@ public sealed partial class SettingsWindow
             Check("Hide tells too", ref c.HideTells);
         }
 
-        Section("Messages");
-        Check("24-hour clock", ref c.Clock24);
-        Check("Plugin icons", ref c.PluginTags, "Instead of [Plugin].");
-        Strength("Plugin colours", ref c.AlertStrength);
-        Check("Big emoji", ref c.BigEmoji, "When a message is only emoji.");
-        Check("Small animations", ref c.Animate);
-        Check("Combine repeated messages", ref c.CollapseRepeats);
-        Check("Combine loot, gil and EXP", ref c.TidyLog, "Click one to expand it.");
-        Check("Clickable addresses and coordinates", ref c.Places, "Travelling needs Lifestream.");
-        Check("Ask before opening links", ref c.AskLinks);
-        Check("Return emote button", ref c.EmoteBack);
-        if (c.EmoteBack)
+        void Cell(string label, ref bool value, string help = "")
         {
-            using var indent = ImRaii.PushIndent();
-            Check("Silent emotes too", ref c.SilentEmotes, "Emotes done to you without a chat message.");
+            ImGui.TableNextColumn();
+            Check(label, ref value, help);
         }
+    }
 
-        Section("Highlighted words");
+    private void Words(Configuration c)
+    {
         if (ImGui.Checkbox("My first name", ref c.HighlightMyName))
             Changed();
         var remove = -1;
@@ -143,12 +151,6 @@ public sealed partial class SettingsWindow
         {
             plugin.RefreshHighlights();
             plugin.Save();
-        }
-
-        void Cell(string label, ref bool value, string help = "")
-        {
-            ImGui.TableNextColumn();
-            Check(label, ref value, help);
         }
     }
 }

@@ -309,17 +309,15 @@ public sealed unsafe partial class WindowTests
 
         store.SetHome(shownInHome);
         (c.NameStrength, c.AlertStrength) = (40, 60);
-        SettingsPage("Messages", true);
+        SettingsPage("Colours", true);
         Frames(3);
         Shot("m6-strength-settings");
-        ImGui.GetIO().AddMousePosEvent(400, 300);
-        ImGui.GetIO().AddMouseWheelEvent(0, -4);
-        Frames(4);
-        Shot("m6b-strength-settings");
-        ImGui.GetIO().AddMouseWheelEvent(0, 40);
-        Frames(4);
         text = Paint.Letters();
-        Ok("strength: both in the settings", text.Contains("Colourstrength") && text.Contains("40%"), text);
+        Ok(
+            "strength: both under Colours",
+            text.Contains("Namecolours") && text.Contains("Plugincolours") && text.Contains("40%") && text.Contains("60%"),
+            text
+        );
         plugin.Settings.IsOpen = false;
         (c.NameStrength, c.AlertStrength) = (100, 100);
         c.PeopleColours.Clear();

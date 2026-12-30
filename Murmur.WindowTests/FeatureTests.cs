@@ -376,7 +376,7 @@ public sealed unsafe partial class WindowTests
         plugin.Jobs.Refresh();
         Ok("also after a job change", plugin.Store.Get(Convs.Party)[^2].Job == 19 && plugin.Jobs.Names.Of(Juno, here) == 21);
         Say(XivChatType.Say, Juno, "just talking");
-        Ok("other channels have none", plugin.Store.Get(Convs.Near)[^1].Job == 0);
+        Ok("other channels know it too, for the option", plugin.Store.Get(Convs.Near)[^1].Job == 21);
         var scope = plugin.Config.Battle;
         plugin.Config.Battle = Murmur.BattleScope.Party;
         Fight(XivChatType.Healing, "Hale Winter casts Cure II.", XivChatRelationKind.PartyMember, XivChatRelationKind.PartyMember);

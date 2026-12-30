@@ -1,8 +1,19 @@
 namespace Murmur.Core;
 
+public enum JobRole
+{
+    None,
+    Tank,
+    Healer,
+    Damage,
+    Crafter,
+    Gatherer,
+}
+
 public sealed class JobNames
 {
     private readonly Dictionary<(string Name, string World), byte> jobs = [];
+    private Dictionary<(string Name, string World), byte> far = [];
     private List<(string Text, byte Job)> texts = [];
 
     public IEnumerable<string> All => jobs.Keys.Select(k => k.Name);
@@ -16,6 +27,25 @@ public sealed class JobNames
             43 => 183, // Beastmaster
             _ => 0,
         };
+
+    public static JobRole Role(byte job) =>
+        job switch
+        {
+            1 or 3 or 19 or 21 or 32 or 37 => JobRole.Tank,
+            6 or 24 or 28 or 33 or 40 => JobRole.Healer,
+            >= 8 and <= 15 => JobRole.Crafter,
+            >= 16 and <= 18 => JobRole.Gatherer,
+            _ => Icon(job) != 0 ? JobRole.Damage : JobRole.None,
+        };
+
+    // From the game's member lists, so it can be a while old. Anyone near or in the party is known better.
+    public void SetFar(IEnumerable<(string Name, string World, byte Job)> people)
+    {
+        far = [];
+        foreach (var (name, world, job) in people)
+            if (name.Length > 0 && Icon(job) != 0)
+                far[(name, world)] = job;
+    }
 
     public void Set(IEnumerable<(string Name, string World, byte Job)> people)
     {
@@ -31,9 +61,13 @@ public sealed class JobNames
             .ToList();
     }
 
-    public void Clear() => Set([]);
+    public void Clear()
+    {
+        Set([]);
+        SetFar([]);
+    }
 
-    public byte Of(string name, string world) => jobs.GetValueOrDefault((name, world));
+    public byte Of(string name, string world) => jobs.TryGetValue((name, world), out var job) ? job : far.GetValueOrDefault((name, world));
 
     public List<(string Text, byte Job)>? In(string line)
     {

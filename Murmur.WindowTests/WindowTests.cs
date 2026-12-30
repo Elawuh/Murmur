@@ -48,6 +48,7 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
         "Tabs",
         "Players",
         "Integrations",
+        "Browser",
         "Performance",
         "History",
     ];
@@ -138,6 +139,7 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             TestPluginIcons();
             TestPluginTags();
             TestTranslations();
+            TestJobsElsewhere();
             TestWebPage();
         }
         if (part is "" or "tools")

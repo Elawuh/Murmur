@@ -9,24 +9,7 @@ public sealed partial class SettingsWindow
 {
     private void Look(Configuration c)
     {
-        Label("Theme");
-        foreach (var t in Theme.All)
-        {
-            if (Choice(t.Name, c.Theme == t.Name))
-            {
-                c.Theme = t.Name;
-                plugin.Save();
-            }
-            ImGui.SameLine();
-        }
-
-        if (Choice("Custom", c.Theme == Theme.OwnName))
-            StartOwn(c);
-        if (ImGui.IsItemHovered())
-            UI.Draw.Tip("Set the colours on the Colours page.");
-        ImGui.SameLine();
-
-        ImGui.NewLine();
+        Themes(c);
         Label("Layout");
         if (Choice("Blocks", c.Layout == Layout.Blocks))
         {
@@ -39,9 +22,9 @@ public sealed partial class SettingsWindow
             c.Layout = Layout.Rows;
             plugin.Save();
         }
-        Check("Colour text by channel", ref c.Layout == Layout.Rows ? ref c.RowColours : ref c.BlockColours);
+        TextByChannel(c);
         if (c.Layout == Layout.Blocks)
-            Check("Line up text after the name", ref c.LineUp);
+            Check("Line up text", ref c.LineUp, "After the name.");
 
         Label("Font");
         if (Choice("Dalamud", !c.SmoothFont))
@@ -94,20 +77,22 @@ public sealed partial class SettingsWindow
             Percent("Block opacity", ref c.BlockOpacity);
 
         Section("Window");
-        Check("Fade when idle", ref c.FadeWhenIdle, "Only the background fades.");
+        Check("Fade when idle", ref c.FadeWhenIdle, "Background only.");
         var locked = c.Locked && c.Docks.TrueForAll(d => d.Locked);
-        Check("Lock every window", ref locked, "", () => c.LockAll(locked));
+        Check("Lock all windows", ref locked, "", () => c.LockAll(locked));
         var through = c.ClickThrough && c.Docks.TrueForAll(d => d.ClickThrough);
-        Check("Click through every window", ref through, "The button along the top switches it off.", () => c.ClickThroughAll(through));
-        Check("Show in group pose", ref c.ShowInGpose, "When off, Enter still opens it.");
-        Check("Hide the game's chat", ref c.HideNative);
+        Check("Click through all windows", ref through, "Turn it off with the button on top.", () => c.ClickThroughAll(through));
+        Check("Show in group pose", ref c.ShowInGpose, "Enter still opens it when off.");
+        Check("Hide game chat", ref c.HideNative);
         NeedsChat2Off();
         if (Button("Reset window positions"))
             plugin.ResetPlaces();
         if (ImGui.IsItemHovered())
             UI.Draw.Tip("Or use /murmur reset.");
         if (c is { HideNative: true, TakeKeys: false })
-            ImGui.TextDisabled("Enter opens the hidden chat. Turn on the chat keys in Typing.");
+            ImGui.TextDisabled("Enter opens the hidden chat. Turn on chat keys in Typing.");
+
+        Check("Small animations", ref c.Animate);
 
         Section("Duties");
         DutyPart(c);
@@ -115,6 +100,31 @@ public sealed partial class SettingsWindow
         Section("Server info bar");
         BarPart(c);
     }
+
+    private void Themes(Configuration c)
+    {
+        Label("Theme");
+        foreach (var t in Theme.All)
+        {
+            if (Choice(t.Name, c.Theme == t.Name))
+            {
+                c.Theme = t.Name;
+                plugin.Save();
+            }
+            ImGui.SameLine();
+        }
+
+        if (Choice("Custom", c.Theme == Theme.OwnName))
+            StartOwn(c);
+        if (ImGui.IsItemHovered())
+            UI.Draw.Tip("Your own colours, under Colours.");
+        ImGui.SameLine();
+
+        ImGui.NewLine();
+    }
+
+    private void TextByChannel(Configuration c) =>
+        Check("Colour text by channel", ref c.Layout == Layout.Rows ? ref c.RowColours : ref c.BlockColours);
 
     private void Percent(string label, ref float part)
     {
@@ -129,7 +139,7 @@ public sealed partial class SettingsWindow
 
     private void DutyPart(Configuration c)
     {
-        Check("Use a smaller chat in duties", ref c.DutyMode, "Has its own size and position.");
+        Check("Smaller chat in duties", ref c.DutyMode, "Own size and position.");
         if (!c.DutyMode)
             return;
         Label("Open on");
@@ -149,11 +159,11 @@ public sealed partial class SettingsWindow
 
     private void BarPart(Configuration c)
     {
-        Check("Show it below the text box", ref c.BarInChat);
+        Check("Show below the text box", ref c.BarInChat);
         if (!c.BarInChat)
             return;
         using var indent = ImRaii.PushIndent();
-        Check("Time", ref c.BarTime, "Click it to change clocks.");
+        Check("Time", ref c.BarTime, "Click to change clocks.");
         LongList("bar", () =>
         {
             foreach (var entry in ServerBar.Entries.OrderBy(e => e.Title))
@@ -164,15 +174,43 @@ public sealed partial class SettingsWindow
         });
     }
 
+    private void Strength(string label, ref int value)
+    {
+        var before = value;
+        Slider(label, ref value, 0, 100, "%d%%");
+        if (value != before)
+            plugin.Restyle();
+    }
+
+    private void ColouredNames(Configuration c)
+    {
+        Check("Coloured names", ref c.NameColours);
+        if (Looks.Edit(c.EveryName, plugin.Theme, 0, out var done))
+            plugin.Restyle();
+        if (done)
+            plugin.Save();
+        if (c.NameColours)
+        {
+            Strength("Name colours", ref c.NameStrength);
+            Check("Colour names by job", ref c.JobColours, "When the job is known. Colours you've picked stay.");
+        }
+    }
+
+    private static readonly (JobRole, string)[] Roles =
+    [
+        (JobRole.Tank, "Tanks"),
+        (JobRole.Healer, "Healers"),
+        (JobRole.Damage, "DPS"),
+        (JobRole.Crafter, "Crafters"),
+        (JobRole.Gatherer, "Gatherers"),
+    ];
+
+    private void PluginColours(Configuration c) => Strength("Plugin colours", ref c.AlertStrength);
+
     private void ColourPage(Configuration c)
     {
-        Section("Theme");
-        if (c.Theme != Theme.OwnName)
-        {
-            if (ImGui.Button(c.MyTheme.Bg == 0 ? $"Customise {plugin.Theme.Name}" : "Use custom theme"))
-                StartOwn(c);
-        }
-        else
+        Themes(c);
+        if (c.Theme == Theme.OwnName)
         {
             var m = c.MyTheme;
             if (ImGui.BeginTable("mine", 3))
@@ -200,6 +238,17 @@ public sealed partial class SettingsWindow
             }
         }
 
+        Section("Names and alerts");
+        ColouredNames(c);
+        if (c is { NameColours: true, JobColours: true } && ImGui.BeginTable("jobs", 3))
+        {
+            foreach (var (role, name) in Roles)
+                Picked(name, Theme.Key(role), plugin.Theme.RoleColour(role));
+            ImGui.EndTable();
+        }
+
+        PluginColours(c);
+
         Section("Roleplay");
         Check("Colour roleplay text", ref c.RpStyles);
         if (c.RpStyles && ImGui.BeginTable("rp", 3))
@@ -211,6 +260,7 @@ public sealed partial class SettingsWindow
         }
 
         Section("Channels");
+        TextByChannel(c);
         if (ImGui.BeginTable("channels", 3))
         {
             foreach (

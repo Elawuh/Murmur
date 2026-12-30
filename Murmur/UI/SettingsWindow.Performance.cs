@@ -28,7 +28,7 @@ public sealed partial class SettingsWindow
         Check("Who's targeting me", ref c.Watchers, "Checks several times a second.");
         Check("Nearby players", ref c.ZoneTab, "Checks once a second.");
         Check("Show Moodles", ref c.Moodles, "Only runs while a side tab is open.");
-        Check("Online status on friends' tells", ref c.OnlineDots);
+        Check("Friends' online status", ref c.OnlineDots);
 
         Section("Chat");
         Check("Server info bar", ref c.BarInChat);
@@ -39,6 +39,6 @@ public sealed partial class SettingsWindow
     private void PairParts(Configuration c)
     {
         Check("Animations and VFX", ref c.PairEffects, "Checks every file Penumbra loads.");
-        Check("Lightfinder and nearby syncshells", ref c.Broadcasts, "PlayerSync must be listening for syncshells.");
+        Check("Lightfinder and nearby syncshells", ref c.Broadcasts, "PlayerSync must be listening.");
     }
 }

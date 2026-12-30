@@ -528,7 +528,7 @@ public sealed partial class StreamView(Plugin plugin, string id, bool written = 
 
         void Put(Line l, int id, Vector2 to, float room, bool named)
         {
-            var paint = named && Named(l.Message, b) ? t.NamePaint(l.Message.Name, t.Accent, InkOf(b)) : default;
+            var paint = named && Named(l.Message, b) ? t.NamePaint(l.Message.Name, t.Accent, InkOf(b), l.Message.Job) : default;
             var before = dl.VtxBuffer.Size;
             if (picture)
             {

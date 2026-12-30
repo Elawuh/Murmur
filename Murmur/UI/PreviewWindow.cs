@@ -281,7 +281,7 @@ public sealed class PreviewWindow : Window
             );
         var y = UI.Draw.Top(at.Y + (h / 2));
         if (who.Length > 0)
-            NameArt.Text(new Vector2(at.X + UI.Draw.Px(24), y), t.NamePaint(m.Name, c), who, alpha);
+            NameArt.Text(new Vector2(at.X + UI.Draw.Px(24), y), t.NamePaint(m.Name, c, null, m.Job), who, alpha);
         if (words != m)
             UI.Draw.Icon(
                 FontAwesomeIcon.Language,

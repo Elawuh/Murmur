@@ -37,7 +37,7 @@ public sealed unsafe partial class WindowTests
         ClickOn(hit.X + 10, hit.Y + 6);
         Frames(3);
         text = Paint.Letters();
-        Ok("search: a click opens its page", text.Contains("Showmessagepreviews") && text.Contains("Searchsettings"), text);
+        Ok("search: a click opens its page", text.Contains("Messagepreviews") && text.Contains("Searchsettings"), text);
         var full = LineOf("Fullwindow");
         ClickOn(full.X + 8, full.Y + 6);
         Frames(3);
@@ -47,7 +47,7 @@ public sealed unsafe partial class WindowTests
         Find("spelling");
         Ok("search: each option only once", Paint.Letters().Split("Checkspelling").Length == 2);
         Find("lifestream travel");
-        Ok("search: looks in the explanations too", Paint.Letters().Contains("Clickableaddressesandcoordinates"), Paint.Letters());
+        Ok("search: looks in the explanations too", Paint.Letters().Contains("Clickableplaces"), Paint.Letters());
         Find("saved chat");
         Ok("search: buttons as well", Paint.Letters().Contains("Deletesavedchat"));
         Find("qqq");

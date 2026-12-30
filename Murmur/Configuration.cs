@@ -79,6 +79,8 @@ public sealed class Configuration : IPluginConfiguration
     public bool CompanyIcon = true;
     public bool SyncIcon = true;
     public bool JobIcons = true;
+    public bool JobIconsAll;
+    public bool JobColours;
     public bool PluginTags = true;
 
     // How much of their colour names and plugin alerts keep, in percent.

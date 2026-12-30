@@ -9,7 +9,7 @@ public sealed partial class SettingsWindow
     private void Alerts(Configuration c)
     {
         Section("Flashing");
-        Check("Flash on tell", ref c.FlashTells, "Stops when you look at it.");
+        Check("Flash on tell", ref c.FlashTells, "Until you look.");
         Label("Also flash for");
         if (ImGui.BeginTable("flash", 3))
         {
@@ -33,7 +33,7 @@ public sealed partial class SettingsWindow
 
         if (c.FlashTells || c.FlashFor.Count > 0)
         {
-            Label("Open chats");
+            Label("Window flash");
             foreach (var (how, name) in new[] { (TellFlash.Outline, "Glow"), (TellFlash.Full, "Full window"), (TellFlash.Both, "Both") })
             {
                 if (Choice(name, c.FlashWindow == how))
@@ -48,13 +48,15 @@ public sealed partial class SettingsWindow
             ImGui.NewLine();
         }
 
-        Check("Wait until a fight or cutscene is over", ref c.CalmFlash, "Numbers still show.");
-        Check("Flash taskbar on tell", ref c.FlashTaskbar, "When you're in another program.");
-        Check("Count Home while minimised", ref c.CountHome, "Tells always count.");
+        Check("Wait out fights and cutscenes", ref c.CalmFlash, "Numbers still show.");
+        Check("Flash taskbar on tell", ref c.FlashTaskbar, "When tabbed out.");
+
+        Section("Highlighted words");
+        Words(c);
 
         Section("Previews");
-        Check("Show message previews", ref c.Previews, "For tabs you don't have open.");
-        Check("Speech bubbles on minimised popouts", ref c.SpeechBubbles);
+        Check("Message previews", ref c.Previews, "For tabs that aren't open.");
+        Check("Bubbles on minimised popouts", ref c.SpeechBubbles);
         if (c.Previews || c.SpeechBubbles)
         {
             using var indent = ImRaii.PushIndent();
@@ -65,18 +67,22 @@ public sealed partial class SettingsWindow
         }
 
         Check("Duty pops and ready checks", ref c.CallPreviews);
-        Check("Tell me when an update is out", ref c.UpdateNotice, "Looks in the plugin list every few hours.");
-        Check("What's new after an update", ref c.UpdateNotes, "In Alerts.");
 
         Section("Missed messages");
-        Check("Mark tells you haven't answered", ref c.MarkUnanswered, "Right-click the tab if no answer is needed.");
-        Check("Show what you missed after being AFK", ref c.CatchUp, "Tells, mentions and favourites.", () =>
+        Check("Mark unanswered tells", ref c.MarkUnanswered, "Right-click the tab to clear.");
+        Check("Show what you missed while AFK", ref c.CatchUp, "Tells, mentions and favourites.", () =>
         {
             if (!c.CatchUp)
                 plugin.CatchUp.Clear();
         });
 
+        Check("Count Home while minimised", ref c.CountHome, "Tells always count.");
+
         Section("Party");
-        Check("Show when someone joins or leaves", ref c.PartyChanges, "In the Party tab.");
+        PartyChanges(c);
+
+        Section("Updates");
+        Check("Tell me about updates", ref c.UpdateNotice, "Checks every few hours.");
+        Check("Show what's new", ref c.UpdateNotes, "In Alerts, after an update.");
     }
 }

@@ -59,7 +59,7 @@ public sealed unsafe partial class WindowTests
 
         plugin.Settings.IsOpen = true;
         Frames(4);
-        foreach (var page in new[] { "Look", "Players", "Integrations", "Performance" })
+        foreach (var page in new[] { "Look", "Colours", "Messages", "Alerts", "Tabs", "Players", "Integrations", "Browser", "Performance" })
         {
             SettingsPage(page);
             Shot("5-" + page);

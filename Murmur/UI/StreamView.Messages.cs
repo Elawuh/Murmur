@@ -339,7 +339,7 @@ public sealed partial class StreamView
         if (named)
         {
             sb.PushLink(MessageText.SenderLink, 0, 0, 0);
-            WriteName(sb, m.Name, t.Colour(m.Conv, m.Type));
+            WriteName(sb, m.Name, t.Colour(m.Conv, m.Type), m.Job);
             sb.PopLink();
         }
 
@@ -379,7 +379,7 @@ public sealed partial class StreamView
     }
 
     // A name inside a line, in its own colour.
-    private void WriteName(SeStringBuilder sb, string name, uint plain)
+    private void WriteName(SeStringBuilder sb, string name, uint plain, byte job = 0)
     {
         if (!plugin.Config.NameColours || Names.Mask.On)
         {
@@ -387,7 +387,7 @@ public sealed partial class StreamView
             return;
         }
 
-        var paint = plugin.Theme.NamePaint(name, null, plain);
+        var paint = plugin.Theme.NamePaint(name, null, plain, job);
         sb.PushColorRgba(paint.Plain ? paint.Colour : paint.Ink);
         if (paint.Glow != 0)
             sb.PushEdgeColorRgba(paint.Edge);
@@ -452,10 +452,10 @@ public sealed partial class StreamView
             var c = plugin.Config;
             var away = m.World.Length > 0 && m.World != plugin.HomeWorld;
             var plain = InkOf(b);
-            var paint = t.NamePaint(m.Name, t.Accent, plain);
+            var paint = t.NamePaint(m.Name, t.Accent, plain, m.Job);
             var shown = mask.On ? mask.Name(m.Name) : plugin.NameLengths.Of(m.Name, m.World);
-            sb.PushLink(MessageText.SenderLink, 0, 0, 0).PushColorRgba(c.NameColours ? t.NameColour(m.Name, plain) : t.Accent);
-            if (c.JobIcons && JobNames.Icon(m.Job) is > 0 and var job)
+            sb.PushLink(MessageText.SenderLink, 0, 0, 0).PushColorRgba(c.NameColours ? t.NameColour(m.Name, plain, m.Job) : t.Accent);
+            if (c.JobIcons && (c.JobIconsAll || ChatListener.IsGroup(m.Type)) && JobNames.Icon(m.Job) is > 0 and var job)
                 sb.AppendIcon(job).Append(" ");
             if (paint.Plain)
                 sb.Append(shown);
@@ -553,7 +553,7 @@ public sealed partial class StreamView
                     if (MessageText.Find(name, words).At >= 0)
                         to.Append(name);
                     else
-                        WriteName(to, name, plain);
+                        WriteName(to, name, plain, name == m.Name ? m.Job : (byte)0);
                 }
             );
         if (plugin.Config.PluginTags && plugin.PluginTags.Of(m) is { } from)

@@ -7,15 +7,16 @@ public sealed partial class SettingsWindow
 {
     private bool codeShown;
 
-    private void WebPart(Configuration c)
+    private void Browser(Configuration c)
     {
-        Section("Chat in a browser (experimental)");
-        Check("Open my chat in a browser", ref c.Web, "Every channel, on this PC or your phone.");
+        Check("Chat in a browser", ref c.Web, "On this PC or your phone.");
+        ImGui.SameLine();
+        ImGui.TextDisabled("Experimental");
         if (!c.Web)
             return;
         using var indent = ImRaii.PushIndent();
-        Check("Other devices on my home network too", ref c.WebAtHome, "Otherwise only this PC.");
-        Check("Send messages from there", ref c.WebSends);
+        Check("Other devices on my network", ref c.WebAtHome, "Otherwise only this PC.");
+        Check("Allow sending", ref c.WebSends);
 
         Label("Port");
         ImGui.SetNextItemWidth(UI.Draw.Px(110));

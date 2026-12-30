@@ -2,6 +2,7 @@ using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility.Raii;
 using Murmur.Core;
+using Murmur.Game;
 
 namespace Murmur.UI;
 
@@ -92,7 +93,14 @@ public sealed partial class SettingsWindow
         ImGui.NewLine();
         BuiltIn(c);
         using (ImRaii.Disabled(plugin.TellsAtHome))
-            Check("All tells in one folder", ref c.TellFolder, "For the ones that aren't in a popout.");
+            Check("All tells in one folder", ref c.TellFolder, "Except popped out ones.");
+
+        Section("Side tabs");
+        Check("Nearby players", ref c.ZoneTab, "Not in PvP.");
+        Check("Who's targeting me", ref c.Watchers, "Not in PvP.");
+        if (People.SyncOn)
+            Check("Sync pairs", ref c.PairTab);
+        ImGui.TextDisabled("More under Players.");
 
         Section("Popouts");
         using (ImRaii.Disabled(plugin.TellsAtHome))
@@ -114,9 +122,10 @@ public sealed partial class SettingsWindow
         }
 
         ImGui.NewLine();
-        Check("Keep popped out tabs in the main window", ref c.KeepPopped);
+        Check("Keep popouts in main window", ref c.KeepPopped);
+        PopoutInput(c);
         ImGui.TextDisabled("Drag a tab out to pop it out.");
-        ImGui.TextDisabled("Drop it on a window's edge to dock it, or hold Shift not to.");
+        ImGui.TextDisabled("Drop it on a window's edge to dock. Hold Shift not to.");
         Slider("Fade after", ref c.PopoutFade, 3, 60, "%d seconds");
         ImGui.TextDisabled("Right-click a popout's name to make it fade.");
         Layouts(c);
@@ -138,7 +147,7 @@ public sealed partial class SettingsWindow
             if (ImGui.SmallButton("Update"))
                 plugin.SaveLayout(l.Name);
             if (ImGui.IsItemHovered())
-                UI.Draw.Tip("Replaces it with your current popouts.");
+                UI.Draw.Tip("Saves your current popouts to it.");
             ImGui.SameLine();
             if (ImGui.SmallButton("Remove"))
             {
@@ -194,7 +203,7 @@ public sealed partial class SettingsWindow
                 }
             }
 
-        ImGui.TextDisabled("What they write moves here, out of Alerts and Home.");
+        ImGui.TextDisabled("Moves here from Alerts and Home.");
     }
 
     private void BuiltIn(Configuration c)

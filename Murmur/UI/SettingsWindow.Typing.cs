@@ -7,10 +7,10 @@ public sealed partial class SettingsWindow
 {
     private void Typing(Configuration c)
     {
-        Check("Open with Enter and chat keys", ref c.TakeKeys, "Uses the game's chat keybinds.");
+        Check("Open with Enter and chat keys", ref c.TakeKeys, "Uses the game's keybinds.");
         NeedsChat2Off();
         Check("Keep typing after sending", ref c.KeepFocus, "Escape stops.");
-        Check("Sounds when you start and stop", ref c.TypingSounds, "The ones of the game's chat.");
+        Check("Typing sounds", ref c.TypingSounds, "When you start and stop.");
         Label(c.KeepFocus ? "Send and stop" : "Send and keep on");
         foreach (var (key, name) in new[] { (SendKey.Ctrl, "Ctrl+Enter"), (SendKey.Shift, "Shift+Enter"), (SendKey.Off, "Off") })
         {
@@ -32,12 +32,12 @@ public sealed partial class SettingsWindow
         }
 
         ImGui.NewLine();
-        Check("Switch channel with /p, /fc, /r...", ref c.SwitchAsTyped);
-        Check("A space before / sends it as text", ref c.SpaceIsText, "So a line can start with /shrug.");
-        Check("Confirm before Shout, Yell and FC", ref c.AskFirst, "Only when you were last talking somewhere else.");
-        Check("Keep messages sent too fast", ref c.TakeBack, "Back in the text box when the game refuses them.");
-        Check("Show who <t> is", ref c.ShowMeant, "Above the text box while you type.");
-        Check("Text box in popouts", ref c.PanelInput, "Or right-click a popout's name.");
+        Check("Switch channel with /p, /fc", ref c.SwitchAsTyped);
+        Check("Space before / sends as text", ref c.SpaceIsText, "For lines like /shrug.");
+        Check("Confirm Shout, Yell and FC", ref c.AskFirst, "When you last talked elsewhere.");
+        Check("Keep messages sent too fast", ref c.TakeBack, "They return to the text box.");
+        Check("Show who <t> is", ref c.ShowMeant, "Above the text box.");
+        PopoutInput(c);
         Label("Character count");
         foreach (var (kind, name) in new[] { (RoomLeft.Number, "Number"), (RoomLeft.Bar, "Bar"), (RoomLeft.Off, "Off") })
         {
@@ -57,11 +57,13 @@ public sealed partial class SettingsWindow
         if (ImGui.IsItemDeactivatedAfterEdit())
             plugin.Save();
         if (ImGui.IsItemHovered())
-            UI.Draw.Tip("Between parts while you hold Enter.");
+            UI.Draw.Tip("While you hold Enter.");
 
         Section("Spelling");
         Spelling(c);
     }
+
+    private void PopoutInput(Configuration c) => Check("Text box in popouts", ref c.PanelInput, "Or right-click a popout's name.");
 
     private void StartSpelling()
     {

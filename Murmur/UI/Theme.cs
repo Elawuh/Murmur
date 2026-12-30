@@ -180,13 +180,13 @@ public sealed class Theme
     public static bool HasPicked(string name) => people.ContainsKey(Main(name));
 
     // Plain is the text it stands in, which it fades into.
-    public NameArt.Paint NamePaint(string name, uint? without = null, uint? plain = null) =>
-        NameArt.Of(this, name, config?.NameColours == false && without is { } w ? w : FullColour(name), NameStrength, plain ?? Ink);
+    public NameArt.Paint NamePaint(string name, uint? without = null, uint? plain = null, byte job = 0) =>
+        NameArt.Of(this, name, config?.NameColours == false && without is { } w ? w : FullColour(name, job), NameStrength, plain ?? Ink);
 
     private static float NameStrength => (config?.NameStrength ?? 100) / 100f;
     public static float AlertStrength => (config?.AlertStrength ?? 100) / 100f;
 
-    public uint NameColour(string name, uint? plain = null) => Mix(plain ?? Ink, FullColour(name), NameStrength);
+    public uint NameColour(string name, uint? plain = null, byte job = 0) => Mix(plain ?? Ink, FullColour(name, job), NameStrength);
 
     public uint PluginColour(string name, uint? plain = null) => Mix(plain ?? Ink, FullColour(name), AlertStrength);
 
@@ -199,13 +199,30 @@ public sealed class Theme
     }
 
     // As it was picked, for where it can be changed.
-    public uint FullColour(string name)
+    public uint FullColour(string name, byte job = 0)
     {
         name = Main(name);
         if (people.TryGetValue(name, out var picked))
             return picked;
-        return NameSet[Assigned.Of(name)];
+        return config is { JobColours: true } && JobNames.Role(job) is not JobRole.None and var role
+            ? RoleColour(role)
+            : NameSet[Assigned.Of(name)];
     }
+
+    public static string Key(JobRole role) => "job:" + role.ToString().ToLowerInvariant();
+
+    // Like the game's job icons.
+    public uint RoleColour(JobRole role) =>
+        Picked(Key(role))
+        ?? role switch
+        {
+            JobRole.Tank => Light ? Hex("2f4fc4") : Hex("8ba6ff"),
+            JobRole.Healer => Light ? Hex("1f6e2e") : Hex("7fdc8c"),
+            JobRole.Damage => Light ? Hex("b02a2a") : Hex("ff8f8a"),
+            JobRole.Crafter => Light ? Hex("7a3fa6") : Hex("cfa6f2"),
+            JobRole.Gatherer => Light ? Hex("735600") : Hex("ecd071"),
+            _ => Ink,
+        };
 
     // A linkshell's own colour goes before the one for all of them.
     public uint Colour(string conv) => (Convs.IsLinkshell(conv) ? Picked(conv) : null) ?? Picked(Key(conv)) ?? Plain(conv);

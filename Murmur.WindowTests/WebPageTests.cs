@@ -277,7 +277,7 @@ public sealed partial class WindowTests
 
         TestWebLook(Get, http);
 
-        SettingsPage("Integrations", true);
+        SettingsPage("Browser", true);
         ImGui.GetIO().AddMousePosEvent(300, 300);
         ImGui.GetIO().AddMouseWheelEvent(0, -40);
         ImGui.SetWindowPos("Murmur settings###MurmurSettings", new Vector2(10, 10));
@@ -289,7 +289,8 @@ public sealed partial class WindowTests
         );
         Shot("95-web-settings");
         copied.Clear();
-        ClickOn(208, 377);
+        var code = LineOf("Passcode");
+        ClickOn(208, code.Y + 9);
         Ok(
             "web: the passcode copied without showing it",
             copied.SequenceEqual([c.WebCode]),
