@@ -497,9 +497,14 @@ public sealed partial class StreamView
             sb.Append(RightToLeft.Start.ToString());
         MessageText.AppendBody(
             sb,
-            Columns.Align(body),
+            written ? body : Columns.Align(body),
             words,
-            new MessageText.Style(b.Right ? on : t.Accent, on != 0 ? on : t.Link, rp, talk && plugin.Config.Places ? FindPlaces : null),
+            new MessageText.Style(
+                b.Right ? on : t.Accent,
+                on != 0 ? on : t.Link,
+                rp,
+                talk && plugin.Config.Places && !written ? FindPlaces : null
+            ),
             urls,
             places
         );
@@ -509,6 +514,56 @@ public sealed partial class StreamView
             sb.PushColorRgba(on != 0 ? on : t.Dim).Append($"  ×{count}").PopColor();
         return sb.ToArray();
     }
+
+    // One message by itself, for somewhere else than a window.
+    public Written Write(ChatMessage m)
+    {
+        var rows = plugin.Config.Layout == Layout.Rows;
+        var b = new Block
+        {
+            First = m,
+            Flat = rows || !m.HasSender,
+            Right = m.Mine && !rows && m.HasSender,
+            Time = "",
+            Tag = "",
+            New = false,
+            Day = false,
+        };
+        b.Back = b.Right ? plugin.Theme.Mine(m.Conv, m.Type) : plugin.Theme.Bubble(m.Conv);
+        b.Ink = b.Right ? Theme.InkOn(b.Back) : 0;
+        var head = new SeStringBuilder();
+        Header(head, m, b);
+        var urls = new List<string>();
+        var body = Compose(m, b, false, urls, [], 1);
+        return new Written(
+            head.ToArray(),
+            body,
+            urls,
+            TagOf(m, false),
+            TagOf(m, true),
+            InkOf(b),
+            b.Right ? b.Ink : plugin.Theme.Colour(m.Conv, m.Type),
+            b.Back,
+            b.Flat,
+            b.Right,
+            m.HasSender && Emoji.Only(m.Text) is > 0 and <= 8
+        );
+    }
+
+    // The tag says where it is from. Mixed is the one in a chat with messages from everywhere.
+    public sealed record Written(
+        byte[] Head,
+        byte[] Body,
+        List<string> Urls,
+        string Tag,
+        string MixedTag,
+        uint Ink,
+        uint TagInk,
+        uint Back,
+        bool Flat,
+        bool Right,
+        bool Big
+    );
 
     public static Mask.Kind KindOf(ChatMessage m) =>
         m.Type is XivChatType.StandardEmote or XivChatType.FreeCompanyLoginLogout or XivChatType.PvpTeamLoginLogout ? Mask.Kind.Emote
@@ -530,10 +585,7 @@ public sealed partial class StreamView
         {
             Opacity = alpha * ImGui.GetStyle().Alpha,
             WrapWidth = wrap,
-            Color =
-                b.Right ? b.Ink
-                : PlainText(b.First) ? plugin.Theme.Ink
-                : plugin.Theme.Colour(b.First.Conv, b.First.Type),
+            Color = InkOf(b),
             // No outline unless the text asks for one: Dalamud can carry one over from a text of another plugin.
             EdgeColor = 0,
             LinkUnderlineThickness = 0,
@@ -547,6 +599,11 @@ public sealed partial class StreamView
                 : plugin.EmojiArt.Entities,
             LineHeight = LineHeight(l),
         };
+
+    private uint InkOf(Block b) =>
+        b.Right ? b.Ink
+        : PlainText(b.First) ? plugin.Theme.Ink
+        : plugin.Theme.Colour(b.First.Conv, b.First.Type);
 
     private bool PlainText(ChatMessage m) =>
         m.HasSender

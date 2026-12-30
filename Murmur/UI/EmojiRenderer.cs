@@ -19,7 +19,7 @@ public sealed class EmojiRenderer : IDisposable
         LightlessMark = "\uF8F3",
         BothSyncsMark = "\uF8F4",
         CompanyMark = "\uF8F5";
-    private const char FirstPlugin = '\uF700',
+    public const char FirstPlugin = '\uF700',
         LastPlugin = '\uF7FF';
     public const float BigLine = 2.4f;
 
@@ -83,6 +83,8 @@ public sealed class EmojiRenderer : IDisposable
 
         return FirstPlugin + at > LastPlugin ? "" : ((char)(FirstPlugin + at)).ToString();
     }
+
+    public PluginIcon? PluginOf(int mark) => mark >= 0 && mark < plugins.Count ? plugins[mark] : null;
 
     // An emoji by its file name, or any other picture by its whole path without ".png".
     public IDalamudTextureWrap? Get(string file, float size)

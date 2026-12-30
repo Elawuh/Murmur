@@ -146,7 +146,7 @@ public sealed partial class ChatWindow
 
     private IEnumerable<string> Rail() => Ordered().Where(c => c == View || plugin.Config.KeepPopped || plugin.Panels.For(c) is null);
 
-    private IEnumerable<string> Ordered()
+    public IEnumerable<string> Ordered()
     {
         if (plugin.Config.TabOrder.Count == 0)
             return Every();
@@ -416,7 +416,7 @@ public sealed partial class ChatWindow
         UI.Draw.Count(o, new Vector2(w, h), back, ink, s);
     }
 
-    private (Presence Is, DateTime At, bool Fresh) Dot(string conv) =>
+    public (Presence Is, DateTime At, bool Fresh) Dot(string conv) =>
         plugin.Config.OnlineDots && Convs.IsTell(conv) && Convs.ReplyTarget(conv) is { } t ? plugin.Online.Of(t.Name, t.World) : default;
 
     private string OnlineText((Presence Is, DateTime At, bool Fresh) o) =>

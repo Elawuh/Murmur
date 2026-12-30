@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#1c1524">
+<meta name="theme-color" content="#1b111f">
 <title>Murmur</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/page.css">
@@ -22,28 +22,35 @@
 
 <div id="app" hidden>
   <nav id="side" aria-label="Chats">
-    <div id="chats"></div>
-    <div id="foot"><span id="me"></span><button id="out" type="button">Sign out</button></div>
+    <div id="tabs"></div>
+    <div id="foot">
+      <button id="names" class="tab" type="button" aria-expanded="false" title="Show names"><i class="fa">&#xf054;</i><span class="name">Hide names</span></button>
+      <button id="out" class="tab" type="button" title="Sign out"><i class="fa">&#xf2f5;</i><span class="name">Sign out</span></button>
+    </div>
   </nav>
   <button id="shade" type="button" aria-label="Close the list" tabindex="-1"></button>
   <main>
     <header>
-      <button id="menu" type="button" aria-label="Chats" aria-expanded="false" aria-controls="side"><i></i><i></i><i></i><b id="menu-count" hidden></b></button>
       <h1 id="title"></h1>
       <span id="link" role="status"></span>
     </header>
     <div id="view">
-      <button id="older" type="button" hidden>Show earlier messages</button>
+      <button id="older" class="small" type="button" hidden>Show earlier messages</button>
       <ol id="said" aria-live="polite"></ol>
       <p id="empty" hidden>Nothing here yet</p>
     </div>
     <button id="down" type="button" hidden>New messages</button>
     <form id="write">
+      <div id="picker" hidden>
+        <input id="find" type="search" placeholder="Search emoji" aria-label="Search emoji" autocomplete="off">
+        <div id="faces"></div>
+      </div>
       <p id="note" role="alert" hidden></p>
       <div id="bar">
-        <select id="to" aria-label="Channel"></select>
+        <span id="pill"><b id="way"></b><select id="to" aria-label="Channel"></select></span>
         <textarea id="text" rows="1" dir="auto" enterkeyhint="send" autocomplete="off" aria-label="Message" maxlength="4000"></textarea>
-        <button id="send">Send</button>
+        <button id="smile" type="button" class="fa" title="Emoji" aria-expanded="false">&#xf118;</button>
+        <button id="send" hidden>Send</button>
       </div>
     </form>
   </main>

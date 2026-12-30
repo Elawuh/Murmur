@@ -6,7 +6,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
-using Dalamud.Game.Text;
+using Lumina.Excel.Sheets;
 using Murmur.Core;
 using Murmur.Game;
 using Murmur.Store;
@@ -21,7 +21,7 @@ public sealed partial class WebChat(Plugin plugin) : IDisposable
         MostPort = 65535;
     private const int AtOnce = 80,
         MostText = 4000,
-        MostTells = 30;
+        MostTells = 20;
     private static readonly TimeSpan Answers = TimeSpan.FromSeconds(5),
         BetweenSends = TimeSpan.FromSeconds(1);
     private static readonly JsonSerializerOptions Style = new()
@@ -38,24 +38,69 @@ public sealed partial class WebChat(Plugin plugin) : IDisposable
     private DateTime nextLook;
     private string last = "";
 
-    private sealed record Chat(string Id, string Name, string Ink, int Unread, string? To, bool? Mixed);
+    private readonly StreamView written = new(plugin, "web", true);
+    private Pictures pictures = new("", "");
 
-    private sealed record Way(string Id, string Name, string Ink);
+    // More is for the ones that the game window doesn't show.
+    private sealed record Chat(
+        string Id,
+        string Name,
+        string Ink,
+        int Unread,
+        string? Icon,
+        string? Number,
+        Paint? Paint,
+        bool? Flash,
+        bool? Waits,
+        string? Online,
+        bool? Old,
+        string? To,
+        bool? Mixed,
+        string? Folder,
+        bool? More
+    );
 
-    private sealed record State(string Me, bool Clock24, bool Sends, Dictionary<string, string> Look, List<Chat> Chats, List<Way> Ways);
+    private sealed record Folder(string Id, string Name, string? Icon, string? Ink, string? LetterInk, bool Closed);
+
+    private sealed record Way(string Id, string Name, string Label, string Ink, string Hint);
+
+    private sealed record Paint(string Ink, string? To, string? Glow, string? GlowTo, bool? Moves);
+
+    private sealed record Look(
+        Dictionary<string, string> Colours,
+        bool Light,
+        float Size,
+        bool Rows,
+        float Blocks,
+        bool LineUp,
+        bool BigEmoji,
+        bool Collapse,
+        bool Animate,
+        bool Clock24
+    );
+
+    private sealed record State(string Me, bool Sends, Look Look, List<Chat> Chats, List<Folder> Folders, List<Way> Ways);
 
     private sealed record Said(
         int N,
         long At,
         string Chat,
-        string? By,
-        string? World,
-        string? ByInk,
+        int Kind,
+        string? Who,
         bool? Mine,
         bool? Ping,
+        bool? Flat,
+        bool? Right,
+        bool? Big,
+        bool? Once,
         string? Tag,
+        string? MixedTag,
+        string TagInk,
         string Ink,
-        string Text,
+        string Back,
+        Paint? Paint,
+        List<Run>? Head,
+        List<Run> Body,
         List<string>? In
     );
 
@@ -121,6 +166,10 @@ public sealed partial class WebChat(Plugin plugin) : IDisposable
         }
 
         gate.Use(c.WebCode, c.WebKeys);
+        pictures = new Pictures(
+            Path.Combine(Svc.Interface.AssemblyLocation.DirectoryName!, "Emoji"),
+            Path.Combine(Svc.Interface.DalamudAssetDirectory.FullName, "UIRes")
+        );
         try
         {
             server = new WebServer(c.WebPort, !c.WebAtHome, gate, Answer, e => Svc.Log.Error(e, "The chat page could not be answered"));
@@ -194,7 +243,7 @@ public sealed partial class WebChat(Plugin plugin) : IDisposable
             return;
         var there = Chats().Where(c => Shows(c, m)).ToList();
         if (there.Count > 0)
-            server?.Push("said", JsonSerializer.Serialize(View(m) with { In = there }, Style));
+            server?.Push("said", JsonSerializer.Serialize(Whole(() => View(m)) with { In = there }, Style));
     }
 
     // Everything is numbered anew, as after logging in with someone else.
@@ -214,6 +263,14 @@ public sealed partial class WebChat(Plugin plugin) : IDisposable
                             int.TryParse(r.Query.GetValueOrDefault("before"), out var n) ? n : null
                         )
                     )
+                ),
+                ("GET", "/api/icons") => pictures.IconFont(),
+                ("GET", "/api/letters") => pictures.TextFont(),
+                ("GET", "/api/emoji") => Pictures.AllEmoji,
+                ("GET", "/api/picture") when r.Query.TryGetValue("emoji", out var file) => pictures.Emoji(file),
+                ("GET", "/api/picture") when r.Query.TryGetValue("icon", out var id) => pictures.Icon(id),
+                ("GET", "/api/picture") when r.Query.TryGetValue("plugin", out var which) => Pictures.Plugin(
+                    await Ask(() => IconOf(which))
                 ),
                 ("POST", "/api/read") => WebServer.Json(await Ask(() => Read(Text(r.Body, "chat")))),
                 ("POST", "/api/send") => WebServer.Json(
@@ -280,73 +337,162 @@ public sealed partial class WebChat(Plugin plugin) : IDisposable
         foreach (var c in plugin.Store.Tells.Where(c => !plugin.IsMuted(c)).Take(MostTells))
             yield return c;
         yield return Convs.Mentions;
+        if (plugin.Store.Get(Convs.Pinned).Count > 0)
+            yield return Convs.Pinned;
         yield return Convs.Alerts;
         yield return Convs.Log;
-        yield return Convs.Battle;
+        if (plugin.Config.Battle != BattleScope.Off)
+            yield return Convs.Battle;
     }
 
-    private bool Shows(string chat, ChatMessage m) =>
-        chat == Convs.Mentions ? MessageStore.IsMention(m) : plugin.Store.Covers(chat, m.Conv, m.Kind);
+    // With the whole names, also while they are hidden in the game: that is for screenshots.
+    private static T Whole<T>(Func<T> what)
+    {
+        var was = Names.Mask.On;
+        Names.Mask.On = false;
+        try
+        {
+            return what();
+        }
+        finally
+        {
+            Names.Mask.On = was;
+        }
+    }
 
-    private State Now()
+    // In the order of the game window, with tells that are in no folder in one of their own. After that, whatever
+    // the game window doesn't show.
+    private (List<Chat> Chats, List<Folder> Folders) Tabs()
+    {
+        var all = Chats().ToList();
+        var there = plugin.Window.Ordered().Where(all.Contains).ToList();
+        var folders = plugin.Config.Folders.ToList();
+        var loose = all.Where(c => Convs.IsTell(c) && TabFolders.Of(folders, c) is null).ToList();
+        if (plugin.TellsAtHome)
+            all.RemoveAll(loose.Contains);
+        else if (loose.Count > 0)
+            folders.Add(
+                new TabFolder
+                {
+                    Id = "tells",
+                    Name = "Tells",
+                    Icon = (int)Dalamud.Interface.FontAwesomeIcon.Comments,
+                    Colour = plugin.Theme.Colour(loose[0]),
+                    Tabs = loose,
+                }
+            );
+        there.AddRange(all.Where(c => Convs.IsTell(c) && !there.Contains(c)));
+        var rows = TabFolders.Rows(there, folders).Where(r => !r.IsHead).ToList();
+        var chats = rows.ConvertAll(r => Of(r.Conv, r.Folder?.Id, false));
+        chats.AddRange(all.Except(rows.Select(r => r.Conv)).Select(c => Of(c, null, true)));
+        return (chats, folders.ConvertAll(Of));
+    }
+
+    private Chat Of(string conv, string? folder, bool more)
+    {
+        var (t, tell) = (plugin.Theme, Convs.IsTell(conv));
+        var name = Names.Of(conv);
+        var dot = plugin.Window.Dot(conv);
+        return new Chat(
+            conv,
+            name,
+            Hex(t.Colour(Names.ColourOf(conv))),
+            plugin.Unseen(conv),
+            tell ? null : Run.Letter(Names.Icon(conv)),
+            Convs.IsLinkshell(conv) ? conv[2..] : null,
+            tell ? Of(t.NamePaint(name, t.Colour(conv))) : null,
+            plugin.Flashes(conv) ? true : null,
+            plugin.Unanswered(conv) ? true : null,
+            dot.Is == Presence.Unknown ? null : dot.Is.ToString().ToLowerInvariant(),
+            dot.Is != Presence.Unknown && !dot.Fresh ? true : null,
+            Names.ReplyTarget(conv) is { } to ? IdOf(to) : null,
+            conv is Convs.Home or Convs.Mentions or Convs.Pinned || Convs.IsTab(conv) ? true : null,
+            folder,
+            more ? true : null
+        );
+    }
+
+    private Folder Of(TabFolder f) =>
+        new(
+            f.Id,
+            f.Name,
+            f.Icon != 0 ? Run.Letter((Dalamud.Interface.FontAwesomeIcon)f.Icon) : null,
+            f.Colour != 0 ? Hex(f.Colour) : null,
+            f.Colour != 0 ? Hex(Theme.InkOn(f.Colour)) : null,
+            f.Folded
+        );
+
+    private static Paint Of(NameArt.Paint p) =>
+        new(
+            Hex(p.Colour),
+            p.To == 0 ? null : Hex(p.To),
+            p.Glow == 0 ? null : Hex(p.Glow),
+            p.Glow == 0 || p.GlowTo == p.Glow ? null : Hex(p.GlowTo),
+            p.Moves && !p.Plain ? true : null
+        );
+
+    private bool Shows(string chat, ChatMessage m) =>
+        chat == Convs.Mentions ? MessageStore.IsMention(m) : chat != Convs.Pinned && plugin.Store.Covers(chat, m.Conv, m.Kind);
+
+    private string IconOf(string mark) =>
+        int.TryParse(mark, out var n) && plugin.EmojiArt.PluginOf(n) is { } p ? p.Picture ?? plugin.PluginArt.Of(p.Id) ?? "" : "";
+
+    private State Now() => Whole(Everything);
+
+    private State Everything()
     {
         var t = plugin.Theme;
         if (plugin.Character.Length == 0)
-            return new State("", plugin.Config.Clock24, false, Look(t), [], []);
+            return new State("", false, LookOf(t), [], [], []);
         List<Way> ways =
         [
-            .. new[] { Target.Say, new(Chan.Yell), new(Chan.Shout), new(Chan.Party), new(Chan.Alliance), new(Chan.FreeCompany) }.Select(Of),
-            .. plugin.Linkshells.Select(c => Of(Convs.ReplyTarget(c)!)),
-            Of(new(Chan.Novice)),
-            Of(new(Chan.PvpTeam)),
+            .. new[] { Target.Say, new(Chan.Yell), new(Chan.Shout), new(Chan.Party), new(Chan.Alliance), new(Chan.FreeCompany) }.Select(
+                WayTo
+            ),
+            .. plugin.Linkshells.Select(c => WayTo(Convs.ReplyTarget(c)!)),
+            WayTo(new(Chan.Novice)),
+            WayTo(new(Chan.PvpTeam)),
         ];
-        return new State(
-            plugin.PlayerName,
-            plugin.Config.Clock24,
-            plugin.Config.WebSends,
-            Look(t),
-            Chats()
-                .Select(c => new Chat(
-                    c,
-                    Title(c),
-                    Hex(t.Colour(Names.ColourOf(c))),
-                    plugin.Store.Unread(c),
-                    Names.ReplyTarget(c) is { } to ? IdOf(to) : null,
-                    c is Convs.Home or Convs.Mentions || Convs.IsTab(c) ? true : null
-                ))
-                .ToList(),
-            ways
-        );
+        var (chats, folders) = Tabs();
+        return new State(plugin.PlayerName, plugin.Config.WebSends, LookOf(t), chats, folders, ways);
 
-        Way Of(Target to) =>
-            new(
-                IdOf(to),
-                to.Chan is Chan.Say or Chan.Yell or Chan.Shout or Chan.Alliance ? to.Chan.ToString() : Title(to.Conv),
-                Hex(t.Colour(to))
-            );
+        Way WayTo(Target to) => new(IdOf(to), Names.Of(to), to.Label, Hex(t.Colour(to)), Names.Hint(to));
     }
 
-    private static Dictionary<string, string> Look(Theme t) =>
-        new()
-        {
-            ["bg"] = Hex(t.Bg),
-            ["side"] = Hex(t.Side),
-            ["raise"] = Hex(t.Raise),
-            ["line"] = Hex(t.Line),
-            ["ink"] = Hex(t.Ink),
-            ["dim"] = Hex(t.Dim),
-            ["accent"] = Hex(t.Accent),
-            ["on"] = Hex(t.On),
-            ["link"] = Hex(t.Link),
-        };
+    private Look LookOf(Theme t)
+    {
+        var c = plugin.Config;
+        return new Look(
+            new()
+            {
+                ["bg"] = Hex(t.Bg),
+                ["side"] = Hex(t.Side),
+                ["raise"] = Hex(t.Raise),
+                ["line"] = Hex(t.Line),
+                ["ink"] = Hex(t.Ink),
+                ["dim"] = Hex(t.Dim),
+                ["accent"] = Hex(t.Accent),
+                ["on"] = Hex(t.On),
+                ["link"] = Hex(t.Link),
+                ["tell"] = Hex(t.Colour("tell:")),
+                ["friend"] = Hex(plugin.EmojiArt.FriendColour),
+                ["company"] = Hex(plugin.EmojiArt.CompanyColour),
+                ["player"] = Hex(plugin.EmojiArt.SyncColour),
+                ["lightless"] = Hex(plugin.EmojiArt.LightlessColour),
+            },
+            t.Light,
+            MathF.Round(c.FontSizePt * 4 / 3),
+            c.Layout == Layout.Rows,
+            c.BlockOpacity,
+            c.LineUp,
+            c.BigEmoji,
+            c.CollapseRepeats,
+            c.Animate,
+            c.Clock24
+        );
+    }
 
     private static string Hex(uint c) => $"#{c & 255:x2}{(c >> 8) & 255:x2}{(c >> 16) & 255:x2}";
-
-    // With the whole names, also while they are hidden in the game: that is for screenshots.
-    private static string Title(string conv) =>
-        Convs.IsTell(conv) ? Convs.ReplyTarget(conv)!.Name
-        : Convs.IsLinkshell(conv) && Names.LinkshellName(conv) is { Length: > 0 } name ? name
-        : Names.Of(conv);
 
     private static string IdOf(Target t) =>
         t.Chan is Chan.Say or Chan.Yell or Chan.Shout or Chan.Alliance ? t.Chan.ToString().ToLowerInvariant() : t.Conv;
@@ -367,7 +513,9 @@ public sealed partial class WebChat(Plugin plugin) : IDisposable
             _ => null,
         };
 
-    private string Messages(string chat, int? before)
+    private string Messages(string chat, int? before) => Whole(() => Page(chat, before));
+
+    private string Page(string chat, int? before)
     {
         if (!Chats().Contains(chat))
             return JsonSerializer.Serialize(new { messages = Array.Empty<Said>(), more = false }, Style);
@@ -387,70 +535,35 @@ public sealed partial class WebChat(Plugin plugin) : IDisposable
 
     private Said View(ChatMessage m)
     {
-        var t = plugin.Theme;
-        var text = Readable(m.Text);
+        var w = written.Write(m);
+        var light = (w.Right ? Theme.Bright(w.Back) > 0.45f : plugin.Theme.Light) ? 1 : 0;
+        var head = Run.Read(w.Head, [], Colour);
         return new Said(
             m.Number,
             new DateTimeOffset(m.Time).ToUnixTimeMilliseconds(),
             m.Conv,
-            m.HasSender ? m.Name : null,
-            m.HasSender && m.World != plugin.HomeWorld && m.World.Length > 0 ? m.World : null,
-            m.HasSender ? Hex(t.NameColour(m.Name)) : null,
+            (int)m.Type,
+            m.HasSender ? $"{m.Name}@{m.World}" : null,
             m.Mine ? true : null,
             m.Mention ? true : null,
-            TagOf(m),
-            Hex(t.Colour(m.Conv, m.Type)),
-            m.IsOwnEmote ? $"{m.Name} {text}" : text,
+            w.Flat ? true : null,
+            w.Right ? true : null,
+            w.Big && plugin.Config.BigEmoji ? true : null,
+            m.Rolls is not null ? true : null,
+            w.Tag.Length > 0 ? w.Tag : null,
+            w.MixedTag.Length > 0 ? w.MixedTag : null,
+            Hex(w.TagInk),
+            Hex(w.Ink),
+            Hex(w.Back),
+            head.Count > 0 ? Of(plugin.Theme.NamePaint(m.Name, plugin.Theme.Accent)) : null,
+            head.Count > 0 ? head : null,
+            Run.Read(w.Body, w.Urls, Colour),
             null
         );
-    }
 
-    private static string? TagOf(ChatMessage m) =>
-        Convs.IsTell(m.Conv)
-            ? m.Mine
-                ? "To " + Title(m.Conv)
-                : "Tell"
-            : Convs.IsLinkshell(m.Conv)
-                ? Title(m.Conv)
-                : Convs.IsEvents(m.Conv) || m.Type is XivChatType.Say or XivChatType.StandardEmote or XivChatType.CustomEmote
-                    ? null
-                    : Convs.ReplyTarget(m.Conv, m.Type)?.Label;
-
-    // The game's own symbols are only in the game's font, and emoji are written by their names.
-    public static string Readable(string text)
-    {
-        var to = new StringBuilder(text.Length);
-        var bytes = Encoding.UTF8.GetBytes(text);
-        for (var i = 0; i < bytes.Length; )
-        {
-            if (bytes[i] == ':' && Emoji.Match(bytes.AsSpan(i), out var file) is > 0 and var length)
-            {
-                foreach (var part in file.Split('-'))
-                    to.Append(char.ConvertFromUtf32(Convert.ToInt32(part, 16)));
-                i += length;
-                continue;
-            }
-
-            Rune.DecodeFromUtf8(bytes.AsSpan(i), out var rune, out var used);
-            i += Math.Max(1, used);
-            to.Append(
-                rune.Value switch
-                {
-                    0xE03C => "HQ",
-                    0xE03D => "Collectable",
-                    0xE040 => "【",
-                    0xE041 => "】",
-                    0xE05D => "✿",
-                    0xE0BB => "→ ",
-                    >= 0xE071 and <= 0xE08A => ((char)('A' + rune.Value - 0xE071)).ToString(),
-                    >= 0xE090 and <= 0xE0AE => (rune.Value - 0xE090 + 1).ToString(),
-                    >= 0xE000 and <= 0xF8FF => "▫",
-                    _ => rune.ToString(),
-                }
-            );
-        }
-
-        return to.ToString();
+        // The game has one set of colours for dark windows and one for light.
+        uint Colour(uint id) =>
+            Svc.Data.GetExcelSheet<UIColor>().GetRowOrDefault(id) is { } c ? (light == 1 ? c.Light : c.Dark) : 0xFFFFFFFF;
     }
 
     private string Read(string chat)

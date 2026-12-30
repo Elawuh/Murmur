@@ -47,8 +47,17 @@ public sealed partial class WindowTests
         Say(XivChatType.Echo, "", "[Murmur] Nothing new.");
     }
 
+    private void UseRealAssets()
+    {
+        var assets = Directory
+            .GetDirectories(Path.Combine(hooks, @"..\..\..\dalamudAssets"))
+            .First(d => Directory.Exists(Path.Combine(d, "UIRes")));
+        ((Fake)(object)Murmur.Svc.Interface).On["get_DalamudAssetDirectory"] = _ => new DirectoryInfo(assets);
+    }
+
     private void TestWebPage()
     {
+        UseRealAssets();
         var c = plugin.Config;
         Ok("web: off at first", c is { Web: false, WebAtHome: false } && !plugin.Web.Running);
         c.WebPort = FreePort();
@@ -78,6 +87,15 @@ public sealed partial class WindowTests
                 && chats.Count(Convs.IsTell) == 2,
             string.Join(" ", chats)
         );
+        Ok(
+            "web: tells by themselves",
+            state
+                .GetProperty("chats")
+                .EnumerateArray()
+                .All(x =>
+                    Convs.IsTell(x.GetProperty("id").GetString()!) == (x.TryGetProperty("folder", out var at) && at.GetString() == "tells")
+                )
+        );
         var ways = state.GetProperty("ways").EnumerateArray().Select(x => x.GetProperty("id").GetString()!).ToList();
         Ok(
             "web: and every channel to write in",
@@ -85,16 +103,22 @@ public sealed partial class WindowTests
             string.Join(" ", ways)
         );
         List<string> Said(string chat) =>
-            [
-                .. Get("/api/messages?chat=" + Uri.EscapeDataString(chat))
-                    .GetProperty("messages")
+            [.. Get("/api/messages?chat=" + Uri.EscapeDataString(chat)).GetProperty("messages").EnumerateArray().Select(Words)];
+        // An emoji as its file between colons.
+        static string Words(JsonElement m) =>
+            string.Concat(
+                m.GetProperty("body")
                     .EnumerateArray()
-                    .Select(m => m.GetProperty("text").GetString()!),
-            ];
+                    .Select(r =>
+                        r.TryGetProperty("emoji", out var e) ? $":{e.GetString()}:"
+                        : r.TryGetProperty("text", out var t) ? t.GetString()
+                        : ""
+                    )
+            );
         var near = Said("near");
         Ok(
             "web: what was said",
-            near.Count == 5 && near[0].EndsWith("😄") && near[3] == "Hale Winter sits down on the edge of the fountain.",
+            near.Count == 5 && near[0].EndsWith(":1f604:") && near[3] == "sits down on the edge of the fountain.",
             string.Join("|", near)
         );
         Ok("web: a chat that isn't there", Said("tell:No Body@Nowhere").Count == 0 && Said("side:zone").Count == 0);
@@ -207,7 +231,11 @@ public sealed partial class WindowTests
         );
         plugin.Unmute("Corin Bly", plugin.HomeWorld);
 
+        TestWebLook(Get, http);
+
         SettingsPage("Integrations", true);
+        ImGui.GetIO().AddMousePosEvent(300, 300);
+        ImGui.GetIO().AddMouseWheelEvent(0, -40);
         ImGui.SetWindowPos("Murmur settings###MurmurSettings", new Vector2(10, 10));
         Frames(4);
         var letters = Paint.Letters();
@@ -256,12 +284,175 @@ public sealed partial class WindowTests
         Frames(2);
     }
 
+    private void TestWebLook(Func<string, JsonElement> get, HttpClient http)
+    {
+        var c = plugin.Config;
+        JsonElement State() => get("/api/state");
+        // By folder, or "more".
+        List<string> Ids(string? place) =>
+            [
+                .. State()
+                    .GetProperty("chats")
+                    .EnumerateArray()
+                    .Where(x =>
+                        (
+                            x.TryGetProperty("folder", out var at) ? at.GetString()
+                            : x.TryGetProperty("more", out _) ? "more"
+                            : null
+                        ) == place
+                    )
+                    .Select(x => x.GetProperty("id").GetString()!),
+            ];
+
+        var game = plugin.Window.Ordered().Where(x => !Convs.IsTell(x)).ToList();
+        Ok("web: the tabs of the game, in its order", Ids(null).SequenceEqual(game), string.Join(" ", Ids(null)));
+        c.HiddenTabs.Add(Convs.Log);
+        Ok(
+            "web: hidden ones are under more",
+            !Ids(null).Contains(Convs.Log) && Ids("more").Contains(Convs.Log),
+            string.Join(" ", Ids("more"))
+        );
+        c.HiddenTabs.Remove(Convs.Log);
+
+        var tell = Convs.Tell("Juno Farrow", plugin.HomeWorld);
+        var folder = TabFolders.Add(c.Folders, "Raid", Convs.Party);
+        TabFolders.Put(c.Folders, folder, tell);
+        (folder.Icon, folder.Colour, folder.Folded) = (0xf6e2, 0xFF3366CC, true);
+        var state = State();
+        var sent = state.GetProperty("folders")[0];
+        Ok(
+            "web: folders, with their icon and colour",
+            sent.GetProperty("name").GetString() == "Raid"
+                && sent.GetProperty("icon").GetString() == "\uf6e2"
+                && sent.GetProperty("ink").GetString() == "#cc6633"
+                && sent.GetProperty("closed").GetBoolean(),
+            sent
+        );
+        var inside = state
+            .GetProperty("chats")
+            .EnumerateArray()
+            .Where(x => x.TryGetProperty("folder", out var f) && f.GetString() == folder.Id)
+            .Select(x => x.GetProperty("id").GetString()!);
+        Ok("web: and what's in them", inside.SequenceEqual([Convs.Party, tell]) && !Ids("tells").Contains(tell), string.Join(" ", inside));
+        c.Folders.Clear();
+
+        c.HiddenTabs.Add(Murmur.Core.Sources.Tells);
+        Ok("web: no tells folder with tells in Home", Ids("tells").Count == 0 && !Ids("more").Exists(Convs.IsTell));
+        c.HiddenTabs.Remove(Murmur.Core.Sources.Tells);
+
+        JsonElement Last(string chat) =>
+            get("/api/messages?chat=" + Uri.EscapeDataString(chat)).GetProperty("messages").EnumerateArray().Last();
+        c.PeopleLooks["Sela Marsh@" + plugin.HomeWorld] = new NameLook
+        {
+            Gradient = true,
+            Glow = true,
+            To = 0xFF00FF00,
+        };
+        plugin.Restyle();
+        Say(XivChatType.Party, "Sela Marsh", "(( back soon )) :heart: <3 https://example.com/a?b=1&c=<b>");
+        var m = Last("party");
+        var body = m.GetProperty("body").EnumerateArray().ToList();
+        Ok(
+            "web: a gradient and glow",
+            m.GetProperty("paint") is var paint
+                && paint.GetProperty("glowTo").GetString() == "#00ff00"
+                && paint.TryGetProperty("glow", out _),
+            m
+        );
+        Ok(
+            "web: roleplay colours",
+            body[0].GetProperty("text").GetString() == "(( back soon ))"
+                && body[0].GetProperty("ink").GetString() == WebInk(plugin.Theme.Ooc),
+            m
+        );
+        Ok("web: a link", body.Exists(r => r.TryGetProperty("url", out var u) && u.GetString() == "https://example.com/a?b=1&c="), m);
+        Ok("web: the name once, not in the text", m.GetProperty("head").EnumerateArray().Any(r => r.TryGetProperty("named", out _)), m);
+        Say(XivChatType.Party, "Wren Halloway", "mine");
+        m = Last("party");
+        Ok(
+            "web: my own on the right",
+            m.GetProperty("right").GetBoolean()
+                && !m.TryGetProperty("head", out _)
+                && m.GetProperty("back").GetString() == WebInk(plugin.Theme.Colour(Convs.Party)),
+            m
+        );
+        c.Layout = Murmur.Layout.Rows;
+        m = Last("party");
+        Ok("web: rows", m.GetProperty("flat").GetBoolean() && m.TryGetProperty("head", out _), m);
+        c.Layout = Murmur.Layout.Blocks;
+        (c.HideNames, Names.Mask.On) = (true, true);
+        Ok("web: names hidden in the game", Last("party").ToString().Contains("mine") && Ids("tells").Contains(tell) && Names.Mask.On);
+        (c.HideNames, Names.Mask.On) = (false, false);
+        c.PeopleLooks.Clear();
+        plugin.Restyle();
+
+        (int Status, string Type, int Size) Fetch(string path) =>
+            Wait(
+                Task.Run(() =>
+                {
+                    var r = http.GetAsync(path).Result;
+                    return ((int)r.StatusCode, r.Content.Headers.ContentType!.MediaType!, r.Content.ReadAsByteArrayAsync().Result.Length);
+                })
+            );
+        Ok("web: emoji pictures", Fetch("/api/picture?emoji=1f604") is (200, "image/png", > 500));
+        Ok("web: the game's icons", Fetch("/api/picture?icon=88") is (200, "image/png", > 100), Fetch("/api/picture?icon=88"));
+        Ok("web: a list of emoji", Fetch("/api/emoji") is (200, "application/json", > 50000));
+        foreach (
+            var bad in new[]
+            {
+                "/api/picture?emoji=../icon",
+                "/api/picture?emoji=..%2F..%2Frepo",
+                "/api/picture?emoji=C:%5CWindows%5Cx",
+                "/api/picture?emoji=1f604%0A",
+                "/api/picture?emoji=1f604.png",
+                "/api/picture?emoji=",
+                "/api/picture?icon=0",
+                "/api/picture?icon=99999999999",
+                "/api/picture?icon=-1",
+                "/api/picture?plugin=5000",
+                "/api/picture?plugin=-1",
+                "/api/picture?plugin=..",
+                "/api/picture",
+                "/Emoji/1f604.png",
+            }
+        )
+            Ok("web: no other files: " + bad, Fetch(bad).Status == 404, Fetch(bad));
+    }
+
+    private static string WebInk(uint c) => $"#{c & 255:x2}{(c >> 8) & 255:x2}{(c >> 16) & 255:x2}";
+
     // To look at in a browser: runs for the minutes in MURMUR_WEB, with someone talking now and then.
     private void ShowWebPage()
     {
         var c = plugin.Config;
         (c.WebPort, c.WebCode, c.Web) = (27271, "test-test", true);
-        SayALot();
+        UseRealAssets();
+        var raid = TabFolders.Add(c.Folders, "Raid", Convs.Party);
+        TabFolders.Put(c.Folders, raid, Convs.Company);
+        c.PeopleLooks["Sela Marsh@" + plugin.HomeWorld] = new NameLook
+        {
+            Gradient = true,
+            Glow = true,
+            Moves = true,
+        };
+        c.PeopleLooks["Juno Farrow@" + plugin.HomeWorld] = new NameLook { Gradient = true };
+        (c.Layout, c.LineUp) = (
+            Environment.GetEnvironmentVariable("MURMUR_ROWS") is null ? Murmur.Layout.Blocks : Murmur.Layout.Rows,
+            false
+        );
+        c.BlockColours = true;
+        plugin.Restyle();
+        FillChat();
+        c.TellWindow = false;
+        plugin.People.AskSync = (p, _) => p == "LightlessSync" ? [200, 300, 500] : [300, 400];
+        plugin.People.Refresh();
+        Say(XivChatType.Say, "Sela Marsh", "\"Hello again!\" *waves* (( back from the shop )) :sparkles:");
+        Say(XivChatType.Say, "Sela Marsh", "I found it");
+        Say(XivChatType.Say, "Sela Marsh", "I found it");
+        Say(XivChatType.Say, "Hale Winter", ":pizza: :heart:");
+        Say(XivChatType.TellIncoming, "Sela Marsh", "are you around later?");
+        plugin.Window.Open(Convs.Home);
+        Shot("web-game");
         var end = DateTime.Now.AddMinutes(double.Parse(Environment.GetEnvironmentVariable("MURMUR_WEB") ?? "5"));
         var (next, n) = (DateTime.Now.AddSeconds(20), 0);
         plugin.Outbox.Submit = b =>

@@ -13,7 +13,8 @@ using Murmur.Text;
 
 namespace Murmur.UI;
 
-public sealed partial class StreamView(Plugin plugin, string id)
+// Written is for text that is drawn somewhere else, in a browser: nothing is measured then.
+public sealed partial class StreamView(Plugin plugin, string id, bool written = false)
 {
     private const int PageSize = 300;
     private const double FadeTime = 0.2;

@@ -16,6 +16,12 @@ public sealed class WebServer : IDisposable
     public sealed record Reply(int Status, string Type, byte[] Body)
     {
         public string Cookie { get; init; } = "";
+
+        // Pictures and fonts, which the browser may keep.
+        public bool Keep { get; init; }
+
+        // Sent from there instead of the body, for large ones.
+        public string File { get; init; } = "";
     }
 
     private sealed record Head(string Method, string Path, Dictionary<string, string> Query, Dictionary<string, string> Headers);
@@ -25,7 +31,8 @@ public sealed class WebServer : IDisposable
     private const int MostHead = 16 * 1024,
         MostBody = 32 * 1024,
         MostGuests = 48,
-        MostWaiting = 300;
+        MostWaiting = 300,
+        Piece = 16 * 1024;
     private const string CookieName = "murmur";
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10),
         Pulse = TimeSpan.FromSeconds(15);
@@ -41,6 +48,9 @@ public sealed class WebServer : IDisposable
     private readonly Func<Request, Task<Reply>> answer;
     private readonly Action<Exception> fail;
     private readonly TcpListener listener;
+
+    // This PC again, by its newer address: Windows tries that one first for "localhost", and waits before the other.
+    private readonly TcpListener? beside;
     private readonly CancellationTokenSource stop = new();
     private readonly SemaphoreSlim room = new(MostGuests);
     private readonly Lock watch = new();
@@ -63,7 +73,20 @@ public sealed class WebServer : IDisposable
         (this.gate, this.answer, this.fail) = (gate, answer, fail);
         listener = new TcpListener(onlyHere ? IPAddress.Loopback : IPAddress.Any, port) { ExclusiveAddressUse = true };
         listener.Start(16);
-        _ = Task.Run(Accept);
+        try
+        {
+            beside = new TcpListener(IPAddress.IPv6Loopback, Port) { ExclusiveAddressUse = true };
+            beside.Start(16);
+        }
+        catch (SocketException)
+        {
+            // Turned off on this PC, or taken. It works without, only slower.
+            beside = null;
+        }
+
+        _ = Task.Run(() => Accept(listener));
+        if (beside is not null)
+            _ = Task.Run(() => Accept(beside));
     }
 
     private static byte[] Load(string name)
@@ -96,14 +119,14 @@ public sealed class WebServer : IDisposable
                     w.Stop.Cancel();
     }
 
-    private async Task Accept()
+    private async Task Accept(TcpListener door)
     {
         while (!stop.IsCancellationRequested)
         {
             TcpClient guest;
             try
             {
-                guest = await listener.AcceptTcpClientAsync(stop.Token);
+                guest = await door.AcceptTcpClientAsync(stop.Token);
             }
             catch (Exception e) when (e is OperationCanceledException or ObjectDisposedException)
             {
@@ -207,7 +230,7 @@ public sealed class WebServer : IDisposable
         }
 
         using var last = CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
-        last.CancelAfter(Patience);
+        last.CancelAfter(reply.File.Length > 0 ? Patience * 12 : Patience);
         await Write(s, reply, last.Token);
     }
 
@@ -252,7 +275,7 @@ public sealed class WebServer : IDisposable
         try
         {
             await s.WriteAsync(
-                Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n" + Always + "\r\nretry: 2000\n\n"),
+                Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n" + Fresh + Always + "\r\nretry: 2000\n\n"),
                 own.Token
             );
             while (true)
@@ -278,20 +301,32 @@ public sealed class WebServer : IDisposable
         }
     }
 
+    private const string Fresh = "Cache-Control: no-store\r\n",
+        Kept = "Cache-Control: private, max-age=604800\r\n";
+
     private const string Always =
-        "Cache-Control: no-store\r\nConnection: close\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\n"
+        "Connection: close\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\n"
         + "Referrer-Policy: no-referrer\r\nCross-Origin-Resource-Policy: same-origin\r\n"
-        + "Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; "
+        + "Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; font-src 'self'; img-src 'self' data:; "
         + "base-uri 'none'; form-action 'none'; frame-ancestors 'none'\r\n";
 
     private static async Task Write(NetworkStream s, Reply r, CancellationToken stop)
     {
+        await using var file =
+            r.File.Length > 0 ? new FileStream(r.File, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 1 << 16, true) : null;
         var head =
-            $"HTTP/1.1 {r.Status} {(HttpStatusCode)r.Status}\r\nContent-Type: {r.Type}\r\nContent-Length: {r.Body.Length}\r\n{Always}"
+            $"HTTP/1.1 {r.Status} {(HttpStatusCode)r.Status}\r\nContent-Type: {r.Type}\r\nContent-Length: {file?.Length ?? r.Body.Length}\r\n"
+            + (r.Keep ? Kept : Fresh)
+            + Always
             + (r.Cookie.Length > 0 ? $"Set-Cookie: {r.Cookie}\r\n" : "")
             + "\r\n";
         await s.WriteAsync(Encoding.ASCII.GetBytes(head), stop);
-        await s.WriteAsync(r.Body, stop);
+        if (file is not null)
+            await file.CopyToAsync(s, 1 << 16, stop);
+        else
+            // In one go, browsers now and then wait forever for the end of a long one.
+            for (var i = 0; i < r.Body.Length; i += Piece)
+                await s.WriteAsync(r.Body.AsMemory(i, Math.Min(Piece, r.Body.Length - i)), stop);
         s.Socket.Shutdown(SocketShutdown.Send);
         // Closing with something unread would cut off the answer.
         var rest = new byte[1024];
@@ -358,5 +393,6 @@ public sealed class WebServer : IDisposable
     {
         stop.Cancel();
         listener.Dispose();
+        beside?.Dispose();
     }
 }
