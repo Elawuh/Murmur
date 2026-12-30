@@ -1,4 +1,4 @@
-# Murmur
+# <img src="Murmur/images/icon.png" width="40" align="top" alt=""> Murmur
 
 Chat plugin for FFXIV.
 
