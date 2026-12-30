@@ -151,6 +151,8 @@ public sealed partial class StreamView(Plugin plugin, string id, bool written = 
         lastFrame = frame;
         if (newVersion != version)
         {
+            if (last is null && messages.Count > 0)
+                plugin.Cost.Note($"{Math.Min(messages.Count, PageSize * page)} messages read again");
             Sync(messages, mixed);
             version = newVersion;
         }

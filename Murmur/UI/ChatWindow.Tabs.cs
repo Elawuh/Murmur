@@ -216,7 +216,7 @@ public sealed partial class ChatWindow
             return false;
         var all = TabOrder.Of(plugin.Config.TabOrder, Every().Select(KeyOf));
         plugin.Config.TabOrder = TabOrder.Move(all, key, others.ConvertAll(g => g.Key), to);
-        plugin.Save();
+        plugin.SavePlaces();
         return true;
     }
 
@@ -488,7 +488,7 @@ public sealed partial class ChatWindow
         if (plugin.Config.TabOrder.Count > 0 && ImGui.Selectable("Reset the order"))
         {
             plugin.Config.TabOrder.Clear();
-            plugin.Save();
+            plugin.SavePlaces();
         }
 
         if (ImGui.Selectable("New tab…"))
@@ -616,7 +616,7 @@ public sealed partial class ChatWindow
             MoveOut(conv);
         }
 
-        plugin.Save();
+        plugin.SavePlaces();
         // Not now: the window list is being drawn.
         Svc.Framework.RunOnTick(plugin.SyncPopouts);
     }

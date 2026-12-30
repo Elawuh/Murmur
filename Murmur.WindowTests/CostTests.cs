@@ -1,9 +1,54 @@
 using Dalamud.Bindings.ImGui;
 using Murmur.Core;
 using Murmur.Game;
+using Murmur.UI;
 
 public sealed unsafe partial class WindowTests
 {
+    private void TestSaving()
+    {
+        Frames(90);
+        // What the messages had to do in the frames after something was clicked.
+        string After(Action click, int frames = 8)
+        {
+            click();
+            var all = "";
+            for (var i = 0; i < frames; i++)
+            {
+                Frames(1);
+                all += plugin.Cost.LastNotes;
+            }
+
+            return all;
+        }
+
+        var tab = plugin.Config.SideTab;
+        var notes = After(() => plugin.Side.Show(tab == SidePanel.Zone ? "" : SidePanel.Zone));
+        Ok("saving: a side tab leaves the messages alone", !notes.Contains("read again"), notes);
+        plugin.Side.Show(tab);
+        notes = After(() => plugin.Window.TogglePop(Convs.Party));
+        Ok("saving: the main window's messages stay when something pops out", Count(notes, "read again") <= 1, notes);
+        notes = After(() => plugin.Window.TogglePop(Convs.Party));
+        Ok("saving: and when it goes back, only what it then shows is read", Count(notes, "read again") <= 1, notes);
+        notes = After(plugin.Save);
+        Ok("saving: a setting still changes the messages", notes.Contains("read again"), notes);
+
+        // Nothing is waiting any more after this.
+        var until = DateTime.Now.AddSeconds(1.3);
+        while (DateTime.Now < until)
+            Frames(1);
+        written = 0;
+        for (var i = 0; i < 5; i++)
+            plugin.SavePlaces();
+        Ok("saving: not in the middle of a click", written == 0, written);
+        until = DateTime.Now.AddSeconds(1.3);
+        while (DateTime.Now < until)
+            Frames(1);
+        Ok("saving: five changes are written once", written == 1, written);
+    }
+
+    private static int Count(string text, string what) => text.Split(what).Length - 1;
+
     // What a quiet moment costs: an open chat, popouts and side tabs with nobody saying anything.
     private void TestCost()
     {

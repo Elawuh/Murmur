@@ -2159,6 +2159,12 @@ Ok(
 
     var near = (double a, double b) => Math.Abs(a - b) < 0.1;
     Ok("cost: time inside another part counts once", near(cost.Average(Part.Rest), 2) && near(cost.Average(Part.Messages), 2.05));
+    cost.Note("a");
+    cost.Note("b");
+    cost.Frame();
+    Ok("cost: says what happened in the last frame", cost.LastNotes == "a; b");
+    cost.Frame();
+    Ok("cost: and only in that one", cost.LastNotes == "");
     Ok("cost: settings are left out", near(cost.Average(Part.Settings), 1) && near(cost.Milliseconds, 4.05));
     Ok("cost: the highest is of one frame", near(cost.Highest(Part.Messages), 7) && near(cost.Highest(Part.Rest), 2));
     var moments = Enumerable.Range(0, FrameCost.Moments).Select(cost.At).ToList();

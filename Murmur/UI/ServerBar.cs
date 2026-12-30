@@ -69,7 +69,7 @@ public sealed class ServerBar(Plugin plugin)
         if (Spot("clock", new Vector2(end - size.X, y), size, out var at, out var colour, fade))
         {
             c.BarClock = WorldClock.Next(c.BarClock);
-            plugin.Save();
+            plugin.SavePlaces();
         }
 
         if (ImGui.IsItemHovered())

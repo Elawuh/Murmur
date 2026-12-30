@@ -79,7 +79,7 @@ public sealed class SidePanel : Window
     {
         list.StopFinding();
         plugin.Config.SideTab = tab;
-        plugin.Save();
+        plugin.SavePlaces();
         if (tab.Length > 0 && plugin.IsPopped(Convs.Side + tab))
             plugin.Panels.Raise(Convs.Side + tab);
     }
@@ -281,7 +281,7 @@ public sealed class SidePanel : Window
                 MaxWidth
             );
         else if (pulling)
-            plugin.Save();
+            plugin.SavePlaces();
         pulling = held;
     }
 }

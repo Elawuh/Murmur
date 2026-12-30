@@ -22,7 +22,7 @@ public sealed partial class SideList
         if (UI.Draw.IconButton("by", icon, tip, side, UI.Draw.Px(11), t.Dim, t.Raise, fade))
         {
             c.PairSort = (PairSort)(((int)c.PairSort + 1) % 3);
-            plugin.Save();
+            plugin.SavePlaces();
         }
 
         var total = plugin.PairStats.Total;

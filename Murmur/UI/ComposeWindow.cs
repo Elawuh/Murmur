@@ -146,7 +146,7 @@ public sealed class ComposeWindow : Window
 
         ImGui.SameLine(0, UI.Draw.Px(14));
         if (ImGui.Checkbox("Number them", ref plugin.Config.NumberParts))
-            plugin.Save();
+            plugin.SavePlaces();
         if (ImGui.IsItemHovered())
             UI.Draw.Tip("Adds (1/3) and so on.");
         var send = total > 1 ? $"Send {input.PartsSent + 1}/{total}" : "Send";

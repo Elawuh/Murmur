@@ -389,7 +389,7 @@ public sealed partial class ChatWindow : Window
             Notice(local, width, $"Murmur {version} is out", "Update", "Opens the plugin installer", UI.Draw.OpenUpdates, () =>
             {
                 plugin.Config.HiddenUpdate = version;
-                plugin.Save();
+                plugin.SavePlaces();
             });
         else
             return false;

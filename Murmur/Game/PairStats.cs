@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using Murmur.Core;
 
 namespace Murmur.Game;
@@ -209,11 +210,14 @@ public sealed class PairStats(Plugin plugin) : IDisposable
     private void Look(bool open, DateTime now)
     {
         using var _ = SyncInside.Once();
+        var steps = new List<(string What, long At)> { ("", Stopwatch.GetTimestamp()) };
+        void Step(string what) => steps.Add((what, Stopwatch.GetTimestamp()));
         inside.Notes = open;
         foreach (var (pair, who) in plugin.PreferredSync.Known)
             met.TryAdd(pair, who);
         // Someone who is paused counts as gone, so only who they were before tells that they are still here.
         var syncs = (ReadSyncs ?? inside.Read)((plugin, uid) => met.ContainsKey((plugin, uid)));
+        Step("read");
         var near = plugin.People.ReadNearby().DistinctBy(p => (p.Name, p.World)).ToList();
         var pairs = new List<(nint Address, string Name, string World, List<SyncPair> Syncs)>();
         foreach (var (address, name, world) in near)
@@ -226,8 +230,11 @@ public sealed class PairStats(Plugin plugin) : IDisposable
         }
 
         Count = pairs.Count;
+        Step("matched");
         ReadBroadcastsNearby();
+        Step("broadcasts");
         ReadStates();
+        Step("states");
         var people = pairs.ConvertAll(p => (p.Name, p.World, p.Syncs));
         plugin.PreferredSync.Look(people);
         again.Look(people);
@@ -246,13 +253,18 @@ public sealed class PairStats(Plugin plugin) : IDisposable
                 : default
         );
         Mods.Prune(utc);
+        Step("effects");
         if (!open)
+        {
+            Tell(steps);
             return;
+        }
         Measure(
             pairs.Where(p => p.Syncs.TrueForAll(s => s.Cost is null && !s.Paused)).Select(p => (p.Address, (p.Name, p.World))).ToList(),
             now
         );
         ReadModels();
+        Step("sizes");
         All = pairs
             .Zip(moved)
             .Select(x => (P: x.First, M: x.Second))
@@ -277,6 +289,23 @@ public sealed class PairStats(Plugin plugin) : IDisposable
             : [];
         // Several people can wear the same file, which is loaded once.
         Total = pairs.Aggregate(Sum(Files.DistinctBy(f => f.Name)), (sum, p) => sum + (CostOf(p.Syncs) ?? default));
+        Step("list");
+        Tell(steps);
+    }
+
+    private void Tell(List<(string What, long At)> steps)
+    {
+        if (Stopwatch.GetElapsedTime(steps[0].At).TotalMilliseconds < 2)
+            return;
+        plugin.Cost.Note(
+            "pairs: "
+                + string.Join(
+                    ", ",
+                    steps
+                        .Zip(steps.Skip(1))
+                        .Select(s => $"{s.Second.What} {Stopwatch.GetElapsedTime(s.First.At, s.Second.At).TotalMilliseconds:0.0}")
+                )
+        );
     }
 
     private void ReadBroadcastsNearby()

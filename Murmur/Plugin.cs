@@ -34,7 +34,8 @@ public sealed class Plugin : IDalamudPlugin
         hides;
     private int lastAsked = -10;
     private DateTime away;
-    private bool used;
+    private bool used,
+        unsaved;
     private int coloured;
     private readonly SettingsFile file;
     private readonly CostLog costLog;
@@ -429,6 +430,7 @@ public sealed class Plugin : IDalamudPlugin
         SaveDrafts(true);
         if (used)
             SaveQuietly();
+        WriteFile();
         Svc.Interface.UiBuilder.Draw -= Draw;
         Svc.Interface.UiBuilder.OpenMainUi -= ToggleShown;
         Svc.Interface.UiBuilder.OpenConfigUi -= Settings.Toggle;
@@ -573,7 +575,25 @@ public sealed class Plugin : IDalamudPlugin
             Config.TellPopouts[Character] = OwnTells.Of(Config.Popouts, Config.Docks, shells);
         }
 
-        file.Save(Config);
+        unsaved = true;
+    }
+
+    // Writing the file holds up the game for a moment, so several changes in the same second go together.
+    private void WriteFile()
+    {
+        if (!unsaved)
+            return;
+        unsaved = false;
+        try
+        {
+            file.Save(Config);
+        }
+        catch (Exception e)
+        {
+            Svc.Log.Error(e, "The settings could not be saved");
+        }
+
+        Cost.Note("settings written");
     }
 
     public IReadOnlyList<Moodle> MoodlesOf(string name, string world) =>
@@ -655,6 +675,13 @@ public sealed class Plugin : IDalamudPlugin
             }
         }
 
+        StyleStamp++;
+        SavePlaces();
+    }
+
+    // For what doesn't change how messages look, or all of them would be laid out again.
+    public void SavePlaces()
+    {
         if (HidesTells)
         {
             if (Convs.IsTell(Window.View))
@@ -663,7 +690,6 @@ public sealed class Plugin : IDalamudPlugin
         }
 
         FoldersChanged();
-        StyleStamp++;
         Write();
     }
 
@@ -682,7 +708,10 @@ public sealed class Plugin : IDalamudPlugin
     {
         // What was read from further back belonged to other tabs.
         if (Store.SetFolders([.. Config.Folders, AllTells]))
+        {
             Older.Forget();
+            StyleStamp++;
+        }
         if (Convs.IsFolder(Window.View) && Names.Folder(Window.View) is null)
             Window.Open(Convs.Home);
     }
@@ -752,7 +781,7 @@ public sealed class Plugin : IDalamudPlugin
         }
 
         Config.Shown = !Config.Shown;
-        Save();
+        SavePlaces();
     }
 
     // Asked for while windows are being drawn, and the ones still to come use the old font. So it changes before the next frame.
@@ -1020,6 +1049,7 @@ public sealed class Plugin : IDalamudPlugin
                     SaveDrafts();
                     if (used)
                         SaveQuietly();
+                    WriteFile();
                 }
                 if (UI.Theme.Assigned.Changes != coloured)
                 {

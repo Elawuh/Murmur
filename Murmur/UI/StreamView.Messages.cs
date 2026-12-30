@@ -701,6 +701,8 @@ public sealed partial class StreamView
         var same = width == measuredWidth && font == measuredFont;
         if (same && !dirty)
             return;
+        if (!same)
+            plugin.Cost.Note($"{blocks.Count} blocks measured for another width");
         foreach (var b in blocks)
         {
             if (same && b.Size.Y > 0 && b.Lines.TrueForAll(l => l.Size.Y > 0))

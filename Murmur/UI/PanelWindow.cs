@@ -119,7 +119,7 @@ public sealed partial class PanelWindow : Window
                 Dock.Tall = DrawnSize.Y;
             Place(At, new Vector2(DrawnSize.X, on ? Panels.Head : Math.Max(Dock.Tall, UI.Draw.Px(120))));
         }
-        plugin.Save();
+        plugin.SavePlaces();
     }
 
     public void Stir() => stirred = DateTime.Now;
@@ -188,7 +188,7 @@ public sealed partial class PanelWindow : Window
         Dock.Small = true;
         Dock.FullAt = At;
         Place(Dock.BubbleAt ?? At, Bubble.Room);
-        plugin.Save();
+        plugin.SavePlaces();
     }
 
     public void Restore()
@@ -201,7 +201,7 @@ public sealed partial class PanelWindow : Window
         if (DrawnSize.X <= Bubble.Room.X + 1 && Vector2.Distance(At, Dock.BubbleAt ?? Dock.FullAt ?? At) > 1)
             Dock.BubbleAt = At;
         Place(Dock.FullAt ?? At, Full);
-        plugin.Save();
+        plugin.SavePlaces();
     }
 
     private Vector2 Full => new(Math.Max(Dock.Wide, UI.Draw.Px(170)), Math.Max(Dock.Tall, UI.Draw.Px(120)));
@@ -451,7 +451,7 @@ public sealed partial class PanelWindow : Window
         if (ImGui.IsItemDeactivated())
         {
             Dock.Thick = Thick;
-            plugin.Save();
+            plugin.SavePlaces();
         }
 
         if (!ImGui.IsItemHovered() && !ImGui.IsItemActive())
@@ -727,7 +727,7 @@ public sealed partial class PanelWindow : Window
             }
 
             if (ImGui.IsItemDeactivated())
-                plugin.Save();
+                plugin.SavePlaces();
         }
 
         var (mid, thin) = (at + (size / 2), Math.Max(1, UI.Draw.Px(lit ? 2 : 1)));

@@ -23,7 +23,9 @@ public sealed class CostLog(FrameCost cost, string file, Func<string> about)
     public void Frame(bool second)
     {
         if (cost.LastTotal > Slow && slow++ < MostSlow)
-            lines.Add(Line("slow", cost.LastTotal, p => cost.Last(p), _ => "") + $" | cleaning {Number(cost.LastCleaning)}");
+            lines.Add(
+                Line("slow", cost.LastTotal, p => cost.Last(p), _ => "") + $" | cleaning {Number(cost.LastCleaning)} | {cost.LastNotes}"
+            );
         if (!second)
             return;
         foreach (var p in Parts)

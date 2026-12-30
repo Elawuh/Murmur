@@ -60,6 +60,7 @@ public sealed class FrameCost(Func<long>? clock = null)
     private int second;
     private long? since;
     private long moment;
+    private readonly List<string> notes = [];
 
     public double Milliseconds { get; private set; }
 
@@ -70,6 +71,11 @@ public sealed class FrameCost(Func<long>? clock = null)
 
     // Of that, how long everything stood still for .NET to clean up memory, which any plugin can be the reason for.
     public double LastCleaning { get; private set; }
+
+    // What happened in it that doesn't happen in most.
+    public string LastNotes { get; private set; } = "";
+
+    public void Note(string what) => notes.Add(what);
 
     // Memory asked for in each frame, which has to be cleaned up later.
     public long Bytes(Part p) => bytes[(int)p];
@@ -103,6 +109,8 @@ public sealed class FrameCost(Func<long>? clock = null)
         frames++;
         Remember(now);
         (LastCleaning, cleaning) = (cleaning.TotalMilliseconds, TimeSpan.Zero);
+        LastNotes = notes.Count > 0 ? string.Join("; ", notes) : "";
+        notes.Clear();
         for (var i = 0; i < Parts; i++)
         {
             sum[i] += frame[i];

@@ -353,7 +353,7 @@ public sealed partial class PanelWindow
         if (ImGui.InvisibleButton(folder.Key(), size) && free)
         {
             folder.Folded = !folder.Folded;
-            plugin.Save();
+            plugin.SavePlaces();
         }
 
         var hover = ImGui.IsItemHovered() && free;
@@ -607,13 +607,13 @@ public sealed partial class PanelWindow
         {
             Dock.Fades = !Dock.Fades;
             Stir();
-            plugin.Save();
+            plugin.SavePlaces();
         }
 
         if (!Glued && !Joined && ImGui.Selectable(Dock.OnTop ? "Don't keep on top" : "Keep on top"))
         {
             Dock.OnTop = !Dock.OnTop;
-            plugin.Save();
+            plugin.SavePlaces();
         }
 
         if (Dock.Find(conv)?.Style == TabStyle.Side)

@@ -412,7 +412,7 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
         {
             later = false;
             Sync();
-            plugin.Save();
+            plugin.SavePlaces();
         });
     }
 
@@ -443,7 +443,7 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
 
         Sync();
         Raise(conv);
-        plugin.Save();
+        plugin.SavePlaces();
     }
 
     // How often it still has to be drawn before it is known whether everything fits.
@@ -460,7 +460,7 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
             Sync();
             if (c.Docks.Find(d => d.Find(Convs.Pinned) is not null) is { } dock)
                 dock.ClickThrough = true;
-            plugin.Save();
+            plugin.SavePlaces();
         }
 
         Raise(Convs.Pinned);
@@ -494,7 +494,7 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
             return true;
         leaf.Tabs.Remove(conv);
         leaf.Tabs.Insert(Math.Min(to, leaf.Tabs.Count), conv);
-        plugin.Save();
+        plugin.SavePlaces();
         return true;
     }
 
@@ -542,7 +542,7 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
         {
             plugin.Window.MoveOut(conv);
             Sync();
-            plugin.Save();
+            plugin.SavePlaces();
         }
 
         if (c.Docks.Find(d => d.Find(conv) is not null) is not { Locked: false } dock)
@@ -573,7 +573,7 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
         (c.PushedFrom, c.PushedTo) = (null, null);
         if (Vector2.Distance(plugin.Window.At, to) < 2)
             plugin.Window.Shift(from - to);
-        plugin.Save();
+        plugin.SavePlaces();
     }
 
     private void Return(Dock dock)
@@ -588,7 +588,7 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
             plugin.Side.Show(front[Convs.Side.Length..]);
         else if (!(plugin.TellWindow && Convs.IsTell(front)))
             plugin.Window.Open(front);
-        plugin.Save();
+        plugin.SavePlaces();
     }
 
     private Dock Loose(Dock dock)
@@ -613,7 +613,7 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
         chat.Shift(Screens.Keep(whole.At, whole.Size) - whole.At);
         if (chat.At != was)
             (c.PushedFrom, c.PushedTo) = (c.PushedTo is { } to && Vector2.Distance(to, was) < 2 ? c.PushedFrom : was, chat.At);
-        plugin.Save();
+        plugin.SavePlaces();
     }
 
     public void Lies(string conv, Vector2 at, Vector2 size) => spots[conv] = (at, at + size);
@@ -637,7 +637,7 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
         if (dock.Alone() && dock.Beside == DockSide.Middle)
             return;
         Raise((dock.Alone() ? Loose(dock) : TakeOut(dock, conv)).Tabs().First());
-        plugin.Save();
+        plugin.SavePlaces();
     }
 
     private void Finish(Dock moved)
@@ -666,7 +666,7 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
 
         Windows();
         w.BringToFront();
-        plugin.Save();
+        plugin.SavePlaces();
     }
 
     private sealed record Press(

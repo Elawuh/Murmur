@@ -44,7 +44,7 @@ public sealed class Panel
             Input.Rest();
         }
 
-        plugin.Save();
+        plugin.SavePlaces();
     }
 
     public void GoTo(ChatMessage m)

@@ -219,6 +219,7 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
         {
             (W, H) = (1114, 706);
             TestCost();
+            TestSaving();
         }
         if (part is "readme")
         {
@@ -226,7 +227,10 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             TakeReadme();
         }
         At("script done");
+        plugin.Save();
+        written = 0;
         plugin.Dispose();
+        Ok("settings changed at the very end are still saved", written == 1, written);
         Ok("the spell checker is let go", PretendSpeller.Open == 0, PretendSpeller.Open);
         Ok("every texture is released", Texture.Live == fontTextures + 1, Texture.Live);
         Ok("nothing was logged as an error", errors.Count == 0, string.Join("\n", errors.Distinct().Take(6)));
@@ -640,11 +644,19 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
                 ("Create", _ => GiveServices()),
                 ("get_UiBuilder", _ => ui),
                 ("GetPluginConfigDirectory", _ => dir),
+                ("SavePluginConfig", _ =>
+                {
+                    written++;
+                    return null;
+                }),
                 ("get_InstalledPlugins", _ => Array.Empty<Dalamud.Plugin.IExposedPlugin>()),
                 ("get_AssemblyLocation", _ => new FileInfo(Path.Combine(AppContext.BaseDirectory, "Murmur.dll")))
             )
         );
     }
+
+    // How often the settings file was written.
+    private static int written;
 
     private static readonly Dictionary<PropertyInfo, object?> services = [];
 

@@ -195,7 +195,7 @@ public sealed class DuelWindow : Window
                     if (ImGui.Selectable(How(how), how == plugin.Config.DuelWith))
                     {
                         plugin.Config.DuelWith = how;
-                        plugin.Save();
+                        plugin.SavePlaces();
                     }
                 }
             }
@@ -215,7 +215,7 @@ public sealed class DuelWindow : Window
             if (ImGui.IsItemDeactivatedAfterEdit())
             {
                 plugin.Config.DuelStart = d.Start;
-                plugin.Save();
+                plugin.SavePlaces();
             }
         }
 
