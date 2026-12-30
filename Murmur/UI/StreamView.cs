@@ -235,7 +235,8 @@ public sealed partial class StreamView(Plugin plugin, string id)
         }
 
         // Tells ImGui how tall everything is, drawn or not.
-        ImGui.SetCursorPos(new Vector2(0, y + UI.Draw.Px(4)));
+        var end = y + UI.Draw.Px(4);
+        ImGui.SetCursorPos(new Vector2(0, end));
         ImGui.Dummy(new Vector2(1, 0));
 
         if (pull >= 0)
@@ -247,7 +248,7 @@ public sealed partial class StreamView(Plugin plugin, string id)
         }
         else if (keepFromBottom >= 0 && page == key.Page)
         {
-            ImGui.SetScrollY(Math.Max(0, y - ImGui.GetWindowHeight() - keepFromBottom));
+            ImGui.SetScrollY(Math.Max(0, end - ImGui.GetWindowHeight() - keepFromBottom));
             keepFromBottom = -1;
             atEnd = false;
         }
