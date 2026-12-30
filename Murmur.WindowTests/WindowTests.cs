@@ -83,6 +83,8 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
         Murmur.UI.Draw.OpenLink = links.Add;
         Murmur.UI.Draw.OpenFile = links.Add;
         Murmur.UI.Draw.Copy = copied.Add;
+        Murmur.Game.UpdateCheck.Fetch = (_, _) => Task.FromResult("[]");
+        Murmur.UI.Draw.OpenUpdates = () => { };
         At("stand-ins ready");
         Plugin.MakeSpeller = () => new PretendSpeller();
         plugin = new Plugin(Svc.Interface);
@@ -173,6 +175,7 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             TestReopen();
             TestLetters();
             TestWhatsNew();
+            TestUpdates();
             TestTabStyles();
             TestFolders();
             TestTellsAtHome();

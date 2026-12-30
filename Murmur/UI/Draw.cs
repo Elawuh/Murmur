@@ -19,6 +19,8 @@ public static class Draw
     public static Action<string> Copy = s => ImGui.SetClipboardText(s);
     public static Action<string> OpenInstaller = name =>
         Svc.Interface.OpenPluginInstallerTo(PluginInstallerOpenKind.InstalledPlugins, name);
+    public static System.Action OpenUpdates = () =>
+        Svc.Interface.OpenPluginInstallerTo(PluginInstallerOpenKind.UpdateablePlugins, "Murmur");
     public static ImDrawListPtr? Target;
     public static IFontHandle? SmallFont;
     public static Func<int, IFontHandle>? IconFont;

@@ -163,6 +163,10 @@ public sealed class Plugin : IDalamudPlugin
     }
 
     public bool HideChatTwoWarning { get; set; }
+    public UpdateCheck Updates { get; }
+
+    // The version to tell about, until that is hidden.
+    public string? NewVersion => Config.UpdateNotice && Updates.Newer?.ToString(3) is { } v && v != Config.HiddenUpdate ? v : null;
 
     public OpenCatcher Openings { get; }
 
@@ -224,6 +228,7 @@ public sealed class Plugin : IDalamudPlugin
         History = new History(Path.Combine(pi.GetPluginConfigDirectory(), "history"), (e, what) => Svc.Log.Error(e, "{What}", what));
         Stars = new Stars(History, (e, what) => Svc.Log.Error(e, "{What}", what));
         Reminders = new Reminders(this);
+        Updates = new UpdateCheck(pi.SourceRepository, UpdateCheck.Own);
         Phrases = new AutoTranslate(Svc.Data.Excel, s => Svc.Evaluator.Evaluate(s).ExtractText());
         Outbox = new Outbox(Phrases);
         Spelling = new Spelling(MakeSpeller, GameWords, e => Svc.Log.Warning(e, "Spelling can't be checked")) { OwnWords = KnownWords };
@@ -417,6 +422,7 @@ public sealed class Plugin : IDalamudPlugin
         Online.Dispose();
         PairStats.Dispose();
         Spelling.Dispose();
+        Updates.Dispose();
         native.Dispose();
         windows.RemoveAllWindows();
         CloseSearches();
@@ -966,6 +972,8 @@ public sealed class Plugin : IDalamudPlugin
                 if (Mutes.Expire(DateTime.Now))
                     Save();
                 PluginArt.Update();
+                if (Config.UpdateNotice)
+                    Updates.Update(DateTime.Now);
                 if (Character.Length > 0)
                     NameChanges.Update();
                 if (Character.Length > 0 && Config.OnlineDots)

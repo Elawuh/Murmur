@@ -373,7 +373,30 @@ public sealed partial class ChatWindow : Window
             newFrom = first;
     }
 
-    private void ChatTwoWarning(Vector2 local, float width)
+    private bool Notice(Vector2 local, float width)
+    {
+        if (plugin is { OtherChatActive: true, HideChatTwoWarning: false })
+            Notice(
+                local,
+                width,
+                "Chat 2 is on too",
+                "Turn it off",
+                "Opens your plugin list",
+                () => UI.Draw.OpenInstaller("Chat 2"),
+                () => plugin.HideChatTwoWarning = true
+            );
+        else if (plugin.NewVersion is { } version)
+            Notice(local, width, $"Murmur {version} is out", "Update", "Opens the plugin installer", UI.Draw.OpenUpdates, () =>
+            {
+                plugin.Config.HiddenUpdate = version;
+                plugin.Save();
+            });
+        else
+            return false;
+        return true;
+    }
+
+    private void Notice(Vector2 local, float width, string text, string button, string tip, System.Action press, System.Action hide)
     {
         var t = plugin.Theme;
         var (gap, tall, side) = (UI.Draw.Px(8), UI.Draw.Px(28), UI.Draw.Px(20));
@@ -382,26 +405,25 @@ public sealed partial class ChatWindow : Window
         var box = new Vector2(width - (gap * 2), tall);
         ImGui.GetWindowDrawList().AddRectFilled(at, at + box, t.Accent, UI.Draw.Px(7));
         var middle = (tall - ImGui.GetTextLineHeight()) / 2;
-        const string button = "Turn it off";
         var word = UI.Draw.Size(button).X;
         var x = box.X - side - UI.Draw.Px(4);
 
         ImGui.SetCursorPos(local + new Vector2(gap + x, (tall - side) / 2));
-        if (UI.Draw.IconButton("chat2x", FontAwesomeIcon.Times, "Hide this", side, UI.Draw.Px(11), t.On, Theme.Mix(t.Accent, t.On, 0.2f)))
-            plugin.HideChatTwoWarning = true;
+        if (UI.Draw.IconButton("noticex", FontAwesomeIcon.Times, "Hide this", side, UI.Draw.Px(11), t.On, Theme.Mix(t.Accent, t.On, 0.2f)))
+            hide();
 
         x -= word + UI.Draw.Px(20);
         ImGui.SetCursorPos(local + new Vector2(gap + x, UI.Draw.Px(4)));
         var from = ImGui.GetCursorScreenPos();
         var size = new Vector2(word + UI.Draw.Px(14), tall - UI.Draw.Px(8));
-        if (ImGui.InvisibleButton("chat2off", size))
-            UI.Draw.OpenInstaller("Chat 2");
+        if (ImGui.InvisibleButton("notice", size))
+            press();
         var over = ImGui.IsItemHovered();
         if (over)
-            UI.Draw.Tip("Opens your plugin list");
+            UI.Draw.Tip(tip);
         ImGui.GetWindowDrawList().AddRectFilled(from, from + size, over ? Theme.Mix(t.On, t.Accent, 0.2f) : t.On, UI.Draw.Px(5));
         UI.Draw.Text(from + new Vector2(UI.Draw.Px(7), (size.Y - ImGui.GetTextLineHeight()) / 2), t.Accent, button);
-        UI.Draw.Text(at + new Vector2(UI.Draw.Px(9), middle), t.On, UI.Draw.Fit("Chat 2 is on too", x - UI.Draw.Px(14)));
+        UI.Draw.Text(at + new Vector2(UI.Draw.Px(9), middle), t.On, UI.Draw.Fit(text, x - UI.Draw.Px(14)));
     }
 
     public void Focus(Target? target, string text)
@@ -600,9 +622,7 @@ public sealed partial class ChatWindow : Window
 
             var bar = plugin.ServerBar.Height();
             var below = Input.Height(w) + bar;
-            var warn = plugin is { OtherChatActive: true, HideChatTwoWarning: false } ? UI.Draw.Px(34) : 0;
-            if (warn > 0)
-                ChatTwoWarning(new Vector2(rail, head), w);
+            var warn = Notice(new Vector2(rail, head), w) ? UI.Draw.Px(34) : 0;
             ImGui.SetCursorPos(new Vector2(rail, head + warn));
             var area = new Vector2(w, Math.Max(UI.Draw.Px(30), size.Y - head - warn - below));
             if (!Search.DrawFound(stream, area, View == Convs.Battle))

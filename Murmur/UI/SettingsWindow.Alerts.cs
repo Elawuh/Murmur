@@ -65,6 +65,7 @@ public sealed partial class SettingsWindow
         }
 
         Check("Duty pops and ready checks", ref c.CallPreviews);
+        Check("Tell me when an update is out", ref c.UpdateNotice, "Looks in the plugin list every few hours.");
         Check("What's new after an update", ref c.UpdateNotes, "In Alerts.");
 
         Section("Missed messages");
