@@ -605,7 +605,7 @@ public sealed partial class ChatWindow : Window
                     View,
                     plugin.Older.With(View),
                     plugin.Store.Version(View),
-                    View is Convs.Home or Convs.Mentions or Convs.Pinned || Convs.IsTab(View),
+                    Convs.IsMixed(View),
                     Names.Tab(View) is { From.Count: 0 } ? "Right-click the tab to pick its channels"
                         : View == Convs.Novice && !plugin.Standing.Now.InNovice
                             ? "You're not in the Novice Network. The arrow at the top joins it"

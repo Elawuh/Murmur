@@ -16,6 +16,9 @@ public sealed class MessageStore
     private readonly Dictionary<(string Conv, string Kind), (ChatMessage Message, int Order)> firstUnread = [];
     private readonly Dictionary<string, List<ChatMessage>> mixed = [];
     private IReadOnlyList<CustomTab> tabs = [];
+
+    // Never changed in place, because it is read in the background as well.
+    private Dictionary<string, List<string>> folders = [];
     private readonly Dictionary<string, int> versions = [];
     private readonly List<ChatMessage> home = [],
         mentions = [];
@@ -132,7 +135,13 @@ public sealed class MessageStore
     public bool Covers(string view, string conv, string kind) =>
         (view == conv && !(Kind.IsPlugin(kind) && Convs.IsEvents(conv)))
         || (view == Convs.Home && InHome(kind))
-        || (Convs.IsTab(view) && tabs.FirstOrDefault(t => t.Id == view) is { } t && t.Has(kind));
+        || (Convs.IsTab(view) && tabs.FirstOrDefault(t => t.Id == view) is { } t && t.Has(kind))
+        || (Convs.IsFolder(view) && InFolder(view).Any(c => Covers(c, conv, kind)));
+
+    public IReadOnlyList<string> InFolder(string folder) => folders.GetValueOrDefault(folder) ?? [];
+
+    private bool Shows(string folder, ChatMessage m) =>
+        Covers(folder, m.Conv, m.Kind) || (IsMention(m) && InFolder(folder).Contains(Convs.Mentions));
 
     public IEnumerable<ChatMessage> Written() =>
         (convs.GetValueOrDefault(Convs.Alerts) ?? []).Concat(convs.GetValueOrDefault(Convs.Log) ?? []);
@@ -186,6 +195,29 @@ public sealed class MessageStore
             mixed[t.Id] = InOrder(convs.SelectMany(c => c.Value).Where(m => t.Has(m.Kind))).TakeLast(MaxPerConv).ToList();
             versions[t.Id] = Version(t.Id) + 1;
         }
+
+        FillFolders();
+    }
+
+    // False when they are the same as before.
+    public bool SetFolders(IReadOnlyCollection<TabFolder> now)
+    {
+        if (now.Count == folders.Count && now.All(f => folders.TryGetValue(f.Key(), out var had) && had.SequenceEqual(f.Tabs)))
+            return false;
+        foreach (var key in folders.Keys)
+            mixed.Remove(key);
+        folders = now.ToDictionary(f => f.Key(), f => f.Tabs.ToList());
+        FillFolders();
+        return true;
+    }
+
+    private void FillFolders()
+    {
+        foreach (var key in folders.Keys)
+        {
+            mixed[key] = InOrder(convs.SelectMany(c => c.Value).Where(m => Shows(key, m))).TakeLast(MaxPerConv).ToList();
+            versions[key] = Version(key) + 1;
+        }
     }
 
     private static IEnumerable<ChatMessage> InOrder(IEnumerable<ChatMessage> all) => all.OrderBy(m => m.Time).ThenBy(m => m.Number);
@@ -222,6 +254,14 @@ public sealed class MessageStore
                 continue;
             Push(mixed[tab.Id], m);
             versions[tab.Id] = Version(tab.Id) + 1;
+        }
+
+        foreach (var key in folders.Keys)
+        {
+            if (!Shows(key, m))
+                continue;
+            Push(mixed[key], m);
+            versions[key] = Version(key) + 1;
         }
 
         if (m.Name.Length == 0 || m.Conv == Convs.Battle)
@@ -283,7 +323,7 @@ public sealed class MessageStore
                 firstUnread.TryAdd((now, k.Kind), first);
         }
 
-        foreach (var c in new[] { was, now, Convs.Home }.Concat(tabs.Select(t => t.Id)))
+        foreach (var c in new[] { was, now, Convs.Home }.Concat(tabs.Select(t => t.Id)).Concat(folders.Keys))
             versions[c] = Version(c) + 1;
         var (from, to) = (Convs.ReplyTarget(was)!, Convs.ReplyTarget(now)!);
         if (people.Remove((from.Name, from.World)) && !people.Contains((to.Name, to.World)))

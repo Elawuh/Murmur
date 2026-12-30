@@ -248,6 +248,7 @@ public sealed class Plugin : IDalamudPlugin
         NameChanges = new NameChanges(this);
         Alts = new Alts(Config.Alts, Renames);
         Favourites = new Favourites(Config.Favourites, Alts);
+        ChatTwoFile = Path.Combine(Path.GetDirectoryName(pi.GetPluginConfigDirectory()) ?? "", "ChatTwo.json");
         OldChat = new OldChat(Path.GetDirectoryName(pi.GetPluginConfigDirectory()) ?? "", History, (e, what) =>
             Svc.Log.Error(e, "{What}", what)
         );
@@ -259,9 +260,11 @@ public sealed class Plugin : IDalamudPlugin
         Names.Mask.On = Config.HideNames;
         UI.Draw.BarColour = c => Config.NameColours ? Theme.NameColour(Names.Mask.Who(c)) : Theme.Accent;
         Names.Tab = id => Config.Tabs.Find(t => t.Id == id);
+        Names.Folder = key => Config.Folders.Find(f => f.Key() == key);
         Names.PluginName = id => Config.PluginNames.GetValueOrDefault(id, id);
         Store.NamesOf = id => [id, Names.PluginName(id)];
         Store.SetTabs(Config.Tabs);
+        Store.SetFolders(Config.Folders);
         Config.HomeFrom ??= Sources.FromBefore(Config.HomeWithout, Config.HomeTells);
         UseHome();
 
@@ -343,6 +346,27 @@ public sealed class Plugin : IDalamudPlugin
     private int TellDays => Config.TellsApart ? Config.TellDays : Config.HistoryDays;
 
     // What other chat plugins saved for whoever is logged in.
+    public string ChatTwoFile { get; }
+
+    // Returns how it went.
+    public string CopyChatTwoTabs()
+    {
+        try
+        {
+            var added = ChatTwoTabs.Add(Config.Tabs, ChatTwoTabs.Read(File.ReadAllText(ChatTwoFile)));
+            if (added == 0)
+                return "There was nothing new to copy.";
+            TabsChanged();
+            return added == 1 ? "1 tab copied." : $"{added} tabs copied.";
+        }
+        catch (Exception e)
+            when (e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidOperationException)
+        {
+            Svc.Log.Warning(e, "Could not read the tabs of Chat 2");
+            return "That didn't work. The Dalamud log says why.";
+        }
+    }
+
     public void ImportOldChat()
     {
         if (Character.Length == 0)
@@ -586,8 +610,19 @@ public sealed class Plugin : IDalamudPlugin
             Previews.DropTells();
         }
 
+        FoldersChanged();
         StyleStamp++;
         Write();
+    }
+
+    private void FoldersChanged()
+    {
+        if (!Store.SetFolders(Config.Folders))
+            return;
+        // What was read from further back belonged to other tabs.
+        Older.Forget();
+        if (Convs.IsFolder(Window.View) && Names.Folder(Window.View) is null)
+            Window.Open(Convs.Home);
     }
 
     public void Restyle()

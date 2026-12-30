@@ -22,6 +22,21 @@ public sealed partial class SettingsWindow
         EditTab(tab.Id);
     }
 
+    private bool? hasChatTwo;
+    private string copied = "";
+
+    private void FromChatTwo(Configuration c, ref float used, float line)
+    {
+        hasChatTwo ??= File.Exists(plugin.ChatTwoFile);
+        if (hasChatTwo != true)
+            return;
+        Flow(ref used, "Copy from Chat 2", line);
+        if (Button("Copy from Chat 2"))
+            copied = plugin.CopyChatTwoTabs();
+        if (copied.Length > 0)
+            ImGui.TextDisabled(copied);
+    }
+
     private void Tabs(Configuration c)
     {
         var line = UI.Draw.Px(400);
@@ -39,6 +54,7 @@ public sealed partial class SettingsWindow
         Flow(ref used, "+ New tab", line);
         if (Button("+ New tab"))
             NewTab();
+        FromChatTwo(c, ref used, line);
         if (c.Tabs.Find(t => t.Id == editing) is { } tab)
         {
             ImGui.Spacing();

@@ -34,6 +34,14 @@ public static class Convs
 
     public static bool IsTab(string id) => id.StartsWith("tab:", StringComparison.Ordinal);
 
+    // Everything from the tabs in a folder.
+    public const string Folder = "folder:";
+
+    public static bool IsFolder(string id) => id.StartsWith(Folder, StringComparison.Ordinal);
+
+    // Shows more than one chat.
+    public static bool IsMixed(string id) => id is Home or Mentions or Pinned || IsTab(id) || IsFolder(id);
+
     public static bool IsLinkshell(string id) =>
         id.Length == 3 && (id.StartsWith("ls", StringComparison.Ordinal) || id.StartsWith("cw", StringComparison.Ordinal));
 

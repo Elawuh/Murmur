@@ -116,7 +116,7 @@ public sealed class Older(MessageStore store, History history, Renames renames, 
 
     private static DateTime Second(DateTime t) => new(t.Ticks - (t.Ticks % TimeSpan.TicksPerSecond), t.Kind);
 
-    private bool IsMixed(string view) => view is Convs.Home or Convs.Mentions || tab(view) is not null;
+    private bool IsMixed(string view) => view is Convs.Home or Convs.Mentions || tab(view) is not null || Convs.IsFolder(view);
 
     // Someone you haven't talked to for a while looks like a stranger otherwise.
     public void Opened(string view)
@@ -148,12 +148,7 @@ public sealed class Older(MessageStore store, History history, Renames renames, 
     // What belongs in a view, for looking through the saved chat.
     public (Filter Filter, Func<ChatMessage, bool> Wanted) Of(string view)
     {
-        Func<ChatMessage, bool> wanted =
-            view == Convs.Home ? m => store.InHome(m.Kind)
-            : view == Convs.Mentions ? MessageStore.IsMention
-            : tab(view)?.From.ToHashSet() is { } sources ? m => Kind.Has(sources, m.Kind)
-            : Convs.IsEvents(view) ? m => m.Own.Length == 0
-            : _ => true;
+        var wanted = Convs.IsFolder(view) ? InAny(store.InFolder(view)) : Belongs(view);
         return (Filter(view), Wanted);
 
         bool Wanted(ChatMessage m)
@@ -163,8 +158,28 @@ public sealed class Older(MessageStore store, History history, Renames renames, 
         }
     }
 
+    private Func<ChatMessage, bool> Belongs(string view) =>
+        view == Convs.Home ? m => store.InHome(m.Kind)
+        : view == Convs.Mentions ? MessageStore.IsMention
+        : tab(view)?.From.ToHashSet() is { } sources ? m => Kind.Has(sources, m.Kind)
+        : Convs.IsEvents(view) ? m => m.Own.Length == 0
+        : _ => true;
+
+    // Each of them takes only what is its own here, because they were all read at once.
+    private Func<ChatMessage, bool> InAny(IReadOnlyList<string> views)
+    {
+        var all = views.Where(v => v != Convs.Battle).Select(v => (Filter: Filter(v), Belongs: Belongs(v))).ToList();
+        return m => all.Exists(v => v.Filter.Has(m.Conv, m.Type) && v.Belongs(m));
+    }
+
     private Filter Filter(string view)
     {
+        if (Convs.IsFolder(view))
+        {
+            var all = store.InFolder(view).Where(v => v != Convs.Battle).Select(Filter).ToList();
+            return new Filter { Kinds = (conv, type) => all.Exists(f => f.Has(conv, type)) };
+        }
+
         if (view == Convs.Mentions)
             return new Filter { Mentions = true };
         if ((view == Convs.Home ? store.HomeFrom : tab(view)?.From.ToHashSet()) is { } from)

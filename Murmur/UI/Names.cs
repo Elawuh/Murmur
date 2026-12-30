@@ -8,6 +8,8 @@ public static class Names
 {
     public static Func<string, CustomTab?> Tab = _ => null;
 
+    public static Func<string, TabFolder?> Folder = _ => null;
+
     public static Func<string, string> PluginName = id => id;
 
     public static Func<string, string> LinkshellName = GameActions.LinkshellName;
@@ -18,6 +20,7 @@ public static class Names
         conv switch
         {
             _ when Convs.IsTab(conv) => Tab(conv)?.Name is { Length: > 0 } n ? n : "Unnamed tab",
+            _ when Convs.IsFolder(conv) => Folder(conv)?.Name is { Length: > 0 } n ? n : "Folder",
             Convs.Home => "Home",
             Convs.Mentions => "Mentions",
             Convs.Near => "Nearby",
@@ -66,6 +69,7 @@ public static class Names
         conv switch
         {
             _ when Convs.IsTab(conv) => (FontAwesomeIcon)(Tab(conv)?.Icon ?? 0xf005),
+            _ when Convs.IsFolder(conv) => Folder(conv)?.Icon is { } own and not 0 ? (FontAwesomeIcon)own : FontAwesomeIcon.Folder,
             Convs.Home => FontAwesomeIcon.Home,
             Convs.Mentions => FontAwesomeIcon.At,
             Convs.Near => FontAwesomeIcon.CommentAlt,

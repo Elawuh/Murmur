@@ -19,7 +19,9 @@ public sealed partial class ChatWindow
         middles[folder.Key()] = at.Y + (side / 2);
         if (ImGui.InvisibleButton(folder.Key(), new Vector2(side)))
         {
-            folder.Folded = !folder.Folded;
+            var there = View == folder.Key() && !Search.Finding;
+            folder.Folded = there && !folder.Folded;
+            Open(folder.Key());
             plugin.Save();
         }
 
@@ -32,7 +34,7 @@ public sealed partial class ChatWindow
         if (!closed && inside.Count > 0)
             // Holds its tabs together.
             dl.AddRectFilled(at, at + new Vector2(side, side * (inside.Count + 1)), Theme.Alpha(t.Ink, 0.07f * fade), UI.Draw.Px(8));
-        if (hover || into || (closed && inside.Contains(View) && !Search.Finding))
+        if (hover || into || ((View == folder.Key() || (closed && inside.Contains(View))) && !Search.Finding))
             dl.AddRectFilled(
                 at,
                 at + new Vector2(side),
@@ -190,6 +192,12 @@ public sealed partial class ChatWindow
         ImGui.InputTextWithHint("##name", "Name", ref folder.Name, 24);
         if (ImGui.IsItemDeactivatedAfterEdit())
             plugin.Save();
+        if (ImGui.Selectable(folder.Folded ? "Show its tabs" : "Hide its tabs"))
+        {
+            folder.Folded = !folder.Folded;
+            plugin.Save();
+        }
+
         IconMenu(folder);
         ColourMenu(folder);
         if (!ImGui.Selectable("Remove folder"))

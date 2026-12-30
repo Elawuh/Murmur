@@ -147,6 +147,7 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             TestChannelColours();
             TestLongLists();
             TestSettingsSearch();
+            TestChatTwoTabs();
             TestHomeChoice();
             TestMentions();
             TestStart();

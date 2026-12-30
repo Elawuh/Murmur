@@ -13,7 +13,7 @@ public sealed class TabFolder
     public uint Colour;
     public List<string> Tabs = [];
 
-    public string Key() => "folder:" + Id;
+    public string Key() => Convs.Folder + Id;
 }
 
 public static class TabFolders
