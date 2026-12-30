@@ -379,6 +379,7 @@ public sealed class Plugin : IDalamudPlugin
         pi.UiBuilder.DisableGposeUiHide = pi.UiBuilder.DisableCutsceneUiHide = true;
         pi.UiBuilder.DisableUserUiHide = !Config.HideWithGame;
         History.Prune(Config.HistoryDays, TellDays);
+        warmUp = new WarmUp(Actions.Prepare);
     }
 
     private int TellDays => Config.TellsApart ? Config.TellDays : Config.HistoryDays;
@@ -436,6 +437,9 @@ public sealed class Plugin : IDalamudPlugin
         if (used)
             SaveQuietly();
         WriteFile();
+        if (!file.Finish(TimeSpan.FromSeconds(10)))
+            Svc.Log.Warning("The settings are still being saved");
+        warmUp.Dispose();
         Svc.Interface.UiBuilder.Draw -= Draw;
         Svc.Interface.UiBuilder.OpenMainUi -= ToggleShown;
         Svc.Interface.UiBuilder.OpenConfigUi -= Settings.Toggle;
@@ -565,6 +569,12 @@ public sealed class Plugin : IDalamudPlugin
             }
     }
 
+    // Colours given out and what is used most can wait. In a busy place there is something new every second.
+    private DateTime nextQuiet;
+    private readonly WarmUp warmUp;
+
+    public bool WarmedUp => warmUp.Done;
+
     public void SaveQuietly()
     {
         used = false;
@@ -589,15 +599,7 @@ public sealed class Plugin : IDalamudPlugin
         if (!unsaved)
             return;
         unsaved = false;
-        try
-        {
-            file.Save(Config);
-        }
-        catch (Exception e)
-        {
-            Svc.Log.Error(e, "The settings could not be saved");
-        }
-
+        file.SaveLater(Config, e => Svc.Log.Error(e, "The settings could not be saved"));
         Cost.Note("settings written");
     }
 
@@ -1074,8 +1076,12 @@ public sealed class Plugin : IDalamudPlugin
                 using (Cost.Of(Part.Saving))
                 {
                     SaveDrafts();
-                    if (used)
+                    if (used && DateTime.Now >= nextQuiet)
+                    {
+                        nextQuiet = DateTime.Now.AddMinutes(1);
                         SaveQuietly();
+                    }
+
                     WriteFile();
                 }
                 if (UI.Theme.Assigned.Changes != coloured)

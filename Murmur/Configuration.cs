@@ -226,6 +226,9 @@ public sealed class Configuration : IPluginConfiguration
 
     // A tell started from a menu is written in Home, if that is what's open.
     public bool TellFromHome;
+
+    // When PlayerTrack was last asked about everyone.
+    public DateTime NamesAsked;
     public List<string> QuietShells = [];
     public List<string> Popouts = [];
 

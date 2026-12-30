@@ -25,8 +25,10 @@ public sealed unsafe partial class WindowTests
             asked.Add(name);
             return name == Hale ? newHale : $"{name} {world}";
         };
-        void Look()
+        void Look(bool later = true)
         {
+            if (later)
+                config.NamesAsked = default;
             w.Input.Rest();
             Frames(3);
             changes.LoggedIn();
@@ -59,6 +61,25 @@ public sealed unsafe partial class WindowTests
         Look();
         Ok("names: each one is asked about once", asked.Order().SequenceEqual([Hale, Juno]), string.Join(",", asked));
         Ok("names: nothing changes for the same answer", config.Renames.Count == 0 && config.PeopleColours.ContainsKey(hale));
+
+        asked.Clear();
+        Look(false);
+        Ok("names: not again at every login", asked.Count == 0, string.Join(",", asked));
+        var (quick, people) = (changes.Ask, config.PeopleColours.ToDictionary());
+        foreach (var name in new[] { "Nell Ashby", "Tam Reed", "Rook Tanner", "Corin Bly" })
+            config.PeopleColours[Alts.Key(name, here)] = 1;
+        changes.Ask = (name, world) =>
+        {
+            Thread.Sleep(25);
+            return quick(name, world);
+        };
+        Look();
+        Ok("names: no more questions when the answers hold up the game", asked.Count == 3, asked.Count);
+        changes.Ask = quick;
+        config.PeopleColours.Clear();
+        foreach (var (who, colour) in people)
+            config.PeopleColours[who] = colour;
+        asked.Clear();
 
         newHale = $"{Hazel} {GameActions.WorldId(other)}";
         Look();

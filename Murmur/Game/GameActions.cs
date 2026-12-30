@@ -111,6 +111,9 @@ public sealed unsafe class GameActions(Plugin plugin)
                 shell->ExecuteMacro(macro);
         });
 
+    // Goes through all emotes and commands of the game, which takes a while the first time.
+    public void Prepare() => gameCommands ??= TextCommands();
+
     public IReadOnlyList<EmoteInfo> Emotes() =>
         emotes ??= Svc
             .Data.GetExcelSheet<Emote>()

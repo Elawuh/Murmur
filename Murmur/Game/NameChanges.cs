@@ -11,7 +11,9 @@ public sealed class NameChanges(Plugin plugin)
 
     // It writes its alert just before it has the new name itself.
     private static readonly TimeSpan AfterLogin = TimeSpan.FromSeconds(15),
-        AfterAlert = TimeSpan.FromSeconds(10);
+        AfterAlert = TimeSpan.FromSeconds(10),
+        TooSlow = TimeSpan.FromMilliseconds(15),
+        Again = TimeSpan.FromHours(20);
 
     public Func<string, uint, string> Ask = (name, world) =>
         Svc.Interface.GetIpcSubscriber<string, uint, string>("PlayerTrack.GetPlayerCurrentNameWorld").InvokeFunc(name, world);
@@ -20,13 +22,15 @@ public sealed class NameChanges(Plugin plugin)
     private readonly HashSet<string> alerted = [];
     private DateTime next = DateTime.MaxValue;
     private bool everyone;
+    private int slow;
 
     public void LoggedIn()
     {
         waiting.Clear();
         alerted.Clear();
-        everyone = true;
-        next = DateTime.Now + AfterLogin;
+        slow = 0;
+        everyone = DateTime.Now - plugin.Config.NamesAsked > Again;
+        next = everyone ? DateTime.Now + AfterLogin : DateTime.MaxValue;
     }
 
     // "[PlayerTrack] Old Name World 》 New Name World". Only tells whom to ask about: anyone could type such a line.
@@ -58,15 +62,26 @@ public sealed class NameChanges(Plugin plugin)
             next = DateTime.MaxValue;
             foreach (var key in everyone ? Kept().Distinct() : alerted)
                 waiting.Enqueue(key);
+            if (everyone)
+                plugin.Config.NamesAsked = DateTime.Now;
             alerted.Clear();
             everyone = false;
         }
 
         if (!waiting.TryDequeue(out var one))
             return;
+        var from = System.Diagnostics.Stopwatch.GetTimestamp();
         try
         {
-            if (Current(one) is { } now && now != one)
+            var now = Current(one);
+            // The game waits for the answer. With a lot of players in there, its alerts have to do.
+            if (System.Diagnostics.Stopwatch.GetElapsedTime(from) is var took && took > TooSlow && ++slow >= 3)
+            {
+                waiting.Clear();
+                Svc.Log.Information("PlayerTrack takes {Time:0} ms for one name, so it isn't asked about everyone", took.TotalMilliseconds);
+            }
+
+            if (now is not null && now != one)
                 Follow(one, now);
         }
         catch (Exception e)

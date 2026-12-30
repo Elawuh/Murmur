@@ -2195,6 +2195,16 @@ Ok(
     time += 60 * Stopwatch.Frequency;
     cost.Frame();
     Ok("cost: a long wait empties the graph", Enumerable.Range(0, FrameCost.Moments).All(i => cost.At(i).Milliseconds == 0));
+
+    var pace = new Pace();
+    TimeSpan Took(double ms) => pace.Rest(TimeSpan.FromMilliseconds(ms));
+    Ok("pace: one slow look changes nothing", Took(80) == default && Took(2) == default && Took(3) == default);
+    Ok("pace: several do", Took(9) == default && Took(11) == default && Took(15).TotalSeconds == 2, Took(9));
+    Ok(
+        "pace: never more than ten seconds in all",
+        Took(900) > default(TimeSpan) && Took(900) > default(TimeSpan) && Took(900).TotalSeconds == 7
+    );
+    Ok("pace: and back at once", Took(1) == default);
 }
 
 Ok("counts read well", (ModCost.Count(950), ModCost.Count(240_400), ModCost.Count(1_240_000)) == ("950", "240k", "1.2M"));

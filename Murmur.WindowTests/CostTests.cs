@@ -45,6 +45,77 @@ public sealed unsafe partial class WindowTests
         while (DateTime.Now < until)
             Frames(1);
         Ok("saving: five changes are written once", written == 1, written);
+
+        // New people get their colours one after another.
+        written = 0;
+        for (var i = 0; i < 4; i++)
+        {
+            typeof(NameColours).GetProperty("Changes")!.SetValue(Theme.Assigned, Theme.Assigned.Changes + 1);
+            until = DateTime.Now.AddSeconds(1.1);
+            while (DateTime.Now < until)
+                Frames(1);
+        }
+
+        Ok("saving: new colours are written once a minute at most", written <= 1, written);
+
+        var (slowly, saved) = (new List<int>(), new Murmur.Configuration());
+        var file = new Murmur.SettingsFile(
+            () => null,
+            c =>
+            {
+                Thread.Sleep(150);
+                slowly.Add(c.HistoryDays);
+            },
+            () => null,
+            _ => { }
+        );
+        file.Load();
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        for (var i = 1; i <= 3; i++)
+        {
+            saved.HistoryDays = i;
+            file.SaveLater(saved, null);
+        }
+
+        var held = watch.ElapsedMilliseconds;
+        Ok("saving: a slow disk does not hold up the game", held < 150, held);
+        Ok(
+            "saving: all of it still arrives, in order",
+            file.Finish(TimeSpan.FromSeconds(10)) && slowly is [1, 2, 3],
+            string.Join(" ", slowly)
+        );
+    }
+
+    private void TestFirstOpening()
+    {
+        SpinWait.SpinUntil(() => plugin.WarmedUp, 20000);
+        Ok("first opening: the code is ready", plugin.WarmedUp);
+        double Longest(Action open)
+        {
+            Frames(5);
+            open();
+            var most = 0.0;
+            for (var i = 0; i < 8; i++)
+            {
+                Frames(1);
+                most = Math.Max(most, plugin.Cost.LastTotal);
+            }
+
+            return most;
+        }
+
+        var took = new[]
+        {
+            ("picker", Longest(() => ((Picker)typeof(ChatInput).GetField("picker", Any)!.GetValue(plugin.Window.Input)!).Open())),
+            ("targeting", Longest(() => plugin.Side.Show(SidePanel.Looking))),
+            ("settings", Longest(() => plugin.Settings.IsOpen = true)),
+            ("logs", Longest(() => plugin.Logs.OpenLogs())),
+            ("long post", Longest(() => plugin.Compose.IsOpen = true)),
+        };
+        At("first openings: " + string.Join(", ", took.Select(t => $"{t.Item1} {t.Item2:0.0} ms")));
+        (plugin.Settings.IsOpen, plugin.Logs.IsOpen, plugin.Compose.IsOpen) = (false, false, false);
+        plugin.Side.Show("");
+        Frames(3);
     }
 
     // Everything on the Performance page: what is switched off there isn't looked up any more.

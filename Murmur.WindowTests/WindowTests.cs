@@ -222,6 +222,7 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             plugin.ForDevs = true;
             TestCost();
             TestSaving();
+            TestFirstOpening();
             TestSwitchedOff();
         }
         if (part is "readme")

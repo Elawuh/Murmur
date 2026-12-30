@@ -37,12 +37,41 @@ public sealed class SettingsFile(Func<Configuration?> read, Action<Configuration
         }
     }
 
+    private Task writing = Task.CompletedTask;
+
     public void Save(Configuration c)
     {
+        SaveLater(c, null);
+        writing.GetAwaiter().GetResult();
+    }
+
+    // Disks and virus scanners can take their time, and the game doesn't wait for them this way.
+    public void SaveLater(Configuration c, Action<Exception>? failed)
+    {
         var mine = JsonConvert.SerializeObject(c, Json);
+        writing = writing.ContinueWith(
+            _ =>
+            {
+                try
+                {
+                    Write(mine);
+                }
+                catch (Exception e) when (failed is not null)
+                {
+                    failed(e);
+                }
+            },
+            TaskScheduler.Default
+        );
+    }
+
+    public bool Finish(TimeSpan most) => writing.Wait(most);
+
+    private void Write(string mine)
+    {
         shared |= written() != stamp;
         var both = shared && Read() is { } other ? Join(mine, JsonConvert.SerializeObject(other, Json)) : null;
-        write(both ?? c);
+        write(both ?? JsonConvert.DeserializeObject<Configuration>(mine, Json)!);
         (last, stamp) = (mine, written());
     }
 
