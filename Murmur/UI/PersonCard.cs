@@ -117,7 +117,7 @@ public sealed class PersonCard(Plugin plugin)
     private void Right(Vector2 at, float height, string text, uint colour)
     {
         var size = UI.Draw.Size(text, true);
-        UI.Draw.Text(at + new Vector2(width - size.X, (height - size.Y) / 2), colour, text, true);
+        UI.Draw.Text(new Vector2(at.X + width - size.X, UI.Draw.Top(at.Y + (height / 2), true)), colour, text, true);
     }
 
     private void Sync(string by, string name, string kind)
@@ -162,7 +162,7 @@ public sealed class PersonCard(Plugin plugin)
             var end = at + new Vector2(size.X + (pad * 2) + UI.Draw.Px(17), tall);
             ImGui.GetWindowDrawList().AddRectFilled(at, end, T.Raise, tall / 2);
             UI.Draw.Icon(icon, at + new Vector2(pad + UI.Draw.Px(6), tall / 2), colour, UI.Draw.Px(10));
-            UI.Draw.Text(at + new Vector2(pad + UI.Draw.Px(17), (tall - size.Y) / 2), T.Ink, text, true);
+            UI.Draw.Text(new Vector2(at.X + pad + UI.Draw.Px(17), UI.Draw.Top(at.Y + (tall / 2), true)), T.Ink, text, true);
             at.X = end.X + UI.Draw.Px(5);
         }
     }

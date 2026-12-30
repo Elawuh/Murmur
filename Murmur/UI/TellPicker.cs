@@ -115,7 +115,7 @@ public sealed class TellPicker(Plugin plugin)
             hit = UI.Draw.Option(Names.Of(conv), "reopen" + conv, size: new Vector2(room, 0));
         var size = UI.Draw.Size(when, true);
         UI.Draw.Text(
-            new Vector2(at.X + room - size.X - UI.Draw.Px(4), at.Y + ((ImGui.GetTextLineHeight() - size.Y) / 2)),
+            new Vector2(at.X + room - size.X - UI.Draw.Px(4), UI.Draw.Top(at.Y + (ImGui.GetTextLineHeight() / 2) + UI.Draw.Low(), true)),
             plugin.Theme.Dim,
             when,
             true

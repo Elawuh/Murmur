@@ -37,6 +37,8 @@ public sealed class Fonts : IDisposable
         else
             small = MathF.Round(pt * 4 / 3 * 0.85f) * 0.75f;
 
+        Ink.Family = FamilyOf(c);
+        Ink.Read = () => Interlocked.Increment(ref changes);
         Main = Make(c, pt, true);
         Small = Make(c, small, false);
         Main.ImFontChanged += (_, now) =>
@@ -47,10 +49,13 @@ public sealed class Fonts : IDisposable
         };
     }
 
-    public static bool Fixed(Configuration c) =>
+    public static bool Fixed(Configuration c) => FamilyOf(c) == GameFontFamily.Axis;
+
+    private static GameFontFamily? FamilyOf(Configuration c) =>
         !c.SmoothFont
-        && Svc.Interface.UiBuilder.DefaultFontSpec
-            is SingleFontSpec { FontId: GameFontAndFamilyId { GameFontFamily: GameFontFamily.Axis } };
+        && Svc.Interface.UiBuilder.DefaultFontSpec is SingleFontSpec { FontId: GameFontAndFamilyId { GameFontFamily: var one } }
+            ? one
+            : null;
 
     private static IFontHandle Make(Configuration c, float pt, bool main)
     {

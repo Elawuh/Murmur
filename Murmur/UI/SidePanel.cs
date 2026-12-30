@@ -233,8 +233,8 @@ public sealed class SidePanel : Window
         if (count > 0)
         {
             var s = count.ToString();
-            var w = UI.Draw.Size(s, true);
-            UI.Draw.Text(at + new Vector2(MathF.Round((size.X - w.X) / 2), UI.Draw.Px(20)), Theme.Alpha(colour, alpha), s, true);
+            var line = UI.Draw.Size(s, true).Y;
+            UI.Draw.Centred(at + new Vector2(0, UI.Draw.Px(20)), new Vector2(size.X, line), Theme.Alpha(colour, alpha), s, true);
         }
 
         y += TabHeight(count);

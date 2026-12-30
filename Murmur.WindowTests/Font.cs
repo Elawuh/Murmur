@@ -4,6 +4,10 @@ using Dalamud.Interface.ManagedFontAtlas;
 public sealed class Font(ImFontPtr font) : IFontHandle, IDisposable
 {
     public int Depth;
+
+    // For Murmur's text and small text.
+    public static (ImFontPtr Main, ImFontPtr Small)? Instead;
+    public int Kind;
     private bool gone;
 
     public event IFontHandle.ImFontChangedDelegate? ImFontChanged
@@ -28,7 +32,7 @@ public sealed class Font(ImFontPtr font) : IFontHandle, IDisposable
     public IDisposable Push()
     {
         ObjectDisposedException.ThrowIf(gone, this);
-        ImGui.PushFont(font);
+        ImGui.PushFont(Instead is { } i && Kind > 0 ? (Kind == 1 ? i.Main : i.Small) : font);
         Depth++;
         return new Pushed(this);
     }

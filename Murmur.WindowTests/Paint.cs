@@ -76,6 +76,23 @@ public static unsafe class Paint
         return found;
     }
 
+    // The middle of what was drawn in white from there on. A pixel that is half as bright counts for half.
+    public static Vector2 Middle(ImDrawListPtr list, int from, int w, int h)
+    {
+        var px = new Vector3[w * h];
+        Draw(px, w, h, list.Handle, from);
+        var (across, down) = (new float[w], new float[h]);
+        for (var i = 0; i < px.Length; i++)
+            (across[i % w], down[i / w]) = (Math.Max(across[i % w], px[i].X), Math.Max(down[i / w], px[i].X));
+        return new Vector2(Of(across), Of(down));
+
+        static float Of(float[] v)
+        {
+            var (a, b) = (Array.FindIndex(v, x => x > 0.16f), Array.FindLastIndex(v, x => x > 0.16f));
+            return a < 0 ? -1000 : (a + 1 - v[a] + b + v[b]) / 2;
+        }
+    }
+
     public static void SaveList(string file, int w, int h, ImDrawListPtr list)
     {
         var px = new Vector3[w * h];
@@ -94,7 +111,7 @@ public static unsafe class Paint
         Write(file, px, w, h);
     }
 
-    private static void Draw(Vector3[] px, int w, int h, ImDrawList* list)
+    private static void Draw(Vector3[] px, int w, int h, ImDrawList* list, int from = 0)
     {
         {
             for (var c = 0; c < list->CmdBuffer.Size; c++)
@@ -110,6 +127,8 @@ public static unsafe class Paint
                 var tex = Texture.Get(cmd.TextureId.Handle);
                 for (var e = 0; e < cmd.ElemCount; e += 3)
                 {
+                    if (cmd.IdxOffset + e < from)
+                        continue;
                     ImDrawVert V(int k) => list->VtxBuffer.Data[list->IdxBuffer.Data[cmd.IdxOffset + e + k] + cmd.VtxOffset];
                     Tri(px, w, h, V(0), V(1), V(2), cmd.ClipRect, tex);
                 }

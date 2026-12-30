@@ -191,14 +191,19 @@ public sealed partial class SideList(Plugin plugin)
             {
                 var when = Clock(w.Last);
                 var size = UI.Draw.Size(when, true);
-                UI.Draw.Text(from + new Vector2(width - size.X - UI.Draw.Px(6), (h - size.Y) / 2), C(t.Dim), when, true);
+                UI.Draw.Text(
+                    new Vector2(from.X + width - size.X - UI.Draw.Px(6), UI.Draw.Top(from.Y + (h / 2), true)),
+                    C(t.Dim),
+                    when,
+                    true
+                );
                 end = size.X + UI.Draw.Px(12);
             }
 
             var x = width - end;
             Moods(w.Name, w.World, from, h, ref x);
             NameArt.Text(
-                from + new Vector2(UI.Draw.Px(6), UI.Draw.Px(2)),
+                new Vector2(from.X + UI.Draw.Px(6), UI.Draw.Top(from.Y + (h / 2))),
                 t.NamePaint(w.Name, t.Ink),
                 UI.Draw.Fit(Names.Mask.Name(w.Name), x - UI.Draw.Px(8)),
                 (w.Now ? 1 : 0.7f) * fade
@@ -260,7 +265,7 @@ public sealed partial class SideList(Plugin plugin)
             return;
         var far = $"{p.Distance:0} y";
         var size = UI.Draw.Size(far, true);
-        UI.Draw.Text(from + new Vector2(width - size.X - UI.Draw.Px(6), (h - size.Y) / 2), C(t.Dim), far, true);
+        UI.Draw.Text(new Vector2(from.X + width - size.X - UI.Draw.Px(6), UI.Draw.Top(from.Y + (h / 2), true)), C(t.Dim), far, true);
         var x = width - UI.Draw.Size("000 y", true).X - UI.Draw.Px(4);
         void Mark(FontAwesomeIcon icon, uint colour)
         {
@@ -282,7 +287,7 @@ public sealed partial class SideList(Plugin plugin)
             Mark(FontAwesomeIcon.Flag, t.Colour(Convs.Company));
         Moods(p.Name, p.World, from, h, ref x);
         NameArt.Text(
-            from + new Vector2(UI.Draw.Px(6), UI.Draw.Px(2)),
+            new Vector2(from.X + UI.Draw.Px(6), UI.Draw.Top(from.Y + (h / 2))),
             t.NamePaint(p.Name, t.Ink),
             UI.Draw.Fit(Names.Mask.Name(p.Name), x - UI.Draw.Px(10)),
             fade

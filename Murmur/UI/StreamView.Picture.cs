@@ -77,7 +77,7 @@ public sealed partial class StreamView
         ImGui
             .GetWindowDrawList()
             .AddRectFilled(from, from + box, ImGui.IsItemHovered() && Chosen > 0 ? Theme.Mix(c, t.On, 0.12f) : c, UI.Draw.Px(6));
-        UI.Draw.Text(from + ((box - word) / 2), t.On, label);
+        UI.Draw.Centred(from, box, t.On, label);
 
         if (!toPin)
         {
@@ -137,7 +137,7 @@ public sealed partial class StreamView
             return;
         var at = ImGui.GetWindowPos();
         ImGui.GetWindowDrawList().AddRectFilled(at, at + box, t.Raise, box.Y / 2);
-        UI.Draw.Text(at + ((box - word) / 2), t.Ink, said);
+        UI.Draw.Centred(at, box, t.Ink, said);
     }
 
     public unsafe (ImDrawListPtr List, Vector2 Size) Paint(IReadOnlyList<ChatMessage> messages, bool mixed, float width)

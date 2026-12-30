@@ -298,8 +298,10 @@ public sealed partial class ChatWindow
         if (little || !Convs.IsLinkshell(conv))
             return;
         var number = conv[2..];
-        var corner = at + new Vector2(side) - UI.Draw.Size(number, true) - new Vector2(UI.Draw.Px(3), UI.Draw.Px(1));
-        UI.Draw.Text(corner, Theme.Alpha(flash ? t.On : t.Ink, alpha), number, true);
+        // The same room for each, or a narrow 1 would be somewhere else than the rest.
+        var room = UI.Draw.Size("0", true);
+        var corner = at + new Vector2(side) - room - new Vector2(UI.Draw.Px(3), UI.Draw.Px(1));
+        UI.Draw.Centred(corner, room, Theme.Alpha(flash ? t.On : t.Ink, alpha), number, true);
     }
 
     private void RailButton(string conv, float side)

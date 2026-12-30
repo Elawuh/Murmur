@@ -169,7 +169,15 @@ public static class Draw
         return lo > 0 ? text[..lo].TrimEnd() + "…" : "";
     }
 
-    public static unsafe (Vector2 Min, Vector2 Max) Shape(ImFontPtr font, char c)
+    // Where in its line a letter is.
+    private static (Vector2 Min, Vector2 Max) Shape(ImFontPtr font, char c)
+    {
+        var (min, max) = Box(font, c);
+        var ink = Ink.Of(font, c);
+        return (min + ((max - min) * new Vector2(ink.X, ink.Y)), min + ((max - min) * new Vector2(ink.Z, ink.W)));
+    }
+
+    public static unsafe (Vector2 Min, Vector2 Max) Box(ImFontPtr font, char c)
     {
         // Dalamud's fonts keep more in this record than the ImGui bindings know, so read it as Dalamud does.
         var g = (ImGuiHelpers.ImFontGlyphReal*)font.FindGlyph(c);
@@ -203,6 +211,9 @@ public static class Draw
         return MathF.Floor(middle - ((min.Y + max.Y) / 2) + 0.5f);
     }
 
+    // How far right of its middle the letters of a text are, which have a little more room before them than after.
+    public static float Lean(string text) => text.Length == 0 ? 0 : Middle(text).X - (Size(text).X / 2);
+
     // A letter or a number in the middle of a box, going by its shape.
     public static void Centred(Vector2 at, Vector2 box, uint colour, string text, bool small = false)
     {
@@ -225,9 +236,22 @@ public static class Draw
 
     private static Vector2 Middle(string text)
     {
-        var tall = Letter(char.IsDigit(text[0]) ? '0' : 'H');
-        var from = new Vector2(Letter(text[0]).Min.X, tall.Min.Y);
-        return (from + new Vector2(Width(text[..^1]) + Letter(text[^1]).Max.X, tall.Max.Y)) / 2;
+        var across = Letter(text[0]).Min.X + text[..^1].Sum(Advance) + Letter(text[^1]).Max.X;
+        if (!text.All(char.IsDigit))
+            return new Vector2(across / 2, Halfway("H"));
+        // All at one height, except in fonts where some numbers stand lower than others.
+        var (usual, own) = (Halfway("0"), Halfway(text));
+        return new Vector2(across / 2, Math.Abs(own - usual) < 1 ? usual : own);
+
+        // Measuring the text would round it up to whole pixels.
+        static unsafe float Advance(char c)
+        {
+            var font = ImGui.GetFont();
+            var g = (ImGuiHelpers.ImFontGlyphReal*)font.FindGlyph(c);
+            return g == null ? 0 : g->AdvanceX * ImGui.GetFontSize() / font.FontSize;
+        }
+
+        static float Halfway(string text) => (text.Min(c => Letter(c).Min.Y) + text.Max(c => Letter(c).Max.Y)) / 2;
     }
 
     public static void Icon(FontAwesomeIcon icon, Vector2 centre, uint colour, float px, ImDrawListPtr? on = null)

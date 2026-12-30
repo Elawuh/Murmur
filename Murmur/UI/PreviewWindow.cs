@@ -330,7 +330,7 @@ public sealed class PreviewWindow : Window
         if (hoverClear)
             UI.Draw.Tip("Clear them all");
         dl.AddRectFilled(at, at + new Vector2(w + x, tall), Theme.Alpha(hover ? t.Raise : t.Bg, 0.92f), tall / 2);
-        UI.Draw.Text(at + new Vector2(UI.Draw.Px(10), (tall - size.Y) / 2), hover ? t.Ink : t.Dim, text, true);
+        UI.Draw.Text(new Vector2(at.X + UI.Draw.Px(10), UI.Draw.Top(at.Y + (tall / 2), true)), hover ? t.Ink : t.Dim, text, true);
         UI.Draw.Icon(
             FontAwesomeIcon.Times,
             at + new Vector2(w + (x / 2) - UI.Draw.Px(2), tall / 2),

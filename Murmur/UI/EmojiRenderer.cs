@@ -287,10 +287,10 @@ public sealed class EmojiRenderer : IDisposable
 
     private static float LetterMiddle(scoped in SeStringDrawState s)
     {
-        var (min, max) = UI.Draw.Shape(s.Font, 'H');
+        var ((min, max), ink) = (UI.Draw.Box(s.Font, 'H'), Ink.Of(s.Font, 'H'));
         // The text drawer rounds each of these, so do the same to land on the same pixels.
-        return MathF.Round((s.LineHeight - s.FontSize) / 2)
-            + ((MathF.Round(min.Y * s.FontSizeScale) + MathF.Round(max.Y * s.FontSizeScale)) / 2);
+        var (top, foot) = (MathF.Round(min.Y * s.FontSizeScale), MathF.Round(max.Y * s.FontSizeScale));
+        return MathF.Round((s.LineHeight - s.FontSize) / 2) + top + ((foot - top) * (ink.Y + ink.W) / 2);
     }
 
     public void Dispose()

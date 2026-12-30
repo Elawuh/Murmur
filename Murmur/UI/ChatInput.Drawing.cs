@@ -276,7 +276,7 @@ public sealed partial class ChatInput
                 UI.Draw.Tip(command ? "This runs as a command" : "Sends to " + Names.Of(Target));
             var colour = command ? t.Dim : t.Colour(Target);
             dl.AddRectFilled(at + new Vector2(in3), at + new Vector2(in3 + lw, in3 + bh), Theme.Alpha(colour, alpha), UI.Draw.Px(7));
-            UI.Draw.Text(new Vector2(at.X + in3 + UI.Draw.Px(8), UI.Draw.Top(at.Y + (h / 2))), Theme.Alpha(t.Bg, alpha), label);
+            UI.Draw.Centred(at + new Vector2(in3, 0), new Vector2(lw, h), Theme.Alpha(t.Bg, alpha), label);
         }
 
         DrawChannels();
@@ -306,11 +306,7 @@ public sealed partial class ChatInput
                 UI.Draw.Px(7)
             );
             if (send.Length > 0)
-                UI.Draw.Text(
-                    new Vector2(at.X + right + UI.Draw.Px(narrow ? 5 : 8), UI.Draw.Top(at.Y + (h / 2))),
-                    Theme.Alpha(t.On, alpha),
-                    send
-                );
+                UI.Draw.Centred(at + new Vector2(right, 0), new Vector2(sw, h), Theme.Alpha(t.On, alpha), send);
             else
                 UI.Draw.Icon(
                     FontAwesomeIcon.PaperPlane,

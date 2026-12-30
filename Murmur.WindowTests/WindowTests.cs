@@ -21,6 +21,7 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
     private static int W = 900,
         H = 560;
     private int textPx = 17;
+    private bool wantsGameFonts;
     private int fails,
         passes,
         fontTextures;
@@ -77,6 +78,7 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             Path.Combine(Environment.GetEnvironmentVariable("FFXIV_PATH") ?? @"C:\FINAL FANTASY XIV - A Realm Reborn", "game", "sqpack"),
             new LuminaOptions { PanicOnSheetChecksumMismatch = false }
         );
+        wantsGameFonts = part == "fonts";
         Setup(game);
         Murmur.UI.Draw.OpenLink = links.Add;
         Murmur.UI.Draw.OpenFile = links.Add;
@@ -182,6 +184,8 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             TestFlashFor();
             TestWaiting();
         }
+        if (part is "fonts")
+            TestFonts();
         if (part is "sizes")
             TakeSizes();
         if (part is "syncs")
@@ -492,6 +496,9 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             null,
             (ushort*)hi.AddrOfPinnedObject()
         );
+        if (wantsGameFonts)
+            foreach (var size in Fonts)
+                GameFonts.Add(game, size, Path.Combine(assets, @"UIRes\NotoSansCJKjp-Medium.otf"), hb.AddrOfPinnedObject());
         io.Fonts.Build();
         for (var i = 0; i < io.Fonts.Textures.Size; i++)
         {
@@ -499,7 +506,9 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             int tw,
                 th;
             io.Fonts.GetTexDataAsRGBA32(i, &px, &tw, &th);
-            io.Fonts.SetTexID(i, Texture.Add(tw, th, new Span<byte>(px, tw * th * 4).ToArray()).Handle);
+            var rgba = new Span<byte>(px, tw * th * 4).ToArray();
+            GameFonts.Fill(game, i, rgba, tw, th);
+            io.Fonts.SetTexID(i, Texture.Add(tw, th, rgba).Handle);
         }
 
         fontTextures = io.Fonts.Textures.Size;
@@ -589,7 +598,10 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
                             ? icon
                         : made++ % 2 == 0 ? text
                         : small
-                    )))
+                    )
+                    {
+                        Kind = ((Delegate)a[0]!).Method.Name.Contains("Icons") ? 0 : 2 - (made % 2),
+                    }))
             )
         );
         var dir = Path.Combine(outDir, "config");

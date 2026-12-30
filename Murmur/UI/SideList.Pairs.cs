@@ -188,7 +188,7 @@ public sealed partial class SideList
             UI.Draw.Icon(FontAwesomeIcon.IdCard, from + new Vector2(width - (side / 2), h / 2), C(hover ? t.Ink : t.Dim), UI.Draw.Px(11));
         UI.Draw.Icon(SyncLook.Finder, from + new Vector2(UI.Draw.Px(11), h / 2), C(t.Lightless), UI.Draw.Px(10));
         NameArt.Text(
-            from + new Vector2(UI.Draw.Px(21), UI.Draw.Px(2)),
+            new Vector2(from.X + UI.Draw.Px(21), UI.Draw.Top(from.Y + (h / 2))),
             t.NamePaint(f.Name, t.Ink),
             UI.Draw.Fit(Names.Mask.Name(f.Name), width - UI.Draw.Px(21) - side),
             fade
@@ -234,8 +234,12 @@ public sealed partial class SideList
         var state = s.Paused ? "paused" : $"{s.Here} here";
         var size = UI.Draw.Size(state, true);
         x -= size.X + UI.Draw.Px(4);
-        UI.Draw.Text(from + new Vector2(x, (h - size.Y) / 2), C(t.Dim), state, true);
-        UI.Draw.Text(from + new Vector2(UI.Draw.Px(21), UI.Draw.Px(2)), C(t.Ink, faded), UI.Draw.Fit(s.Name, x - UI.Draw.Px(25)));
+        UI.Draw.Text(new Vector2(from.X + x, UI.Draw.Top(from.Y + (h / 2), true)), C(t.Dim), state, true);
+        UI.Draw.Text(
+            new Vector2(from.X + UI.Draw.Px(21), UI.Draw.Top(from.Y + (h / 2))),
+            C(t.Ink, faded),
+            UI.Draw.Fit(s.Name, x - UI.Draw.Px(25))
+        );
     }
 
     private void WhoOf(SyncShell s)
@@ -275,7 +279,7 @@ public sealed partial class SideList
         {
             var size = UI.Draw.Size("joined", true);
             x -= size.X + UI.Draw.Px(4);
-            UI.Draw.Text(from + new Vector2(x, (h - size.Y) / 2), C(t.Dim), "joined", true);
+            UI.Draw.Text(new Vector2(from.X + x, UI.Draw.Top(from.Y + (h / 2), true)), C(t.Dim), "joined", true);
         }
         UI.Draw.Text(
             from + new Vector2(UI.Draw.Px(21), UI.Draw.Px(2)),
@@ -318,7 +322,7 @@ public sealed partial class SideList
         {
             var text = Shown(p);
             var size = UI.Draw.Size(text, true);
-            UI.Draw.Text(from + new Vector2(width - size.X - UI.Draw.Px(6), (h - size.Y) / 2), C(t.Dim), text, true);
+            UI.Draw.Text(new Vector2(from.X + width - size.X - UI.Draw.Px(6), UI.Draw.Top(from.Y + (h / 2), true)), C(t.Dim), text, true);
             x -= Math.Max(size.X, UI.Draw.Size("000 MB", true).X) + UI.Draw.Px(8);
         }
 
@@ -342,7 +346,7 @@ public sealed partial class SideList
         }
 
         NameArt.Text(
-            from + new Vector2(start, UI.Draw.Px(2)),
+            new Vector2(from.X + start, UI.Draw.Top(from.Y + (h / 2))),
             t.NamePaint(p.Name, t.Ink),
             UI.Draw.Fit(Names.Mask.Name(p.Name), x - start - UI.Draw.Px(4)),
             faded * fade

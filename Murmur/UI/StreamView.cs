@@ -353,7 +353,7 @@ public sealed partial class StreamView(Plugin plugin, string id)
     {
         var t = plugin.Theme;
         ImGui.GetWindowDrawList().AddRectFilled(at, at + size, hover ? Theme.Mix(t.Accent, t.On, 0.12f) : t.Accent, size.Y / 2);
-        UI.Draw.Text(at + new Vector2(UI.Draw.Px(10), (size.Y - ImGui.GetTextLineHeight()) / 2), t.On, text);
+        UI.Draw.Text(new Vector2(at.X + UI.Draw.Px(10), UI.Draw.Top(at.Y + (size.Y / 2))), t.On, text);
         UI.Draw.Icon(icon, at + new Vector2(size.X - UI.Draw.Px(12), size.Y / 2), t.On, UI.Draw.Px(10));
     }
 
@@ -413,7 +413,7 @@ public sealed partial class StreamView(Plugin plugin, string id)
         var (dl, gap, line) = (ImGui.GetWindowDrawList(), UI.Draw.Px(8), Theme.Alpha(colour, 0.35f));
         dl.AddRectFilled(new Vector2(at.X, mid), new Vector2(from - gap, mid + 1), line);
         dl.AddRectFilled(new Vector2(from + size.X + gap, mid), new Vector2(at.X + width, mid + 1), line);
-        UI.Draw.Text(new Vector2(from, mid - (size.Y / 2)), colour, text, true);
+        UI.Draw.Text(new Vector2(from, UI.Draw.Top(mid + 0.5f, true)), colour, text, true);
     }
 
     private void DrawNew(Vector2 local, float width)
@@ -628,7 +628,9 @@ public sealed partial class StreamView(Plugin plugin, string id)
         var size = new Vector2(UI.Draw.Size(b.Tag).X + (room * 2), ImGui.GetFontSize() + UI.Draw.Px(1));
         if (size.X > b.Size.X)
             return;
-        var from = UI.Draw.Round(at + new Vector2(-room, (((LineHeight(b.Lines[0]) * ImGui.GetFontSize()) - size.Y) / 2) + UI.Draw.Low()));
+        var from = UI.Draw.Round(
+            at + new Vector2(UI.Draw.Lean(b.Tag) - room, (((LineHeight(b.Lines[0]) * ImGui.GetFontSize()) - size.Y) / 2) + UI.Draw.Low())
+        );
         UI.Draw.List.AddRectFilled(from, from + size, Theme.Alpha(ink, 0.18f * seen), UI.Draw.Px(5));
     }
 
