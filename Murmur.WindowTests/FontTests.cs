@@ -101,6 +101,55 @@ public sealed unsafe partial class WindowTests
         Ok($"fonts: words in {name} at {scale:0%}", off.Count == 0, string.Join(", ", off));
     }
 
+    // Whether tags and blocks have their letters in the middle, by the pixels of the chat itself.
+    private void Backs(string name, float scale, float most)
+    {
+        var off = new List<string>();
+        var seen = 0;
+        foreach (var word in new[] { "Party", "Moonlit" })
+        {
+            if (Paint.Find(word) is not { Y: > 90 and < 480 } found)
+                continue;
+            seen++;
+            var (x, y) = ((int)found.X, (int)found.Y + 4);
+            var px = Paint.Pixels(W, H);
+            Vector3 At(int across, int down) => px[(Math.Clamp(down, 0, H - 1) * W) + across];
+            float Light(int across, int down) => Vector3.Dot(At(across, down), Vector3.One);
+            // How far up and down from there it looks more like that than like what is behind it.
+            (float Middle, float Tall) Middle(int across, int from, Vector3 behind)
+            {
+                var own = At(across, from);
+                bool Same(int down) => Vector3.Distance(At(across, down), own) < Vector3.Distance(At(across, down), behind);
+                var (up, low) = (from, from);
+                while (up > 0 && Same(up - 1))
+                    up--;
+                while (low < H - 1 && Same(low + 1))
+                    low++;
+                return ((up + low + 1) / 2f, low + 1 - up);
+            }
+
+            var start = y + (int)(ImGui.GetFontSize() / 3);
+            var (tagAt, blockAt) = (x - 2, x - 2 - (int)Draw.Px(5));
+            var tag = Light(tagAt, start);
+            var rows = Enumerable.Range(y - 4, (int)(ImGui.GetFontSize() * 1.3f)).ToList();
+            var lit = rows.ConvertAll(r => Math.Clamp((Enumerable.Range(x, 6).Max(c => Light(c, r)) - tag) / (1.5f - tag), 0, 1));
+            var (a, b) = (lit.FindIndex(v => v > 0.3f), lit.FindLastIndex(v => v > 0.3f));
+            var letters = rows[0] + ((a + 1 - lit[a] + b + lit[b]) / 2);
+            var inTag = letters - Middle(tagAt, start, At(blockAt, start)).Middle;
+            var (middle, tall) = Middle(blockAt, start, At(x - (int)Draw.Px(9) - 2, start));
+            // Not when there are more lines below it.
+            var inBlock = tall < ImGui.GetFontSize() * 2 ? letters - middle : 0;
+            if (Math.Abs(inTag) > most || Math.Abs(inBlock) > most)
+                off.Add($"{word}: tag {inTag:0.00} block {inBlock:0.00}");
+        }
+
+        Ok(
+            $"fonts: tags and blocks in {name} at {scale:0%}",
+            (seen > 0 || ImGui.GetFontSize() > 30) && off.Count == 0,
+            $"{seen} seen, " + string.Join(", ", off)
+        );
+    }
+
     private void SetSize(Vector2 at, Vector2 size)
     {
         ImGui.SetWindowPos(plugin.Window.WindowName, at);
@@ -151,6 +200,16 @@ public sealed unsafe partial class WindowTests
                         Math.Max(1, Draw.Px(14) / 17)
                     );
                 Draw.Target = null;
+                // Whatever is made to fit has its letters in the middle nearly to the pixel.
+                foreach (var little in new[] { false, true })
+                    for (var room = 14f; room < 40; room++)
+                    {
+                        using var s = little ? Draw.Small() : null;
+                        var tall = Draw.Fit(room);
+                        var low = Draw.Top(tall / 2) + Draw.Halfway("H") - (tall / 2);
+                        if (tall - room is not (0 or 1) || Math.Abs(low) > 0.26f)
+                            off.Add($"room of {room}{(little ? " small" : "")}: {low:0.00}");
+                    }
             };
             Frames(1);
             alsoDraw = null;
@@ -163,6 +222,7 @@ public sealed unsafe partial class WindowTests
             if (scale is not (1 or 1.4f) || size is GameFontFamilyAndSize.Axis36)
                 continue;
             Frames(6);
+            Backs(name, scale, scale == 1 ? 0.55f : most);
             Shot($"{name}-{scale * 100:0}");
         }
     }

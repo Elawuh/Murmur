@@ -276,19 +276,13 @@ public sealed partial class ChatWindow
         var mid = at + new Vector2(side / 2);
         if (Convs.IsTell(conv))
         {
-            var half = new Vector2(UI.Draw.Px(little ? 15 : 19) / 2);
+            var box = new Vector2(UI.Draw.Fit(UI.Draw.Px(little ? 15 : 19), little));
+            var from = UI.Draw.Round(mid - (box / 2));
             var name = Convs.ReplyTarget(conv)!.Name;
             var paint = t.NamePaint(name, t.Colour(conv));
-            NameArt.Square(
-                ImGui.GetWindowDrawList(),
-                UI.Draw.Round(mid - half),
-                UI.Draw.Round(mid + half),
-                paint,
-                UI.Draw.Px(little ? 5 : 6),
-                alpha
-            );
+            NameArt.Square(ImGui.GetWindowDrawList(), from, from + box, paint, UI.Draw.Px(little ? 5 : 6), alpha);
             var letter = Names.Mask.On ? "" : name[..1];
-            UI.Draw.Centred(UI.Draw.Round(mid - half), half * 2, Theme.Alpha(t.Bg, alpha), letter, little);
+            UI.Draw.Centred(from, box, Theme.Alpha(t.Bg, alpha), letter, little);
         }
         else
             UI.Draw.Icon(

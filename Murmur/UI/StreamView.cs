@@ -447,8 +447,8 @@ public sealed partial class StreamView(Plugin plugin, string id)
         var t = plugin.Theme;
         var dl = UI.Draw.List;
         var pad = b.Flat ? new Vector2(UI.Draw.Px(2), 0) : inner;
-        if (!b.Flat && !(b.Lines[0].Big && plugin.Config.BigEmoji))
-            pad.Y = Math.Max(0, pad.Y - UI.Draw.Low());
+        pad.Y = OneLine(b, pad.Y).Top;
+        local = UI.Draw.Round(local);
         if (b.Right)
             local.X += width - b.Size.X;
         var seen = Shown(b.Lines[0]);
@@ -502,7 +502,7 @@ public sealed partial class StreamView(Plugin plugin, string id)
         if (b.Head is { } head)
         {
             // Big emoji make the first line taller.
-            var lower = b.Below ? 0 : MathF.Round((LineHeight(b.Lines[0]) - LineHeight(head)) * ImGui.GetFontSize() / 2);
+            var lower = b.Below ? 0 : Rise(b.Lines[0]) - Rise(head);
             Put(head, -1, new Vector2(pad.X, y + lower), wrap, true);
             if (b.Below)
                 y += head.Size.Y;
@@ -611,26 +611,26 @@ public sealed partial class StreamView(Plugin plugin, string id)
             : at.X
                 + b.Size.X
                 + UI.Draw.Px(6 + (b.Flat && looking ? 10 : 0) + (b.Flat && (reply is not null || go) ? 12 : 0) + (b.Flat && star ? 12 : 0));
-        var font = ImGui.GetFontSize();
         var last = b.Lines[^1];
         // On the same line as the last words.
         var top =
             b.First.Rolls is not null || (last.Big && plugin.Config.BigEmoji)
                 ? b.Size.Y - size.Y - UI.Draw.Px(b.Flat ? 1 : 4)
-                : y - (LineHeight(last) * font) + MathF.Round((LineHeight(last) - 1) * font / 2) + UI.Draw.Foot() - UI.Draw.Foot(true);
+                : y - Tall(last) + Rise(last) + UI.Draw.Foot() - UI.Draw.Foot(true);
         UI.Draw.Text(new Vector2(x, at.Y + top), Theme.Alpha(t.Dim, 0.85f * seen), b.Time, true);
     }
+
+    // Where the letters of the first line start, below the edge of the block's inside.
+    private float TagLine(Block b) => Rise(b is { Below: true, Head: { } head } ? head : b.Lines[0]);
 
     private void DrawTag(Block b, Vector2 at, float seen)
     {
         var ink = b.Right ? b.Ink : plugin.Theme.Colour(b.First.Conv, b.First.Type);
         var room = UI.Draw.Px(5);
-        var size = new Vector2(UI.Draw.Size(b.Tag).X + (room * 2), ImGui.GetFontSize() + UI.Draw.Px(1));
+        var size = new Vector2(UI.Draw.Size(b.Tag).X + (room * 2), UI.Draw.Fit(ImGui.GetFontSize() + UI.Draw.Px(1)));
         if (size.X > b.Size.X)
             return;
-        var from = UI.Draw.Round(
-            at + new Vector2(UI.Draw.Lean(b.Tag) - room, (((LineHeight(b.Lines[0]) * ImGui.GetFontSize()) - size.Y) / 2) + UI.Draw.Low())
-        );
+        var from = UI.Draw.Round(at + new Vector2(UI.Draw.Lean(b.Tag) - room, TagLine(b) - UI.Draw.Top(size.Y / 2)));
         UI.Draw.List.AddRectFilled(from, from + size, Theme.Alpha(ink, 0.18f * seen), UI.Draw.Px(5));
     }
 

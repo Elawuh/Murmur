@@ -100,6 +100,16 @@ public static unsafe class Paint
         Write(file, px, w, h);
     }
 
+    // What is on the screen, over black.
+    public static Vector3[] Pixels(int w, int h)
+    {
+        var px = new Vector3[w * h];
+        var dd = ImGui.GetDrawData();
+        for (var n = 0; n < dd.CmdListsCount; n++)
+            Draw(px, w, h, dd.Handle->CmdLists[n]);
+        return px;
+    }
+
     public static void Save(string file, int w, int h, Func<int, int, Vector3> back)
     {
         var px = new Vector3[w * h];

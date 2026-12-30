@@ -108,7 +108,7 @@ public sealed partial class ChatInput
         : Asking ? $"This goes to {Names.Of(Target)}. Enter again to send it"
         : "";
 
-    private static float BarHeight => UI.Draw.Px(32);
+    private static float BarHeight => UI.Draw.Fit(UI.Draw.Px(32));
 
     private static float RowHeight => ImGui.GetTextLineHeight() + UI.Draw.Px(5);
 

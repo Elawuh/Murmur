@@ -614,11 +614,28 @@ public sealed partial class StreamView
 
             if (b.First.Rolls is { } r)
                 total = new Vector2(Math.Max(total.X, b.Indent + (r.Length * UI.Draw.Px(37))), total.Y + UI.Draw.Px(56));
-            b.Size = total + (pad * 2);
+            var one = OneLine(b, pad.Y);
+            b.Size = new Vector2(total.X + (pad.X * 2), one.Tall + total.Y - Tall(one.Line));
         }
 
         (measuredWidth, measuredFont, dirty) = (width, font, false);
     }
+
+    // How tall a block with a single line is, and where that line starts in it.
+    private (Line Line, float Tall, float Top) OneLine(Block b, float pad)
+    {
+        var line = b is { Below: true, Head: { } head } ? head : b.Lines[0];
+        var tall = Tall(line) + (pad * 2);
+        if (b.Flat || (b.Lines[0].Big && plugin.Config.BigEmoji))
+            return (line, tall, pad);
+        tall = UI.Draw.Fit(tall);
+        return (line, tall, Math.Max(0, UI.Draw.Top(tall / 2) - Rise(line)));
+    }
+
+    // Rounded the way Dalamud does it, or the backs end up a pixel away from the letters.
+    private float Tall(Line l) => MathF.Round(LineHeight(l) * ImGui.GetFontSize());
+
+    private float Rise(Line l) => MathF.Round((Tall(l) - ImGui.GetFontSize()) / 2);
 
     private static string SyncMarks(string by) =>
         (by.Contains(SyncInside.Lightless), by.Contains(SyncInside.PlayerSync)) switch

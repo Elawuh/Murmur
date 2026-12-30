@@ -211,6 +211,18 @@ public static class Draw
         return MathF.Floor(middle - ((min.Y + max.Y) / 2) + 0.5f);
     }
 
+    // How tall something should be for a line to be in the middle of it. Letters only go on whole pixels, so an even
+    // room around an odd letter leaves it half a pixel off.
+    public static float Fit(float tall, bool small = false)
+    {
+        using var f = small ? Small() : null;
+        var middle = Halfway("H");
+        tall = MathF.Round(tall);
+        return Off(tall + 1) + 0.01f < Off(tall) ? tall + 1 : tall;
+
+        float Off(float t) => Math.Abs((t / 2) - middle - MathF.Round((t / 2) - middle));
+    }
+
     // How far right of its middle the letters of a text are, which have a little more room before them than after.
     public static float Lean(string text) => text.Length == 0 ? 0 : Middle(text).X - (Size(text).X / 2);
 
@@ -250,9 +262,9 @@ public static class Draw
             var g = (ImGuiHelpers.ImFontGlyphReal*)font.FindGlyph(c);
             return g == null ? 0 : g->AdvanceX * ImGui.GetFontSize() / font.FontSize;
         }
-
-        static float Halfway(string text) => (text.Min(c => Letter(c).Min.Y) + text.Max(c => Letter(c).Max.Y)) / 2;
     }
+
+    public static float Halfway(string text) => (text.Min(c => Letter(c).Min.Y) + text.Max(c => Letter(c).Max.Y)) / 2;
 
     public static void Icon(FontAwesomeIcon icon, Vector2 centre, uint colour, float px, ImDrawListPtr? on = null)
     {
