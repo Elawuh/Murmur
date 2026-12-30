@@ -273,7 +273,8 @@ public sealed unsafe partial class WindowTests
         Frames(2);
         ImGui.GetIO().AddMouseWheelEvent(0, 8);
         Frames(3);
-        var inView = Paint.Letters().Split('\n').Where(l => l.StartsWith("say")).ToList();
+        // Three digits, so that none is the start of another.
+        var inView = System.Text.RegularExpressions.Regex.Matches(Paint.Letters(), "say[1-7][0-9]{2}").Select(m => m.Value).ToList();
         var line = inView[inView.Count / 2];
         var y = LineOf(line).Y;
         Until(() => !Looking());
@@ -283,7 +284,11 @@ public sealed unsafe partial class WindowTests
                 && Results(w.Search).Distinct().Count() == Results(w.Search).Count,
             (had, Results(w.Search).Count)
         );
-        Ok("search: you stay where you were when older ones come", Math.Abs(LineOf(line).Y - y) < 2, (line, y, LineOf(line).Y));
+        Ok(
+            "search: you stay where you were when older ones come",
+            inView.Count > 2 && y > 5 && Math.Abs(LineOf(line).Y - y) < 2,
+            (line, inView.Count, y, LineOf(line).Y)
+        );
         Shot("95-search-grown");
 
         w.TogglePop(Convs.Company);
