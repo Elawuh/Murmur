@@ -36,7 +36,7 @@ public sealed partial class ChatWindow : Window
     private DateTime keepUntil;
     private string fullView = Convs.Home;
     private readonly Dictionary<string, float> middles = [];
-    private readonly ImGuiWindowClass own = new() { ClassId = 0x4D740000, DockingAllowUnclassed = 1 };
+    private readonly ImGuiWindowClass own = Screens.Class(0x4D740000);
     public Func<bool> InDuty = () =>
         Svc.Condition[ConditionFlag.BoundByDuty]
         && Svc.Data.GetExcelSheet<TerritoryType>().GetRowOrDefault(Svc.ClientState.TerritoryType) is { ContentFinderCondition.RowId: > 0 } z

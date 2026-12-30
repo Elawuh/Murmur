@@ -49,6 +49,12 @@ public sealed unsafe partial class WindowTests
             Frames(3);
         }
 
+        foreach (var window in new[] { w.WindowName, name })
+        {
+            var parent = ImGuiP.FindWindowByName(window).WindowClass.ParentViewportId;
+            Ok("layers: belongs to the game when outside it, so clicking the game doesn't cover it", parent == uint.MaxValue, parent);
+        }
+
         UseOther();
         Shot("i0-buried");
         Ok("layers: another window can cover a popout", Buried());

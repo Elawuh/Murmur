@@ -20,7 +20,7 @@ public sealed partial class PanelWindow : Window
     private bool placed,
         apart;
     private static uint classes = 0x4D750000;
-    private readonly ImGuiWindowClass own = new() { ClassId = ++classes, DockingAllowUnclassed = 1 };
+    private readonly ImGuiWindowClass own = Screens.Class(++classes);
 
     public Dock Dock { get; }
     public Vector2 At { get; private set; }

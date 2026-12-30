@@ -8,6 +8,16 @@ public static class Screens
 {
     public static Func<List<(Vector2 At, Vector2 Size)>> Monitors = Read;
 
+    // Outside the game a window is one of its own to Windows. It has to belong to the game's, or a click in the game
+    // would put the game in front of it.
+    public static ImGuiWindowClass Class(uint id) =>
+        new()
+        {
+            ClassId = id,
+            DockingAllowUnclassed = 1,
+            ParentViewportId = uint.MaxValue,
+        };
+
     public static (Vector2 Pos, Vector2 Size) Game => (ImGui.GetMainViewport().Pos, ImGui.GetMainViewport().Size);
 
     public static (Vector2 Pos, Vector2 Size) Of(Vector2 at, Vector2 size)
