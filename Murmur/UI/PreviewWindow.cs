@@ -108,9 +108,9 @@ public sealed class PreviewWindow : Window
             spoken.Remove(all[0]);
     }
 
-    public void Ring(string id, FontAwesomeIcon icon, Func<string> text, double seconds)
+    public void Ring(string id, FontAwesomeIcon icon, Func<string> text, double seconds, System.Action? open = null)
     {
-        var call = new Call(id, icon, text, seconds, Now());
+        var call = new Call(id, icon, text, seconds, Now(), open);
         var at = calls.FindIndex(c => c.Id == id);
         if (at < 0)
             calls.Add(call);
@@ -144,8 +144,11 @@ public sealed class PreviewWindow : Window
             Theme.Alpha(t.On, hover ? 1 : 0.7f),
             UI.Draw.Px(11)
         );
-        if (close)
-            calls.Remove(c);
+        if (!close)
+            return;
+        calls.Remove(c);
+        if (ImGui.GetMousePos().X < at.X + w)
+            c.Open?.Invoke();
     }
 
     private void Forget(Predicate<Note> which)
@@ -228,7 +231,7 @@ public sealed class PreviewWindow : Window
         var ms = UI.Draw.Size(more, true);
         var mw = more.Length > 0 ? ms.X + UI.Draw.Px(6) : 0;
         plugin.NeedLetters(m.Text);
-        var text = UI.Draw.Fit(StreamView.TextOf(m), most - UI.Draw.Px(26) - ww - mw - x);
+        var text = UI.Draw.FitMessage(StreamView.TextOf(m), most - UI.Draw.Px(26) - ww - mw - x);
         var tw = UI.Draw.Size(text).X;
         var w = UI.Draw.Px(26) + ww + tw + mw;
         var at = ImGui.GetCursorScreenPos();
@@ -353,5 +356,5 @@ public sealed class PreviewWindow : Window
         public bool Tell => Convs.IsTell(Message.Conv);
     }
 
-    private sealed record Call(string Id, FontAwesomeIcon Icon, Func<string> Text, double Seconds, DateTime Since);
+    private sealed record Call(string Id, FontAwesomeIcon Icon, Func<string> Text, double Seconds, DateTime Since, System.Action? Open);
 }

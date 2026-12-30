@@ -39,6 +39,8 @@ public sealed class Plugin : IDalamudPlugin
     private DateTime draftsSaved;
     public ChatInput? Typed;
     public Unnoticed Unnoticed { get; } = new();
+    public Stars Stars { get; }
+    public Reminders Reminders { get; }
     public CatchUp CatchUp { get; } = new();
     public Favourites Favourites { get; }
 
@@ -215,6 +217,8 @@ public sealed class Plugin : IDalamudPlugin
         Config = file.Load();
         Config.SplitLock();
         History = new History(Path.Combine(pi.GetPluginConfigDirectory(), "history"), (e, what) => Svc.Log.Error(e, "{What}", what));
+        Stars = new Stars(History, (e, what) => Svc.Log.Error(e, "{What}", what));
+        Reminders = new Reminders(this);
         Phrases = new AutoTranslate(Svc.Data.Excel, s => Svc.Evaluator.Evaluate(s).ExtractText());
         Outbox = new Outbox(Phrases);
         Spelling = new Spelling(MakeSpeller, GameWords, e => Svc.Log.Warning(e, "Spelling can't be checked")) { OwnWords = KnownWords };
@@ -818,7 +822,10 @@ public sealed class Plugin : IDalamudPlugin
         if (Convs.IsTell(m.Conv) || CanFlash(m.Conv) || favourite || m.Mine)
             Unnoticed.Add(m, DateTime.Now, favourite);
         if (m.Mine)
+        {
             CatchUp.Answered(m.Conv);
+            Reminders.Forget(m.Conv);
+        }
         else if (!m.Quiet && (favourite || m.Mention || Convs.IsTell(m.Conv)))
             CatchUp.Add(m, DateTime.Now);
         if (!Convs.IsTell(m.Conv))
@@ -943,6 +950,7 @@ public sealed class Plugin : IDalamudPlugin
             }
 
             Absence.Update();
+            Reminders.Update();
             Openings.Update();
             keys.Update();
             HoverFocus.Update();
@@ -1009,6 +1017,7 @@ public sealed class Plugin : IDalamudPlugin
         Watchers.Reset();
         PartyWatch.Clear();
         Store.Clear();
+        Stars.Open(now);
         NameChanges.LoggedIn();
         UI.Theme.Assigned.Forget();
         Window.Reset();

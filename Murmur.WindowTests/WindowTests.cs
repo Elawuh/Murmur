@@ -159,6 +159,8 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             TestClickThrough();
             TestSidePopouts();
             TestMeant();
+            TestStars();
+            TestRightToLeft();
             TestReopen();
             TestLetters();
             TestWhatsNew();

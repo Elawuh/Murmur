@@ -637,6 +637,44 @@ using (var h = new History(tmp, (e, _) => bad = e))
         throw new TimeoutException();
     }
     string Got(LogReader.Result r) => string.Join("|", r.Messages.Select(m => m.Text));
+    {
+        var stars = new Stars(h, (e, _) => throw e);
+        stars.Open("Wren Halloway@W");
+        var kept = Find(Period.Day(d2)).Messages;
+        stars.Set([kept[2], kept[0]], true);
+        stars.Set([kept[0]], true);
+        Ok("stars: each once", stars.Count == 2 && stars.Has(kept[0]) && !stars.Has(kept[1]), stars.Count);
+        var again = new Stars(h, (e, _) => throw e);
+        again.Open("Wren Halloway@W");
+        Ok("stars: still there the next time", again.Count == 2 && again.Has(kept[2]));
+        LogReader.Result Starred(string words = "")
+        {
+            logs.Start(new LogReader.Query("Wren Halloway@W", default, words, new HashSet<string>(), null) { Starred = true });
+            for (var i = 0; i < 2000; i++)
+                if (logs.Take() is { } r)
+                    return r;
+                else
+                    Thread.Sleep(2);
+            throw new TimeoutException();
+        }
+        Ok(
+            "stars: the logs can show only those",
+            Got(Starred()).Split('|').Order().SequenceEqual(["Good evening", "good run"]),
+            Got(Starred())
+        );
+        Ok("stars: and look through them", Got(Starred("evening")) == "Good evening", Got(Starred("evening")));
+        Ok("stars: with who is in them", Starred().People.Count > 0 && Starred().Channels.Count > 0);
+        Ok("stars: not taken for a day", h.Days("Wren Halloway@W").Count == 3, h.Days("Wren Halloway@W").Count);
+        stars.Set(kept, false);
+        Ok("stars: can be taken off", stars.Count == 0 && Starred().Messages.Count == 0);
+        stars.Open("");
+        stars.Set(kept, true);
+        Ok("stars: not without a character", stars.Count == 0);
+    }
+    RightToLeftTests.Run(Ok);
+    var due = new Reminder { At = new(2026, 3, 1, 12, 0, 0) };
+    Ok("reminder: at its time", !due.IsDue(new(2026, 3, 1, 11, 59, 0), false) && due.IsDue(new(2026, 3, 1, 12, 0, 0), true));
+    Ok("reminder: or after the duty", !new Reminder().IsDue(DateTime.Now, true) && new Reminder().IsDue(DateTime.Now, false));
     Ok("one day", Got(Find(Period.Day(d2))) == "good run|it was!|Good evening", Got(Find(Period.Day(d2))));
     Ok(
         "all days, oldest first",

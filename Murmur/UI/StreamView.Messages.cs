@@ -493,6 +493,8 @@ public sealed partial class StreamView
         var aside = m.Conv == Convs.Party && m.Name.Length == 0;
         if (aside)
             sb.PushColorRgba(t.Dim);
+        if (RightToLeft.Any(body))
+            sb.Append(RightToLeft.Start.ToString());
         MessageText.AppendBody(
             sb,
             Columns.Align(body),
@@ -595,6 +597,7 @@ public sealed partial class StreamView
                     (p.LineHeight, p.GetEntity) = (LineHeight(l), l.Pictures ? plugin.EmojiArt.Entities : null);
                     try
                     {
+                        l.Lay(p);
                         l.Size = ImGuiHelpers.SeStringWrapped(l.Bytes, p).Size;
                     }
                     catch (Exception e)

@@ -732,7 +732,7 @@ public sealed unsafe partial class WindowTests
         ImGui.GetIO().AddMousePosEvent(890, 550);
         Shot("32e-logs-regex");
         Set("words", "");
-        ClickOn(lx + 265, ly + 45);
+        ClickOn(lx + 230, ly + 45);
         Ready();
         Ok("the button turns it off again", typeof(Murmur.UI.LogWindow).GetField("regex", Any)!.GetValue(logs) is false);
         Set("who", new Murmur.Store.LogReader.Person(Juno, here));

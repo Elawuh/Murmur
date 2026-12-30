@@ -146,6 +146,6 @@ public sealed class CatchUpWindow : Window
         }
 
         if (end - x > UI.Draw.Px(20))
-            UI.Draw.Text(new Vector2(x, UI.Draw.Top(middle)), t.Ink, UI.Draw.Fit(StreamView.TextOf(m), end - x));
+            UI.Draw.Text(new Vector2(x, UI.Draw.Top(middle)), t.Ink, UI.Draw.FitMessage(StreamView.TextOf(m), end - x));
     }
 }

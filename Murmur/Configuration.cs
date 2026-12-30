@@ -157,6 +157,7 @@ public sealed class Configuration : IPluginConfiguration
     public RoomLeft RoomLeft = RoomLeft.Number;
     public bool ShowMeant = true;
     public Dictionary<string, Dictionary<string, string>> Drafts = [];
+    public List<Reminder> Reminders = [];
     public bool Places = true;
     public bool DutyMode = true;
     public string DutyView = Convs.Party;

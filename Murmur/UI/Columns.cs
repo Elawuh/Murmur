@@ -102,6 +102,16 @@ public static class Columns
         return all / (float)one;
     }
 
+    // As much space as this many times the size of the letters, or a little less.
+    public static string Space(float size)
+    {
+        var n = (int)(size / Step);
+        var to = new StringBuilder();
+        for (; n > 0; n -= Steps - 1)
+            to.Append((char)(First + Math.Min(n, Steps - 1)));
+        return to.ToString();
+    }
+
     public static bool IsGap(char c) => c is > First and < (char)(First + Steps);
 
     public static SeStringReplacementEntity Gap(scoped in SeStringDrawState state, char c) =>

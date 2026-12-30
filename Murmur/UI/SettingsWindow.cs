@@ -303,6 +303,7 @@ public sealed partial class SettingsWindow : Window
         {
             plugin.OldChat.Cancel();
             plugin.History.DeleteAll();
+            plugin.Stars.Open(plugin.Character);
             plugin.Store.Clear();
             plugin.CloseSearches();
             c.Drafts.Clear();

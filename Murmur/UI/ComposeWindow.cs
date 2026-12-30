@@ -6,6 +6,7 @@ using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Windowing;
 using Murmur.Core;
+using Murmur.Text;
 
 namespace Murmur.UI;
 
@@ -307,18 +308,16 @@ public sealed class ComposeWindow : Window
         {
             var style2 = input.PreviewStyle(width - UI.Draw.Px(66));
             var bytes = input.Drawn(parts[i]);
-            var tall = ImGuiHelpers
-                .SeStringWrapped(
-                    bytes,
-                    style2 with
-                    {
-                        TargetDrawList = default(ImDrawListPtr),
-                        Font = ImGui.GetFont(),
-                        FontSize = ImGui.GetFontSize(),
-                        ScreenOffset = Vector2.Zero,
-                    }
-                )
-                .Size.Y;
+            var measured = style2 with
+            {
+                TargetDrawList = default(ImDrawListPtr),
+                Font = ImGui.GetFont(),
+                FontSize = ImGui.GetFontSize(),
+                ScreenOffset = Vector2.Zero,
+            };
+            if (RightToLeft.Any(bytes))
+                bytes = UI.Draw.RightToLeft(bytes, measured);
+            var tall = ImGuiHelpers.SeStringWrapped(bytes, measured).Size.Y;
             var from = ImGui.GetCursorPos();
             var at = ImGui.GetCursorScreenPos();
             ImGui

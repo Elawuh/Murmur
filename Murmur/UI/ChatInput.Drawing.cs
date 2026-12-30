@@ -90,9 +90,24 @@ public sealed partial class ChatInput
         fancy = false;
         if (Outbox())
             return preview = [];
-        fancy = plugin.Phrases.Parse(text).Any(p => p.Item2 is not null || Emoji.Any(p.Item1));
+        fancy = Bidi.Any(text) || plugin.Phrases.Parse(text).Any(p => p.Item2 is not null || Emoji.Any(p.Item1));
         return preview = Drawn(text);
     }
+
+    // Hebrew and Arabic depend on how wide it is.
+    private byte[] Laid(SeStringDrawParams p)
+    {
+        var bytes = PreviewBytes();
+        if (!RightToLeft.Any(bytes))
+            return bytes;
+        if (laidFor != bytes || laidAt != p.WrapWidth)
+            (laidFor, laidAt, laid) = (bytes, p.WrapWidth!.Value, UI.Draw.RightToLeft(bytes, p));
+        return laid;
+    }
+
+    private byte[] laid = [];
+    private byte[]? laidFor;
+    private float laidAt;
 
     public byte[] Drawn(string s)
     {
@@ -151,7 +166,7 @@ public sealed partial class ChatInput
             ScreenOffset = Vector2.Zero,
         };
         return Math.Min(
-                ImGuiHelpers.SeStringWrapped(PreviewBytes(), p).Size.Y,
+                ImGuiHelpers.SeStringWrapped(Laid(p), p).Size.Y,
                 ImGui.GetTextLineHeight()
                     * (
                         own is not null ? 2
@@ -190,7 +205,7 @@ public sealed partial class ChatInput
                 if (c)
                 {
                     ImGui.SetCursorPos(new Vector2(UI.Draw.Px(6), UI.Draw.Px(2)));
-                    ImGuiHelpers.SeStringWrapped(PreviewBytes(), PreviewStyle(width + (pad * 2)));
+                    ImGuiHelpers.SeStringWrapped(laidFor == PreviewBytes() ? laid : PreviewBytes(), PreviewStyle(width + (pad * 2)));
                     if (caret >= text.Length)
                         ImGui.SetScrollHereY(1);
                 }

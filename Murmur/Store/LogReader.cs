@@ -53,10 +53,17 @@ public sealed class LogReader(History history) : IDisposable
         var filter = (q.Within ?? new Filter()) with { When = q.When, Who = q.Who, Words = q.Words, Pattern = q.Pattern };
         if (q.Channels.Count > 0)
             filter = filter with { Kinds = (conv, type) => q.Channels.Contains(Sources.Of(conv, type)) };
-        var index = q.When.OneDay is null ? history.Index(q.Character, filter, q.Everyone, token) : new SearchIndex.Found();
+        var index = q.When.OneDay is null && !q.Starred ? history.Index(q.Character, filter, q.Everyone, token) : new SearchIndex.Found();
         var days = new List<List<ChatMessage>>();
         var people = new List<Person>();
         var (count, passed, at) = (0, 0, Environment.TickCount64);
+        if (q.Starred)
+        {
+            days.Add(history.Starred(q.Character, filter, q.Everyone ? Meet : null));
+            count = days[0].Count;
+            return Everything();
+        }
+
         foreach (var day in history.Days(q.Character).Where(q.When.HasDay))
         {
             if (token.IsCancellationRequested)
@@ -148,6 +155,9 @@ public sealed class LogReader(History history) : IDisposable
         public Regex? Pattern { get; init; }
         public Filter? Within { get; init; }
         public Func<ChatMessage, bool>? Wanted { get; init; }
+
+        // Only the ones with a star.
+        public bool Starred { get; init; }
 
         // Whether to list every channel and player there is.
         public bool Everyone { get; init; } = true;

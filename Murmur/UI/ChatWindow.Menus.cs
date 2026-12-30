@@ -506,6 +506,12 @@ public sealed partial class ChatWindow
         if (toPicture is not null && ImGui.Selectable("Copy as a picture…"))
             toPicture();
         PinMenu();
+        var starred = behind.TrueForAll(plugin.Stars.Has);
+        if (ImGui.Selectable(starred ? "Remove the star" : "Star it"))
+            plugin.Stars.Set(behind, !starred);
+        if (!starred && ImGui.IsItemHovered())
+            UI.Draw.Tip("Keeps it. Find it in the chat logs");
+        RemindMenu(m.Conv);
         if (Convs.ReplyTarget(m.Conv, m.Type) is { } t && UI.Draw.Option("Reply in " + Names.Of(t), "reply"))
             Focus(t, "");
         if (m.Name.Length > 0 && !m.Mine && UI.Draw.Option(Names.Mask.Name(m.Name) + "…", "who"))

@@ -159,4 +159,132 @@ public sealed unsafe partial class WindowTests
         ChatInput.NameFor = was;
         Frames(3);
     }
+
+    private void TestStars()
+    {
+        const string Juno = "Juno Farrow";
+        var (w, here) = (plugin.Window, plugin.HomeWorld);
+        plugin.Store.Clear();
+        w.Open(Convs.Home);
+        Say(XivChatType.Say, Juno, "meet at the fountain");
+        Say(XivChatType.Say, "Sela Marsh", "see you there");
+        Frames(4);
+        var at = LineOf("meetatthefountain");
+        ClickOn(at.X + 8, at.Y + 8, 1);
+        var item = LineOf("Starit");
+        Shot("92-star-menu");
+        ClickOn(item.X + 8, item.Y + 8);
+        ImGui.GetIO().AddMousePosEvent(800, 20);
+        Frames(4);
+        Shot("92-star");
+        Ok("star: from the menu of a message", plugin.Stars.Count == 1, plugin.Stars.Count);
+        plugin.Config.Layout = plugin.Config.Layout == Murmur.Layout.Rows ? Murmur.Layout.Blocks : Murmur.Layout.Rows;
+        plugin.Save();
+        Frames(4);
+        Shot("92-star-other-style");
+        plugin.Config.Layout = plugin.Config.Layout == Murmur.Layout.Rows ? Murmur.Layout.Blocks : Murmur.Layout.Rows;
+        plugin.Save();
+
+        var logs = plugin.Logs;
+        logs.OpenLogs();
+        void Ready()
+        {
+            for (var i = 0; i < 200; i++)
+            {
+                Frames(2);
+                if (!logs.Reading)
+                    break;
+                Thread.Sleep(5);
+            }
+            Frames(3);
+        }
+        Ready();
+        ImGui.SetWindowPos("Chat logs###MurmurLogs", new Vector2(120, 60));
+        Frames(3);
+        logs.GetType().GetField("starred", Any)!.SetValue(logs, true);
+        logs.GetType().GetMethod("Pick", Any)!.Invoke(logs, [default(Murmur.Store.Period), 0.0]);
+        Ready();
+        Shot("92-star-logs");
+        Ok("star: the logs show only those", logs.Shown.Messages is [{ Text: "meet at the fountain" }], logs.Shown.Messages.Count);
+        logs.GetType().GetMethod("ClearFilters", Any)!.Invoke(logs, []);
+        logs.IsOpen = false;
+        plugin.Stars.Set(plugin.Store.Get(Convs.Near), false);
+
+        var time = DateTime.Now;
+        plugin.Reminders.Clock = () => time;
+        var (duty, was) = (true, w.InDuty);
+        w.InDuty = () => duty;
+        var (tellWindow, tell) = (plugin.Config.TellWindow, Convs.Tell(Juno, here));
+        plugin.Config.TellWindow = false;
+        Say(XivChatType.TellIncoming, Juno, "are you free later?");
+        Frames(3);
+        w.Open(tell);
+        Frames(3);
+        w.Open(Convs.Home);
+        plugin.Unnoticed.Opened(tell);
+        Frames(3);
+        plugin.Reminders.Set(tell, TimeSpan.FromMinutes(10));
+        Frames(3);
+        Ok("reminder: nothing yet", !plugin.Flashes(tell) && w.TabTip(tell).Contains("Reminder at"), w.TabTip(tell));
+        plugin.Store.HideTell(tell, DateTime.Now);
+        time = time.AddMinutes(11);
+        Frames(4);
+        Shot("92-reminder");
+        Ok(
+            "reminder: the tab is back and flashes",
+            plugin.Flashes(tell) && plugin.Store.Tells.Contains(tell) && plugin.Config.Reminders.Count == 0
+        );
+        Ok("reminder: it says who", Paint.Letters().Contains("YouwantedtoanswerJunoFarrow"), Paint.Letters());
+        plugin.Previews.Silence("remind:" + tell);
+        plugin.Unnoticed.Opened(tell);
+        plugin.Reminders.Set(tell, null);
+        Frames(3);
+        Ok("reminder: not during the duty", plugin.Reminders.For(tell) is not null && !plugin.Flashes(tell));
+        duty = false;
+        Frames(3);
+        Ok("reminder: but once it is over", plugin.Reminders.For(tell) is null && plugin.Flashes(tell));
+        plugin.Previews.Silence("remind:" + tell);
+        plugin.Reminders.Set(tell, TimeSpan.FromHours(1));
+        Say(XivChatType.TellOutgoing, Juno, "yes, at nine");
+        Frames(3);
+        Ok("reminder: dropped once you answer", plugin.Reminders.For(tell) is null);
+        w.InDuty = was;
+        plugin.Config.TellWindow = tellWindow;
+        plugin.Reminders.Clock = () => DateTime.Now;
+        plugin.Store.Clear();
+        w.Open(Convs.Home);
+        Frames(3);
+    }
+
+    private void TestRightToLeft()
+    {
+        var w = plugin.Window;
+        var (layout, typed) = (plugin.Config.Layout, w.Input.Text);
+        foreach (var way in new[] { Murmur.Layout.Blocks, Murmur.Layout.Rows })
+        {
+            plugin.Config.Layout = way;
+            plugin.Save();
+            plugin.Store.Clear();
+            w.Open(Convs.Home);
+            Say(XivChatType.Say, "Juno Farrow", "שלום לכולם! מישהו רוצה לבוא איתי לטיול (קצר) אחרי השעה 21:30?");
+            Say(XivChatType.Say, "Juno Farrow", "אני ליד ה-Aetheryte");
+            Frames(8);
+            Shot("94-right-to-left-first-" + way.ToString().ToLowerInvariant());
+            Say(XivChatType.Say, "Sela Marsh", "مرحبا بالجميع، هل يريد أحد الذهاب إلى Limsa Lominsa معي الليلة؟");
+            Say(XivChatType.Say, "Tam Reed", "سلام، من هم می‌آیم 😀 گپ بزنیم");
+            Say(XivChatType.Say, "Wren Halloway", "כן, אני בא!");
+            Say(XivChatType.Say, "Odile Pemberton", "hello שלום there");
+            w.Input.SetText("שלום Juno, מה שלומך?", 5);
+            Frames(8);
+            Shot("94-right-to-left-" + way.ToString().ToLowerInvariant());
+        }
+
+        Ok("right to left: the text stays as written", plugin.Store.Get(Convs.Near).Any(m => m.Text == "כן, אני בא!"));
+        plugin.Config.Layout = layout;
+        plugin.Save();
+        w.Input.SetText(typed, typed.Length);
+        plugin.Store.Clear();
+        w.Open(Convs.Home);
+        Frames(3);
+    }
 }

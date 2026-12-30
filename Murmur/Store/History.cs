@@ -16,7 +16,8 @@ public sealed class History : IDisposable
     private readonly Action<Exception, string> fail;
     private readonly BlockingCollection<(string File, string Json)> queue = new(4096);
     private readonly Thread writer;
-    private readonly Lock gate = new();
+    private readonly Lock gate = new(),
+        stars = new();
 
     // How often something couldn't be tidied. Another program can have the file open for a moment.
     private const int Tries = 3;
@@ -383,6 +384,54 @@ public sealed class History : IDisposable
         return [];
     }
 
+    private const string StarFile = "starred.jsonl";
+
+    public List<ChatMessage> Starred(string character, Filter filter, Action<SavedLine>? each = null)
+    {
+        var found = new List<ChatMessage>();
+        var line = new SavedLine();
+        try
+        {
+            lock (stars)
+            {
+                var file = Path.Combine(Folder(character), StarFile);
+                if (!File.Exists(file))
+                    return found;
+                foreach (var l in File.ReadLines(file))
+                {
+                    if (!line.Read(System.Text.Encoding.UTF8.GetBytes(l)))
+                        continue;
+                    each?.Invoke(line);
+                    if (filter.Has(line))
+                        found.Add(line.Message());
+                }
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            fail(e, "Could not read the starred messages");
+        }
+
+        return found;
+    }
+
+    public void KeepStarred(string character, IReadOnlyList<ChatMessage> messages)
+    {
+        lock (stars)
+        {
+            var file = Path.Combine(Folder(character), StarFile);
+            if (messages.Count == 0)
+            {
+                File.Delete(file);
+                return;
+            }
+
+            Directory.CreateDirectory(Folder(character));
+            File.WriteAllLines(file + ".tmp", messages.Select(SavedLine.Write));
+            File.Move(file + ".tmp", file, true);
+        }
+    }
+
     // The first message there is, or now.
     public DateTime Since(string character) =>
         Days(character) is [.., var first] && Read(character, first, new Filter()) is { Count: > 0 } day
@@ -490,6 +539,8 @@ public sealed class History : IDisposable
                 foreach (var folder in Directory.GetDirectories(root))
                 {
                     File.Delete(SearchIndex.Path(folder));
+                    lock (stars)
+                        File.Delete(Path.Combine(folder, StarFile));
                     RemoveUnfinished(folder);
                 }
             }

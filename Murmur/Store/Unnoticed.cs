@@ -31,6 +31,10 @@ public sealed class Unnoticed
         }
     }
 
+    // Flashes like a message from a favourite, until you look at it.
+    public void Remind(string conv, string kind, DateTime now) =>
+        waiting[conv] = new Wait(now, kind, Math.Max(1, waiting.GetValueOrDefault(conv).Count), kind);
+
     public void Opened(string conv) => waiting.Remove(conv);
 
     // The mouse may just be resting there, so that only counts after a moment.

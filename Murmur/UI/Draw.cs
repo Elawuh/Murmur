@@ -1,9 +1,11 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
+using Dalamud.Interface.ImGuiSeStringRenderer;
 using Dalamud.Interface.ManagedFontAtlas;
 using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
+using Murmur.Text;
 
 namespace Murmur.UI;
 
@@ -129,6 +131,22 @@ public static class Draw
     }
 
     public static IDisposable? Small() => SmallFont is { Available: true } s ? s.Push() : null;
+
+    // Hebrew and Arabic, to fit where it is measured with these.
+    public static byte[] RightToLeft(byte[] text, SeStringDrawParams p) =>
+        Murmur.Text.RightToLeft.Lay(
+            text,
+            p.WrapWidth!.Value - 1,
+            s =>
+                s is [(byte)' ']
+                    ? ImGui.CalcTextSize(" ").X
+                    : ImGuiHelpers.SeStringWrapped(s, p with { WrapWidth = float.MaxValue }).Size.X,
+            w => Columns.Space(w / ImGui.GetFontSize())
+        );
+
+    // What someone wrote, which can be in Hebrew or Arabic.
+    public static string FitMessage(string text, float width) =>
+        Bidi.Any(text) ? Bidi.Show(Fit(Bidi.Shaped(text), width)) : Fit(text, width);
 
     public static string Fit(string text, float width, bool small = false)
     {

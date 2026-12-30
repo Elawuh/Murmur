@@ -646,6 +646,7 @@ public sealed partial class PanelWindow
             plugin.Settings.EditTab(conv);
         if (plugin.Unanswered(conv) && ImGui.Selectable("No answer needed"))
             plugin.NeedsNoAnswer(conv);
+        plugin.Window.RemindMenu(conv);
         if (ImGui.Selectable(Convs.IsSide(conv) ? "Back to the side tabs" : "Back to the main window"))
             plugin.Window.TogglePop(conv);
         if (conv == Convs.Pinned && ImGui.Selectable("Unpin everything"))

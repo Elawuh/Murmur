@@ -36,7 +36,8 @@ public sealed class LogWindow : Window, IDisposable
     private bool toToday,
         allDays,
         narrowed,
-        regex;
+        regex,
+        starred;
     private string mistake = "";
     private LogReader.Result? foundIn;
     private List<ChatMessage> found = [];
@@ -48,7 +49,7 @@ public sealed class LogWindow : Window, IDisposable
 
     public bool Reading => reader.Busy || readAt != DateTime.MaxValue;
 
-    private bool Filtered => words.Length > 0 || channels.Count > 0 || who is not null;
+    private bool Filtered => words.Length > 0 || channels.Count > 0 || who is not null || starred;
 
     public LogWindow(Plugin plugin)
         : base("Chat logs###MurmurLogs")
@@ -134,7 +135,7 @@ public sealed class LogWindow : Window, IDisposable
 
     private void ClearFilters()
     {
-        (words, regex) = ("", false);
+        (words, regex, starred) = ("", false, false);
         channels.Clear();
         who = null;
     }
@@ -185,6 +186,7 @@ public sealed class LogWindow : Window, IDisposable
                     new LogReader.Query(character, period.At(DateTime.Now), regex ? "" : words.Trim(), channels.ToHashSet(), who)
                     {
                         Pattern = pattern,
+                        Starred = starred,
                     }
                 );
             }
@@ -243,6 +245,7 @@ public sealed class LogWindow : Window, IDisposable
         : days.Count == 0
             ? plugin.Config.SaveHistory ? "Nothing saved yet"
                 : "Chat isn't being saved. Turn it on in Settings, History."
+        : starred && plugin.Stars.Count == 0 ? "No stars yet. Right-click a message to give it one."
         : Filtered && !period.IsAll ? "Nothing here. Try All time."
         : Filtered ? "Nothing found"
         : "Nothing here";
@@ -252,7 +255,7 @@ public sealed class LogWindow : Window, IDisposable
         var each = Math.Min(UI.Draw.Px(150), full * 0.3f);
         var gap = ImGui.GetStyle().ItemSpacing.X;
         var small = UI.Draw.Px(28);
-        ImGui.SetNextItemWidth(full - (2 * (each + gap)) - small - gap);
+        ImGui.SetNextItemWidth(full - (2 * (each + gap)) - (2 * (small + gap)));
         if (ImGui.InputTextWithHint("##words", regex ? "Search with a pattern" : "Search the logs", ref words, 300))
             Read(0.25);
 
@@ -264,6 +267,21 @@ public sealed class LogWindow : Window, IDisposable
         }
         if (ImGui.IsItemHovered())
             UI.Draw.Tip("Search with regex");
+
+        ImGui.SameLine();
+        if (Lit("##starred", starred, small))
+        {
+            starred = !starred;
+            // They can be from any day.
+            if (starred && !period.IsAll)
+                Pick(default);
+            else
+                Read();
+        }
+        var (star, corner) = (plugin.Theme, ImGui.GetItemRectMin());
+        UI.Draw.Icon(FontAwesomeIcon.Star, corner + (ImGui.GetItemRectSize() / 2), starred ? star.On : star.Dim, UI.Draw.Px(11));
+        if (ImGui.IsItemHovered())
+            UI.Draw.Tip("Only starred messages");
 
         ImGui.SameLine();
         ImGui.SetNextItemWidth(each);

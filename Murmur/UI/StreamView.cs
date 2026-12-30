@@ -510,7 +510,8 @@ public sealed partial class StreamView(Plugin plugin, string id)
         for (var i = 0; i < b.Lines.Count; i++)
         {
             var l = b.Lines[i];
-            Put(l, i, new Vector2(pad.X + b.Indent, y), wrap - b.Indent, i == 0 && b.Head is null);
+            var over = l.OnRight ? Math.Max(0, MathF.Floor(b.Size.X - (pad.X * 2) - b.Indent - l.Size.X)) : 0;
+            Put(l, i, new Vector2(pad.X + b.Indent + over, y), wrap - b.Indent, i == 0 && b.Head is null);
             y += l.Size.Y;
         }
 
@@ -590,12 +591,25 @@ public sealed partial class StreamView(Plugin plugin, string id)
                 return;
         }
 
+        var star = !picture && plugin.Stars.Count > 0 && b.Lines.Exists(l => l.All.Any(plugin.Stars.Has));
+        if (star)
+        {
+            // On the corner the eye doesn't use, or behind a line without one.
+            var beside = looking || reply is not null || go;
+            var mid = b.Flat ? at + new Vector2(b.Size.X + UI.Draw.Px(beside ? 20 : 8), b.Size.Y / 2) : at + new Vector2(0, UI.Draw.Px(7));
+            if (!b.Flat)
+                dl.AddCircleFilled(mid, UI.Draw.Px(7), t.Bg);
+            UI.Draw.Icon(FontAwesomeIcon.Star, mid, Theme.Alpha(t.Accent, seen), UI.Draw.Px(9));
+        }
+
         if (b.Time.Length == 0)
             return;
         var size = UI.Draw.Size(b.Time, true);
         var x = b.Right
             ? at.X - size.X - UI.Draw.Px(6)
-            : at.X + b.Size.X + UI.Draw.Px(6 + (b.Flat && looking ? 10 : 0) + (b.Flat && (reply is not null || go) ? 12 : 0));
+            : at.X
+                + b.Size.X
+                + UI.Draw.Px(6 + (b.Flat && looking ? 10 : 0) + (b.Flat && (reply is not null || go) ? 12 : 0) + (b.Flat && star ? 12 : 0));
         var font = ImGui.GetFontSize();
         var last = b.Lines[^1];
         // On the same line as the last words.
@@ -847,7 +861,30 @@ public sealed partial class StreamView(Plugin plugin, string id)
         public required byte[] Bytes
         {
             get;
-            set => (field, Pictures, Icons, Kept) = (value, EmojiRenderer.Any(value), value.AsSpan().IndexOf(IconStart) >= 0, null);
+            set =>
+                (field, Pictures, Icons, Kept, written, OnRight) = (
+                    value,
+                    EmojiRenderer.Any(value),
+                    value.AsSpan().IndexOf(IconStart) >= 0,
+                    null,
+                    null,
+                    false
+                );
+        }
+
+        // Before its lines were turned around, for when they have to be made again.
+        private byte[]? written;
+
+        // Hebrew or Arabic, which is lined up on the other side.
+        public bool OnRight { get; private set; }
+
+        public void Lay(SeStringDrawParams p)
+        {
+            var was = written ?? Bytes;
+            if (written is null && !RightToLeft.Any(was))
+                return;
+            Bytes = UI.Draw.RightToLeft(was, p);
+            (written, OnRight) = (was, RightToLeft.IsOnRight(was));
         }
 
         // Without any, the drawer need not ask about every letter.

@@ -347,7 +347,37 @@ public sealed partial class ChatWindow
     public string TabTip(string conv) =>
         Names.Of(conv)
         + (Dot(conv) is { Is: not Presence.Unknown } o ? "\n" + OnlineText(o) : "")
-        + (plugin.Unanswered(conv) ? "\nYou haven't answered yet" : "");
+        + (plugin.Unanswered(conv) ? "\nYou haven't answered yet" : "")
+        + (plugin.Reminders.For(conv) is { } r ? "\n" + When(r) : "");
+
+    private string When(Reminder r) =>
+        r.At is not { } at ? "Reminder after this duty"
+        : at.Date == DateTime.Today ? $"Reminder at {at.ToString(plugin.Config.Clock24 ? "HH:mm" : "h:mm tt")}"
+        : "Reminder tomorrow";
+
+    public void RemindMenu(string conv)
+    {
+        if (!Convs.IsTell(conv))
+            return;
+        if (plugin.Reminders.For(conv) is { } there)
+        {
+            if (UI.Draw.Option("Drop the reminder", "unremind"))
+                plugin.Reminders.Forget(conv);
+            if (ImGui.IsItemHovered())
+                UI.Draw.Tip(When(there));
+            return;
+        }
+
+        using var menu = ImRaii.Menu("Remind me");
+        if (!menu)
+            return;
+        if (ImGui.Selectable("In 10 minutes"))
+            plugin.Reminders.Set(conv, TimeSpan.FromMinutes(10));
+        if (ImGui.Selectable("In an hour"))
+            plugin.Reminders.Set(conv, TimeSpan.FromHours(1));
+        if (InDuty() && ImGui.Selectable("After this duty"))
+            plugin.Reminders.Set(conv, null);
+    }
 
     public void OnlineMark(string conv, Vector2 at, float side, float alpha)
     {
@@ -408,6 +438,7 @@ public sealed partial class ChatWindow
             plugin.Settings.EditTab(conv);
         if (plugin.Unanswered(conv) && ImGui.Selectable("No answer needed"))
             plugin.NeedsNoAnswer(conv);
+        RemindMenu(conv);
         if (conv == Convs.Pinned && ImGui.Selectable("Unpin everything"))
             UnpinAll();
         if (conv != Convs.Home)
