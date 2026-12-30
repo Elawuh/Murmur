@@ -27,7 +27,7 @@ public sealed class PairStats(Plugin plugin) : IDisposable
     private readonly Dictionary<string, string> selves = [];
     private Task reading = Task.CompletedTask;
     private DateTime next;
-    private readonly Pace pace = new();
+    public readonly Pace Pace = new();
     private DateTime? refresh;
     private bool off,
         warned,
@@ -203,7 +203,7 @@ public sealed class PairStats(Plugin plugin) : IDisposable
         try
         {
             Look(open, now);
-            next += pace.Rest(Stopwatch.GetElapsedTime(from));
+            next += Pace.Rest(Stopwatch.GetElapsedTime(from), next - now);
         }
         catch (Exception e)
         {

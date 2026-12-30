@@ -86,6 +86,19 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
             )
             ?.Id;
 
+    // Where was typed last. The main window has no name here.
+    public string? TypedIn { get; set; }
+
+    public bool TypeAgain()
+    {
+        if (!plugin.Config.EnterLast || TypedIn is not { } conv || For(conv) is not { Typing: true } p)
+            return false;
+        plugin.Summon();
+        Raise(conv);
+        p.Input.Focus();
+        return true;
+    }
+
     public bool Raise(string conv)
     {
         if (For(conv) is null || plugin.Config.Docks.Find(d => d.Find(conv) is not null) is not { } dock)

@@ -2196,14 +2196,22 @@ Ok(
     cost.Frame();
     Ok("cost: a long wait empties the graph", Enumerable.Range(0, FrameCost.Moments).All(i => cost.At(i).Milliseconds == 0));
 
+    var slow = new FrameCost(() => time);
+    slow.Frame();
+    using (slow.Slow("quick one"))
+        time += Stopwatch.Frequency / 1000;
+    using (slow.Slow("slow one"))
+        time += Stopwatch.Frequency / 200;
+    slow.Frame();
+    Ok("cost: slow steps are named", slow.LastNotes == "slow one 5.0", slow.LastNotes);
+
     var pace = new Pace();
-    TimeSpan Took(double ms) => pace.Rest(TimeSpan.FromMilliseconds(ms));
+    TimeSpan Took(double ms) => pace.Rest(TimeSpan.FromMilliseconds(ms), TimeSpan.FromSeconds(3));
     Ok("pace: one slow look changes nothing", Took(80) == default && Took(2) == default && Took(3) == default);
-    Ok("pace: several do", Took(9) == default && Took(11) == default && Took(15).TotalSeconds == 2, Took(9));
-    Ok(
-        "pace: never more than ten seconds in all",
-        Took(900) > default(TimeSpan) && Took(900) > default(TimeSpan) && Took(900).TotalSeconds == 7
-    );
+    Ok("pace: several do", Took(10) == default && Took(11) == default && Took(15).TotalSeconds == 3);
+    Took(900);
+    Took(900);
+    Ok("pace: never more than three times the usual on top", Took(900).TotalSeconds == 9);
     Ok("pace: and back at once", Took(1) == default);
 }
 

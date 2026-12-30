@@ -137,6 +137,12 @@ public sealed class Configuration : IPluginConfiguration
     public bool CalmTells;
     public bool KeepFocus = true;
     public SendKey OtherSend;
+
+    // Enter goes on where you typed last, also in a popout.
+    public bool EnterLast;
+
+    // The list that opens by itself. Tab still opens it.
+    public bool Suggests = true;
     public bool PanelInput = true;
     public bool SwitchAsTyped = true;
     public bool Spelling = true;

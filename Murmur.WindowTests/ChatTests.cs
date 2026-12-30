@@ -194,6 +194,18 @@ public sealed unsafe partial class WindowTests
         Ok("Ctrl+2 takes the second", Text() == second || plugin.Window.Input.Target.Chan == Chan.Party, Text() + " / " + second);
         Clear();
 
+        plugin.Config.Suggests = false;
+        Type("/pa");
+        var alone = List();
+        Clear();
+        Type(":smi");
+        Ok("autocomplete off: nothing opens by itself", alone == 0 && List() == 0, $"{alone} {List()}");
+        Press(ImGuiKey.Tab);
+        Ok("autocomplete off: Tab still opens it", List() > 1, List());
+        Press(ImGuiKey.Escape);
+        Clear();
+        plugin.Config.Suggests = true;
+
         Type("half a thought");
         Press(ImGuiKey.Escape);
         Ok("Escape leaves and keeps the text", !plugin.Window.Input.Active && Text() == "half a thought", Text());

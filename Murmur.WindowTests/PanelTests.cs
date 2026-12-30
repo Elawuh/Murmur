@@ -68,6 +68,31 @@ public sealed unsafe partial class WindowTests
         Put(Convs.Near, 560, 420, 280, 135);
         Shot("90-panels");
         var (hale, near) = (Panel(tell).Input, Panel(Convs.Near).Input);
+        void Leave()
+        {
+            ClickOn(W - 3, 3);
+            Frames(4);
+        }
+        near.Focus();
+        Frames(4);
+        Leave();
+        Ok("enter: opens the main window", !near.Active && !plugin.Panels.TypeAgain());
+        config.EnterLast = true;
+        Ok("enter: or the popout you typed in last", plugin.Panels.TypeAgain());
+        Frames(4);
+        Ok("enter: which is ready to type in", near.Active && !w.Input.Active);
+        Leave();
+        w.Focus(null, "");
+        Frames(4);
+        Leave();
+        Ok("enter: not after typing in the main window", !plugin.Panels.TypeAgain());
+        near.Focus();
+        Frames(4);
+        Leave();
+        config.NoTextBox.Add(Convs.Near);
+        Ok("enter: nor when it has no text box any more", !plugin.Panels.TypeAgain());
+        config.NoTextBox.Remove(Convs.Near);
+        config.EnterLast = false;
         Ok(
             "panels: each has its own channel",
             fc.Target.Chan == Chan.FreeCompany && hale.Target is { Chan: Chan.Tell, Name: Hale } && near.Target == Target.Say,

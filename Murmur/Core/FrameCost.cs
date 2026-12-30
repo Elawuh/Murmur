@@ -18,8 +18,11 @@ public enum Part
     Watchers,
     Moodles,
     People,
+    Checks,
     Keys,
     Browser,
+    GameChat,
+    Layout,
     Saving,
     Rest,
 
@@ -88,6 +91,23 @@ public sealed class FrameCost(Func<long>? clock = null)
     {
         if (On)
             notes.Add(what);
+    }
+
+    // Names a step in the notes when it was slow.
+    public Step Slow(string what) => new(this, On ? clock() : null, what);
+
+    public readonly struct Step(FrameCost cost, long? from, string what) : IDisposable
+    {
+        private const double Worth = 2;
+
+        public void Dispose()
+        {
+            if (from is not { } start)
+                return;
+            var took = InMilliseconds(cost.clock() - start);
+            if (took >= Worth)
+                cost.Note(FormattableString.Invariant($"{what} {took:0.0}"));
+        }
     }
 
     // Memory asked for in each frame, which has to be cleaned up later.

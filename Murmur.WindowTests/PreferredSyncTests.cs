@@ -61,6 +61,7 @@ public sealed unsafe partial class WindowTests
         sync.Clock = () => now;
         var usual = (stats.Between, stats.Quiet);
         stats.Between = stats.Quiet = TimeSpan.FromSeconds(0.05);
+        stats.Pace.Most = 0;
         // The next look was still set by the usual time.
         Thread.Sleep(550);
         void After(double seconds)

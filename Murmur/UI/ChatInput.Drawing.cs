@@ -562,6 +562,8 @@ public sealed partial class ChatInput
                 return;
         }
 
+        if (active)
+            plugin.Panels.TypedIn = own;
         if (!was && active && Target.Chan == Chan.Tell)
             plugin.Online.Look(Target.Name, Target.World);
         if (!enter && active && Correct(before, text, caret) is { } right)

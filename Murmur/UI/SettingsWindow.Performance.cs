@@ -19,6 +19,7 @@ public sealed partial class SettingsWindow
         (Part.Pills, "Pills"),
         (Part.ServerBar, "Server info bar"),
         (Part.OtherWindows, "Other windows"),
+        (Part.Layout, "Window layout"),
     ];
 
     private static readonly (Part Part, string Name)[] Behind =
@@ -28,7 +29,9 @@ public sealed partial class SettingsWindow
         (Part.Watchers, "Who's targeting me"),
         (Part.Moodles, "Moodles"),
         (Part.People, "Friends, jobs and party"),
+        (Part.Checks, "Checks once a second"),
         (Part.Keys, "Keys"),
+        (Part.GameChat, "The game's chat"),
         (Part.Browser, "Browser"),
         (Part.Saving, "Saving"),
         (Part.Rest, "Everything else"),

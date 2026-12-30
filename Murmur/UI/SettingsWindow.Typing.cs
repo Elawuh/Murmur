@@ -32,6 +32,7 @@ public sealed partial class SettingsWindow
         }
 
         ImGui.NewLine();
+        Check("Autocomplete", ref c.Suggests, "Tab still opens it.");
         Check("Switch channel with /p, /fc", ref c.SwitchAsTyped);
         Check("Space before / sends as text", ref c.SpaceIsText, "For lines like /shrug.");
         Check("Confirm Shout, Yell and FC", ref c.AskFirst, "When you last talked elsewhere.");
@@ -64,7 +65,11 @@ public sealed partial class SettingsWindow
         Spelling(c);
     }
 
-    private void PopoutInput(Configuration c) => Check("Text box in popouts", ref c.PanelInput, "Or right-click a popout's name.");
+    private void PopoutInput(Configuration c)
+    {
+        Check("Text box in popouts", ref c.PanelInput, "Or right-click a popout's name.");
+        Check("Enter returns to last window", ref c.EnterLast, "The popout you last typed in.");
+    }
 
     private void StartSpelling()
     {

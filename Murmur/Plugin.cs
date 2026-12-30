@@ -1069,51 +1069,7 @@ public sealed class Plugin : IDalamudPlugin
         try
         {
             if (DateTime.Now >= nextCheck)
-            {
-                nextCheck = DateTime.Now.AddSeconds(1);
-                OtherChatActive = OtherPlugins.IsOn(OtherPlugins.ChatTwo);
-                CheckCharacter();
-                using (Cost.Of(Part.Saving))
-                {
-                    SaveDrafts();
-                    if (used && DateTime.Now >= nextQuiet)
-                    {
-                        nextQuiet = DateTime.Now.AddMinutes(1);
-                        SaveQuietly();
-                    }
-
-                    WriteFile();
-                }
-                if (UI.Theme.Assigned.Changes != coloured)
-                {
-                    coloured = UI.Theme.Assigned.Changes;
-                    StyleStamp++;
-                    used = Config.SaveHistory;
-                }
-                if (Mutes.Expire(DateTime.Now))
-                    Save();
-                PluginArt.Update();
-                if (Config.UpdateNotice)
-                    Updates.Update(DateTime.Now);
-                if (Character.Length > 0)
-                    UpdatePeople();
-                if (Config.Spelling && (Window.Input.HasText || Panels.All.Values.Any(p => p.Input.HasText)))
-                    Spelling.Refresh();
-                var shells = Character.Length > 0 ? ReadLinkshells() : [];
-                if (!shells.SequenceEqual(joined))
-                {
-                    joined = shells;
-                    StyleStamp++;
-                    Svc.Log.Information(
-                        "Linkshells found: {Local}, cross-world: {Cross}",
-                        shells.Count(c => c[0] == 'l'),
-                        shells.Count(c => c[0] == 'c')
-                    );
-                }
-
-                if (Character.Length > 0)
-                    Shells.Update(shells);
-            }
+                CheckAll();
 
             Absence.Update();
             Reminders.Update();
@@ -1142,10 +1098,13 @@ public sealed class Plugin : IDalamudPlugin
             CatchUp.Update(Config.CatchUp && Standing.Now.Away, Absence.Seen);
             EmoteBack.Update();
             Calls.Update();
-            GameActions.PlaceGameMenu();
             if (!ChatWindow.GameReady)
                 loadingUntil = DateTime.Now.AddSeconds(1);
-            native.Update(HidesNative);
+            using (Cost.Of(Part.GameChat))
+            {
+                GameActions.PlaceGameMenu();
+                native.Update(HidesNative);
+            }
         }
         catch (Exception e)
         {
@@ -1155,20 +1114,80 @@ public sealed class Plugin : IDalamudPlugin
         }
     }
 
+    private void CheckAll()
+    {
+        using var _ = Cost.Of(Part.Checks);
+        nextCheck = DateTime.Now.AddSeconds(1);
+        using (Cost.Slow("character"))
+        {
+            OtherChatActive = OtherPlugins.IsOn(OtherPlugins.ChatTwo);
+            CheckCharacter();
+        }
+
+        using (Cost.Of(Part.Saving))
+        {
+            SaveDrafts();
+            if (used && DateTime.Now >= nextQuiet)
+            {
+                nextQuiet = DateTime.Now.AddMinutes(1);
+                SaveQuietly();
+            }
+
+            WriteFile();
+        }
+        if (UI.Theme.Assigned.Changes != coloured)
+        {
+            coloured = UI.Theme.Assigned.Changes;
+            StyleStamp++;
+            used = Config.SaveHistory;
+        }
+        if (Mutes.Expire(DateTime.Now))
+            Save();
+        using (Cost.Slow("plugin icons"))
+            PluginArt.Update();
+        if (Config.UpdateNotice)
+            using (Cost.Slow("updates"))
+                Updates.Update(DateTime.Now);
+        if (Character.Length > 0)
+            UpdatePeople();
+        if (Config.Spelling && (Window.Input.HasText || Panels.All.Values.Any(p => p.Input.HasText)))
+            using (Cost.Slow("spelling"))
+                Spelling.Refresh();
+        using var shellsTook = Cost.Slow("linkshells");
+        var shells = Character.Length > 0 ? ReadLinkshells() : [];
+        if (!shells.SequenceEqual(joined))
+        {
+            joined = shells;
+            StyleStamp++;
+            Svc.Log.Information(
+                "Linkshells found: {Local}, cross-world: {Cross}",
+                shells.Count(c => c[0] == 'l'),
+                shells.Count(c => c[0] == 'c')
+            );
+        }
+
+        if (Character.Length > 0)
+            Shells.Update(shells);
+    }
+
     private void UpdatePeople()
     {
         using var _ = Cost.Of(Part.People);
-        NameChanges.Update();
+        using (Cost.Slow("name changes"))
+            NameChanges.Update();
         if (Config.OnlineDots)
-            Online.Update();
+            using (Cost.Slow("online"))
+                Online.Update();
         People.ReadsSync = Config.PairTab || Config.SyncIcon || PreferredSync.Works;
-        if (People.Refresh())
-            StyleStamp++;
+        using (Cost.Slow("friends"))
+            if (People.Refresh())
+                StyleStamp++;
         if (NameLengths.Refresh())
             StyleStamp++;
         var allJobs = (Config.JobIcons && Config.JobIconsAll) || (Config.JobColours && Config.NameColours);
         if (Config.JobIcons || Config.HideNames || allJobs)
-            Jobs.Refresh(allJobs);
+            using (Cost.Slow("jobs"))
+                Jobs.Refresh(allJobs);
         if (Config.HideNames && LearnNames())
             StyleStamp++;
         PartyWatch.Update();
@@ -1313,7 +1332,8 @@ public sealed class Plugin : IDalamudPlugin
         if (!ShouldDraw())
             return;
         using var _ = Cost.Of(Part.Rest);
-        PrepareDraw();
+        using (Cost.Of(Part.Layout))
+            PrepareDraw();
         using (Fonts.Main.Available ? Fonts.Main.Push() : null)
             windows.Draw();
     }

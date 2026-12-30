@@ -28,7 +28,7 @@ public sealed partial class ChatInput
             listFor = head;
             closed = false;
             var keep = selected >= 0 && selected < list.Items.Count ? list.Items[selected] : null;
-            list = Find(head);
+            list = asked || plugin.Config.Suggests ? Find(head) : Completer.Result.None;
             if (list.Items.Count == 0)
                 asked = false;
             if (!asked && list.Items is [var only] && only.Insert.Trim() == head[list.Start..])
