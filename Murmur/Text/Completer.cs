@@ -48,11 +48,11 @@ public sealed class Completer(
         if (before.StartsWith('/') && help?.Invoke(before[..before.IndexOf(' ')])?.Find(before) is { Items.Count: > 0 } options)
             return options;
 
-        if (before.StartsWith("/t ", StringComparison.OrdinalIgnoreCase) || before.StartsWith("/tell ", StringComparison.OrdinalIgnoreCase))
+        if (before.Contains(' ') && CommandParser.Split(before).Command == "t")
         {
             var at = before.IndexOf(' ') + 1;
             var q = before[at..];
-            if (!q.Contains('@') || !q.EndsWith(' '))
+            if (!q.StartsWith('<') && (!q.Contains('@') || !q.EndsWith(' ')))
                 return new(at, Players(q, p => p.World.Length > 0 ? $"{p.Name}@{p.World} " : p.Name + " "));
         }
 

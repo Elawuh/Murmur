@@ -227,6 +227,12 @@ public sealed partial class WindowTests
         Send("say", " /logout");
         Ok("web: a space before it makes it text", raw == "/say /logout", raw);
         sent.RemoveAt(sent.Count - 1);
+        var someone = plugin.Outbox.PlayerFor;
+        plugin.Outbox.PlayerFor = s => s == "<t>" ? new Target(Chan.Tell, 0, "Juno Farrow", "Gilgamesh") : null;
+        Send("say", "/tell <t> hi");
+        Ok("web: a tell to the target", raw == "/tell Juno Farrow@Gilgamesh hi", raw);
+        sent.RemoveAt(sent.Count - 1);
+        plugin.Outbox.PlayerFor = someone;
         c.SpaceIsText = false;
         Ok("web: unless that is off", Error(Send("say", " /logout")).StartsWith("Only channels"), raw);
         c.SpaceIsText = true;
@@ -409,6 +415,16 @@ public sealed partial class WindowTests
                         )
                     ),
             ];
+        // Lines are written on the side, which takes longer on a busy PC.
+        void Written(string text)
+        {
+            for (var until = DateTime.Now.AddSeconds(5); DateTime.Now < until && Texts(Found(text)).Count == 0; )
+            {
+                Frames(1);
+                Thread.Sleep(20);
+            }
+        }
+        Written("a lantern of my own");
         var first = Found("lantern number");
         var texts = Texts(first);
         Ok(
@@ -423,6 +439,7 @@ public sealed partial class WindowTests
         Ok("web: and those before", rest.Count == 10 && rest[0] == "lantern number 0" && rest[^1] == "lantern number 9", $"{rest.Count}");
         Say(XivChatType.Party, "Rook Tanner", "lantern number 90");
         Frames(5);
+        Written("lantern number 90");
         Ok("web: the same again has what came since", Texts(Found("lantern number"))[^1] == "lantern number 90");
         var ivy = Texts(Found("", "Ivy Lockhart@" + here));
         Ok("web: by one person", ivy.Contains("a lantern of my own") && !ivy.Exists(t => t.Contains("number")), string.Join("|", ivy));

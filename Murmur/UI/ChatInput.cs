@@ -304,7 +304,16 @@ public sealed partial class ChatInput
     {
         if (!(entered || plugin.Config.SwitchAsTyped) || !text.StartsWith('/') || text.Contains(SoftWrap.Break))
             return false;
-        var r = CommandParser.Parse(entered ? text.Trim() + " " : text);
+        var line = plugin.Outbox.Addressed(entered ? text.Trim() + " " : text, Target, out var problem);
+        if (entered && CommandParser.NameIn(line) is { Length: > 0 } name)
+            line = $"/tell {name}@{plugin.WorldOf(name)} ";
+        var r = CommandParser.Parse(line);
+        if (entered && problem is not null)
+        {
+            Fail(problem);
+            Focus();
+            return true;
+        }
         if (r.Kind == CommandParser.Kind.None || r.Target?.Chan == Chan.Echo || (entered && r.Rest.Length > 0))
             return false;
         var target = r.Target;
@@ -393,6 +402,8 @@ public sealed partial class ChatInput
             plugin.Config.NumberParts && !Outbox() && !Several
                 ? Splitter.Number(parts[0], partsSent + 1, partsSent + parts.Count)
                 : parts[0];
+        if (Outbox())
+            line = plugin.Outbox.Addressed(line, Target, out _);
         var to = Outbox() ? CommandParser.Parse(line).Target : Target;
         var part = parts.Count > 1 || partsSent > 0;
         var held = to is not null && plugin.Unsent.Holds(to);

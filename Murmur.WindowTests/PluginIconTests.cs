@@ -146,7 +146,20 @@ public sealed unsafe partial class WindowTests
         Frames(4);
         Ok("help: a plugin that doesn't answer", Items().Count == 0);
         Clear();
-        foreach (var added in new[] { "/zzlamp", "/zzlm", "/zzother", "/glamour", "/penumbra" })
+        commands["/heels"] = lantern("Open it.");
+        Type("/heels livepose speed ");
+        Frames(4);
+        Type("20");
+        Frames(3);
+        Ok("help: a number a command takes is typed", Text() == "/heels livepose speed 20", Text());
+        Clear();
+        Type("/glamour apply ");
+        Frames(4);
+        Type("3");
+        Frames(3);
+        Ok("help: and picks where there are only names", Text().StartsWith("/glamour apply Fishing"), Text());
+        Clear();
+        foreach (var added in new[] { "/zzlamp", "/zzlm", "/zzother", "/glamour", "/penumbra", "/heels" })
             commands.Remove(added);
         PluginHelp.Ask = ask;
         PluginHelp.Forget();
@@ -201,6 +214,10 @@ public sealed unsafe partial class WindowTests
         Type(" hor");
         Press(ImGuiKey.Tab);
         Ok("trips: and a place there", Text() == "/li Faerie, tp Horizon", Text());
+        Clear();
+        Type("/li mist 5 3");
+        Frames(3);
+        Ok("trips: a ward and plot are typed", Text() == "/li mist 5 3", Text());
         Clear();
         (Murmur.Game.Travel.HasLifestream, Murmur.Game.Travel.Read) = (has, read);
     }

@@ -104,6 +104,8 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             return Texture.Add(n, n, b);
         };
         plugin.Outbox.Clean = Encoding.UTF8.GetBytes;
+        plugin.Outbox.PlayerFor = _ => null;
+        plugin.WorldOf = _ => plugin.HomeWorld;
         plugin.TypingSound.Play = heard.Add;
         plugin.MenuSound.Play = menuHeard.Add;
         plugin.Outbox.Submit = b =>
@@ -184,6 +186,7 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             TestClickThrough();
             TestSidePopouts();
             TestMeant();
+            TestTellSigns();
             TestStars();
             TestRightToLeft();
             TestReopen();

@@ -151,7 +151,10 @@ public sealed unsafe class CustomCommands(Plugin plugin) : IDisposable
         var lines = new List<byte[]>();
         foreach (var line in c.Lines())
         {
-            var bytes = plugin.Outbox.Ready(line, t, out problem);
+            var full = plugin.Outbox.Addressed(line, t, out problem);
+            if (problem is not null)
+                return problem;
+            var bytes = plugin.Outbox.Ready(full, t, out problem);
             if (problem is not null)
                 return problem;
             lines.Add(bytes);

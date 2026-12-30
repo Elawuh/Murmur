@@ -672,6 +672,9 @@ public sealed partial class WebChat(Plugin plugin) : IDisposable
         var emote = Emote().IsMatch(line) || IsEmote(line);
         if (line[0] == '/' && !emote)
         {
+            line = plugin.Outbox.Addressed(line, target, out var nobody);
+            if (nobody is not null)
+                return Error(nobody);
             var r = CommandParser.Parse(line + " ");
             var other =
                 r.Kind == CommandParser.Kind.Reply && plugin.Actions.ReplyTo() is { } who

@@ -160,6 +160,120 @@ public sealed unsafe partial class WindowTests
         Frames(3);
     }
 
+    private void TestTellSigns()
+    {
+        var (w, box, gone) = (plugin.Window, plugin.Outbox, new List<string>());
+        var (submit, someone) = (box.Submit, box.PlayerFor);
+        box.Submit = b => gone.Add(System.Text.Encoding.UTF8.GetString(b));
+        box.PlayerFor = s => s == "<t>" ? new Target(Chan.Tell, 0, "Juno Farrow", "Gilgamesh") : null;
+        Target Say(string line)
+        {
+            w.Open(Convs.Home);
+            w.Input.SetTarget(Target.Say);
+            Clear();
+            Type(line);
+            Frames(2);
+            return w.Input.Target;
+        }
+        const string Juno = "/tell Juno Farrow@Gilgamesh ";
+
+        Ok("tell <t>: a space after it picks them", Say("/tell <t> ").Prefix == Juno && Text() == "", w.Input.Target.Prefix + Text());
+        Type("hello");
+        Press(ImGuiKey.Enter);
+        Frames(3);
+        Ok("tell <t>: and what follows goes to them", gone.SequenceEqual([Juno + "hello"]), string.Join("|", gone));
+        Ok("tell <t>: /t does too", Say("/t <t> ").Prefix == Juno, w.Input.Target.Prefix);
+        Say("/tell <t>");
+        Press(ImGuiKey.Enter);
+        Frames(3);
+        Ok("tell <t>: so does Enter", w.Input.Target.Prefix == Juno, w.Input.Target.Prefix + "|" + Text());
+
+        gone.Clear();
+        plugin.Config.SwitchAsTyped = false;
+        Say("/tell <t> hello there");
+        Press(ImGuiKey.Enter);
+        Frames(3);
+        Ok("tell <t>: in one go", gone.SequenceEqual([Juno + "hello there"]), string.Join("|", gone));
+        gone.Clear();
+        Say("/tell <f> hello");
+        Press(ImGuiKey.Enter);
+        Frames(3);
+        Ok("tell <t>: nobody there, so nothing is sent", gone.Count == 0 && Text() == "/tell <f> hello", string.Join("|", gone) + Text());
+        Ok("tell <t>: and it says why", Paint.Letters().Contains("<f>isn'taplayer"), Paint.Letters());
+        Say("/tell <3> hello");
+        Press(ImGuiKey.Enter);
+        Frames(3);
+        Ok("tell <t>: the game finds a party member far away", gone.SequenceEqual(["/tell <3> hello"]), string.Join("|", gone));
+        plugin.Config.SwitchAsTyped = true;
+
+        Say("/tell <");
+        Ok("tell <t>: is suggested", Items().Any(s => s.Label == "<t>"), string.Join(" ", Items().Select(s => s.Label)));
+        string Sent(string line, Target t)
+        {
+            gone.Clear();
+            var problem = box.Send(line, t);
+            Frames(2);
+            return problem ?? string.Join("|", gone);
+        }
+        void Is(string what, string got, string wanted) => Ok("commands: " + what, got == wanted, got);
+
+        Is("a tell from anywhere else", Sent("/tell <t> hi", Target.Say), Juno + "hi");
+        Is("dice in the channel of the box", Sent("/dice 100", new(Chan.Party)), "/dice party 100");
+        Is("dice without a number", Sent("/dice", new(Chan.CrossLinkshell, 2)), "/dice cwlinkshell2");
+        Is("dice for the free company", Sent("/dice 6", new(Chan.FreeCompany)), "/dice freecompany 6");
+        Is("dice that say where", Sent("/dice alliance 6", new(Chan.Party)), "/dice alliance 6");
+        Is("dice where there are none", Sent("/dice 6", Target.Say), "/dice 6");
+        Is("random as it is", Sent("/random 100", new(Chan.Party)), "/random 100");
+
+        var shells = box.Shells;
+        box.Shells = () => ["ls1", "ls3", "cw2"];
+        Is("the linkshell being written in", Sent("/l hi", new(Chan.Linkshell, 3)), "/linkshell3 hi");
+        Is("the last one after that", Sent("/linkshell hi", Target.Say), "/linkshell3 hi");
+        Is("the only cross-world one", Sent("/cwl hi", Target.Say), "/cwlinkshell2 hi");
+        Is("a numbered one as it is", Sent("/l1 hi", Target.Say), "/l1 hi");
+        Is("which is the last one then", Sent("/l hi", Target.Say), "/linkshell1 hi");
+        Is("/cwl switches as well", Say("/cwl ").Prefix, "/cwlinkshell2 ");
+        box.Shells = shells;
+
+        var (local, worldOf) = (CommandParser.Local, plugin.WorldOf);
+        CommandParser.Local = new Dictionary<string, string>
+        {
+            ["flüstern"] = "t",
+            ["gr"] = "p",
+            ["wkk2"] = "cwl2",
+            ["zufall"] = "dice",
+        };
+        Is("German: a channel", Say("/gr ").Prefix, "/party ");
+        Is("German: a cross-world linkshell", Say("/wkk2 ").Prefix, "/cwlinkshell2 ");
+        Is("German: a tell", Say("/flüstern <t> ").Prefix, Juno);
+        Is("German: dice", Sent("/zufall 20", new(Chan.Party)), "/dice party 20");
+        CommandParser.Local = local;
+        plugin.WorldOf = _ => "Gilgamesh";
+        Say("/tell Juno Farrow");
+        Press(ImGuiKey.Enter);
+        Frames(3);
+        Is("a tell without a world", w.Input.Target.Prefix, Juno);
+        plugin.WorldOf = worldOf;
+
+        // Several lines go through the game's macro player, which can't fill these in.
+        List<string> played = [];
+        var play = plugin.Commands.Play;
+        plugin.Commands.Play = lines => played = lines.ConvertAll(System.Text.Encoding.UTF8.GetString);
+        var two = new CustomCommand { Name = "hailboth", Text = "/tell <t> hi\n/dice 20" };
+        Ok("commands: an action with several lines", plugin.Commands.Run(two, new(Chan.Party)) is null, "");
+        Frames(2);
+        Is("has both filled in", string.Join("|", played), Juno + "hi|/dice party 20");
+        two.Text = "/tell <f> hi\n/dice 20";
+        played = [];
+        Is("and stops when nobody is there", plugin.Commands.Run(two, new(Chan.Party)) ?? "", "<f> isn't a player right now.");
+        Frames(2);
+        Ok("commands: without playing any of it", played.Count == 0, played.Count);
+        plugin.Commands.Play = play;
+        w.Input.SetTarget(Target.Say);
+        (box.Submit, box.PlayerFor) = (submit, someone);
+        Clear();
+    }
+
     private void TestStars()
     {
         const string Juno = "Juno Farrow";

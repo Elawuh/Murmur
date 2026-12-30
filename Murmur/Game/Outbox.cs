@@ -6,7 +6,7 @@ using Murmur.Text;
 
 namespace Murmur.Game;
 
-public sealed unsafe class Outbox(AutoTranslate phrases)
+public sealed unsafe partial class Outbox(AutoTranslate phrases)
 {
     // What the game's own chat box allows: letters, numbers, symbols, game icons, payloads and CJK text.
     private const AllowedEntities Allowed = (AllowedEntities)0x27F | AllowedEntities.CJK;
@@ -80,11 +80,15 @@ public sealed unsafe class Outbox(AutoTranslate phrases)
         line = Emoji.ToShortcodes(line).ReplaceLineEndings(" ").TrimEnd();
         if (line.Length == 0)
             return null;
-        var bytes = Ready(line, t, out var problem);
+        line = Addressed(line, t, out var problem);
+        if (problem is not null)
+            return problem;
+        var bytes = Ready(line, t, out problem);
         if (problem is not null)
             return problem;
 
         LastSent = DateTime.UtcNow;
+        Remember(IsCommand(line) ? CommandParser.Parse(line).Target : t);
         Sending?.Invoke(line);
         var number = ++Last;
         Svc.Framework.RunOnTick(() =>

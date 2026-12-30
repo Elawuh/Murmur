@@ -172,6 +172,9 @@ public sealed partial class Plugin : IDalamudPlugin
 
     public string HomeWorld { get; private set; } = "";
 
+    // Of someone nearby. Without a world the game takes your own.
+    public Func<string, string> WorldOf;
+
     public IReadOnlyList<string> HighlightWords { get; private set; } = [];
 
     public bool OtherChatActive
@@ -278,6 +281,12 @@ public sealed partial class Plugin : IDalamudPlugin
         Actions = new GameActions(this);
         Outbox.Sending += OnSending;
         Outbox.SpaceIsText = () => Config.SpaceIsText;
+        WorldOf = name => GameActions.Nearby(name, "")?.HomeWorld.ValueNullable?.Name.ExtractText() ?? HomeWorld;
+        Outbox.Shells = () => joined;
+        Outbox.PlayerFor = sign =>
+            sign.ToLowerInvariant() is not ("<r>" or "<reply>") ? GameActions.PlayerFor(sign)
+            : Actions.ReplyTo() is { } r ? new Target(Chan.Tell, 0, r.Name, r.World)
+            : null;
         using (var game = System.Diagnostics.Process.GetCurrentProcess())
             Mutes = new Mutes(Config.Muted, $"{game.Id}-{game.StartTime.Ticks}");
         Store.Skips = IsMuted;

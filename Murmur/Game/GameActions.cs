@@ -194,17 +194,47 @@ public sealed unsafe class GameActions(Plugin plugin)
             .DistinctBy(e => e.Command, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(e => e.Command, StringComparer.OrdinalIgnoreCase);
         var list = new List<CommandEntry>();
+        var local = new Dictionary<string, string>();
         foreach (var c in Svc.Data.GetExcelSheet<TextCommand>())
         {
+            var english = ChatCommand(c.RowId);
             var main = c.Command.ExtractText();
             var emote = byCommand.GetValueOrDefault(main);
             foreach (var name in new[] { main, c.ShortCommand.ExtractText(), c.Alias.ExtractText(), c.ShortAlias.ExtractText() })
                 if (name.StartsWith('/'))
+                {
                     list.Add(new CommandEntry(name, emote?.Name ?? (name == main ? "" : main), emote is not null, Icon: emote?.Icon ?? 0));
+                    if (english.Length > 0)
+                        local[name[1..].ToLowerInvariant()] = english;
+                }
         }
 
+        CommandParser.Local = local;
         return list.DistinctBy(c => c.Name).ToList();
     }
+
+    // The rows of the ones that pick a channel, which are the same in every language.
+    private static string ChatCommand(uint row) =>
+        row switch
+        {
+            >= 13 and <= 20 => $"cwl{row - 12}",
+            >= 107 and <= 114 => $"l{row - 106}",
+            26 => "dice",
+            91 => "pt",
+            92 => "cwl",
+            101 => "n",
+            102 => "s",
+            103 => "sh",
+            104 => "t",
+            105 => "p",
+            106 => "l",
+            115 => "fc",
+            116 => "e",
+            117 => "y",
+            118 => "r",
+            119 => "a",
+            _ => "",
+        };
 
     public static IPlayerCharacter? Nearby(string name, string world) =>
         Svc
@@ -219,6 +249,19 @@ public sealed unsafe class GameActions(Plugin plugin)
             return "";
         var o = names->ResolvePlaceholder(sign, 1, 0);
         return o == null ? "" : o->NameString;
+    }
+
+    // The same for a tell. Only players can get one.
+    public static unsafe Target? PlayerFor(string sign)
+    {
+        var names = PronounModule.Instance();
+        var o = names == null ? null : names->ResolvePlaceholder(sign, 1, 0);
+        return
+            o != null
+            && Svc.Objects.CreateObjectReference((nint)o) is IPlayerCharacter p
+            && p.HomeWorld.ValueNullable?.Name.ExtractText() is { Length: > 0 } world
+            ? new Target(Chan.Tell, 0, p.Name.TextValue, world)
+            : null;
     }
 
     public static void Target(IPlayerCharacter p) => Svc.Targets.Target = p;

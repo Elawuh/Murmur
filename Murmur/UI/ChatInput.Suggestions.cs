@@ -86,6 +86,12 @@ public sealed partial class ChatInput
         var (i, head) = ((c - '0' + 9) % 10, text[..Math.Clamp(caret, 0, text.Length)]);
         if (i >= list.Items.Count || head != listFor || Continues(head + c))
             return false;
+        // A ward and plot, or a command that takes a number here.
+        if (Trips.After(head) is > 0 and var from && head[from..].Contains(' '))
+            return false;
+        var typed = head[Math.Clamp(list.Start, 0, head.Length)..];
+        if (list.Items.Any(s => s.Insert.EndsWith(' ') && typed.StartsWith(s.Insert, StringComparison.OrdinalIgnoreCase)))
+            return false;
         numbered = i;
         return true;
     }
