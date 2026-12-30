@@ -4,20 +4,28 @@ using Dalamud.Bindings.ImGui;
 using Dalamud.Game.ClientState.Keys;
 using Dalamud.Interface.ImGuiSeStringRenderer;
 using Dalamud.Interface.Utility;
+using Murmur.Store;
 
 namespace Murmur.UI;
 
 // Text that is selected with the mouse, to copy it.
 public sealed partial class StreamView
 {
-    private (Line Line, int At)? from,
+    // By message, as lines are made anew now and then. A name can get longer then, by a mark for a friend.
+    private readonly record struct End(ChatMessage Message, bool Head, int At, int Name)
+    {
+        public int In(Letters l) => Name > 0 && At >= Name ? At - Name + l.Name : At;
+    }
+
+    private End? from,
         to;
     private bool dragging,
+        follow,
         found,
         copyHeld;
     private Vector2 pressedAt;
-    private (Line Line, Letters Letters, Vector2 At, float Away)? closest;
-    private readonly Dictionary<Line, (int From, int To)> selected = [];
+    private (Line Line, bool Head, Letters Letters, Vector2 At, float Away)? closest;
+    private readonly Dictionary<Line, (End? From, End? To)> selected = [];
 
     // The game has the keyboard unless something is being typed.
     public static Func<bool> CopyKeys = () =>
@@ -27,7 +35,7 @@ public sealed partial class StreamView
 
     private void Deselect()
     {
-        (from, to, dragging) = (null, null, false);
+        (from, to, dragging, follow) = (null, null, false, false);
         selected.Clear();
     }
 
@@ -64,8 +72,8 @@ public sealed partial class StreamView
         selected.Clear();
         if (from is not { } a || to is not { } z || a == z)
             return;
-        var all = blocks.SelectMany(LinesOf).ToList();
-        var (i, j) = (all.IndexOf(a.Line), all.IndexOf(z.Line));
+        var all = blocks.SelectMany(b => LinesOf(b).Select(l => (Line: l, Head: l == b.Head))).ToList();
+        var (i, j) = (Find(a), Find(z));
         if (i < 0 || j < 0)
         {
             Deselect();
@@ -75,8 +83,17 @@ public sealed partial class StreamView
         if (i > j || (i == j && a.At > z.At))
             (i, j, a, z) = (j, i, z, a);
         for (var n = i; n <= j; n++)
-            selected[all[n]] = (n == i ? a.At : 0, n == j ? z.At : int.MaxValue);
+            selected[all[n].Line] = (n == i ? a : null, n == j ? z : null);
+
+        int Find(End e)
+        {
+            var at = all.FindIndex(l => l.Head == e.Head && l.Line.All.Contains(e.Message));
+            return at >= 0 ? at : all.FindIndex(l => l.Line.All.Contains(e.Message));
+        }
     }
+
+    private static (int From, int To) PartOf((End? From, End? To) part, Letters l) =>
+        (part.From?.In(l) ?? 0, Math.Min(part.To?.In(l) ?? int.MaxValue, l.Cells.Count));
 
     // Before a line is drawn, as this goes behind it.
     private void SelectIn(Block b, Line l, Vector2 at, SeStringDrawParams p, bool busy)
@@ -92,16 +109,20 @@ public sealed partial class StreamView
         {
             var there = Read(l, p);
             (dragging, found, pressedAt) = (true, true, mouse);
-            var spot = there.Nearest(mouse - at);
-            (from, to) = ((l, spot), (l, spot));
+            End Spot(int n) => new(l.Message, l == b.Head, n, there.Name);
+            from = to = Spot(there.Nearest(mouse - at));
             if (ImGui.GetIO().MouseClickedCount[0] == 2 && there.Word(mouse - at) is var word && word.To > word.From)
             {
-                (from, to, dragging) = ((l, word.From), (l, word.To), false);
+                (from, to, dragging) = (Spot(word.From), Spot(word.To), false);
                 Mark();
             }
             else if (ImGui.GetIO().MouseClickedCount[0] == 3)
             {
-                (from, to, dragging) = ((LinesOf(b).First(), 0), (b.Lines[^1], int.MaxValue), false);
+                (from, to, dragging) = (
+                    new End(b.First, b.Head is not null, 0, 0),
+                    new End(b.Lines[^1].Message, false, int.MaxValue, 0),
+                    false
+                );
                 Mark();
             }
         }
@@ -113,16 +134,17 @@ public sealed partial class StreamView
             var name = l == b.Head && !b.Below;
             var away = Math.Max(0, Math.Max(at.Y - y, y - at.Y - l.Size.Y + 1));
             if ((closest is null || away <= closest.Value.Away) && (!name || mouse.X < at.X + l.Size.X))
-                closest = (l, Read(l, p), new Vector2(mouse.X, y) - at, away);
+                closest = (l, l == b.Head, Read(l, p), new Vector2(mouse.X, y) - at, away);
             found = name && closest?.Line == l && away == 0;
         }
 
-        if (!selected.TryGetValue(l, out var part))
+        if (!selected.TryGetValue(l, out var ends))
             return;
         var letters = Read(l, p);
+        var part = PartOf(ends, letters);
         var colour = Theme.Alpha(b.Right ? b.Ink : plugin.Theme.Ink, 0.25f);
         var (row, left, right) = (-1, 0f, 0f);
-        for (var i = part.From; i < Math.Min(part.To, letters.Cells.Count); i++)
+        for (var i = part.From; i < part.To; i++)
         {
             var c = letters.Cells[i];
             if (c.Row != row)
@@ -166,13 +188,13 @@ public sealed partial class StreamView
         // Between two messages it is the one that is nearer.
         if (closest is { } c)
         {
-            to = (c.Line, c.Letters.Nearest(c.At));
+            to = new End(c.Line.Message, c.Head, c.Letters.Nearest(c.At), c.Letters.Name);
             Mark();
         }
 
         if (!ImGui.IsMouseDown(ImGuiMouseButton.Left))
         {
-            dragging = false;
+            (dragging, toBottom, follow) = (false, toBottom || follow, false);
             if (!Selecting)
                 Deselect();
             return;
@@ -204,12 +226,13 @@ public sealed partial class StreamView
     }
 
     // One that was scrolled past may never have been looked at.
-    private string TextOf(Block b, Line l, (int From, int To) part, bool said)
+    private string TextOf(Block b, Line l, (End? From, End? To) ends, bool said)
     {
         // Its letters are the other way around on the screen.
         if (l.Turned)
             return said && l == b.Lines[0] && b.Head is null ? $"{l.Message.Name}: {l.Message.Text}" : l.Message.Text;
         var letters = l.Letters ?? Read(l, Params(b, l, Math.Max(1, l.Size.X + 1)));
+        var part = PartOf(ends, letters);
         return letters.Text(part.From, part.To, said);
     }
 }

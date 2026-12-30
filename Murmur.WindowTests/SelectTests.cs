@@ -150,9 +150,66 @@ public sealed unsafe partial class WindowTests
         plugin.HideNames(false);
         Frames(4);
 
+        // While the mouse is still down.
+        void Held(string a, string b, Action then)
+        {
+            var (from, to) = (Paint.Find(a) ?? new Vector2(5, 5), Paint.Find(b, true) ?? new Vector2(5, 5));
+            io.AddMousePosEvent(from.X + 1, from.Y + 10);
+            Frames(2);
+            io.AddMouseButtonEvent(0, true);
+            Frames(1);
+            io.AddMousePosEvent(to.X + 5, to.Y + 10);
+            Frames(2);
+            then();
+            io.AddMouseButtonEvent(0, false);
+            Frames(2);
+        }
+
+        void Comes(string text)
+        {
+            Say(XivChatType.Say, Juno, text);
+            Frames(3);
+        }
+
+        Held("cat", "yes", () => Comes("hello there"));
+        Is("a new message while dragging", "cat, so yes");
+        Comes("and more");
+        Is("a new message after it", "cat, so yes");
+        Comes("and more");
+        Is("the same one twice", "cat, so yes");
+        Held("cat", "yes", () =>
+        {
+            plugin.Restyle();
+            Comes("with everything made anew");
+        });
+        Is("also when all lines are made anew", "cat, so yes");
+        plugin.Restyle();
+        Frames(3);
+        Is("and once more after it", "cat, so yes");
+        var friends = plugin.People.ReadFriends;
+        plugin.People.ReadFriends = () => [(Hale, plugin.HomeWorld)];
+        plugin.People.Refresh();
+        plugin.Restyle();
+        Frames(3);
+        Is("the name got a mark", "cat, so yes");
+        plugin.People.ReadFriends = friends;
+        plugin.People.Refresh();
+        plugin.Restyle();
+        Frames(3);
+
         for (var i = 0; i < 30; i++)
             Say(XivChatType.Say, i % 2 == 0 ? Hale : Juno, $"number {i} of many");
         Frames(8);
+        var place = Paint.Find("number27") ?? default;
+        Held("number27", "27of", () =>
+        {
+            for (var i = 0; i < 4; i++)
+                Comes($"busy {i}");
+            Ok("select: the text stays under the mouse", Paint.Find("number27") == place, (Paint.Find("number27"), place));
+        });
+        Is("in a busy chat", "number 27 of");
+        Frames(20);
+        Ok("select: the chat goes on at the end after that", Paint.Letters().Contains("busy3") && Paint.Find("number27") != place);
         var low = Paint.Find("number29") ?? default;
         io.AddMousePosEvent(low.X + 2, low.Y + 10);
         Frames(2);

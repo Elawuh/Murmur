@@ -122,6 +122,7 @@ public sealed partial class StreamView(Plugin plugin, string id)
         {
             if (conv != key.Conv)
             {
+                Deselect();
                 toBottom = conv != Convs.Pinned;
                 behind = 0;
                 opened.Clear();
@@ -136,7 +137,6 @@ public sealed partial class StreamView(Plugin plugin, string id)
             version = -1;
             last = null;
             blocks.Clear();
-            Deselect();
             skipped = 0;
             glide = 0;
         }
@@ -248,6 +248,7 @@ public sealed partial class StreamView(Plugin plugin, string id)
             (glide, atEnd) = (0, pull >= ImGui.GetScrollMaxY() - 2);
             if (atEnd)
                 behind = 0;
+            follow = false;
         }
         else if (keepFromBottom >= 0 && page == key.Page)
         {
@@ -255,6 +256,9 @@ public sealed partial class StreamView(Plugin plugin, string id)
             keepFromBottom = -1;
             atEnd = false;
         }
+        // Text that is being selected stays where it is until the mouse is let go.
+        else if (dragging && (follow || atEnd))
+            (follow, glide) = (true, 0);
         else if (toBottom || key.Conv != Convs.Pinned && ImGui.GetScrollY() >= ImGui.GetScrollMaxY() - 2 - MathF.Ceiling(before))
         {
             (atEnd, behind) = (true, 0);
