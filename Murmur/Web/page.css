@@ -39,6 +39,8 @@ main { position: relative; flex: 1; display: flex; flex-direction: column; min-w
 .name { flex: 1; min-width: 0; padding-right: .3rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .name { display: none; }
 .names .name { display: block; }
+/* Its tail counts as well. */
+[data-id=near] > .fa { translate: 0 -.06em; }
 #foot .fa { color: var(--dim); font-size: .8rem; }
 #names .fa { text-indent: -.06em; }
 .names #names .fa { transform: scaleX(-1); }

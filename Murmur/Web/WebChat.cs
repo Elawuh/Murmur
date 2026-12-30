@@ -241,7 +241,7 @@ public sealed partial class WebChat(Plugin plugin) : IDisposable
     {
         if (Pages == 0)
             return;
-        var there = Chats().Where(c => Shows(c, m)).ToList();
+        var there = Chats().Concat(InFolders()).Where(c => Shows(c, m)).ToList();
         if (there.Count > 0)
             server?.Push("said", JsonSerializer.Serialize(Whole(() => View(m)) with { In = there }, Style));
     }
@@ -345,6 +345,11 @@ public sealed partial class WebChat(Plugin plugin) : IDisposable
             yield return Convs.Battle;
     }
 
+    // Everything in a folder together, as in the game window.
+    private IEnumerable<string> InFolders() => plugin.Config.Folders.Append(plugin.Config.Tells).Select(f => f.Key());
+
+    private bool Has(string chat) => Chats().Concat(InFolders()).Contains(chat);
+
     // With the whole names, also while they are hidden in the game: that is for screenshots.
     private static T Whole<T>(Func<T> what)
     {
@@ -366,7 +371,7 @@ public sealed partial class WebChat(Plugin plugin) : IDisposable
     {
         var all = Chats().ToList();
         var there = plugin.Window.Ordered().Where(all.Contains).ToList();
-        var folders = plugin.Config.Folders.ToList();
+        var (folders, own) = (plugin.Config.Folders.ToList(), plugin.Config.Tells);
         var loose = all.Where(c => Convs.IsTell(c) && TabFolders.Of(folders, c) is null).ToList();
         if (plugin.TellsAtHome)
             all.RemoveAll(loose.Contains);
@@ -374,10 +379,11 @@ public sealed partial class WebChat(Plugin plugin) : IDisposable
             folders.Add(
                 new TabFolder
                 {
-                    Id = "tells",
-                    Name = "Tells",
-                    Icon = (int)Dalamud.Interface.FontAwesomeIcon.Comments,
-                    Colour = plugin.Theme.Colour(loose[0]),
+                    Id = own.Id,
+                    Name = own.Name,
+                    Icon = own.Icon,
+                    Colour = own.Colour != 0 ? own.Colour : plugin.Theme.Colour(Convs.AnyTell),
+                    Folded = plugin.Config.TellFolder && own.Folded,
                     Tabs = loose,
                 }
             );
@@ -517,7 +523,7 @@ public sealed partial class WebChat(Plugin plugin) : IDisposable
 
     private string Page(string chat, int? before)
     {
-        if (!Chats().Contains(chat))
+        if (!Has(chat))
             return JsonSerializer.Serialize(new { messages = Array.Empty<Said>(), more = false }, Style);
         var all = plugin.Store.Get(chat);
         var end = all.Count;
@@ -568,7 +574,7 @@ public sealed partial class WebChat(Plugin plugin) : IDisposable
 
     private string Read(string chat)
     {
-        if (!Chats().Contains(chat))
+        if (!Has(chat))
             return "{}";
         plugin.Store.MarkRead(chat);
         plugin.Unnoticed.Opened(chat);

@@ -96,6 +96,32 @@ public sealed partial class WindowTests
                     Convs.IsTell(x.GetProperty("id").GetString()!) == (x.TryGetProperty("folder", out var at) && at.GetString() == "tells")
                 )
         );
+        List<string> In(string chat) =>
+            Get("/api/messages?chat=" + Uri.EscapeDataString(chat))
+                .GetProperty("messages")
+                .EnumerateArray()
+                .Select(x => x.GetProperty("chat").GetString()!)
+                .Distinct()
+                .ToList();
+        var folder = TabFolders.Add(c.Folders, "Raid", Convs.Party);
+        TabFolders.Put(c.Folders, folder, Convs.Company);
+        plugin.Save();
+        Ok(
+            "web: a folder as a whole",
+            In(folder.Key()).ToHashSet().SetEquals([Convs.Party, Convs.Company]),
+            string.Join(" ", In(folder.Key()))
+        );
+        var tells = In("folder:tells");
+        Ok("web: all tells as a whole", tells.Count > 1 && tells.All(Convs.IsTell), string.Join(" ", tells));
+        Ok("web: a folder that isn't there", In("folder:77").Count == 0);
+        plugin.Window.Open(Convs.Alerts);
+        Say(XivChatType.Party, "Hale Winter", "in the folder");
+        var unread = plugin.Store.Unread(Convs.Party);
+        Post("/api/read", new { chat = folder.Key() });
+        Ok("web: reading a folder reads what is in it", unread > 0 && plugin.Store.Unread(Convs.Party) == 0, unread);
+        c.Folders.Clear();
+        plugin.Save();
+        plugin.Window.Open(Convs.Home);
         var ways = state.GetProperty("ways").EnumerateArray().Select(x => x.GetProperty("id").GetString()!).ToList();
         Ok(
             "web: and every channel to write in",

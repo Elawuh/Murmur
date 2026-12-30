@@ -113,7 +113,7 @@ function show(now) {
   const all = now.chats.reduce((n, c) => n + (c.mixed ? 0 : c.unread), 0);
   document.title = (all ? `(${count(all)}) ` : "") + "Murmur";
   rail();
-  if (chat && !now.chats.some(c => c.id === chat)) open(now.chats[0]?.id || "");
+  if (chat && !here()) open(now.chats[0]?.id || "");
   else {
     ways();
     // The colours come with the messages.
@@ -162,11 +162,11 @@ function keep(box, now) {
 }
 
 function folder(box, f, chats) {
-  const closed = folded.has(f.id) ? folded.get(f.id) : f.closed;
+  const closed = folded.has(f.id) ? folded.get(f.id) : f.closed, id = FOLDER + f.id, on = !!f.id && chat === id;
   box.className = "folder" + (closed ? "" : " open");
   const b = make("button", "tab");
   b.type = "button";
-  b.dataset.id = "folder:" + f.id;
+  b.dataset.id = id;
   b.title = f.name;
   b.setAttribute("aria-expanded", !closed);
   b.setAttribute("aria-label", f.name);
@@ -178,12 +178,18 @@ function folder(box, f, chats) {
     face.append(letter);
   }
   b.append(face, make("span", "name", f.name));
+  b.setAttribute("aria-current", on || (closed && chats.some(c => c.id === chat)));
   if (closed) {
-    b.setAttribute("aria-current", chats.some(c => c.id === chat));
     b.classList.toggle("flash", chats.some(c => c.flash));
     number(b, chats.reduce((n, c) => n + c.unread, 0));
   }
-  b.onclick = () => { folded.set(f.id, !closed); localStorage.folded = JSON.stringify([...folded]); rail(); };
+  // The first click shows all of it together, the next ones close and open it.
+  b.onclick = () => {
+    folded.set(f.id, f.id && !on ? false : !closed);
+    localStorage.folded = JSON.stringify([...folded]);
+    rail();
+    if (f.id && !on) open(id);
+  };
   box.append(b, ...(closed ? [] : chats.map(tab)));
 }
 
@@ -223,7 +229,15 @@ function paint(e, p, mix) {
 }
 
 const count = n => n > 99 ? "99" : String(n);
-const here = () => state?.chats.find(c => c.id === chat);
+const here = () => state?.chats.find(c => c.id === chat) || together(chat);
+
+const FOLDER = "folder:";
+function together(id) {
+  const f = state?.folders.find(f => FOLDER + f.id === id), inside = f ? state.chats.filter(c => c.folder === f.id) : [];
+  if (!inside.length) return undefined;
+  // Among all tells, to whoever was last.
+  return { id, name: f.name || "Folder", ink: f.ink, mixed: true, unread: inside.reduce((n, c) => n + c.unread, 0), to: f.id === "tells" ? inside[0].to : undefined };
+}
 const narrow = () => matchMedia("(max-width: 760px)").matches;
 
 function ways() {
