@@ -49,8 +49,8 @@ public sealed partial class ChatWindow : Window
     private int lastFrame = -10,
         tuckedFrame = -10;
     private ChatMessage? newFrom;
-    private string selected = "";
-    private System.Action? toPicture,
+    private System.Action? copySelected,
+        toPicture,
         toPins;
 
     // More than one where the same thing was said several times.
@@ -502,15 +502,14 @@ public sealed partial class ChatWindow : Window
 
     public void OpenMessage(
         ChatMessage m,
-        string selected = "",
+        System.Action? selected = null,
         System.Action? picture = null,
         System.Action? pins = null,
         List<ChatMessage>? all = null
     )
     {
         message = m;
-        this.selected = selected;
-        (toPicture, toPins, behind) = (picture, pins, all ?? [m]);
+        (copySelected, toPicture, toPins, behind) = (selected, picture, pins, all ?? [m]);
         popup = "message";
     }
 

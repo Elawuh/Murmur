@@ -29,7 +29,7 @@ public sealed partial class StreamView
                 skipped = 0;
                 fresh = false;
             }
-            if (at >= 0 && !atEnd)
+            if (at >= 0 && (!atEnd || Holding))
                 for (var i = from; i < messages.Count; i++)
                     if (!messages[i].Mine && !Hidden(messages[i]))
                         behind++;

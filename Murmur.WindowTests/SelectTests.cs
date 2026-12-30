@@ -200,16 +200,78 @@ public sealed unsafe partial class WindowTests
         for (var i = 0; i < 30; i++)
             Say(XivChatType.Say, i % 2 == 0 ? Hale : Juno, $"number {i} of many");
         Frames(8);
+        string There() => Paint.Letters();
+        bool Count(int n) => There().Contains($"{n}new");
         var place = Paint.Find("number27") ?? default;
         Held("number27", "27of", () =>
         {
+            Ok("select: nothing new, no button", !There().Contains("0new") && !Count(1));
             for (var i = 0; i < 4; i++)
                 Comes($"busy {i}");
             Ok("select: the text stays under the mouse", Paint.Find("number27") == place, (Paint.Find("number27"), place));
+            Ok("select: how many came in", Count(4), There());
         });
+        Comes("busy 4");
+        Ok("select: it also waits for the copying", Paint.Find("number27") == place && Count(5), There());
+        Shot("98c-select-new");
         Is("in a busy chat", "number 27 of");
         Frames(20);
-        Ok("select: the chat goes on at the end after that", Paint.Letters().Contains("busy3") && Paint.Find("number27") != place);
+        Ok(
+            "select: the chat goes on once it is copied",
+            There().Contains("busy4") && !Count(5) && Paint.Find("number27") != place,
+            There()
+        );
+
+        void Again(string what, Action then)
+        {
+            Comes("mark " + what[^3..]);
+            Frames(20);
+            Drag("mark" + what[^3..], "mark" + what[^3..]);
+            Comes("late one");
+            Comes("later one");
+            Ok($"select: held again, {what}", Count(2), There());
+            then();
+            Frames(6);
+            Ok($"select: {what} goes back to the end", There().Contains("laterone") && !There().Contains("2new"), There());
+            for (var i = 0; i < 12; i++)
+                Comes($"filler {i}");
+            Frames(20);
+        }
+
+        Again("a click elsewhere", () => ClickOn(W - 3, 3));
+        Again("the button", () =>
+        {
+            var at = Paint.Find("2new") ?? default;
+            ClickOn(at.X + 6, at.Y + 8);
+        });
+        Again("sending something", () =>
+        {
+            plugin.Window.ShowEnd();
+            Frames(2);
+        });
+        ClickOn(W - 3, 3);
+        Frames(6);
+
+        // Scrolling up is a choice, so it stays there afterwards.
+        Comes("mark up");
+        Frames(20);
+        Drag("markup", "markup");
+        io.AddMousePosEvent(w.At.X + 200, w.At.Y + 150);
+        Frames(2);
+        io.AddMouseWheelEvent(0, 5);
+        Frames(12);
+        Comes("while up there");
+        ClickOn(W - 3, 3);
+        Frames(6);
+        // Text of a long block is there below what can be seen, too.
+        var below = Paint.Find("whileupthere") is not { } spot || spot.Y > w.At.Y + 440;
+        Ok("select: not after scrolling up", below && Count(1), There());
+        w.Open(Convs.Company);
+        Frames(3);
+        w.Open(Convs.Home);
+        for (var i = 0; i < 30; i++)
+            Say(XivChatType.Say, i % 2 == 0 ? Hale : Juno, $"number {i} of many");
+        Frames(30);
         var low = Paint.Find("number29") ?? default;
         io.AddMousePosEvent(low.X + 2, low.Y + 10);
         Frames(2);

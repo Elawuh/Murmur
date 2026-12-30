@@ -126,7 +126,7 @@ public sealed partial class StreamView
         var t = plugin.Theme;
         var word = UI.Draw.Size(said);
         var box = new Vector2(word.X + UI.Draw.Px(20), UI.Draw.Px(24));
-        ImGui.SetCursorPos(local + new Vector2((size.X - box.X) / 2, size.Y - box.Y - UI.Draw.Px(6)));
+        ImGui.SetCursorPos(local + new Vector2((size.X - box.X) / 2, size.Y - box.Y - UI.Draw.Px(6) - overButton));
         using var child = Dalamud.Interface.Utility.Raii.ImRaii.Child(
             "said" + id,
             box,

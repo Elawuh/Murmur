@@ -63,6 +63,7 @@ public sealed partial class StreamView(Plugin plugin, string id)
     private Line? lastPick;
     private bool cover;
     private string said = "";
+    private float overButton;
     private DateTime saidUntil;
 
     public int Behind => behind;
@@ -123,6 +124,7 @@ public sealed partial class StreamView(Plugin plugin, string id)
             if (conv != key.Conv)
             {
                 Deselect();
+                follow = false;
                 toBottom = conv != Convs.Pinned;
                 behind = 0;
                 opened.Clear();
@@ -256,9 +258,8 @@ public sealed partial class StreamView(Plugin plugin, string id)
             keepFromBottom = -1;
             atEnd = false;
         }
-        // Text that is being selected stays where it is until the mouse is let go.
-        else if (dragging && (follow || atEnd))
-            (follow, glide) = (true, 0);
+        else if (Hold(end))
+            pull = -1;
         else if (toBottom || key.Conv != Convs.Pinned && ImGui.GetScrollY() >= ImGui.GetScrollMaxY() - 2 - MathF.Ceiling(before))
         {
             (atEnd, behind) = (true, 0);
@@ -278,6 +279,7 @@ public sealed partial class StreamView(Plugin plugin, string id)
         lastEnd = y;
         toBottom = false;
         pull = -1;
+        overButton = newest?.Size.Y + UI.Draw.Px(4) ?? 0;
         if (newest is { } button)
             DrawNewest(button.At, button.Size, button.Text);
         if (leftOff is { } back)
@@ -333,7 +335,7 @@ public sealed partial class StreamView(Plugin plugin, string id)
     private (Vector2 At, Vector2 Size, string Text)? NewestButton()
     {
         onButton = false;
-        if (atEnd || toBottom || (behind == 0 && ImGui.GetScrollMaxY() - ImGui.GetScrollY() < ImGui.GetWindowHeight()))
+        if ((atEnd && behind == 0) || toBottom || (behind == 0 && ImGui.GetScrollMaxY() - ImGui.GetScrollY() < ImGui.GetWindowHeight()))
             return null;
         var text =
             behind == 0 || key.Conv == Convs.Battle ? ""
@@ -806,7 +808,7 @@ public sealed partial class StreamView(Plugin plugin, string id)
                         Body = l.Message.Body,
                         Text = l.Emotes is { } many ? many.Text() : string.Join("\n", l.All.Select(m => m.Text)),
                     },
-                Selecting ? SelectedText() : "",
+                Selecting && SelectedText() is { Length: > 0 } text ? () => Take(text) : null,
                 () => Choose(l, false),
                 key.Conv == Convs.Pinned ? null : () => Choose(l, true),
                 [.. l.All]

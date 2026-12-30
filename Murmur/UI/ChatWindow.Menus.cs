@@ -446,8 +446,8 @@ public sealed partial class ChatWindow
     {
         if (message is not { } m)
             return;
-        if (selected.Length > 0 && ImGui.Selectable("Copy selected text"))
-            UI.Draw.Copy(selected);
+        if (copySelected is not null && ImGui.Selectable("Copy selected text"))
+            copySelected();
         if (ImGui.Selectable("Copy message"))
             UI.Draw.Copy(m.IsOwnEmote ? $"{m.Name} {m.Text}" : m.Text);
         if (m.HasSender && ImGui.Selectable("Copy with name"))

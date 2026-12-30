@@ -21,6 +21,7 @@ public sealed partial class StreamView
         to;
     private bool dragging,
         follow,
+        taken,
         found,
         copyHeld;
     private Vector2 pressedAt;
@@ -33,9 +34,13 @@ public sealed partial class StreamView
 
     private bool Selecting => selected.Count > 0;
 
+    // The chat stays where it is until the text is copied or let go.
+    private bool Holding => dragging || (Selecting && !taken);
+    private float heldAt;
+
     private void Deselect()
     {
-        (from, to, dragging, follow) = (null, null, false, false);
+        (from, to, dragging, taken) = (null, null, false, false);
         selected.Clear();
     }
 
@@ -56,12 +61,35 @@ public sealed partial class StreamView
 
         var keys = Selecting && CopyKeys();
         if (keys && !copyHeld)
-        {
-            UI.Draw.Copy(SelectedText());
-            (said, saidUntil) = ("Copied", DateTime.Now.AddSeconds(1.5));
-        }
+            Take(SelectedText());
 
         copyHeld = keys;
+    }
+
+    private void Take(string text)
+    {
+        UI.Draw.Copy(text);
+        taken = true;
+        (said, saidUntil) = ("Copied", DateTime.Now.AddSeconds(1.5));
+    }
+
+    // Whether to stay here instead of following the newest message.
+    private bool Hold(float end)
+    {
+        if (toBottom || !Holding || !(follow || atEnd))
+            return false;
+        var at = ImGui.GetScrollY();
+        // Scrolling up is leaving the end on purpose.
+        if (follow && at < heldAt - 1)
+        {
+            follow = false;
+            return false;
+        }
+
+        (follow, glide, heldAt) = (true, 0, at);
+        if (end - ImGui.GetWindowHeight() <= at + UI.Draw.Px(6))
+            behind = 0;
+        return true;
     }
 
     private static IEnumerable<Line> LinesOf(Block b) => b.Head is { } head ? b.Lines.Prepend(head) : b.Lines;
@@ -183,6 +211,13 @@ public sealed partial class StreamView
     // After the last line. Holding the mouse above or below goes on in that direction.
     private void StopSelecting()
     {
+        KeepDragging();
+        if (follow && !Holding)
+            (follow, toBottom) = (false, true);
+    }
+
+    private void KeepDragging()
+    {
         if (!dragging)
             return;
         // Between two messages it is the one that is nearer.
@@ -194,7 +229,7 @@ public sealed partial class StreamView
 
         if (!ImGui.IsMouseDown(ImGuiMouseButton.Left))
         {
-            (dragging, toBottom, follow) = (false, toBottom || follow, false);
+            dragging = false;
             if (!Selecting)
                 Deselect();
             return;
