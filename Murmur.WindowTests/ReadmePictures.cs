@@ -216,7 +216,7 @@ public sealed unsafe partial class WindowTests
         {
             var now = DateTime.Now;
             plugin.EmoteBack.Now = () => now;
-            plugin.EmoteBack.AtMe(name, here, plugin.Actions.Emotes().First(e => e.Command == command).Id);
+            plugin.EmoteBack.AtMe(new(name), here, plugin.Actions.Emotes().First(e => e.Command == command).Id);
             now = now.AddSeconds(2);
             Frames(3);
         }

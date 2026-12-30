@@ -403,7 +403,7 @@ public sealed unsafe partial class WindowTests
         var wave = plugin.Actions.Emotes().First(e => e.Command == "/wave").Id;
         plugin.Window.Open(Convs.Near);
         var count = plugin.Store.Get(Convs.Near).Count;
-        back.AtMe("Hazel Frost", "Gilgamesh", wave);
+        back.AtMe(new("Hazel Frost"), "Gilgamesh", wave);
         Frames(2);
         Ok("silent emote: waits for the game to report it", plugin.Store.Get(Convs.Near).Count == count);
         now = now.AddSeconds(2);
@@ -413,22 +413,48 @@ public sealed unsafe partial class WindowTests
         Ok("silent emote: a line of its own", line.Text == "Hazel Frost waves to you.", line.Text);
         Ok("silent emote: with the button", back.For(line)?.Command == "/wave");
         count = plugin.Store.Get(Convs.Near).Count;
-        back.AtMe("Hazel Frost", "Gilgamesh", wave);
+        back.AtMe(new("Hazel Frost"), "Gilgamesh", wave);
         now = now.AddSeconds(2);
         Frames(3);
         Ok("silent emote: not again and again", plugin.Store.Get(Convs.Near).Count == count);
         now = now.AddSeconds(20);
-        back.AtMe("Nell Ashby", "Gilgamesh", wave);
+        back.AtMe(new("Nell Ashby"), "Gilgamesh", wave);
         Say(XivChatType.StandardEmote, "Nell Ashby", "Nell Ashby waves to you.");
         now = now.AddSeconds(2);
         Frames(3);
         Ok("silent emote: only one line with a message", plugin.Store.Get(Convs.Near).Count == count + 1);
         now = now.AddSeconds(20);
         Say(XivChatType.StandardEmote, "Nell Ashby", "Nell Ashby waves to you.");
-        back.AtMe("Nell Ashby", "Gilgamesh", wave);
+        back.AtMe(new("Nell Ashby"), "Gilgamesh", wave);
         now = now.AddSeconds(2);
         Frames(3);
         Ok("silent emote: also when that comes first", plugin.Store.Get(Convs.Near).Count == count + 2);
+
+        // Every emote that asks for it, as the game fills it in for a man and for a woman.
+        string As(bool woman)
+        {
+            now = now.AddSeconds(20);
+            back.AtMe(new("Hazel Frost", woman), "Gilgamesh", plugin.Actions.Emotes().First(e => e.Command == "/tomescroll").Id);
+            now = now.AddSeconds(2);
+            Frames(3);
+            return plugin.Store.Get(Convs.Near)[^1].Text;
+        }
+        var (she, he) = (As(true), As(false));
+        Ok(
+            "silent emote: her or his",
+            she == "Hazel Frost ignores you and caresses her tomestone in search of succor."
+                && he == "Hazel Frost ignores you and caresses his tomestone in search of succor.",
+            she + " / " + he
+        );
+        var all = plugin
+            .Actions.Emotes()
+            .Select(e => Murmur.Svc.Data.GetExcelSheet<Lumina.Excel.Sheets.Emote>().GetRow(e.Id).LogMessageTargeted.ValueNullable?.Text)
+            .OfType<Lumina.Text.ReadOnly.ReadOnlySeString>()
+            .ToList();
+        var words = (string text) => System.Text.RegularExpressions.Regex.Count(text, @"\b(his|him|himself)\b");
+        var hers = all.Sum(l => words(Murmur.Text.EmoteText.AtYou(l, new("Hazel Frost", true), "Juno Farrow") ?? ""));
+        var his = all.Sum(l => words(Murmur.Text.EmoteText.AtYou(l, new("Hazel Frost"), "Juno Farrow") ?? ""));
+        Ok("silent emote: no his for a woman in any of them", hers == 0 && his > 10, $"{hers} {his} of {all.Count}");
         back.Now = real;
         plugin.Window.Open(Convs.Home);
         Frames(3);

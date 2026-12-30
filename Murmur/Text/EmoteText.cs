@@ -5,6 +5,8 @@ using Lumina.Text.ReadOnly;
 
 namespace Murmur.Text;
 
+public readonly record struct Doer(string Name, bool Woman = false);
+
 // What the game writes when somebody does an emote to you. Its own way of filling in the names only knows the last emote
 // that was in chat, so it is done here for the few things these lines use.
 public static class EmoteText
@@ -13,14 +15,17 @@ public static class EmoteText
         From = 2,
         To = 3;
 
+    // Among the numbers: whether the one who does it is a woman, for his or her.
+    private const uint Woman = 5;
+
     // Nothing when there is something in it that isn't known here.
-    public static string? AtYou(ReadOnlySeString line, string from, string you)
+    public static string? AtYou(ReadOnlySeString line, Doer from, string you)
     {
         var text = new StringBuilder();
         return Write(text, line.AsSpan(), from, you) && text.Length > 0 ? text.ToString() : null;
     }
 
-    private static bool Write(StringBuilder to, ReadOnlySeStringSpan line, string from, string you)
+    private static bool Write(StringBuilder to, ReadOnlySeStringSpan line, Doer from, string you)
     {
         foreach (var p in line)
         {
@@ -68,7 +73,7 @@ public static class EmoteText
     }
 
     // The first says which of the others it is.
-    private static bool Choose(StringBuilder to, ReadOnlySePayloadSpan all, string from, string you)
+    private static bool Choose(StringBuilder to, ReadOnlySePayloadSpan all, Doer from, string you)
     {
         var n = -1L;
         foreach (var e in all)
@@ -86,7 +91,7 @@ public static class EmoteText
         return false;
     }
 
-    private static bool Write(StringBuilder to, ReadOnlySeExpressionSpan what, string from, string you)
+    private static bool Write(StringBuilder to, ReadOnlySeExpressionSpan what, Doer from, string you)
     {
         if (what.TryGetString(out var line))
             return Write(to, line, from, you);
@@ -96,19 +101,19 @@ public static class EmoteText
         return true;
     }
 
-    private static string? Name(ReadOnlySeExpressionSpan what, string from, string you) =>
+    private static string? Name(ReadOnlySeExpressionSpan what, Doer from, string you) =>
         what.TryGetParameterExpression(out var kind, out var which)
         && (ExpressionType)kind == ExpressionType.GlobalString
         && which.TryGetUInt(out var n)
             ? n switch
             {
                 You or To => you,
-                From => from,
+                From => from.Name,
                 _ => null,
             }
             : null;
 
-    private static bool? Is(ReadOnlySeExpressionSpan test, string from, string you)
+    private static bool? Is(ReadOnlySeExpressionSpan test, Doer from, string you)
     {
         if (test.TryGetBinaryExpression(out var kind, out var a, out var b))
             return a.TryGetUInt(out var x) && b.TryGetUInt(out var y) && (ExpressionType)kind == ExpressionType.Equal ? x == y
@@ -120,7 +125,12 @@ public static class EmoteText
                         _ => null,
                     }
                 : null;
-        // Set for minions and the like, which none of these are.
-        return test.TryGetParameterExpression(out var type, out _) && (ExpressionType)type == ExpressionType.GlobalNumber ? false : null;
+        // The other numbers are for minions and the like, which none of these are.
+        return
+            test.TryGetParameterExpression(out var type, out var which)
+            && (ExpressionType)type == ExpressionType.GlobalNumber
+            && which.TryGetUInt(out var n)
+            ? n == Woman && from.Woman
+            : null;
     }
 }

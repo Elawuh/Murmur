@@ -29,7 +29,7 @@ public sealed unsafe class EmoteBack : IDisposable
     private readonly Dictionary<(string, string), (bool Near, DateTime Until)> near = [];
 
     // Done to you, and not in chat yet. One that stays here was done without a message.
-    private readonly List<(string Name, string World, uint Emote, DateTime When)> silent = [];
+    private readonly List<(Doer Who, string World, uint Emote, DateTime When)> silent = [];
     private readonly Dictionary<string, DateTime> heard = [];
     private readonly Dictionary<(string, uint), DateTime> shown = [];
     private bool any;
@@ -77,7 +77,7 @@ public sealed unsafe class EmoteBack : IDisposable
                 && !Svc.ClientState.IsPvP
             )
                 AtMe(
-                    who->OwnerObject->NameString,
+                    new Doer(who->OwnerObject->NameString, who->OwnerObject->Sex == 1),
                     Svc.Data.GetExcelSheet<World>().GetRowOrDefault(((Character*)who->OwnerObject)->HomeWorld)?.Name.ExtractText() ?? "",
                     emote
                 );
@@ -90,17 +90,18 @@ public sealed unsafe class EmoteBack : IDisposable
         return hook!.Original(who, emote, how);
     }
 
-    public void AtMe(string name, string world, uint emote)
+    public void AtMe(Doer who, string world, uint emote)
     {
+        var name = who.Name;
         if (name.Length == 0 || (heard.TryGetValue(name, out var at) && Now() - at < Report))
             return;
-        silent.RemoveAll(s => s.Name == name);
-        silent.Add((name, world, emote, Now()));
+        silent.RemoveAll(s => s.Who.Name == name);
+        silent.Add((who, world, emote, Now()));
     }
 
     private void Heard(string name)
     {
-        if (silent.RemoveAll(s => s.Name == name) > 0)
+        if (silent.RemoveAll(s => s.Who.Name == name) > 0)
             return;
         if (heard.Count > 50)
             heard.Clear();
@@ -114,12 +115,13 @@ public sealed unsafe class EmoteBack : IDisposable
         foreach (var s in silent.Where(s => Now() - s.When >= Report).ToList())
         {
             silent.Remove(s);
-            Tell(s.Name, s.World, s.Emote);
+            Tell(s.Who, s.World, s.Emote);
         }
     }
 
-    private void Tell(string name, string world, uint emote)
+    private void Tell(Doer who, string world, uint emote)
     {
+        var name = who.Name;
         // Some have several versions, like a hug for someone taller. The one with a command is the one to do.
         var log = Svc.Data.GetExcelSheet<Emote>().GetRowOrDefault(emote)?.LogMessageTargeted.RowId ?? 0;
         if (log == 0 || !ByMessage().TryGetValue(log, out var plain))
@@ -133,7 +135,7 @@ public sealed unsafe class EmoteBack : IDisposable
             shown.Clear();
         shown[(name, plain)] = Now();
         var line = Svc.Data.GetExcelSheet<LogMessage>().GetRowOrDefault(log)?.Text;
-        var text = (line is { } l ? EmoteText.AtYou(l, name, plugin.PlayerName) : null) ?? $"{name} does {known.Name} to you.";
+        var text = (line is { } l ? EmoteText.AtYou(l, who, plugin.PlayerName) : null) ?? $"{name} does {known.Name} to you.";
         plugin.Listener.Put(
             new ChatMessage
             {
