@@ -1030,8 +1030,9 @@ public sealed class Plugin : IDalamudPlugin
     {
         using (Cost.Of(Part.Rest))
             Update();
+        Cost.Always = ForDevs && Config.Profiling;
         var second = Cost.Frame();
-        if (ForDevs)
+        if (Cost.Always && Cost.On)
             costLog.Frame(second);
     }
 
@@ -1100,7 +1101,7 @@ public sealed class Plugin : IDalamudPlugin
                 );
             using (Cost.Of(Part.Pairs))
                 PairStats.Update(
-                    Character.Length > 0 && (Side.HasPairs || (PreferredSync.Works && Side.ReadsPairs)),
+                    Character.Length > 0 && Side.HasPairs,
                     Side.HasPairs && (sides || Panels.Showing(Convs.Pairs)),
                     Side.Shows(SidePanel.Pairs)
                 );
@@ -1128,6 +1129,7 @@ public sealed class Plugin : IDalamudPlugin
         NameChanges.Update();
         if (Config.OnlineDots)
             Online.Update();
+        People.ReadsSync = Config.PairTab || Config.SyncIcon || PreferredSync.Works;
         if (People.Refresh())
             StyleStamp++;
         if (NameLengths.Refresh())

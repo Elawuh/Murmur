@@ -99,7 +99,7 @@ public sealed partial class SettingsWindow
         Check("Nearby players", ref c.ZoneTab, "Not in PvP.");
         Check("Who's targeting me", ref c.Watchers, "Not in PvP.");
         if (People.SyncOn)
-            Check("Sync pairs", ref c.PairTab);
+            SyncPairs(c);
         ImGui.TextDisabled("More under Players.");
 
         Section("Popouts");

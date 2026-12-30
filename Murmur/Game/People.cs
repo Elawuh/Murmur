@@ -33,6 +33,9 @@ public sealed unsafe class People
 
     public bool HasSync => Syncs.Count > 0;
 
+    // Whether anything shows them.
+    public bool ReadsSync { get; set; } = true;
+
     public IEnumerable<string> Friends => friends.Select(f => f.Name);
 
     public IReadOnlyCollection<(string Name, string World)> FriendList => friends;
@@ -85,7 +88,11 @@ public sealed unsafe class People
                 }
             }
 
-            var lists = SyncPlugins.Select(p => (p.Name, List: AskSync(p.Plugin, p.Call))).Where(p => p.List is not null).ToList();
+            var lists = SyncPlugins
+                .Where(_ => ReadsSync)
+                .Select(p => (p.Name, List: AskSync(p.Plugin, p.Call)))
+                .Where(p => p.List is not null)
+                .ToList();
             Syncs = lists.ConvertAll(l => l.Name);
             if (lists.Count == 0)
             {

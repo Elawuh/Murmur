@@ -101,6 +101,9 @@ public sealed class Configuration : IPluginConfiguration
     public bool WatchPopup = true;
     public bool ZoneTab = true;
     public bool PairTab = true;
+
+    // Only for whoever works on Murmur.
+    public bool Profiling = true;
     public bool PairEffects = true;
     public PairSort PairSort;
     public bool PairIds = true;

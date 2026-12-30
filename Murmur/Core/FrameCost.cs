@@ -38,6 +38,7 @@ public sealed class FrameCost(Func<long>? clock = null)
     private const int Remembered = 10;
 
     public const int Moments = 200;
+    private const int Lasts = 10;
 
     private static readonly int Parts = Enum.GetValues<Part>().Length;
 
@@ -61,6 +62,14 @@ public sealed class FrameCost(Func<long>? clock = null)
     private long? since;
     private long moment;
     private readonly List<string> notes = [];
+    private int asked;
+
+    // Otherwise it only measures while someone looks at the numbers.
+    public bool Always { get; set; } = true;
+
+    public bool On { get; private set; } = true;
+
+    public void Ask() => asked = Lasts;
 
     public double Milliseconds { get; private set; }
 
@@ -75,7 +84,11 @@ public sealed class FrameCost(Func<long>? clock = null)
     // What happened in it that doesn't happen in most.
     public string LastNotes { get; private set; } = "";
 
-    public void Note(string what) => notes.Add(what);
+    public void Note(string what)
+    {
+        if (On)
+            notes.Add(what);
+    }
 
     // Memory asked for in each frame, which has to be cleaned up later.
     public long Bytes(Part p) => bytes[(int)p];
@@ -96,6 +109,8 @@ public sealed class FrameCost(Func<long>? clock = null)
 
     public Timing Of(Part p)
     {
+        if (!On)
+            return default;
         var before = current;
         Switch(before == (int)Part.Settings ? before : (int)p);
         return new Timing(this, before);
@@ -104,6 +119,17 @@ public sealed class FrameCost(Func<long>? clock = null)
     // Whether a second is over, and the averages are new.
     public bool Frame()
     {
+        var on = Always || asked > 0;
+        asked = Math.Max(0, asked - 1);
+        if (on != On)
+        {
+            On = on;
+            Reset();
+            return false;
+        }
+
+        if (!On)
+            return false;
         var now = clock();
         since ??= now;
         frames++;
@@ -133,6 +159,15 @@ public sealed class FrameCost(Func<long>? clock = null)
 
         (frames, since) = (0, now);
         return true;
+    }
+
+    private void Reset()
+    {
+        foreach (var all in new Array[] { frame, last, sum, average, made, bytes, highest, moments })
+            Array.Clear(all);
+        notes.Clear();
+        (Milliseconds, LastTotal, LastCleaning, LastNotes) = (0, 0, 0, "");
+        (cleaning, frames, since) = (TimeSpan.Zero, 0, null);
     }
 
     private void Remember(long now)
@@ -174,8 +209,8 @@ public sealed class FrameCost(Func<long>? clock = null)
         (current, from, had) = (to, now, has);
     }
 
-    public readonly struct Timing(FrameCost cost, int before) : IDisposable
+    public readonly struct Timing(FrameCost? cost, int before) : IDisposable
     {
-        public void Dispose() => cost.Switch(before);
+        public void Dispose() => cost?.Switch(before);
     }
 }

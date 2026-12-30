@@ -218,8 +218,10 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
         if (part is "cost")
         {
             (W, H) = (1114, 706);
+            plugin.ForDevs = true;
             TestCost();
             TestSaving();
+            TestSwitchedOff();
         }
         if (part is "readme")
         {

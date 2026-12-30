@@ -29,14 +29,17 @@ public sealed class PreferredSync(Plugin plugin)
 
     private Dictionary<string, string> Kept => plugin.Config.PausedTwice;
 
-    public bool Works => plugin.Config.PreferSync.Length > 0 || Kept.Count > 0;
+    // With sync pairs switched off nobody is preferred, and whoever is still paused is resumed.
+    private string Prefer => plugin.Config.PairTab ? plugin.Config.PreferSync : "";
+
+    public bool Works => Prefer.Length > 0 || Kept.Count > 0;
 
     public IEnumerable<((string Plugin, string Uid) Pair, (string Name, string World) Who)> Known =>
         Kept.Where(k => IsOwn(k.Key)).Select(k => (Split(k.Key), Alts.Split(k.Value)));
 
     public bool Has(SyncPair who) => Kept.ContainsKey(Key(who));
 
-    public SyncPair? MainOf(IEnumerable<SyncPair> syncs) => syncs.FirstOrDefault(s => s.Plugin == plugin.Config.PreferSync);
+    public SyncPair? MainOf(IEnumerable<SyncPair> syncs) => syncs.FirstOrDefault(s => s.Plugin == Prefer);
 
     // As if it had been paused by itself: it resumes when the preferred one no longer has them.
     public void Keep(SyncPair who, string name, string world)
@@ -74,7 +77,7 @@ public sealed class PreferredSync(Plugin plugin)
             return;
         var (now, before, stillLost) = (Clock(), Kept.Count, new Dictionary<string, DateTime>());
         seen = near.SelectMany(p => p.Syncs)
-            .Where(s => s.Plugin == plugin.Config.PreferSync && Counts(s))
+            .Where(s => s.Plugin == Prefer && Counts(s))
             .DistinctBy(Key)
             .ToDictionary(Key, s => seen.GetValueOrDefault(Key(s), now));
         var ended = 0;
@@ -86,7 +89,7 @@ public sealed class PreferredSync(Plugin plugin)
                 ended++;
             }
 
-        var prefer = plugin.Config.PreferSync;
+        var prefer = Prefer;
         var works = prefer.Length == 0 ? false : plugin.PairStats.Connected(prefer);
         if (works is null)
             return;

@@ -216,14 +216,41 @@ public sealed unsafe partial class WindowTests
         Ok("prefer: but not forever, for someone without mods", Sent() == "PJ off");
         bare.Clear();
 
+        var (read, asked, askSync, readSyncs) = (0, 0, plugin.People.AskSync, stats.ReadSyncs);
+        (plugin.People.AskSync, stats.ReadSyncs) = (
+            (p, call) =>
+            {
+                asked++;
+                return askSync(p, call);
+            },
+            remembered =>
+            {
+                read++;
+                return readSyncs(remembered);
+            }
+        );
         config.PairTab = false;
-        light = "Offline";
+        After(10);
+        Ok("prefer: switching pairs off resumes who was paused", Sent() == "PJ on" && !sync.Works, string.Join(",", paused));
+        read = 0;
         After(60);
-        Ok("prefer: works without the pairs tab", Sent() == "PJ on", string.Join(",", sent));
-        light = "Connected";
-        After(60);
-        Sent();
+        Ok("prefer: and then no pair is read any more", read == 0 && Sent() == "" && stats.Count == 0, read);
+        // Once a second by itself, and the pause between is only for this test.
+        config.SyncIcon = false;
+        Thread.Sleep(1100);
+        Frames(3);
+        asked = 0;
+        Thread.Sleep(1100);
+        Frames(3);
+        Ok("prefer: without the icons the sync plugins aren't asked at all", asked == 0 && !plugin.People.HasSync, asked);
+        config.SyncIcon = true;
         config.PairTab = true;
+        (plugin.People.AskSync, stats.ReadSyncs) = (askSync, readSyncs);
+        Thread.Sleep(1100);
+        Frames(3);
+        After(60);
+        After(60);
+        Ok("prefer: back on, it starts again", Sent() == "PJ off", string.Join(",", paused));
 
         installed = false;
         After(60);

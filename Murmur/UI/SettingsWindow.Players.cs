@@ -35,15 +35,15 @@ public sealed partial class SettingsWindow
         }
 
         if (People.SyncOn)
-            Check("Sync pairs", ref c.PairTab);
+            SyncPairs(c);
         if (People.SyncOn && c.PairTab)
         {
             using var indent = ImRaii.PushIndent();
             Check("IDs and notes", ref c.PairIds, "From Lightless and PlayerSync.");
             Check("Active syncshells", ref c.PairShells, "Ones with someone nearby.");
             PairParts(c);
+            Preferred(c);
         }
-        Preferred(c);
 
         Section("Favourites");
         ImGui.TextDisabled(

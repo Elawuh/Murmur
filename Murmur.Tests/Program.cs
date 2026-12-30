@@ -2165,6 +2165,25 @@ Ok(
     Ok("cost: says what happened in the last frame", cost.LastNotes == "a; b");
     cost.Frame();
     Ok("cost: and only in that one", cost.LastNotes == "");
+    var quiet = new FrameCost(() => time) { Always = false };
+    void Measured()
+    {
+        using (quiet.Of(Part.Rest))
+            time += ms;
+        quiet.Frame();
+    }
+    var before = time;
+    for (var i = 0; i < 20; i++)
+        Measured();
+    Ok("cost: nothing is measured when nobody asks", !quiet.On && quiet.LastTotal == 0);
+    quiet.Ask();
+    for (var i = 0; i < 3; i++)
+        Measured();
+    Ok("cost: it is once someone does", quiet.On && near(quiet.LastTotal, 1));
+    for (var i = 0; i < 20; i++)
+        Measured();
+    Ok("cost: and stops after they left", !quiet.On && quiet.LastTotal == 0);
+    time = before;
     Ok("cost: settings are left out", near(cost.Average(Part.Settings), 1) && near(cost.Milliseconds, 4.05));
     Ok("cost: the highest is of one frame", near(cost.Highest(Part.Messages), 7) && near(cost.Highest(Part.Rest), 2));
     var moments = Enumerable.Range(0, FrameCost.Moments).Select(cost.At).ToList();

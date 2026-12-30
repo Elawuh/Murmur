@@ -36,22 +36,31 @@ public sealed partial class SettingsWindow
 
     private void Performance(Configuration c)
     {
-        ImGui.TextUnformatted($"Murmur takes {plugin.Cost.Milliseconds:0.00} ms of each frame.");
+        plugin.Cost.Ask();
+        ImGui.TextUnformatted(
+            plugin.Cost.Milliseconds > 0 ? $"Murmur takes {plugin.Cost.Milliseconds:0.00} ms of each frame." : "Measuring..."
+        );
         if (ImGui.IsItemHovered())
             UI.Draw.Tip("60 fps is 16.7 ms per frame.");
         if (plugin.ForDevs)
+        {
+            Check("Profiling", ref c.Profiling, "Measures all the time and writes performance.txt");
             Breakdown();
+        }
+
         ImGui.TextDisabled("Anything switched off here stops running.");
 
         if (People.SyncOn)
         {
             Section("Sync plugins");
-            Check("Sync pairs", ref c.PairTab, "Checks every few seconds.");
+            SyncPairs(c);
             if (c.PairTab)
             {
                 using var indent = ImRaii.PushIndent();
                 PairParts(c);
             }
+
+            Check("Sync icons", ref c.SyncIcon, "Checks once a second.");
         }
 
         Section("Players");
@@ -139,6 +148,13 @@ public sealed partial class SettingsWindow
         if (pointed >= 0 && cost.At(pointed) is { Milliseconds: > 0 } m)
             UI.Draw.Tip($"{m.Milliseconds:0.00} ms\nMostly {Drawing.Concat(Behind).First(p => p.Part == m.Most).Name}");
     }
+
+    private void SyncPairs(Configuration c) =>
+        Check(
+            "Sync pairs",
+            ref c.PairTab,
+            c.PreferSync.Length > 0 ? "The preferred sync only works while this is on." : "Checks every few seconds."
+        );
 
     private void PairParts(Configuration c)
     {

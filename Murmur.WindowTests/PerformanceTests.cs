@@ -64,7 +64,10 @@ public sealed unsafe partial class WindowTests
     {
         var state = OtherPlugins.State;
         OtherPlugins.State = n => n == "LightlessSync" ? PluginState.On : PluginState.Missing;
+        Ok("performance: not measured while nobody looks", !plugin.Cost.On && plugin.Cost.Milliseconds == 0);
         SettingsPage("Performance");
+        for (var until = DateTime.Now.AddSeconds(3); plugin.Cost.Milliseconds == 0 && DateTime.Now < until; )
+            Frames(1);
         Shot("performance");
         var page = Paint.Letters();
         Ok("performance: says what a frame costs", page.Contains("msofeachframe") && plugin.Cost.Milliseconds >= 0, page);
@@ -72,12 +75,22 @@ public sealed unsafe partial class WindowTests
         Ok("performance: no breakdown for others", !page.Contains("Breakdown"), page);
         plugin.ForDevs = true;
         Frames(3);
+        Ok("performance: a switch for profiling", Paint.Letters().Contains("Profiling"));
+        plugin.Settings.IsOpen = false;
+        Frames(20);
+        Ok("performance: always measured for me", plugin.Cost.On);
+        plugin.Config.Profiling = false;
+        Frames(3);
+        Ok("performance: unless it is switched off", !plugin.Cost.On);
+        plugin.Config.Profiling = true;
+        SettingsPage("Performance", true);
         var node = LineOf("Breakdown");
         ClickOn(node.X + 8, node.Y + 9);
-        Frames(120);
+        for (var until = DateTime.Now.AddSeconds(3); plugin.Cost.Milliseconds == 0 && DateTime.Now < until; )
+            Frames(1);
         Shot("performance-breakdown");
         page = Paint.Letters();
-        Ok("performance: breakdown for me", page.Contains("Restofthechatwindow") && page.Contains("Everythingelse"), page);
+        Ok("performance: breakdown for me", page.Contains("Restofthechatwindow") && page.Contains("Behindthescenes"), page);
         var parts = Enum.GetValues<Part>().Where(p => p != Part.Settings).ToList();
         Ok(
             "performance: the parts are the total",

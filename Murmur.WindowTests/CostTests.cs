@@ -47,6 +47,75 @@ public sealed unsafe partial class WindowTests
         Ok("saving: five changes are written once", written == 1, written);
     }
 
+    // Everything on the Performance page: what is switched off there isn't looked up any more.
+    private void TestSwitchedOff()
+    {
+        var c = plugin.Config;
+        var read = new Dictionary<string, int>();
+        T Counted<T>(string what, T result)
+        {
+            read[what] = read.GetValueOrDefault(what) + 1;
+            return result;
+        }
+        plugin.Watchers.Read = _ => Counted<IEnumerable<(string, string)>>("watchers", []);
+        plugin.Neighbours.Read = () => Counted<IEnumerable<Neighbours.Person>>("nearby", []);
+        plugin.Moodles.Running = () => true;
+        plugin.Moodles.ReadNearby = () => Counted<IEnumerable<(nint, string, string)>>("moodles", []);
+        plugin.Online.Read = () => Counted<IEnumerable<(string, string, Presence)>>("online", []);
+        plugin.Jobs.Read = () => Counted<IEnumerable<(string, string, byte)>>("jobs", []);
+        plugin.People.AskSync = (_, _) => Counted<List<nint>?>("sync", []);
+        plugin.PairStats.ReadSyncs = _ => Counted<List<SyncPair>>("pairs", []);
+        plugin.PairStats.ReadState = _ => "Connected";
+        plugin.PairStats.ReadSelf = _ => "";
+        plugin.PairStats.ReadShells = _ => [];
+        plugin.PairStats.ReadBroadcasts = () => Counted("broadcasts", Broadcasts.None);
+        plugin.PairStats.Mods.ReadEffects = _ => Counted<HashSet<nint>>("effects", []);
+        string Ran(double seconds)
+        {
+            read.Clear();
+            for (var until = DateTime.Now.AddSeconds(seconds); DateTime.Now < until; )
+                Frames(1);
+            return string.Join(", ", read.Keys.Order());
+        }
+
+        (c.Watchers, c.ZoneTab, c.Moodles, c.OnlineDots, c.JobIcons, c.PairTab, c.SyncIcon, c.BarInChat, c.HideNames) = (
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            false
+        );
+        plugin.Side.Show(SidePanel.Zone);
+        var ran = Ran(4.5);
+        Ok(
+            "switches: all of it runs while it's on",
+            new[] { "watchers", "nearby", "moodles", "online", "jobs", "sync", "pairs", "broadcasts" }.All(read.ContainsKey),
+            ran
+        );
+        (c.Watchers, c.ZoneTab, c.Moodles, c.OnlineDots, c.JobIcons, c.PairTab, c.SyncIcon, c.BarInChat) = (
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false
+        );
+        Ran(1.3);
+        ran = Ran(4.5);
+        Ok("switches: none of it does once it's off", ran == "", ran);
+        Ok(
+            "switches: and the bar and side tabs take no time",
+            plugin.Cost.Average(Part.ServerBar) == 0 && plugin.Cost.Average(Part.SideTabs) == 0,
+            $"{plugin.Cost.Average(Part.ServerBar)} {plugin.Cost.Average(Part.SideTabs)}"
+        );
+    }
+
     private static int Count(string text, string what) => text.Split(what).Length - 1;
 
     // What a quiet moment costs: an open chat, popouts and side tabs with nobody saying anything.

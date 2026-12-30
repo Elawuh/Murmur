@@ -28,7 +28,8 @@ public sealed class PairStats(Plugin plugin) : IDisposable
     private Task reading = Task.CompletedTask;
     private DateTime next;
     private DateTime? refresh;
-    private bool warned,
+    private bool off,
+        warned,
         busy;
 
     public Func<nint, List<LoadedFile>?> Read = LoadedFiles.Read;
@@ -175,12 +176,16 @@ public sealed class PairStats(Plugin plugin) : IDisposable
     {
         inside.Effects = plugin.Config is { PairEffects: true, PairTab: true };
         Mods.Update(on && inside.Effects);
+        var now = DateTime.Now;
         if (!on)
         {
-            Clear();
+            if (!off)
+                Clear();
+            off = true;
+            LetGo(now);
             return;
         }
-        var now = DateTime.Now;
+        off = false;
         if (wants.Count > 0)
             foreach (var (who, until) in wants.ToList())
                 if (until < now)
@@ -202,6 +207,29 @@ public sealed class PairStats(Plugin plugin) : IDisposable
             Forget();
             if (!warned)
                 Svc.Log.Warning(e, "Could not measure your pairs. Further failures are not logged.");
+            warned = true;
+        }
+    }
+
+    // All that is left to do when it is switched off: resume who was paused for the preferred sync.
+    private void LetGo(DateTime now)
+    {
+        if (plugin.Config.PairTab || !plugin.PreferredSync.Works || !plugin.Side.ReadsPairs || plugin.Character.Length == 0)
+            return;
+        plugin.PreferredSync.Update();
+        if (now < next)
+            return;
+        next = now + Quiet;
+        try
+        {
+            using var _ = SyncInside.Once();
+            ReadStates();
+            plugin.PreferredSync.Look([]);
+        }
+        catch (Exception e)
+        {
+            if (!warned)
+                Svc.Log.Warning(e, "Could not resume who was paused. Further failures are not logged.");
             warned = true;
         }
     }
