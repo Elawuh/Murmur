@@ -28,6 +28,23 @@ public sealed unsafe partial class WindowTests
         plugin.Window.Open(Convs.Home);
         Frames(4);
         Ink.Look = work => work();
+        // Letters are in a picture of Dalamud's or in the game's own.
+        foreach (var size in Fonts)
+        {
+            var all = Ink.Glyphs(Murmur.Svc.Data.GetFile(Ink.FileOf(size))!.Data).ToList();
+            Vector2 Box(char c) => all.Find(g => g.Letter == c) is var g ? new Vector2(g.Width, g.Height) : default;
+            foreach (var picture in new[] { new Vector2(2048, 2048), new Vector2(2048, 1024), new Vector2(4096, 4096) })
+            foreach (var game in new[] { false, true })
+            {
+                var over = game ? new Vector2(1024, 1024) : picture;
+                var found = Ink.Find(new Ink.Cut(new GameFontStyle(size).Family, Box('H') / over, Box('W') / over, picture));
+                Ok(
+                    $"fonts: {size} is known {(game ? "in the game's picture" : "in Dalamud's")}, {picture.X}x{picture.Y}",
+                    found is not null && found.Find(g => g.Letter == 'H') == all.Find(g => g.Letter == 'H')
+                );
+            }
+        }
+
         Try("NotoSans", null);
         foreach (var size in Fonts)
         {

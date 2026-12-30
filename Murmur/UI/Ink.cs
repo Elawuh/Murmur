@@ -18,7 +18,8 @@ public static class Ink
     private static readonly Vector4 whole = new(0, 0, 1, 1);
 
     // A family has several sizes. Two of its letters tell which one this is, whatever size it is drawn at.
-    private readonly record struct Cut(GameFontFamily Family, (int, int) H, (int, int) W);
+    // Their boxes are parts of the picture they are in, which is Dalamud's own or one of the game's.
+    public readonly record struct Cut(GameFontFamily Family, Vector2 H, Vector2 W, Vector2 Picture);
 
     private static readonly ConcurrentDictionary<Cut, Dictionary<char, Vector4>> fonts = [];
 
@@ -31,7 +32,9 @@ public static class Ink
     {
         if (Family is not { } family || c is < '!' or >= '\u0250')
             return whole;
-        var cut = new Cut(family, Pixels(font, 'H'), Pixels(font, 'W'));
+        if (font.ContainerAtlas.IsNull)
+            return whole;
+        var cut = new Cut(family, Box(font, 'H'), Box(font, 'W'), new(font.ContainerAtlas.TexWidth, font.ContainerAtlas.TexHeight));
         if (fonts.TryGetValue(cut, out var known))
             return known.GetValueOrDefault(c, whole);
         // Until it has been looked at, the box has to do.
@@ -42,34 +45,45 @@ public static class Ink
 
     public static Action<Action> Look = work => Task.Run(work);
 
-    private static unsafe (int, int) Pixels(ImFontPtr font, char c)
+    private static unsafe Vector2 Box(ImFontPtr font, char c)
     {
         var g = (ImGuiHelpers.ImFontGlyphReal*)font.FindGlyph(c);
-        if (g == null || font.ContainerAtlas.IsNull)
-            return default;
-        var (w, h) = (font.ContainerAtlas.TexWidth, font.ContainerAtlas.TexHeight);
-        return ((int)MathF.Round((g->U1 - g->U0) * w), (int)MathF.Round((g->V1 - g->V0) * h));
+        return g == null ? default : new Vector2(g->U1 - g->U0, g->V1 - g->V0);
     }
+
+    public static List<Glyph>? Find(Cut cut)
+    {
+        foreach (var size in Enum.GetValues<GameFontFamilyAndSize>())
+        {
+            if (size == GameFontFamilyAndSize.Undefined || new GameFontStyle(size).Family != cut.Family)
+                continue;
+            if (Svc.Data.GetFile(FileOf(size))?.Data is not { } d)
+                continue;
+            var all = Glyphs(d).Where(g => g.Letter is >= '!' and < '\u0250' && g is { Width: > 0, Height: > 0 }).ToList();
+            if (all.Count == 0 || PageOf(all[0]) is not { Header: var page })
+                continue;
+            if (Fits(cut.Picture) || Fits(new Vector2(page.Width, page.Height)))
+                return all;
+
+            bool Fits(Vector2 picture) => Has('H', cut.H * picture) && Has('W', cut.W * picture);
+            bool Has(char c, Vector2 box) =>
+                all.Exists(g => g.Letter == c && Math.Abs(g.Width - box.X) < 0.4f && Math.Abs(g.Height - box.Y) < 0.4f);
+        }
+
+        return null;
+    }
+
+    private static TexFile? PageOf(Glyph g) => Svc.Data.GetFile<TexFile>($"common/font/font{g.Page + 1}.tex");
 
     private static void Learn(Cut cut)
     {
         try
         {
-            foreach (var size in Enum.GetValues<GameFontFamilyAndSize>())
+            if (Find(cut) is { } all)
             {
-                if (size == GameFontFamilyAndSize.Undefined || new GameFontStyle(size).Family != cut.Family)
-                    continue;
-                if (Svc.Data.GetFile(FileOf(size))?.Data is not { } d)
-                    continue;
-                var all = Glyphs(d).Where(g => g.Letter is >= '!' and < '\u0250' && g is { Width: > 0, Height: > 0 }).ToList();
-                if (Has('H', cut.H) && Has('W', cut.W))
-                {
-                    fonts[cut] = Measure(all);
-                    Read();
-                    return;
-                }
-
-                bool Has(char c, (int, int) box) => all.Exists(g => g.Letter == c && (g.Width, g.Height) == box);
+                fonts[cut] = Measure(all);
+                Read();
+                return;
             }
 
             Svc.Log.Information("No letters of the game look like the ones of {Font}", cut);
@@ -95,7 +109,7 @@ public static class Ink
         foreach (var g in all)
         {
             if (!pages.TryGetValue(g.Page, out var page))
-                pages[g.Page] = page = Svc.Data.GetFile<TexFile>($"common/font/font{g.Page + 1}.tex");
+                pages[g.Page] = page = PageOf(g);
             if (page is null)
                 continue;
             var (across, down) = (new int[g.Width], new int[g.Height]);
