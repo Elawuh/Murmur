@@ -128,6 +128,14 @@ public static class Draw
         return hit;
     }
 
+    // Between two groups in a menu. From is where the first one starts, and none is drawn for an empty one.
+    public static void MenuLine(ref float from)
+    {
+        if (ImGui.GetCursorPosY() > from)
+            ImGui.Separator();
+        from = ImGui.GetCursorPosY();
+    }
+
     public static Vector2 Size(string text, bool small = false)
     {
         using var f = small ? Small() : null;

@@ -58,6 +58,7 @@ public sealed partial class ChatWindow
         card.Past(about);
         card.Syncs(about, false);
         card.Divide();
+        var part = ImGui.GetCursorPosY();
         if (ImGui.Selectable("Send a tell"))
         {
             if (!TellFromHome(new Target(Chan.Tell, 0, who.Name, who.World)))
@@ -73,41 +74,28 @@ public sealed partial class ChatWindow
             if (ImGui.IsItemHovered())
                 UI.Draw.Tip("For players on another world.");
         }
-        if (hasId && ImGui.Selectable("View adventurer plate"))
-            GameActions.OpenPlate(who.Name, who.World);
-        if (GameActions.Nearby(who.Name, who.World) is { } near)
-        {
-            if (ImGui.Selectable("Examine"))
-                GameActions.Examine(who.Name, who.World);
-            if (ImGui.Selectable("Target"))
-                GameActions.Target(near);
-        }
 
-        if (who.Name != plugin.PlayerName && plugin.Commands.Actions.Any(c => c.OnNames) && plugin.Commands.Near(who.Name, who.World))
-            ActionsWith();
-
-        if (pair is { Syncs: [var only] })
-        {
-            if (only.HasProfile && ImGui.Selectable($"{only.Plugin} profile"))
-                plugin.PairStats.OpenProfile(only);
-            if (ImGui.Selectable($"{(only.Paused ? "Resume" : "Pause")} in {only.Plugin}"))
-                plugin.PairStats.Pause(only, !only.Paused);
-            if (!only.Paused && CyclePause(ImGui.Selectable($"Cycle pause in {only.Plugin}")))
-                plugin.PairStats.Cycle(only);
-        }
-        else
-            foreach (var s in pair?.Syncs ?? [])
-                SyncMenu(s);
+        if (ImGui.Selectable("Death roll"))
+            plugin.Duel.Open(who);
         PairRequests();
 
-        if (pair is { Syncs.Count: > 0, Paused: false })
-            PartsMenu(pair);
-        if (pair?.Syncs.Where(Reapply.IsOn).ToList() is { Count: > 0 } shown && ImGui.Selectable("Reapply their mods"))
-            foreach (var s in shown)
-                plugin.PairStats.Reapply(s);
-        if (plugin.Config.NameColours)
-            ColourMenu();
-        AltMenu();
+        UI.Draw.MenuLine(ref part);
+        if (GameActions.Nearby(who.Name, who.World) is { } near)
+        {
+            if (ImGui.Selectable("Target"))
+                GameActions.Target(near);
+            if (ImGui.Selectable("Examine"))
+                GameActions.Examine(who.Name, who.World);
+        }
+
+        if (hasId && ImGui.Selectable("View adventurer plate"))
+            GameActions.OpenPlate(who.Name, who.World);
+        if (who.Name != plugin.PlayerName && plugin.Commands.Actions.Any(c => c.OnNames) && plugin.Commands.Near(who.Name, who.World))
+            ActionsWith();
+        if (pair is { Syncs.Count: > 0 })
+            SyncMenus(pair);
+
+        UI.Draw.MenuLine(ref part);
         if (who.Name != plugin.PlayerName)
         {
             var favourite = plugin.Favourites.Has(who.Name, who.World);
@@ -116,16 +104,19 @@ public sealed partial class ChatWindow
             if (ImGui.IsItemHovered())
                 UI.Draw.Tip("They flash in any chat.");
         }
+
+        if (plugin.Config.NameColours)
+            ColourMenu();
+        AltMenu();
+
+        UI.Draw.MenuLine(ref part);
         if (ImGui.Selectable("Show only this player"))
             ShowOnly(who.Name, who.World);
-        if (ImGui.Selectable("Death roll"))
-            plugin.Duel.Open(who);
         MuteMenu();
         if (ImGui.Selectable("Copy name"))
             UI.Draw.Copy(who.World.Length > 0 ? $"{who.Name}@{who.World}" : who.Name);
-        if (pair is { Syncs: [var one] } && ImGui.Selectable($"Copy {one.Plugin} ID"))
-            UI.Draw.Copy(one.Id);
-        ImGui.Separator();
+
+        UI.Draw.MenuLine(ref part);
         if (GameActions.HasGameMenu(who.Name, who.World))
         {
             if (ImGui.Selectable("All options…"))
@@ -258,17 +249,47 @@ public sealed partial class ChatWindow
         }
     }
 
-    private void SyncMenu(SyncPair s)
+    // One for each sync they are in, and what goes for both.
+    private void SyncMenus(PairStats.Pair pair)
     {
-        using var menu = ImRaii.Menu(s.Plugin);
-        if (!menu)
+        var shown = pair.Syncs.Where(Reapply.IsOn).ToList();
+        if (pair.Syncs is [var only])
+        {
+            using var menu = ImRaii.Menu(only.Plugin);
+            if (!menu)
+                return;
+            SyncItems(only);
+            Both();
             return;
-        if (s.HasProfile && ImGui.MenuItem("Open profile"))
-            plugin.PairStats.OpenProfile(s);
+        }
+
+        foreach (var s in pair.Syncs)
+        {
+            using var menu = ImRaii.Menu(s.Plugin);
+            if (menu)
+                SyncItems(s);
+        }
+
+        Both();
+
+        void Both()
+        {
+            if (shown.Count > 0 && ImGui.Selectable("Reapply their mods"))
+                foreach (var s in shown)
+                    plugin.PairStats.Reapply(s);
+            if (!pair.Paused)
+                PartsMenu(pair);
+        }
+    }
+
+    private void SyncItems(SyncPair s)
+    {
         if (ImGui.MenuItem(s.Paused ? "Resume" : "Pause"))
             plugin.PairStats.Pause(s, !s.Paused);
         if (!s.Paused && CyclePause(ImGui.MenuItem("Cycle pause")))
             plugin.PairStats.Cycle(s);
+        if (s.HasProfile && ImGui.MenuItem("Open profile"))
+            plugin.PairStats.OpenProfile(s);
         if (ImGui.MenuItem("Copy ID"))
             UI.Draw.Copy(s.Id);
     }
@@ -391,6 +412,8 @@ public sealed partial class ChatWindow
     {
         if (ImGui.Selectable("Make your own tab"))
             plugin.Settings.NewTab();
+        if (ImGui.Selectable("Write a note"))
+            plugin.NoteWindow.Open();
         if (plugin.HidesTells)
             return;
         var all = tells.All();
@@ -460,6 +483,13 @@ public sealed partial class ChatWindow
     {
         if (message is not { } m)
             return;
+        var part = ImGui.GetCursorPosY();
+        if (Convs.ReplyTarget(m.Conv, m.Type) is { } t && UI.Draw.Option("Reply in " + Names.Of(t), "reply"))
+            Focus(t, "");
+        if (m.Name.Length > 0 && !m.Mine && UI.Draw.Option(Names.Mask.Name(m.Name) + "…", "who"))
+            OpenPlayer(m.Name, m.World);
+
+        UI.Draw.MenuLine(ref part);
         if (copySelected is not null && ImGui.Selectable("Copy selected text"))
             copySelected();
         if (ImGui.Selectable("Copy message"))
@@ -468,6 +498,14 @@ public sealed partial class ChatWindow
             UI.Draw.Copy($"{m.Name}: {m.Text}");
         if (toPicture is not null && ImGui.Selectable("Copy as a picture…"))
             toPicture();
+
+        UI.Draw.MenuLine(ref part);
+        if (m.IsNote)
+        {
+            NoteMenu(m);
+            return;
+        }
+
         PinMenu();
         var starred = behind.TrueForAll(plugin.Stars.Has);
         if (ImGui.Selectable(starred ? "Remove the star" : "Star it"))
@@ -476,22 +514,36 @@ public sealed partial class ChatWindow
             UI.Draw.Tip("Keeps it. Find it in the chat logs");
         RemindMenu(m.Conv);
         HomeMenu(m);
-        if (Convs.ReplyTarget(m.Conv, m.Type) is { } t && UI.Draw.Option("Reply in " + Names.Of(t), "reply"))
-            Focus(t, "");
-        if (m.Name.Length > 0 && !m.Mine && UI.Draw.Option(Names.Mask.Name(m.Name) + "…", "who"))
-            OpenPlayer(m.Name, m.World);
-        if (plugin.PluginTags.Of(m) is not { } from)
+        if (plugin.PluginTags.Of(m) is { } from)
+            PluginMenu(m, from);
+    }
+
+    private void PluginMenu(ChatMessage m, Murmur.Text.PluginIcon from)
+    {
+        using var menu = ImRaii.Menu(from.Name + "###fromplugin");
+        if (!menu)
             return;
-        ImGui.Separator();
-        if (Game.PluginTags.CanOpen(from.Id) && UI.Draw.Option("Open " + from.Name, "openplugin"))
+        if (Game.PluginTags.CanOpen(from.Id) && ImGui.Selectable("Open"))
             Svc.Framework.RunOnTick(() => Game.PluginTags.Open(from.Id));
-        if (m.Own.Length == 0 && UI.Draw.Option($"Give {from.Name} its own tab", "ownplugin"))
+        if (m.Own.Length == 0 && ImGui.Selectable("Give it its own tab"))
             Svc.Framework.RunOnTick(() => plugin.OwnTab(from));
-        if (UI.Draw.Option("Mute " + from.Name, "muteplugin"))
+        if (ImGui.Selectable("Mute"))
         {
             plugin.MutePlugin(from.Id, true);
             stream.Mention("Muted. The filter button can undo it");
         }
+    }
+
+    private void NoteMenu(ChatMessage m)
+    {
+        if (plugin.Notes.Of(m) is not { } note)
+            return;
+        if (ImGui.Selectable("Edit…"))
+            plugin.NoteWindow.Open(note);
+        if (ImGui.Selectable("Unpin"))
+            plugin.Notes.Show(note, false);
+        if (plugin.Store.Get(Convs.Pinned).Count > 1 && ImGui.Selectable("Unpin everything"))
+            UnpinAll();
     }
 
     // Says what it counts as in the settings, too.
@@ -507,26 +559,34 @@ public sealed partial class ChatWindow
     private void PinMenu()
     {
         var pinned = plugin.Store.Get(Convs.Pinned);
-        var together = plugin.Store.Together(behind[^1]);
+        var several = pinned.Count > 1;
         var there = behind.TrueForAll(pinned.Contains);
-        if (!there && ImGui.Selectable("Pin in its own window"))
-            Pin(behind);
-        if (
-            together.Count > behind.Count
-            && !together.TrueForAll(pinned.Contains)
-            && UI.Draw.Option($"Pin these {together.Count} lines", "pinall")
-        )
-            Pin(together);
-        if (toPins is not null && ImGui.Selectable("Select lines to pin…"))
-            toPins();
-        if (there && ImGui.Selectable("Unpin"))
+        if (there)
         {
-            plugin.Store.Unpin(behind);
-            if (plugin.Store.Get(Convs.Pinned).Count == 0)
+            if (ImGui.Selectable("Unpin"))
+            {
+                plugin.Store.Unpin(behind);
+                if (plugin.Store.Get(Convs.Pinned).Count == 0)
+                    UnpinAll();
+            }
+
+            if (several && ImGui.Selectable("Unpin everything"))
                 UnpinAll();
         }
 
-        if (plugin.Store.Get(Convs.Pinned).Count > 1 && ImGui.Selectable("Unpin everything"))
+        if (there && toPins is null)
+            return;
+        using var menu = ImRaii.Menu("Pin");
+        if (!menu)
+            return;
+        var together = plugin.Store.Together(behind[^1]);
+        if (!there && ImGui.Selectable(behind.Count > 1 ? $"These {behind.Count} messages" : "This message"))
+            Pin(behind);
+        if (together.Count > behind.Count && !together.TrueForAll(pinned.Contains) && ImGui.Selectable($"All {together.Count} lines"))
+            Pin(together);
+        if (toPins is not null && ImGui.Selectable("Choose lines…"))
+            toPins();
+        if (!there && pinned.Count > 0 && ImGui.Selectable("Unpin everything"))
             UnpinAll();
     }
 
@@ -534,6 +594,11 @@ public sealed partial class ChatWindow
     {
         var first = plugin.Store.Get(Convs.Pinned).Count == 0;
         plugin.Store.Pin(which);
+        ShowPins(first);
+    }
+
+    public void ShowPins(bool first)
+    {
         // Unless it was put back in this window.
         if (first || plugin.Config.Popouts.Contains(Convs.Pinned))
             Svc.Framework.RunOnTick(() =>

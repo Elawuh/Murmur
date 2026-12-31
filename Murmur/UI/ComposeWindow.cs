@@ -66,10 +66,22 @@ public sealed class ComposeWindow : Window
         BgAlpha = Math.Max(0.95f, plugin.Config.Opacity);
         Flags =
             ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.NoCollapse;
-        var view = ImGui.GetMainViewport();
         (Size, SizeCondition) = (UI.Draw.WindowSize(440, 330), ImGuiCond.FirstUseEver);
         SizeConstraints = new WindowSizeConstraints { MinimumSize = UI.Draw.WindowSize(300, 220), MaximumSize = new Vector2(3000, 2400) };
-        var tall = Size!.Value * ImGuiHelpers.GlobalScale;
+        FirstPlace(plugin, Size!.Value);
+        style = new ChatWindow.Stack2(
+            plugin.Theme.Push(UI.Draw.Scale),
+            ImRaii
+                .PushStyle(ImGuiStyleVar.WindowPadding, new Vector2(UI.Draw.Px(10), UI.Draw.Px(6)))
+                .Push(ImGuiStyleVar.ItemSpacing, new Vector2(UI.Draw.Px(6), UI.Draw.Px(5)))
+        );
+    }
+
+    // Above the chat.
+    public static void FirstPlace(Plugin plugin, Vector2 size)
+    {
+        var view = ImGui.GetMainViewport();
+        var tall = size * ImGuiHelpers.GlobalScale;
         ImGui.SetNextWindowPos(
             Vector2.Clamp(
                 plugin.Window.Whole.At - new Vector2(0, tall.Y + UI.Draw.Px(8)),
@@ -77,12 +89,6 @@ public sealed class ComposeWindow : Window
                 Vector2.Max(view.Pos, view.Pos + view.Size - tall)
             ),
             ImGuiCond.FirstUseEver
-        );
-        style = new ChatWindow.Stack2(
-            plugin.Theme.Push(UI.Draw.Scale),
-            ImRaii
-                .PushStyle(ImGuiStyleVar.WindowPadding, new Vector2(UI.Draw.Px(10), UI.Draw.Px(6)))
-                .Push(ImGuiStyleVar.ItemSpacing, new Vector2(UI.Draw.Px(6), UI.Draw.Px(5)))
         );
     }
 

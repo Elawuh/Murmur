@@ -142,8 +142,10 @@ public sealed partial class SettingsWindow : Window
     {
         section = name;
         Learn(name);
-        ImGui.Dummy(new Vector2(0, UI.Draw.Px(4)));
-        ImGui.TextDisabled(name);
+        // The first one is at the top already.
+        if (ImGui.GetCursorPosY() > UI.Draw.Px(10))
+            ImGui.Dummy(new Vector2(0, UI.Draw.Px(8)));
+        UI.Draw.Words(name, plugin.Theme.Accent);
         PointAt(name);
         ImGui.Separator();
     }
@@ -311,6 +313,7 @@ public sealed partial class SettingsWindow : Window
 
     private void HistoryPage(Configuration c)
     {
+        Section("Saving");
         Check("Save chat", ref c.SaveHistory, "On this PC only, with drafts.");
         Number("Keep for", ref c.HistoryDays, 3650, 1, "days (0 = forever)");
         Check("Keep tells separately", ref c.TellsApart, "Older ones go when the game starts.");
@@ -318,8 +321,8 @@ public sealed partial class SettingsWindow : Window
             Number("Keep tells for", ref c.TellDays, 3650, 1, "days (0 = forever)");
         Number("Load at login", ref c.LoadLines, 10000, 100, "messages");
 
+        Section("Saved chat");
         ImportPart(c);
-        ImGui.Spacing();
         if (Button("Open chat logs"))
             plugin.Logs.OpenLogs();
         ImGui.SameLine();

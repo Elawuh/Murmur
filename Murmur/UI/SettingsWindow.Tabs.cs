@@ -66,8 +66,26 @@ public sealed partial class SettingsWindow
         Section("Home");
         SourceBoxes("home", c.HomeFrom!, plugin.ShowInHome);
         ImGui.TextDisabled("Channels left out don't show previews.");
-        StayHome(c);
+
+        Section("Tells");
+        TellsOpen(c);
+        Label("In popouts");
+        foreach (var (style, name) in PanelWindow.Styles)
+        {
+            if (Choice(name, c.TellTabs == style))
+            {
+                c.TellTabs = style;
+                plugin.Save();
+            }
+
+            ImGui.SameLine();
+        }
+
+        ImGui.NewLine();
+        using (ImRaii.Disabled(plugin.TellsAtHome))
+            Check("All tells in one folder", ref c.TellFolder, "Except popped out ones.");
         PoppedTells(c);
+        StayHome(c);
 
         Section("Built-in tabs");
         Label("Battle");
@@ -94,8 +112,6 @@ public sealed partial class SettingsWindow
 
         ImGui.NewLine();
         BuiltIn(c);
-        using (ImRaii.Disabled(plugin.TellsAtHome))
-            Check("All tells in one folder", ref c.TellFolder, "Except popped out ones.");
 
         Section("Side tabs");
         Check("Nearby players", ref c.ZoneTab, "Not in PvP.");
@@ -105,27 +121,12 @@ public sealed partial class SettingsWindow
         ImGui.TextDisabled("More under Players.");
 
         Section("Popouts");
-        TellsOpen(c);
-        Label("Tell tabs in popouts");
-        foreach (var (style, name) in PanelWindow.Styles)
-        {
-            if (Choice(name, c.TellTabs == style))
-            {
-                c.TellTabs = style;
-                plugin.Save();
-            }
-
-            ImGui.SameLine();
-        }
-
-        ImGui.NewLine();
         Check("Keep popouts in main window", ref c.KeepPopped);
-        PoppedTells(c);
         PopoutInput(c);
-        ImGui.TextDisabled("Drag a tab out to pop it out.");
-        ImGui.TextDisabled("Drop it on a window's edge to dock. Hold Shift not to.");
         Slider("Fade after", ref c.PopoutFade, 3, 60, "%d seconds");
         ImGui.TextDisabled("Right-click a popout's name to make it fade.");
+        ImGui.TextDisabled("Drag a tab out to pop it out.");
+        ImGui.TextDisabled("Drop it on a window's edge to dock. Hold Shift not to.");
         Layouts(c);
     }
 

@@ -200,6 +200,7 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             TestFolders();
             TestTellsAtHome();
             TestPins();
+            TestNotes();
             TestChosenWrap();
         }
         if (part is "" or "docking")
@@ -229,6 +230,8 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
         }
         if (part is "lag" or "" or "typing")
             TestLag();
+        if (part is "notes")
+            TestNotes();
         if (part is "front")
             TestTimeInFront();
         if (part is "breaks")
@@ -286,6 +289,15 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
         ClickOn(at.X + 8, at.Y + 9);
         Frames(3);
         Ok("settings: found the page " + name, at != new Vector2(5, 5), Paint.Letters());
+    }
+
+    // Opens a menu inside of the one that is open.
+    private void Inside(string menu)
+    {
+        Frames(2);
+        var at = Paint.FindLowest(menu) ?? new Vector2(5, 5);
+        ClickOn(at.X + 8, at.Y + 6);
+        Frames(4);
     }
 
     private string Text() => (string)plugin.Window.Input.GetType().GetField("text", Any)!.GetValue(plugin.Window.Input)!;

@@ -30,6 +30,21 @@ public static unsafe class Paint
         return null;
     }
 
+    // In a menu, where the same word can be in its header.
+    public static Vector2? FindLowest(string letters)
+    {
+        var dd = ImGui.GetDrawData();
+        for (var n = dd.CmdListsCount - 1; n >= 0; n--)
+        {
+            var all = Glyphs(dd.CmdLists[n]);
+            var at = string.Concat(all.Select(g => g.Letter)).LastIndexOf(letters, StringComparison.Ordinal);
+            if (at >= 0)
+                return all[at].At - new Vector2(0, 4);
+        }
+
+        return null;
+    }
+
     public static uint InkOf(string letters)
     {
         if (Find(letters) is not { } at)

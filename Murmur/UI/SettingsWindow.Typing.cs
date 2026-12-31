@@ -7,11 +7,10 @@ public sealed partial class SettingsWindow
 {
     private void Typing(Configuration c)
     {
+        Section("Opening and sending");
         Check("Open with Enter and chat keys", ref c.TakeKeys, "Uses the game's keybinds.");
         NeedsChat2Off();
         Check("Keep typing after sending", ref c.KeepFocus, "Escape stops.");
-        Check("Typing sounds", ref c.TypingSounds, "When you start and stop.");
-        Check("Menu and button sounds", ref c.MenuSounds);
         Label(c.KeepFocus ? "Send and stop" : "Send and keep on");
         foreach (var (key, name) in new[] { (SendKey.Ctrl, "Ctrl+Enter"), (SendKey.Shift, "Shift+Enter"), (SendKey.Off, "Off") })
         {
@@ -33,16 +32,12 @@ public sealed partial class SettingsWindow
         }
 
         ImGui.NewLine();
-        Check("Autocomplete", ref c.Suggests, "Tab still opens it.");
-        Check("Hold Ctrl to pick by number", ref c.CtrlNumbers);
-        Check("Switch channel with /p, /fc", ref c.SwitchAsTyped);
-        Check("Space before / sends as text", ref c.SpaceIsText, "For lines like /shrug.");
         Check("Confirm Shout, Yell and FC", ref c.AskFirst, "When you last talked elsewhere.");
         Check("Keep messages sent too fast", ref c.TakeBack, "They follow in order.");
-        Check("Show what <t> and <item> are", ref c.ShowMeant, "Above the text box.");
         StayHome(c);
         PopoutInput(c);
-        Check("Raise plugin windows", ref c.RaiseWindows, "When a command's window is behind others.");
+
+        Section("Text box");
         Label("Message preview");
         foreach (
             var (when, name) in new[]
@@ -82,6 +77,18 @@ public sealed partial class SettingsWindow
             plugin.Save();
         if (ImGui.IsItemHovered())
             UI.Draw.Tip("While you hold Enter.");
+
+        Section("Commands and suggestions");
+        Check("Autocomplete", ref c.Suggests, "Tab still opens it.");
+        Check("Hold Ctrl to pick by number", ref c.CtrlNumbers);
+        Check("Switch channel with /p, /fc", ref c.SwitchAsTyped);
+        Check("Space before / sends as text", ref c.SpaceIsText, "For lines like /shrug.");
+        Check("Show what <t> and <item> are", ref c.ShowMeant, "Above the text box.");
+        Check("Raise plugin windows", ref c.RaiseWindows, "When a command's window is behind others.");
+
+        Section("Sounds");
+        Check("Typing sounds", ref c.TypingSounds, "When you start and stop.");
+        Check("Menu and button sounds", ref c.MenuSounds);
 
         Section("Spelling");
         Spelling(c);

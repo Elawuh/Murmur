@@ -135,6 +135,8 @@ public sealed partial class Plugin : IDalamudPlugin
     public Absence Absence { get; } = new();
 
     public ComposeWindow Compose { get; }
+    public Notes Notes { get; }
+    public NoteWindow NoteWindow { get; }
 
     public ActionsWindow ActionEditor { get; }
 
@@ -342,6 +344,7 @@ public sealed partial class Plugin : IDalamudPlugin
         Start = new StartWindow(this);
         Duel = new DuelWindow(this);
         Compose = new ComposeWindow(this);
+        (Notes, NoteWindow) = (new Notes(this), new NoteWindow(this));
         ActionEditor = new ActionsWindow(this);
         Logs = new LogWindow(this);
         Picture = new Picture(this);
@@ -363,6 +366,7 @@ public sealed partial class Plugin : IDalamudPlugin
         windows.AddWindow(Start);
         windows.AddWindow(Duel);
         windows.AddWindow(Compose);
+        windows.AddWindow(NoteWindow);
         windows.AddWindow(ActionEditor);
         windows.AddWindow(Logs);
         Panels = new Panels(this, windows);
@@ -684,6 +688,7 @@ public sealed partial class Plugin : IDalamudPlugin
         /murmur help → All commands and a few tips
         /murmur actions → Actions, macros and buttons
         /murmur logs → Your saved chat
+        /murmur note → Write a note and pin it
         /murmur names → Hide or show player names
         /murmur through → Click through its windows, or stop that
         /murmur roll → Death roll with your target
@@ -721,6 +726,10 @@ public sealed partial class Plugin : IDalamudPlugin
             Logs.OpenLogs();
         else if (args.Trim() is "actions" or "commands")
             ActionEditor.Open();
+        else if (args.Trim() is "note" or "notes")
+            NoteWindow.Open();
+        else if (args.Trim().StartsWith("note ", StringComparison.OrdinalIgnoreCase))
+            Notes.Add(args.Trim()[5..].Trim());
         else if (args.Trim() is "roll" or "deathroll")
             Duel.Open();
         else if (args.Trim().StartsWith("layout ", StringComparison.OrdinalIgnoreCase))
@@ -816,7 +825,7 @@ public sealed partial class Plugin : IDalamudPlugin
             Config.BubbleAt = null;
             Window.PutBack();
             Panels.PutBack();
-            astray.UnionWith([Settings, Duel, Compose, Logs, ActionEditor]);
+            astray.UnionWith([Settings, Duel, Compose, NoteWindow, Logs, ActionEditor]);
             resetPlaces = false;
             SaveQuietly();
         }
@@ -836,7 +845,7 @@ public sealed partial class Plugin : IDalamudPlugin
         get
         {
             static int One(Window w) => w.IsOpen ? 1 : 0;
-            return One(Settings) + One(Start) + One(Duel) + One(Compose) + One(ActionEditor) + One(Logs);
+            return One(Settings) + One(Start) + One(Duel) + One(Compose) + One(NoteWindow) + One(ActionEditor) + One(Logs);
         }
     }
 

@@ -63,9 +63,7 @@ public sealed partial class ChatWindow
                 }
 
                 ImGui.SetCursorPosX(x);
-                if (
-                    UI.Draw.IconButton("new", FontAwesomeIcon.Plus, "New tab, or reopen a tell", side, UI.Draw.Px(10), t.Dim, t.Raise, fade)
-                )
+                if (UI.Draw.IconButton("new", FontAwesomeIcon.Plus, "New tab, note or tell", side, UI.Draw.Px(10), t.Dim, t.Raise, fade))
                     AskNew();
 
                 if (up is { } a)
@@ -432,29 +430,29 @@ public sealed partial class ChatWindow
         if (!menu)
             return;
         UI.Draw.Words(Names.Of(conv), plugin.Theme.Dim);
+        var part = ImGui.GetCursorPosY();
         if (CanPop(conv) && ImGui.Selectable(plugin.IsPopped(conv) ? "Close popout" : "Pop out"))
             TogglePop(conv);
         if (Convs.IsTab(conv) && ImGui.Selectable("Edit this tab…"))
             plugin.Settings.EditTab(conv);
-        if (plugin.Unanswered(conv) && ImGui.Selectable("No answer needed"))
-            plugin.NeedsNoAnswer(conv);
-        RemindMenu(conv);
-        if (conv == Convs.Pinned && ImGui.Selectable("Unpin everything"))
-            UnpinAll();
-        if (conv != Convs.Home)
-            FolderMenu(conv);
-        if (Hideable(conv) && ImGui.Selectable("Hide this tab"))
-        {
-            plugin.Config.HiddenTabs.Add(conv);
-            if (View == conv)
-                Open(Convs.Home);
-            plugin.Save();
-        }
-
         if (conv == Convs.Home && ImGui.Selectable("Choose what it shows…"))
             plugin.Settings.EditTab("");
         if (conv == Convs.Home && plugin.Config.Layouts.Count > 0)
             LayoutMenu();
+        if (Convs.IsTell(conv) && Convs.ReplyTarget(conv) is { } t && ImGui.Selectable("Player options…"))
+            OpenPlayer(t.Name, t.World);
+        PinsMenu(conv);
+
+        UI.Draw.MenuLine(ref part);
+        if (plugin.Unanswered(conv) && ImGui.Selectable("No answer needed"))
+            plugin.NeedsNoAnswer(conv);
+        RemindMenu(conv);
+        if (conv != Convs.Home)
+            FolderMenu(conv);
+        if (Convs.IsLinkshell(conv))
+            ShellColour(conv);
+
+        UI.Draw.MenuLine(ref part);
         if (Sources.In(conv).ToList() is { Count: > 0 } sources)
         {
             var shown = sources.Exists(s => Kind.HasSome(plugin.Config.HomeFrom!, s));
@@ -472,12 +470,16 @@ public sealed partial class ChatWindow
                     plugin.Config.QuietShells.Add(conv);
                 plugin.Save();
             }
-
-            ShellColour(conv);
         }
 
-        if (Convs.IsTell(conv) && Convs.ReplyTarget(conv) is { } t && ImGui.Selectable("Player options…"))
-            OpenPlayer(t.Name, t.World);
+        if (Hideable(conv) && ImGui.Selectable("Hide this tab"))
+        {
+            plugin.Config.HiddenTabs.Add(conv);
+            if (View == conv)
+                Open(Convs.Home);
+            plugin.Save();
+        }
+
         if (Convs.IsTell(conv) && ImGui.Selectable("Remove from the list"))
         {
             plugin.Store.Close(conv);
@@ -485,16 +487,16 @@ public sealed partial class ChatWindow
                 Open(Convs.Home);
         }
 
+        UI.Draw.MenuLine(ref part);
+        if (ImGui.Selectable("New tab…"))
+            plugin.Settings.NewTab();
+        if (plugin.Config.HiddenTabs.Count > 0 && ImGui.Selectable("Hidden tabs…"))
+            plugin.Settings.EditTab("");
         if (plugin.Config.TabOrder.Count > 0 && ImGui.Selectable("Reset the order"))
         {
             plugin.Config.TabOrder.Clear();
             plugin.SavePlaces();
         }
-
-        if (ImGui.Selectable("New tab…"))
-            plugin.Settings.NewTab();
-        if (plugin.Config.HiddenTabs.Count > 0 && ImGui.Selectable("Hidden tabs…"))
-            plugin.Settings.EditTab("");
     }
 
     private void ShellColour(string conv)
@@ -583,9 +585,20 @@ public sealed partial class ChatWindow
     public static bool Hideable(string conv) =>
         !Convs.IsTab(conv) && !Convs.IsTell(conv) && conv is not (Convs.Home or Convs.Battle or Convs.Pinned);
 
+    public void PinsMenu(string conv)
+    {
+        if (conv != Convs.Pinned)
+            return;
+        if (ImGui.Selectable("Write a note"))
+            plugin.NoteWindow.Open();
+        if (ImGui.Selectable("Unpin everything"))
+            UnpinAll();
+    }
+
     // The window itself stays, without being drawn, so that it is in the same place the next time.
     public void UnpinAll()
     {
+        plugin.Notes.HideAll();
         plugin.Store.UnpinAll();
         if (View == Convs.Pinned)
             Open(Convs.Home);

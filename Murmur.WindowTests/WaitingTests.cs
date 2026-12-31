@@ -309,6 +309,7 @@ public sealed unsafe partial class WindowTests
         plugin.Settings.IsOpen = true;
         Frames(3);
         SettingsPage("Tabs");
+        ImGui.GetIO().AddMousePosEvent(200, 300);
         Frames(2);
         for (var i = 0; i < 6; i++)
         {
@@ -351,12 +352,14 @@ public sealed unsafe partial class WindowTests
         Frames(4);
         Menu("Someoneisatthedoor");
         Shot("q7-plugin-menu");
-        var open = LineOf("OpenQuill&Work");
+        Inside("Quill&Work");
+        var open = LineOf("Open");
         ClickOn(open.X + 8, open.Y + 5);
         Frames(4);
         Ok("own tab: opens the plugin's settings", opened == 1, opened);
         Menu("Someoneisatthedoor");
-        var give = LineOf("GiveQuill&Workitsowntab");
+        Inside("Quill&Work");
+        var give = LineOf("Giveititsowntab");
         ClickOn(give.X + 8, give.Y + 5);
         Frames(6);
         var tab = config.Tabs.Find(t => t.Name == "Quill & Work");

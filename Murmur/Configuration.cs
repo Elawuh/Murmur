@@ -214,6 +214,7 @@ public sealed class Configuration : IPluginConfiguration
     public bool CtrlNumbers;
     public Dictionary<string, Dictionary<string, string>> Drafts = [];
     public List<Reminder> Reminders = [];
+    public List<Note> Notes = [];
     public bool Places = true;
 
     // The chat in a browser.

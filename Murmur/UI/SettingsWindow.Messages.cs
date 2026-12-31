@@ -53,24 +53,31 @@ public sealed partial class SettingsWindow
 
     private void Messages(Configuration c)
     {
-        Section("Names");
-        NamesPart(c);
-        ColouredNames(c);
-
-        Section("Messages");
+        Section("Text");
         Check("24-hour clock", ref c.Clock24);
         Check("Time in front", ref c.TimeInFront, "Selected and copied with the message.");
-        Check("Plugin icons", ref c.PluginTags, "Instead of [Plugin].");
-        PluginColours(c);
         Check("Big emoji", ref c.BigEmoji, "When there's only emoji.");
         Check("Small animations", ref c.Animate);
         Check("Combine repeated messages", ref c.CollapseRepeats);
         Check("Combine loot, gil and EXP", ref c.TidyLog, "Click to expand.");
+
+        Section("Names");
+        NamesPart(c);
+
+        Section("Name colours");
+        ColouredNames(c);
+
+        Section("Plugin messages");
+        Check("Plugin icons", ref c.PluginTags, "Instead of [Plugin].");
+        PluginColours(c);
+
+        Section("Links");
         Check("Clickable places", ref c.Places, "Addresses and coordinates. Travel needs Lifestream.");
         Check("Ask before opening links", ref c.AskLinks);
+
+        Section("Emotes and party");
         Check("Return emote button", ref c.EmoteBack);
         Check("Show hidden emotes", ref c.SilentEmotes, "Emotes at you without a chat message.");
-
         PartyChanges(c);
 
         Section("Highlighted words");

@@ -14,7 +14,7 @@ public sealed unsafe partial class WindowTests
         ImGui.SetWindowSize("x###MurmurSettings", size with { Y = 1090 });
         config.HighlightWords.Clear();
         config.HighlightWords.AddRange(["one", "two"]);
-        SettingsPage("Messages");
+        SettingsPage("Alerts");
         var shortest = Paint.Letters();
         Ok("settings: a short list is shown whole", shortest.Contains("Removeone") && shortest.Contains("Removetwo"), shortest);
         config.HighlightWords.Clear();

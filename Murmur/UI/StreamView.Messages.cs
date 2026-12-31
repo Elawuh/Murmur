@@ -121,14 +121,17 @@ public sealed partial class StreamView
         {
             var time = ClockOf(m);
             var shown = blocks.FindLast(b => b.Time.Length > 0)?.Time;
-            var day = prev is null ? m.Time.Date != DateTime.Today : m.Time.Date > prev.Lines[^1].Message.Time.Date;
+            var day =
+                m.IsNote ? false
+                : prev is null or { First.IsNote: true } ? m.Time.Date != DateTime.Today
+                : m.Time.Date > prev.Lines[^1].Message.Time.Date;
             blocks.Add(
                 prev = new Block
                 {
                     First = m,
-                    Flat = rows || !m.HasSender,
+                    Flat = rows || !(m.HasSender || m.IsNote),
                     Right = m.Mine && !rows && m.HasSender,
-                    Time = TimeInFront || (time == shown && !day) ? "" : time,
+                    Time = TimeInFront || m.IsNote || (time == shown && !day) ? "" : time,
                     // A pinned macro says where it is from by itself.
                     Tag = TagOf(m, mixed && !(key.Conv == Convs.Pinned && Convs.IsEvents(m.Conv))),
                     New = first,
@@ -457,7 +460,7 @@ public sealed partial class StreamView
     private static string TagOf(ChatMessage m, bool mixed)
     {
         var known = m.Type is XivChatType.Yell or XivChatType.Shout or XivChatType.Alliance;
-        if (m.IsEmote || (!known && (!mixed || m.Conv == Convs.Near)))
+        if (m.IsNote || m.IsEmote || (!known && (!mixed || m.Conv == Convs.Near)))
             return "";
         var target = Convs.ReplyTarget(m.Conv, m.Type);
         if (!Convs.IsTell(m.Conv))
@@ -705,7 +708,7 @@ public sealed partial class StreamView
         var b = new Block
         {
             First = m,
-            Flat = rows || !m.HasSender,
+            Flat = rows || !(m.HasSender || m.IsNote),
             Right = m.Mine && !rows && m.HasSender,
             Time = "",
             Tag = "",

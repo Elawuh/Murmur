@@ -16,6 +16,7 @@ public sealed partial class OwnButtons(Plugin plugin)
         ("/murmur config", "Settings", FontAwesomeIcon.SlidersH),
         ("/murmur actions", "Actions", FontAwesomeIcon.Bolt),
         ("/murmur logs", "Chat logs", FontAwesomeIcon.Book),
+        ("/murmur note", "Write a note", FontAwesomeIcon.StickyNote),
         ("/murmur roll", "Death roll", FontAwesomeIcon.Dice),
         ("/murmur names", "Hide names", FontAwesomeIcon.UserSecret),
         ("/murmur through", "Click through", FontAwesomeIcon.MousePointer),

@@ -598,11 +598,49 @@ public sealed partial class PanelWindow
         if (!menu)
             return;
         UI.Draw.Words(Names.Of(conv), plugin.Theme.Dim);
+        var part = ImGui.GetCursorPosY();
+        if (Convs.IsTab(conv) && ImGui.Selectable("Edit this tab…"))
+            plugin.Settings.EditTab(conv);
+        plugin.Window.PinsMenu(conv);
+        if (plugin.Unanswered(conv) && ImGui.Selectable("No answer needed"))
+            plugin.NeedsNoAnswer(conv);
+        plugin.Window.RemindMenu(conv);
+        if (Dock.Find(conv)?.Style == TabStyle.Side)
+            plugin.Window.FolderMenu(conv);
+
+        UI.Draw.MenuLine(ref part);
+        if (panels.All.GetValueOrDefault(conv) is { CanType: true } p && ImGui.Selectable(p.Typing ? "Hide text box" : "Show text box"))
+            p.ToggleBox();
+        WindowMenu(conv);
+
+        UI.Draw.MenuLine(ref part);
         // Not now: the windows are being drawn.
         if ((!Dock.Alone() || Glued) && ImGui.Selectable("Move to its own window"))
             Svc.Framework.RunOnTick(() => panels.Separate(conv));
-        if (panels.All.GetValueOrDefault(conv) is { CanType: true } p && ImGui.Selectable(p.Typing ? "Hide text box" : "Show text box"))
-            p.ToggleBox();
+        if (ImGui.Selectable(Convs.IsSide(conv) ? "Back to the side tabs" : "Back to the main window"))
+            plugin.Window.TogglePop(conv);
+        if (Convs.IsTell(conv) && ImGui.Selectable("Close this tell"))
+            plugin.Window.ClosePop(conv);
+    }
+
+    // What goes for all of its tabs.
+    private void WindowMenu(string conv)
+    {
+        using var menu = ImRaii.Menu("This window");
+        if (!menu)
+            return;
+        var solid = Solid * 100;
+        ImGui.SetNextItemWidth(UI.Draw.Px(150));
+        if (ImGui.SliderFloat("##opacity", ref solid, 0, 100, "Opacity %.0f%%", ImGuiSliderFlags.AlwaysClamp))
+            Dock.Opacity = solid / 100;
+        if (ImGui.IsItemDeactivatedAfterEdit())
+            plugin.Save();
+        if (Dock.Opacity is not null && ImGui.Selectable("Same opacity as the rest"))
+        {
+            Dock.Opacity = null;
+            plugin.Save();
+        }
+
         if (!Joined && ImGui.Selectable(Dock.Fades ? "Keep it in sight" : "Fade out when quiet"))
         {
             Dock.Fades = !Dock.Fades;
@@ -616,43 +654,17 @@ public sealed partial class PanelWindow
             plugin.SavePlaces();
         }
 
-        if (Dock.Find(conv)?.Style == TabStyle.Side)
-            plugin.Window.FolderMenu(conv);
-        if (Dock.Find(conv) is { } leaf && leaf.Tabs.Count > 1 && leaf.Tabs.Exists(Convs.IsTell))
-        {
-            using var how = ImRaii.Menu("Tell tabs");
-            if (how)
-                foreach (var (style, name) in Styles)
-                    if (ImGui.MenuItem(name, "", plugin.Config.TellTabs == style))
-                    {
-                        plugin.Config.TellTabs = style;
-                        plugin.Save();
-                    }
-        }
-
-        var solid = Solid * 100;
-        ImGui.SetNextItemWidth(UI.Draw.Px(150));
-        if (ImGui.SliderFloat("##opacity", ref solid, 0, 100, "Opacity %.0f%%", ImGuiSliderFlags.AlwaysClamp))
-            Dock.Opacity = solid / 100;
-        if (ImGui.IsItemDeactivatedAfterEdit())
-            plugin.Save();
-        if (Dock.Opacity is not null && ImGui.Selectable("Same opacity as the rest"))
-        {
-            Dock.Opacity = null;
-            plugin.Save();
-        }
-
-        if (Convs.IsTab(conv) && ImGui.Selectable("Edit this tab…"))
-            plugin.Settings.EditTab(conv);
-        if (plugin.Unanswered(conv) && ImGui.Selectable("No answer needed"))
-            plugin.NeedsNoAnswer(conv);
-        plugin.Window.RemindMenu(conv);
-        if (ImGui.Selectable(Convs.IsSide(conv) ? "Back to the side tabs" : "Back to the main window"))
-            plugin.Window.TogglePop(conv);
-        if (conv == Convs.Pinned && ImGui.Selectable("Unpin everything"))
-            plugin.Window.UnpinAll();
-        if (Convs.IsTell(conv) && ImGui.Selectable("Close this tell"))
-            plugin.Window.ClosePop(conv);
+        if (Dock.Find(conv) is not { } leaf || leaf.Tabs.Count < 2 || !leaf.Tabs.Exists(Convs.IsTell))
+            return;
+        using var how = ImRaii.Menu("Tell tabs");
+        if (!how)
+            return;
+        foreach (var (style, name) in Styles)
+            if (ImGui.MenuItem(name, "", plugin.Config.TellTabs == style))
+            {
+                plugin.Config.TellTabs = style;
+                plugin.Save();
+            }
     }
 
     private readonly ref struct Clip

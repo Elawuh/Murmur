@@ -9,13 +9,14 @@ public sealed partial class SettingsWindow
 {
     private void Players(Configuration c)
     {
+        Section("Names");
+        NamesPart(c);
+
+        Section("About them");
         Check("Focus target on name hover", ref c.HoverFocus, "Not in combat.");
         Check("Friends' online status", ref c.OnlineDots, "On their tells.");
         Check("Show Moodles", ref c.Moodles, "Needs the Moodles plugin.");
         FollowNames(c);
-
-        Section("Names");
-        NamesPart(c);
 
         Section("Side tabs");
         Check("Nearby players", ref c.ZoneTab, "Not in PvP.");

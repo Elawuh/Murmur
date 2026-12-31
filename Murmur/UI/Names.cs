@@ -32,6 +32,7 @@ public static class Names
             Convs.Log => "Game log",
             Convs.Battle => "Battle",
             Convs.Pinned => "Pinned",
+            Convs.Note => "Note",
             _ when Convs.IsSide(conv) => SideList.Title(conv),
             _ when Convs.IsTell(conv) => Mask.Name(Convs.ReplyTarget(conv)!.Name),
             _ when Convs.IsLinkshell(conv) => Shell(conv),

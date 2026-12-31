@@ -430,7 +430,11 @@ public sealed class MessageStore
         return all[from..to];
     }
 
-    public void Pin(IEnumerable<ChatMessage> which) => Pins(InOrder(pinned.Union(which)).ToList());
+    public void Pin(IEnumerable<ChatMessage> which) =>
+        Pins([.. pinned.Where(m => m.IsNote), .. InOrder(pinned.Where(m => !m.IsNote).Union(which))]);
+
+    // Above what was said.
+    public void PinNotes(IEnumerable<ChatMessage> notes) => Pins([.. notes, .. pinned.Where(m => !m.IsNote)]);
 
     public void Unpin(IEnumerable<ChatMessage> which) => Pins(pinned.Except(which).ToList());
 
@@ -459,7 +463,7 @@ public sealed class MessageStore
         home.Clear();
         mentions.Clear();
         newMentions.Clear();
-        pinned.Clear();
+        pinned.RemoveAll(m => !m.IsNote);
         foreach (var t in mixed.Values)
             t.Clear();
         people.Clear();

@@ -109,8 +109,10 @@ public sealed unsafe partial class WindowTests
         Ok(
             "actions: Murmur's own shortcuts are suggested",
             Offered("/murmur ") is var own
-                && new[] { "config", "help", "actions", "logs", "names", "through", "roll", "reset", "start", "layout" }.All(own.Contains)
-                && own.Count == 10,
+                && new[] { "config", "help", "actions", "logs", "note", "names", "through", "roll", "reset", "start", "layout" }.All(
+                    own.Contains
+                )
+                && own.Count == 11,
             string.Join("|", own)
         );
         Is("and the layouts by name", Offered("/murmur layout "), "Raid night");

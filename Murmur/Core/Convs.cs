@@ -16,6 +16,8 @@ public static class Convs
         Battle = "battle",
         // Messages picked by hand.
         Pinned = "pinned",
+        // What was written to be among those.
+        Note = "note",
         Hidden = "";
 
     // The lists from the side tabs.

@@ -163,7 +163,11 @@ public sealed unsafe partial class WindowTests
         plugin.Window.OpenPlayer(Juno, here);
         After(1);
         Shot("prefer-menu");
-        Ok("prefer: the menu has each plugin apart", !Paint.Letters().Contains("ResumeinPlayerSync"), Paint.Letters());
+        Ok(
+            "prefer: the menu has each plugin apart",
+            Paint.Letters().Contains("Lightless") && Paint.Letters().Contains("PlayerSync"),
+            Paint.Letters()
+        );
         ClickOn(5, 5);
 
         self = "ALT";
@@ -361,8 +365,10 @@ public sealed unsafe partial class WindowTests
         Ok("pair request: and says so", plugin.Store.Get(Convs.Near)[^1].Text.EndsWith("pair request sent to Juno Farrow."));
         works = false;
         Menu("Sela Marsh");
-        Ok("cycle pause: for someone in one", Paint.Letters().Contains("CyclepauseinPlayerSync"), Paint.Letters());
-        Click("CyclepauseinPlayerSync");
+        Inside("PlayerSync");
+        Shot("sync-menu-one");
+        Ok("cycle pause: for someone in one", Paint.Letters().Contains("Cyclepause"), Paint.Letters());
+        Click("Cyclepause");
         Ok("cycle pause: asked once", cycled is ["PS"], string.Join(",", cycled));
         ClickOn(5, 5);
         var read = stats.ReadSyncs!;

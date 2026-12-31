@@ -9,6 +9,7 @@ public sealed partial class SettingsWindow
 {
     private void Look(Configuration c)
     {
+        Section("Theme and text");
         Themes(c);
         Label("Layout");
         if (Choice("Blocks", c.Layout == Layout.Blocks))
@@ -72,34 +73,30 @@ public sealed partial class SettingsWindow
             plugin.Save();
         }
 
+        Section("Window");
         Percent("Opacity", ref c.Opacity);
         if (c.Layout == Layout.Blocks)
             Percent("Block opacity", ref c.BlockOpacity);
-
-        Section("Window");
         Check("Fade when idle", ref c.FadeWhenIdle, "Background only.");
         var locked = c.Locked && c.Docks.TrueForAll(d => d.Locked);
         Check("Lock all windows", ref locked, "", () => c.LockAll(locked));
         var through = c.ClickThrough && c.Docks.TrueForAll(d => d.ClickThrough);
         Check("Click through all windows", ref through, "Turn it off with the button on top.", () => c.ClickThroughAll(through));
-        Check("Hide game chat", ref c.HideNative);
-        NeedsChat2Off();
+        Check("Small animations", ref c.Animate);
+        Check("Menu and button sounds", ref c.MenuSounds);
         if (Button("Reset window positions"))
             plugin.ResetPlaces();
         if (ImGui.IsItemHovered())
             UI.Draw.Tip("Or use /murmur reset.");
-        if (c is { HideNative: true, TakeKeys: false })
-            ImGui.TextDisabled("Enter opens the hidden chat. Turn on chat keys in Typing.");
-
-        Check("Small animations", ref c.Animate);
-        Check("Menu and button sounds", ref c.MenuSounds);
 
         Section("Hide");
-        Check("In cutscenes", ref c.HideInCutscenes);
-        var pose = !c.ShowInGpose;
-        Check("In group pose", ref pose, "Enter still opens it.", () => c.ShowInGpose = !pose);
-        Check("In fights", ref c.HideInFights, "Enter still opens it.");
-        Check("With the game's interface", ref c.HideWithGame, "", () => Svc.Interface.UiBuilder.DisableUserUiHide = !c.HideWithGame);
+        Check("Hide game chat", ref c.HideNative);
+        NeedsChat2Off();
+        if (c is { HideNative: true, TakeKeys: false })
+            ImGui.TextDisabled("Enter opens the hidden chat. Turn on chat keys in Typing.");
+        ImGui.TextUnformatted("Hide Murmur");
+        using (ImRaii.PushIndent())
+            Hiding(c);
 
         Section("Buttons along the top");
         ToolPart(c);
@@ -109,6 +106,15 @@ public sealed partial class SettingsWindow
 
         Section("Server info bar");
         BarPart(c);
+    }
+
+    private void Hiding(Configuration c)
+    {
+        Check("In cutscenes", ref c.HideInCutscenes);
+        var pose = !c.ShowInGpose;
+        Check("In group pose", ref pose, "Enter still opens it.", () => c.ShowInGpose = !pose);
+        Check("In fights", ref c.HideInFights, "Enter still opens it.");
+        Check("With the game's interface", ref c.HideWithGame, "", () => Svc.Interface.UiBuilder.DisableUserUiHide = !c.HideWithGame);
     }
 
     private void Themes(Configuration c)

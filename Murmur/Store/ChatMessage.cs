@@ -60,5 +60,6 @@ public sealed class ChatMessage
 
     // The text of /em is only what someone does. The game leaves putting the name in front to the chat window.
     public bool IsOwnEmote => Name.Length > 0 && Type == XivChatType.CustomEmote;
+    public bool IsNote => Conv == Convs.Note;
     public bool HasSender => Name.Length > 0 && !IsEmote && !Convs.IsEvents(Conv);
 }

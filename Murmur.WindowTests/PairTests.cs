@@ -395,13 +395,15 @@ public sealed unsafe partial class WindowTests
         Shot("ids-card");
         plugin.Window.OpenPlayer("Juno Farrow", plugin.HomeWorld);
         Frames(4);
-        Ok("ids: can be copied from the menu", Paint.Letters().Contains("CopyLightlessID"), Paint.Letters());
+        Shot("syncs-player");
+        Inside("Lightless");
+        Ok("ids: can be copied from the menu", Paint.Letters().Contains("CopyID"), Paint.Letters());
         config.PairIds = false;
         (stats.ReadSyncs, plugin.People.ReadFriends) = (few, friends);
         plugin.People.Refresh();
         Later();
         Shot("syncs-menu");
-        Ok("syncs: the player menu can pause", Paint.Letters().Contains("PauseinLightless"), Paint.Letters());
+        Ok("syncs: the player menu can pause", Paint.Letters().Contains("Pause"), Paint.Letters());
         plugin.Side.Show("");
         Frames(4);
         Shot("syncs-closed");

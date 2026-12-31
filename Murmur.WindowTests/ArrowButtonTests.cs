@@ -158,16 +158,16 @@ public sealed unsafe partial class WindowTests
         SettingsPage("Typing", true);
         Frames(6);
         menuHeard.Clear();
-        var typing = c.TypingSounds;
-        var box = LineOf("Typingsounds");
+        var typing = c.KeepFocus;
+        var box = LineOf("Keeptyping");
         ClickOn(box.X + 6, box.Y + 7);
         Frames(4);
         Ok(
             "menu sound: a click on a box to tick",
-            c.TypingSounds != typing && menuHeard is [Murmur.Game.MenuSound.Click],
+            c.KeepFocus != typing && menuHeard is [Murmur.Game.MenuSound.Click],
             string.Join(" ", menuHeard)
         );
-        c.TypingSounds = typing;
+        c.KeepFocus = typing;
         menuHeard.Clear();
         ClickOn(box.X + 300, box.Y + 7);
         Frames(4);

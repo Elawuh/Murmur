@@ -45,7 +45,8 @@ public sealed unsafe partial class WindowTests
         ClickOn(line.X + 120, line.Y + 6, 1);
         Frames(4);
         Shot("m1-plugin-menu");
-        var mute = LineOf("MuteQuillwork");
+        Inside("Quillwork");
+        var mute = LineOf("Mute");
         ClickOn(mute.X + 8, mute.Y + 5);
         Frames(6);
         Ok("plugin tags: muted from the menu", config.MutedPlugins is ["Quillwork"] && !Paint.Letters().Contains("Yourpageisready"));
