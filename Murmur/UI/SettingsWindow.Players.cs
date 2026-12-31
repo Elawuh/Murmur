@@ -41,7 +41,7 @@ public sealed partial class SettingsWindow
         {
             using var indent = ImRaii.PushIndent();
             Check("IDs and notes", ref c.PairIds, "From Lightless and PlayerSync.");
-            Check("Active syncshells", ref c.PairShells, "Ones with someone nearby.");
+            Check("Your syncshells", ref c.PairShells, "Ones with someone nearby, or paused.");
             PairParts(c);
             Preferred(c);
         }

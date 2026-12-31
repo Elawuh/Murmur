@@ -4,7 +4,7 @@ using Murmur.Core;
 
 namespace Murmur.Game;
 
-public sealed class PairStats(Plugin plugin) : IDisposable
+public sealed partial class PairStats(Plugin plugin) : IDisposable
 {
     private const int AtOnce = 4,
         MostModels = 5000;
@@ -55,7 +55,7 @@ public sealed class PairStats(Plugin plugin) : IDisposable
 
     public IReadOnlyList<Pair> All { get; private set; } = [];
 
-    // Those with someone around, and the ones you paused here, so that they can be resumed.
+    // Those with someone around, and the paused ones, so that they can be resumed.
     public IReadOnlyList<SyncShell> Shells { get; private set; } = [];
 
     public ModCost Total { get; private set; }
@@ -110,7 +110,7 @@ public sealed class PairStats(Plugin plugin) : IDisposable
 
     public bool Connect(string sync, bool on)
     {
-        next = default;
+        Soon();
         return (SendConnect ?? inside.Connect)(sync, on);
     }
 
@@ -138,13 +138,13 @@ public sealed class PairStats(Plugin plugin) : IDisposable
 
     public bool Send(SyncPair who, bool pause)
     {
-        next = default;
+        Soon();
         return (SendPause ?? inside.Pause)(who, pause);
     }
 
     public bool Pause(SyncShell which, bool pause)
     {
-        next = default;
+        Soon();
         if (pause)
             put.Add((which.Plugin, which.Id));
         else
@@ -155,7 +155,7 @@ public sealed class PairStats(Plugin plugin) : IDisposable
     // For someone in both plugins, both are switched: either one could still bring the mod back.
     public void Switch(Pair who, PairParts part)
     {
-        next = default;
+        Soon();
         var off = !who.Off.HasFlag(part);
         foreach (var s in who.Syncs.Where(s => s.Off.HasFlag(part) != off))
             (SendSwitch ?? inside.Switch)(s, part, off);
@@ -259,6 +259,9 @@ public sealed class PairStats(Plugin plugin) : IDisposable
         inside.Notes = open;
         foreach (var (pair, who) in plugin.PreferredSync.Known)
             met.TryAdd(pair, who);
+        foreach (var (key, who) in plugin.Config.PausedNames)
+            if (key.Split(':') is [var sync, var uid])
+                met.TryAdd((sync, uid), Alts.Split(who));
         // Someone who is paused counts as gone, so only who they were before tells that they are still here.
         var syncs = (ReadSyncs ?? inside.Read)((plugin, uid) => met.ContainsKey((plugin, uid)));
         Step($"read {inside.Took}");
@@ -318,13 +321,15 @@ public sealed class PairStats(Plugin plugin) : IDisposable
                 Vfx = x.M.Vfx,
             })
             .ToList();
+        ReadPausedOnes(syncs, now);
+        Step("paused");
         var here = pairs
             .SelectMany(p => p.Syncs)
             .SelectMany(s => s.ShellIds.Select(id => (s.Plugin, Id: id)))
             .GroupBy(s => s)
             .ToDictionary(g => g.Key, g => g.Count());
         Shells = plugin.Config.PairShells
-            ? (ReadShells ?? inside.ReadShells)([.. here.Keys.Union(put)])
+            ? (ReadShells ?? inside.ReadShells)([.. here.Keys.Union(put).Union(pausedShells)])
                 .Select(s => s with { Here = here.GetValueOrDefault((s.Plugin, s.Id)) })
                 .Where(s => s.Here > 0 || s.Paused)
                 .OrderByDescending(s => s.Here)
@@ -448,6 +453,7 @@ public sealed class PairStats(Plugin plugin) : IDisposable
         known.Clear();
         All = [];
         Shells = [];
+        ForgetPaused();
         Total = default;
     }
 

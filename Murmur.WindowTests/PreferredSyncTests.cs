@@ -388,6 +388,97 @@ public sealed unsafe partial class WindowTests
         plugin.Side.Show(SidePanel.Pairs);
     }
 
+    private void TestPausedBefore(List<string> asked, Action wait, Action<string, float> at, float end)
+    {
+        var (stats, names) = (plugin.PairStats, plugin.Config.PausedNames);
+        SyncPair Gone(string uid, PairKind kind, string note = "", params string[] shells) =>
+            new(SyncInside.Lightless, uid, kind, [])
+            {
+                ShellIds = shells,
+                Note = note,
+                Paused = true,
+            };
+        List<SyncPair> away =
+        [
+            Gone("AWAY1", PairKind.Direct),
+            Gone("AWAY2", PairKind.Shell, "from the tavern", "SHELL", "OTHER"),
+            Gone("AWAY3", PairKind.Direct),
+            Gone("AWAY4", PairKind.Shell, "", "BEFORE"),
+            Gone("AWAY5", PairKind.Direct, "", "BEFORE"),
+        ];
+        names.Clear();
+        names["Lightless:AWAY3"] = "Wren Halloway@Omega";
+        // Put on hold earlier in these tests, which is another way for one to stay in the list.
+        var read = stats.ReadShells!;
+        stats.ReadShells = which =>
+            which.Select(w => new SyncShell(w.Plugin, w.Id, w.Id == "BEFORE" ? "Night Garden" : "Tea Party", w.Id == "BEFORE")).ToList();
+        stats.ReadAllShells = who => who == SyncInside.Lightless ? [new SyncShell(who, "BEFORE", "Night Garden", true)] : [];
+        stats.ReadPaused = who => who == SyncInside.Lightless ? away : [];
+        stats.SendPause = (s, pause) =>
+        {
+            asked.Add($"{s.Uid} {(pause ? "off" : "on")}");
+            away.RemoveAll(p => p.Uid == s.Uid);
+            return true;
+        };
+        asked.Clear();
+        stats.Clear();
+        plugin.Side.Show("");
+        Frames(3);
+        plugin.Side.Show(SidePanel.Pairs);
+        wait();
+        wait();
+        Shot("paused-before");
+        Ok(
+            "paused before: a syncshell paused before connecting is listed",
+            Paint.Letters().Contains("NightGarden") && Paint.Letters().Contains("paused"),
+            Paint.Letters()
+        );
+        Ok(
+            "paused before: people by name, note or ID, names first",
+            Paint.Letters().Contains("Paused(4)") && stats.Paused.Select(p => p.Sync.Uid).ToList() is ["AWAY3", "AWAY1", "AWAY5", "AWAY2"],
+            string.Join(",", stats.Paused.Select(p => p.Sync.Uid))
+        );
+        Ok("paused before: not who is only paused with their syncshell", !Paint.Letters().Contains("AWAY4"), Paint.Letters());
+        at("WrenHalloway", 0);
+        Shot("paused-before-who");
+        Ok("paused before: pointing at one says who", Paint.Letters().Contains("Lightless:AWAY3"), Paint.Letters());
+        plugin.HideNames(true);
+        Frames(3);
+        Ok("paused before: not while names are hidden", !Paint.Letters().Contains("Paused("), Paint.Letters());
+        plugin.HideNames(false);
+        Frames(3);
+        var spot = Paint.Find("fromthetavern") ?? new Vector2(-1);
+        ClickOn(end, spot.Y + 5);
+        wait();
+        Ok(
+            "paused before: can be resumed, and is gone from the list",
+            asked is ["AWAY2 on"] && stats.Paused.Count == 3,
+            string.Join(",", asked)
+        );
+        for (var i = 0; i < 9; i++)
+            away.Add(Gone("MANY" + i, PairKind.Direct));
+        stats.Clear();
+        wait();
+        Shot("paused-before-many");
+        Ok(
+            "paused before: only a few of many",
+            Paint.Letters().Contains("Paused(12)") && Paint.Letters().Contains("Show7more") && !Paint.Letters().Contains("MANY8"),
+            Paint.Letters()
+        );
+        spot = Paint.Find("Show7more") ?? new Vector2(-1);
+        ClickOn(spot.X + 5, spot.Y + 5);
+        Frames(4);
+        Shot("paused-before-all");
+        Ok("paused before: and all of them when asked", !Paint.Letters().Contains("more") && stats.Paused.Count == 12, Paint.Letters());
+        away.Clear();
+        names.Clear();
+        ImGui.GetIO().AddMousePosEvent(5, 5);
+        stats.Clear();
+        wait();
+        Ok("paused before: no title without anyone", !Paint.Letters().Contains("Paused("), Paint.Letters());
+        stats.ReadShells = read;
+    }
+
     private void TestOwnShells()
     {
         var (stats, asked, off) = (plugin.PairStats, new List<string>(), false);
@@ -522,7 +613,10 @@ public sealed unsafe partial class WindowTests
         ClickOn(sync.X, sync.Y, 1);
         Pick("Connectboth");
         Ok("sync menu: connects both", asked is ["Lightless connect", "PlayerSync connect"], string.Join(",", asked));
-        stats.ReadState = reading;
+        ClickOn(5, 5);
+        states.Clear();
+        TestPausedBefore(asked, Wait, At, end);
+        (stats.ReadState, stats.ReadPaused, stats.ReadAllShells) = (reading, _ => [], _ => []);
         ImGui.GetIO().AddMousePosEvent(5, 5);
         plugin.Side.Show("");
         plugin.People.AskSync = (_, _) => null;

@@ -162,6 +162,15 @@ public sealed partial class SideList
         foreach (var line in plugin.PairStats.Doubles)
             Say(UI.Draw.Fit(line, width - UI.Draw.Px(10)));
 
+        var paused = PausedOnes();
+        if (paused.Count > 0)
+            Divide($"Paused ({paused.Count})", width);
+        var some = Shown(paused.Count);
+        for (var i = 0; i < some; i++)
+            PausedRow(4000 + i, paused[i], width);
+        if (some < paused.Count)
+            MoreRow(paused.Count - some, width);
+
         var mine = OwnShells();
         if (mine.Count > 0)
             Divide("Your syncshells", width);
@@ -187,8 +196,29 @@ public sealed partial class SideList
 
     private IReadOnlyList<SyncShell> OwnShells() => Names.Mask.On ? [] : [.. plugin.PairStats.Shells.Where(s => Found(s.Name))];
 
+    private IReadOnlyList<PairStats.Absent> PausedOnes() =>
+        Names.Mask.On ? [] : [.. plugin.PairStats.Paused.Where(p => Found(p.Name, Names.Person(p.Name, p.World), p.Sync.Id, p.Sync.Note))];
+
+    private const int FewPaused = 5;
+    private bool everyPaused;
+
+    private int Shown(int paused) => everyPaused || Word.Length > 0 || paused <= FewPaused + 1 ? paused : FewPaused;
+
+    private void MoreRow(int more, float width)
+    {
+        var (t, h, from) = (plugin.Theme, LineHeight, ImGui.GetCursorScreenPos());
+        everyPaused |= ImGui.InvisibleButton("morepaused", new Vector2(width, h));
+        var hover = ImGui.IsItemHovered();
+        if (hover)
+            ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
+        UI.Draw.Text(new Vector2(from.X + UI.Draw.Px(21), UI.Draw.Top(from.Y + (h / 2))), C(hover ? t.Ink : t.Dim), $"Show {more} more");
+    }
+
     private float PairListHeight()
     {
+        var paused = PausedOnes().Count;
+        var some = Shown(paused);
+        var away = (paused > 0 ? Divider : 0) + ((some + (some < paused ? 1 : 0)) * LineHeight);
         var (finders, shells, mine) = (Finders().Count, OpenShells().Count, OwnShells().Count);
         var pairs = Pairs().ToList();
         return (
@@ -196,6 +226,7 @@ public sealed partial class SideList
                 * LineHeight
             )
             + pairs.Sum(PairHeight)
+            + away
             + (mine > 0 ? Divider : 0)
             + (finders > 0 ? Divider : 0)
             + (shells > 0 ? Divider : 0);
@@ -256,34 +287,88 @@ public sealed partial class SideList
         );
     }
 
-    private void OwnShellRow(int i, SyncShell s, float width)
+    private void PausedRow(int i, PairStats.Absent p, float width)
     {
-        var (t, h, side, faded) = (plugin.Theme, LineHeight, UI.Draw.Px(20), s.Paused ? 0.5f : 1);
-        var (top, from) = (ImGui.GetCursorPos(), ImGui.GetCursorScreenPos());
+        var (t, h) = (plugin.Theme, LineHeight);
+        var x = PauseLine(
+            i,
+            p.Sync.Plugin,
+            true,
+            SyncLook.Icon(p.Sync.Kind),
+            "Resume",
+            () => WhoIs(p),
+            width,
+            out var from,
+            out var clicked
+        );
+        if (clicked)
+            plugin.PairStats.Pause(p.Sync, false);
+        var (at, room) = (new Vector2(from.X + UI.Draw.Px(21), UI.Draw.Top(from.Y + (h / 2))), x - UI.Draw.Px(25));
+        if (p.Name.Length > 0)
+            NameArt.Text(at, t.NamePaint(p.Name, t.Ink), UI.Draw.Fit(Names.Person(p.Name, p.World), room), 0.5f * fade);
+        else
+            UI.Draw.Text(at, C(t.Ink, 0.5f), UI.Draw.Fit(p.Sync.Label, room));
+    }
+
+    private void WhoIs(PairStats.Absent p)
+    {
+        var t = plugin.Theme;
+        if (p.Name.Length > 0)
+            UI.Draw.Words(Names.Person(p.Name, p.World), t.NameColour(p.Name));
+        if (p.Sync.NoteOn(p.Name).Length > 0)
+            UI.Draw.Words(p.Sync.NoteOn(p.Name), t.Ink);
+        UI.Draw.Words($"{p.Sync.Plugin}: {p.Sync.Id}", t.Dim);
+    }
+
+    // A line with a button at its end that pauses or resumes. Gives where what stands before the plugin's icon ends.
+    private float PauseLine(
+        int i,
+        string sync,
+        bool paused,
+        FontAwesomeIcon icon,
+        string tip,
+        Action about,
+        float width,
+        out Vector2 from,
+        out bool clicked
+    )
+    {
+        var (t, h, side, faded) = (plugin.Theme, LineHeight, UI.Draw.Px(20), paused ? 0.5f : 1);
+        var top = ImGui.GetCursorPos();
+        from = ImGui.GetCursorScreenPos();
         var over = Pointed(width, h);
         if (over)
             ImGui.GetWindowDrawList().AddRectFilled(from, from + new Vector2(width, h), C(t.Raise), UI.Draw.Px(5));
         ImGui.SetCursorPos(top + new Vector2(width - side, 0));
-        if (ImGui.InvisibleButton($"own{i}", new Vector2(side, h)))
-            plugin.PairStats.Pause(s, !s.Paused);
+        clicked = ImGui.InvisibleButton($"own{i}", new Vector2(side, h));
         var hover = ImGui.IsItemHovered();
         ImGui.SetCursorPos(top);
 
         ImGui.Dummy(new Vector2(width, h));
         if (hover)
-            UI.Draw.Tip(s.Paused ? "Resume this syncshell" : "Pause this syncshell");
+            UI.Draw.Tip(tip);
         else if (over)
-            UI.Draw.Tip("", () => WhoOf(s));
+            UI.Draw.Tip("", about);
 
-        UI.Draw.Icon(FontAwesomeIcon.Users, from + new Vector2(UI.Draw.Px(11), h / 2), C(t.Dim, faded), UI.Draw.Px(9));
+        UI.Draw.Icon(icon, from + new Vector2(UI.Draw.Px(11), h / 2), C(t.Dim, faded), UI.Draw.Px(9));
         UI.Draw.Icon(
-            s.Paused ? FontAwesomeIcon.Play : FontAwesomeIcon.Pause,
+            paused ? FontAwesomeIcon.Play : FontAwesomeIcon.Pause,
             from + new Vector2(width - (side / 2), h / 2),
             C(hover ? t.Ink : t.Dim),
             UI.Draw.Px(11)
         );
         var x = width - side - UI.Draw.Px(16);
-        SyncLook.Draw(s.Plugin, from + new Vector2(x + UI.Draw.Px(8), h / 2), UI.Draw.Px(10), C(t.Lightless, faded), C(t.Link, faded));
+        SyncLook.Draw(sync, from + new Vector2(x + UI.Draw.Px(8), h / 2), UI.Draw.Px(10), C(t.Lightless, faded), C(t.Link, faded));
+        return x;
+    }
+
+    private void OwnShellRow(int i, SyncShell s, float width)
+    {
+        var (t, h, faded) = (plugin.Theme, LineHeight, s.Paused ? 0.5f : 1);
+        var tip = s.Paused ? "Resume this syncshell" : "Pause this syncshell";
+        var x = PauseLine(i, s.Plugin, s.Paused, FontAwesomeIcon.Users, tip, () => WhoOf(s), width, out var from, out var clicked);
+        if (clicked)
+            plugin.PairStats.Pause(s, !s.Paused);
 
         var state = s.Paused ? "paused" : $"{s.Here} here";
         var size = UI.Draw.Size(state, true);

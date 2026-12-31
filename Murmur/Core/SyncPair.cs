@@ -36,6 +36,9 @@ public sealed partial record SyncPair(string Plugin, string Uid, PairKind Kind, 
     // What they are added by.
     public string Id => Alias.Length > 0 ? Alias : Uid;
 
+    // For someone whose name isn't known.
+    public string Label => Note.Length > 0 ? Note : Id;
+
     public string KindText =>
         Kind switch
         {

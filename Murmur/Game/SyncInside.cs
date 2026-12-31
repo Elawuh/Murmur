@@ -174,6 +174,38 @@ public sealed unsafe partial class SyncInside
         return all;
     }
 
+    // Everyone you paused, wherever they are. Only their ID and your note are known.
+    public List<SyncPair> ReadPaused(string plugin)
+    {
+        var all = new List<SyncPair>();
+        Try(plugin, "read who is paused", () =>
+        {
+            if (Running(plugin) is not { } f)
+                return;
+            var manager = f.Service(Root(plugin) + ".PlayerData.Pairs.PairManager");
+            var shellsOf = plugin == Lightless ? null : Get(manager, "PairsWithGroups") as IDictionary;
+            foreach (var pair in Items(plugin == Lightless ? Call(manager, "EnumeratePairs") : shellsOf?.Keys))
+            {
+                if (Get(pair, "UserPair.OwnPermissions") is not { } own || (Convert.ToInt32(own) & ValueOf(own.GetType(), "Paused")) == 0)
+                    continue;
+                var (uid, direct) = (Uid(pair), Get(pair, "IsDirectlyPaired") is true);
+                var shells = shellsOf is null
+                    ? Items(Get(pair, "UserPair.Groups")).Select(g => (Id: g.ToString()!, Zone: false)).ToList()
+                    : Items(shellsOf[pair]).Select(s => (Id: Get(s, "Group.GID") as string ?? "", Zone: IsZone(s))).ToList();
+                all.Add(
+                    new SyncPair(plugin, uid, SyncPair.KindOf(direct, shells.ConvertAll(s => s.Zone)), [])
+                    {
+                        ShellIds = shells.Where(s => !s.Zone).Select(s => s.Id).ToList(),
+                        Alias = Get(pair, "UserData.Alias") as string ?? "",
+                        Note = Note(f, plugin, "GetNoteForUid", uid),
+                        Paused = true,
+                    }
+                );
+            }
+        });
+        return all;
+    }
+
     private static ModCost? Cost(long memory, long triangles, long files) =>
         memory < 0 && triangles < 0 ? null : ModCost.FromSync(Math.Max(0, memory), Math.Max(0, triangles), Math.Max(0, files));
 

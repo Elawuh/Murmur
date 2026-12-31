@@ -95,6 +95,8 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
         Murmur.Core.WarmUp.Patience = TimeSpan.Zero;
         Plugin.MakeSpeller = () => new PretendSpeller();
         plugin = new Plugin(TakeServices());
+        // Not for real: a test can say that a sync plugin is on.
+        (plugin.PairStats.ReadPaused, plugin.PairStats.ReadAllShells) = (_ => [], _ => []);
         At("plugin started");
         plugin.EmojiArt.Sheet = () => GameIcons.Sheet;
         (firstStart, plugin.Config.Welcome, plugin.Start.IsOpen) = (plugin.Start.IsOpen, false, false);

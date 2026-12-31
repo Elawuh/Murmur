@@ -133,6 +133,9 @@ public sealed class Configuration : IPluginConfiguration
     public string PreferSync = "";
     public bool PreferZone;
     public Dictionary<string, string> PausedTwice = [];
+
+    // The sync plugins don't say who someone paused is.
+    public Dictionary<string, string> PausedNames = [];
     public bool Broadcasts = true;
     public bool Moodles = true;
     public bool FriendsFirst = true;
