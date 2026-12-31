@@ -56,6 +56,7 @@ public sealed partial class ChatWindow : Window
     // More than one where the same thing was said several times.
     private List<ChatMessage> behind = [];
     private readonly TellPicker tells;
+    private string? nickname;
     private string alt = "";
     private bool altWrong;
 

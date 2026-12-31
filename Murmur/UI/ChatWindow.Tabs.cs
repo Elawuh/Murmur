@@ -277,13 +277,13 @@ public sealed partial class ChatWindow
         {
             var box = new Vector2(UI.Draw.Fit(UI.Draw.Px(little ? 15 : 19), little));
             var from = UI.Draw.Round(mid - (box / 2));
-            var name = Convs.ReplyTarget(conv)!.Name;
+            var (name, world) = (Convs.ReplyTarget(conv)!.Name, Convs.ReplyTarget(conv)!.World);
             var paint = t.NamePaint(name, t.Colour(conv), t.Colour(conv));
             // What helps to read a name is only a dark rim here.
             if (Theme.HairOf(name) is { } hair && HairInk.Glows(t, hair.Main))
                 paint = paint with { Glow = 0 };
             NameArt.Square(ImGui.GetWindowDrawList(), from, from + box, paint, UI.Draw.Px(little ? 5 : 6), alpha);
-            var letter = Names.Mask.On ? "" : name[..1];
+            var letter = Names.Mask.On ? "" : System.Globalization.StringInfo.GetNextTextElement(Names.Short(name, world));
             var back = paint.To == 0 ? paint.Colour : Theme.Mix(paint.Colour, paint.To, 0.5f);
             UI.Draw.Centred(from, box, Theme.Alpha(t.Over(back), alpha), letter, little);
         }
@@ -347,7 +347,7 @@ public sealed partial class ChatWindow
     }
 
     public string TabTip(string conv) =>
-        Names.Of(conv)
+        Names.Full(conv)
         + (Dot(conv) is { Is: not Presence.Unknown } o ? "\n" + OnlineText(o) : "")
         + (plugin.Unanswered(conv) ? "\nYou haven't answered yet" : "")
         + (plugin.Reminders.For(conv) is { } r ? "\n" + When(r) : "");

@@ -117,7 +117,7 @@ public sealed class WatchPopup : Window
         var (name, world) = who[^1];
         var alpha = (float)Math.Clamp(Math.Min(shown / FadeIn, left / FadeOut), 0, 1);
         alpha = alpha * alpha * (3 - (2 * alpha));
-        var label = UI.Draw.Fit(Names.Mask.Name(name), UI.Draw.Px(150));
+        var label = UI.Draw.Fit(Names.Person(name, world), UI.Draw.Px(150));
         var rest = who.Count > 1 ? $" +{who.Count - 1}" : "";
         const string says = " looked your way";
         var (a, b, c) = (UI.Draw.Size(label).X, UI.Draw.Size(rest).X, UI.Draw.Size(says, true));
@@ -136,7 +136,7 @@ public sealed class WatchPopup : Window
             ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
             plugin.HoverFocus.Over(name, world);
             if (who.Count > 1)
-                UI.Draw.Tip(string.Join("\n", who.AsEnumerable().Reverse().Take(10).Select(w => Names.Mask.Name(w.Name))));
+                UI.Draw.Tip(string.Join("\n", who.AsEnumerable().Reverse().Take(10).Select(w => Names.Person(w.Name, w.World))));
         }
 
         var dl = ImGui.GetWindowDrawList();

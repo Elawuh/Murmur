@@ -4,6 +4,7 @@ namespace Murmur.Core;
 public sealed record Acquaintance
 {
     public required string Name { get; init; }
+    public string Nickname { get; init; } = "";
     public bool Away { get; init; }
     public bool Friend { get; init; }
     public bool Company { get; init; }
@@ -15,5 +16,9 @@ public sealed record Acquaintance
     public IReadOnlyList<SyncPair> Syncs { get; init; } = [];
 
     public bool Known =>
-        Away || Friend || Company || Finder || Tag.Length + PairedIn.Length + Before.Length + Also.Length + Syncs.Count > 0;
+        Away
+        || Friend
+        || Company
+        || Finder
+        || Nickname.Length + Tag.Length + PairedIn.Length + Before.Length + Also.Length + Syncs.Count > 0;
 }

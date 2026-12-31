@@ -405,9 +405,10 @@ public sealed partial class StreamView
                 sb.PushLink(MessageText.TargetLink, (uint)i, 0, 0);
             if (link && !mask.On && g.Targets[i].Split('@') is var parts)
             {
-                WriteName(sb, parts[0], t.Colour(m.Conv, m.Type));
-                if (parts.Length > 1)
-                    MessageText.AppendNames(sb, "@" + parts[1]);
+                var world = parts.Length > 1 ? parts[1] : "";
+                WriteName(sb, parts[0], t.Colour(m.Conv, m.Type), world: world);
+                if (world.Length > 0 && plugin.Nicknames.Of(parts[0], world).Length == 0)
+                    MessageText.AppendNames(sb, "@" + world);
             }
             else
                 MessageText.AppendNames(sb, Shown(g.Targets[i]));
@@ -429,11 +430,11 @@ public sealed partial class StreamView
     }
 
     // A name inside a line, in its own colour.
-    private void WriteName(SeStringBuilder sb, string name, uint plain, byte job = 0)
+    private void WriteName(SeStringBuilder sb, string name, uint plain, byte job = 0, string world = "")
     {
         if (!plugin.Config.NameColours || Names.Mask.On)
         {
-            sb.Append(Names.Mask.On ? Names.Mask.Name(name) : plugin.NameLengths.Of(name, ""));
+            sb.Append(Names.Mask.On ? Names.Mask.Name(name) : plugin.NameLengths.Of(name, world));
             return;
         }
 
@@ -441,7 +442,7 @@ public sealed partial class StreamView
         sb.PushColorRgba(paint.Plain ? paint.Colour : paint.Ink);
         if (paint.Glow != 0)
             sb.PushEdgeColorRgba(paint.Edge);
-        sb.Append(plugin.NameLengths.Of(name, ""));
+        sb.Append(plugin.NameLengths.Of(name, world));
         if (paint.Glow != 0)
             sb.PopEdgeColor();
         sb.PopColor();
@@ -465,7 +466,7 @@ public sealed partial class StreamView
         var target = Convs.ReplyTarget(m.Conv, m.Type);
         if (!Convs.IsTell(m.Conv))
             return Names.Tag(m.Conv, target?.Label ?? Names.Of(m.Conv));
-        return m.Mine ? "To " + (target is null ? Names.Of(m.Conv) : Names.Mask.FirstName(target.Name)) : "Tell";
+        return m.Mine ? "To " + (target is null ? Names.Of(m.Conv) : Names.Short(target.Name, target.World)) : "Tell";
     }
 
     private Line HeadOf(ChatMessage m, Block b)
@@ -530,7 +531,7 @@ public sealed partial class StreamView
                 && main != m.Name
                 && plugin.Alts.Of(m.Name, m.World) is not null
             )
-                sb.PushColorRgba(t.Dim).Append($" ({main.Split(' ')[0]})").PopColor();
+                sb.PushColorRgba(t.Dim).Append($" ({Names.Short(main, "")})").PopColor();
             if (away && c.WorldIcon)
                 sb.Append(" " + EmojiRenderer.WorldMark);
             if (away && c.ShowWorlds && !mask.On)

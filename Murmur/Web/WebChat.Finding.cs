@@ -66,7 +66,7 @@ public sealed partial class WebChat
     {
         if (head.Length is 0 or > MostHead || plugin.Character.Length == 0)
             return """{"start":0,"items":[]}""";
-        completer ??= new Completer(plugin.Phrases, Commands, plugin.Window.Input.People);
+        completer ??= new Completer(plugin.Phrases, Commands, plugin.Window.Input.People, nicknames: plugin.Nicknames.Of);
         var (start, items) = completer.Find(head, asked);
         return JsonSerializer.Serialize(
             new
@@ -183,7 +183,7 @@ public sealed partial class WebChat
         Someone Of(string name, string world) =>
             new(
                 $"{name}@{world}",
-                name,
+                plugin.Nicknames.Of(name, world) is { Length: > 0 } nickname ? UI.Names.Called(nickname, name) : name,
                 world == plugin.HomeWorld ? null : world,
                 WebChat.Of(t.NamePaint(name, t.Ink)),
                 null,

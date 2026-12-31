@@ -29,6 +29,8 @@ public sealed class PersonCard(Plugin plugin)
 
     public void Past(Acquaintance who)
     {
+        if (who.Nickname.Length > 0)
+            UI.Draw.Wrapped("Nickname: " + who.Nickname, T.Dim, width);
         if (who.Also.Length > 0)
             UI.Draw.Wrapped("Also " + who.Also, T.Dim, width);
         if (who.Before.Length > 0)

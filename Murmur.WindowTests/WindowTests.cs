@@ -191,6 +191,8 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             TestMacros();
             TestTablesAnywhere();
             TestNameLengths();
+            TestNicknames();
+            TestSideSize();
             TestLinedUp();
             TestClickThrough();
             TestSidePopouts();
@@ -242,6 +244,10 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             TestOwnColours();
         if (part is "names")
             TestNames();
+        if (part is "sidesize")
+            TestSideSize();
+        if (part is "nicknames")
+            TestNicknames();
         if (part is "hair")
             TestHair();
         if (part is "reload")

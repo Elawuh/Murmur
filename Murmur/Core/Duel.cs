@@ -16,6 +16,8 @@ public sealed partial class Duel(string name, string world, int start)
 
     public string Name => name;
 
+    public string Called = name.Split(' ')[0];
+
     public string World => world;
 
     public List<(bool Mine, int Value)> Rolls { get; } = [];
@@ -51,7 +53,7 @@ public sealed partial class Duel(string name, string world, int start)
         var opening = Rolls.Count == 0 || Over;
         if (!opening && (r.Max != Next || r.Mine == Rolls[^1].Mine))
         {
-            var who = r.Mine ? "You" : name.Split(' ')[0];
+            var who = r.Mine ? "You" : Called;
             Note = r.Mine == Rolls[^1].Mine ? $"{who} rolled {r.Value} out of turn" : $"{who} rolled out of {r.Max}, not {Next}";
             return true;
         }

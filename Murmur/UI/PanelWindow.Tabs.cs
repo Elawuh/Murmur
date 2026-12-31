@@ -53,7 +53,8 @@ public sealed partial class PanelWindow
         var brief = tabs.Count > 1 && full > room;
         // Names are worth more than these.
         var face = tabs.Count > 1 && full + (tabs.Count * FaceRoom) <= room ? FaceRoom : 0;
-        string Label(string c) => brief && Convs.IsTell(c) && !Names.Mask.On ? Names.Of(c).Split(' ')[0] : Names.Of(c);
+        string Label(string c) =>
+            brief && Convs.IsTell(c) && Convs.ReplyTarget(c) is { } who && !Names.Mask.On ? Names.Short(who.Name, who.World) : Names.Of(c);
         var wants = tabs.ConvertAll(c => UI.Draw.Size(Label(c)).X + (pad * 2) + Badge(c) + face);
         var most = room;
         for (var i = 0; i < 12 && wants.Sum(w => Math.Min(w, most)) > room; i++)
@@ -482,9 +483,9 @@ public sealed partial class PanelWindow
             ChatWindow.Face(plugin, conv, at + new Vector2(UI.Draw.Px(3), 0), tall, faint, flash, true);
         var name = UI.Draw.Fit(label, Math.Max(1, w - lead - pad - badge));
         if (hover && plugin.Unanswered(conv))
-            UI.Draw.Tip(Names.Of(conv) + "\nYou haven't answered yet");
-        else if (hover && name != Names.Of(conv))
-            UI.Draw.Tip(Names.Of(conv));
+            UI.Draw.Tip(Names.Full(conv) + "\nYou haven't answered yet");
+        else if (hover && name != Names.Full(conv))
+            UI.Draw.Tip(Names.Full(conv));
         UI.Draw.Text(
             new Vector2(at.X + lead, UI.Draw.Top(at.Y + (tall / 2))),
             flash ? Theme.Alpha(t.On, faint) : Theme.Alpha(t.Colour(Names.ColourOf(conv)), (here ? 1 : 0.75f) * faint),

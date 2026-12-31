@@ -107,7 +107,7 @@ public sealed class ChatSearch(Plugin plugin, string? conv = null)
         }
         else if (Only is { } p)
         {
-            var name = "Only " + Names.Mask.Name(p.Name) + (plugin.Alts.Of(p.Name, p.World) is null ? "" : " and alts");
+            var name = "Only " + Names.Person(p.Name, p.World) + (plugin.Alts.Of(p.Name, p.World) is null ? "" : " and alts");
             UI.Draw.Text(
                 ImGui.GetCursorScreenPos(),
                 Theme.Alpha(plugin.Config.NameColours ? t.NameColour(p.Name) : t.Accent, fade),

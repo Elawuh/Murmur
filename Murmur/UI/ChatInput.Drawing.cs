@@ -328,7 +328,7 @@ public sealed partial class ChatInput
         var label = UI.Draw.Fit(
             command ? "Command"
                 : Names.Mask.On && Target.Chan == Chan.Tell ? "Tell"
-                : Target.Label,
+                : Names.Label(Target),
             UI.Draw.Px(90)
         );
         var named = own is null || command || Target.Prefix != home?.Prefix || Own().Skip(1).Any();

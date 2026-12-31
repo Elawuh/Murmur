@@ -97,6 +97,7 @@ public sealed class NameChanges(Plugin plugin)
         var tells = plugin.Store.Tells.Concat(c.Popouts).Concat(c.ClosedTells.Keys).Where(Convs.IsTell).Select(Convs.ReplyTarget);
         return c
             .PeopleColours.Keys.Concat(c.PeopleLooks.Keys)
+            .Concat(c.Nicknames.Keys)
             .Concat(plugin.Alts.All.SelectMany(g => g.Who))
             .Concat(plugin.Mutes.All.Select(m => Alts.Key(m.Name, m.World)))
             .Concat(plugin.Favourites.All)
@@ -123,6 +124,8 @@ public sealed class NameChanges(Plugin plugin)
         var c = plugin.Config;
         Move(c.PeopleColours, was, now);
         Move(c.PeopleLooks, was, now);
+        Move(c.Nicknames, was, now);
+        plugin.Nicknames.Changed();
         if (c.PeopleOff.Remove(was))
             c.PeopleOff.Add(now);
         plugin.Alts.Rename(was, now);

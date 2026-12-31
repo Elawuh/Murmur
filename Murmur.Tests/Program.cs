@@ -479,6 +479,12 @@ if (Directory.Exists(sq))
     );
     Ok("player name", tab.Find("hey mir", true).Items[0] is { Kind: SuggestKind.Player, Insert: "Miri Ashdown " });
     Ok("/t name", tab.Find("/t mir", false).Items[0].Insert == "Miri Ashdown@Gilgamesh ");
+    var called = new Completer(at, () => [], () => [("Miri Ashdown", "Gilgamesh")], nicknames: (_, _) => "Bee");
+    Ok(
+        "/t nickname",
+        called.Find("/t be", false).Items is [{ Label: "Miri Ashdown", Detail: "Bee · Gilgamesh", Insert: "Miri Ashdown@Gilgamesh " }]
+    );
+    Ok("/t name of someone with a nickname", called.Find("/t mir", false).Items.Count == 1);
     Ok("placeholders", tab.Find("over <po", false).Items is [{ Label: "<pos>" }]);
     Ok(
         "placeholders: who they stand for",
@@ -1580,6 +1586,18 @@ Ok(
         Moodle.Clean(new string('a', 9) + "😀b", 10)
     );
     Ok("moodles: nothing is nothing", Moodle.Clean(null, 5) == "" && Moodle.Read(null).Count == 0);
+}
+
+{
+    var given = new Dictionary<string, string>();
+    var names = new Nicknames(given);
+    names.Give("Juno Farrow@Kujata", " Bee ");
+    Ok("nicknames: by name and world", names.Of("Juno Farrow", "Kujata") == "Bee" && names.Of("Juno Farrow", "Siren") == "");
+    Ok("nicknames: or by the name alone", names.Of("Juno Farrow", "") == "Bee");
+    names.Give("Juno Farrow@Kujata", new string('a', Nicknames.Longest - 1) + "😀");
+    Ok("nicknames: no half letters at the end", names.Of("Juno Farrow", "Kujata") == new string('a', Nicknames.Longest - 1));
+    names.Give("Juno Farrow@Kujata", "Juno Farrow");
+    Ok("nicknames: the name itself isn't one", given.Count == 0 && names.Of("Juno Farrow", "Kujata") == "");
 }
 
 {

@@ -33,7 +33,8 @@ public sealed class Completer(
     Func<Trips?>? trips = null,
     Func<string, CommandHelp?>? help = null,
     Func<string, Completer.Result?>? abilities = null,
-    Func<SuggestKind, string, bool>? favourite = null
+    Func<SuggestKind, string, bool>? favourite = null,
+    Func<string, string, string>? nicknames = null
 )
 {
     private const int Max = 60;
@@ -168,12 +169,19 @@ public sealed class Completer(
 
     private List<Suggestion> Players(string q, Func<(string Name, string World), string> insert) =>
         players()
-            .Where(p =>
-                p.Name.StartsWith(q, StringComparison.OrdinalIgnoreCase) || p.Name.Contains(" " + q, StringComparison.OrdinalIgnoreCase)
-            )
+            .Select(p => (Who: p, Nickname: nicknames?.Invoke(p.Name, p.World) ?? ""))
+            .Where(p => Starts(p.Who.Name, q) || (p.Nickname.Length > 0 && Starts(p.Nickname, q)))
             .Take(Max)
-            .Select(p => new Suggestion(SuggestKind.Player, p.Name, p.World, insert(p)))
+            .Select(p => new Suggestion(
+                SuggestKind.Player,
+                p.Who.Name,
+                string.Join(" · ", new[] { p.Nickname, p.Who.World }.Where(x => x.Length > 0)),
+                insert(p.Who)
+            ))
             .ToList();
+
+    private static bool Starts(string name, string q) =>
+        name.StartsWith(q, StringComparison.OrdinalIgnoreCase) || name.Contains(" " + q, StringComparison.OrdinalIgnoreCase);
 
     public sealed record Result(int Start, IReadOnlyList<Suggestion> Items)
     {

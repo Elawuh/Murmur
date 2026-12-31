@@ -53,7 +53,7 @@ public sealed class Reminders(Plugin plugin)
             plugin.Previews.Ring(
                 "remind:" + r.Conv,
                 FontAwesomeIcon.Clock,
-                () => "You wanted to answer " + (plugin.HidesTells ? "a tell" : Names.Mask.Name(who.Name)),
+                () => "You wanted to answer " + (plugin.HidesTells ? "a tell" : Names.Person(who.Name, who.World)),
                 Stays,
                 () => plugin.Window.Answer(r.Conv)
             );

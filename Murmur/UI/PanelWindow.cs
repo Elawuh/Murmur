@@ -548,7 +548,7 @@ public sealed partial class PanelWindow : Window
                 panels.Down(Dock, conv);
             var hover = ImGui.IsItemHovered();
             if (hover)
-                UI.Draw.Tip(Names.Of(conv) + (plugin.Unseen(conv) is > 0 and var n ? $"\n{n} unread" : ""));
+                UI.Draw.Tip(Names.Full(conv) + (plugin.Unseen(conv) is > 0 and var n ? $"\n{n} unread" : ""));
             if (hit)
             {
                 Dock.Find(conv)!.Open = conv;

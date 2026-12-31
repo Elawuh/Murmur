@@ -14,7 +14,25 @@ public static class Names
 
     public static Func<string, string> LinkshellName = GameActions.LinkshellName;
 
+    public static Func<string, string, string> Nickname = (_, _) => "";
+
+    public static Func<bool> WithName = () => false;
+
     public static readonly Mask Mask = new();
+
+    // As they are called here: their nickname when they have one.
+    public static string Person(string name, string world) =>
+        Mask.On ? Mask.Name(name)
+        : Nickname(name, world) is { Length: > 0 } nickname ? Called(nickname, name)
+        : name;
+
+    public static string Called(string nickname, string name) => WithName() ? $"{nickname} ({name})" : nickname;
+
+    public static string Label(Target t) => t.Chan == Chan.Tell ? Short(t.Name, t.World) : t.Label;
+
+    // Where there isn't much room.
+    public static string Short(string name, string world) =>
+        !Mask.On && Nickname(name, world) is { Length: > 0 } nickname ? nickname : Mask.FirstName(name);
 
     public static string Of(string conv) =>
         conv switch
@@ -34,10 +52,16 @@ public static class Names
             Convs.Pinned => "Pinned",
             Convs.Note => "Note",
             _ when Convs.IsSide(conv) => SideList.Title(conv),
-            _ when Convs.IsTell(conv) => Mask.Name(Convs.ReplyTarget(conv)!.Name),
+            _ when Convs.IsTell(conv) && Convs.ReplyTarget(conv) is { } who => Person(who.Name, who.World),
             _ when Convs.IsLinkshell(conv) => Shell(conv),
             _ => conv,
         };
+
+    // For tooltips: whoever has a nickname with their name.
+    public static string Full(string conv) =>
+        !Mask.On && Convs.IsTell(conv) && Convs.ReplyTarget(conv) is { } who && Nickname(who.Name, who.World) is { Length: > 0 } nickname
+            ? $"{nickname} ({who.Name})"
+            : Of(conv);
 
     private static string Shell(string conv)
     {
@@ -98,7 +122,7 @@ public static class Names
             Chan.Say => "Say something nearby",
             Chan.Yell => "Yell to the area",
             Chan.Shout => "Shout to the zone",
-            Chan.Tell => "Message " + Mask.FirstName(t.Name),
+            Chan.Tell => "Message " + Short(t.Name, t.World),
             _ => "Message " + Of(t),
         };
 }

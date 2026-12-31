@@ -17,6 +17,14 @@ public sealed unsafe class NameLengths(Plugin plugin)
 
     public string Of(string name, string world)
     {
+        var nickname = plugin.Nicknames.Of(name, world);
+        return nickname.Length == 0 ? Shortened(name, world)
+            : plugin.Config.NameWithNickname ? $"{nickname} ({Shortened(name, world)})"
+            : nickname;
+    }
+
+    private string Shortened(string name, string world)
+    {
         var how = plugin.Config.NameStyles;
         // Mostly there is nothing to look up.
         if (how.Count == 0 && game == NameStyle.Full)

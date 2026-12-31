@@ -234,7 +234,7 @@ public sealed class PreviewWindow : Window
         note.Left -= since;
         var alpha = (float)Math.Clamp(Math.Min(note.Shown / FadeIn, note.Left / FadeOut), 0, 1);
         alpha = alpha * alpha * (3 - (2 * alpha));
-        var who = m.HasSender || m.IsOwnEmote ? Names.Mask.FirstName(m.Name) : "";
+        var who = m.HasSender || m.IsOwnEmote ? Names.Short(m.Name, m.World) : "";
         var c = t.Colour(m.Conv, m.Type);
         var ww = who.Length > 0 ? UI.Draw.Size(who).X + UI.Draw.Px(6) : 0;
         var more = note.More > 0 ? $"+{note.More}" : "";

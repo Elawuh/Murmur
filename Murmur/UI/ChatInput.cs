@@ -145,7 +145,8 @@ public sealed partial class ChatInput
             () => Travel.Trips(plugin.People.FriendList),
             PluginHelp.Of,
             Abilities.After,
-            (kind, what) => plugin.Config.IsKept(kind, what)
+            (kind, what) => plugin.Config.IsKept(kind, what),
+            (name, world) => Names.Mask.On ? "" : plugin.Nicknames.Of(name, world)
         );
         picker = new Picker(plugin, this);
         marks = new SpellMarks(plugin);

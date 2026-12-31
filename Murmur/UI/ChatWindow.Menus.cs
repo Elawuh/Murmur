@@ -103,6 +103,7 @@ public sealed partial class ChatWindow
                 plugin.SetFavourite(who.Name, who.World, !favourite);
             if (ImGui.IsItemHovered())
                 UI.Draw.Tip("They flash in any chat.");
+            NicknameMenu();
         }
 
         if (plugin.Config is { NameColours: true, UsePeopleColours: true })
@@ -167,6 +168,43 @@ public sealed partial class ChatWindow
         foreach (var c in plugin.Commands.Actions.Where(c => c.OnNames).ToList())
             if (ImGui.Selectable("/" + c.Name))
                 plugin.Commands.RunOn(c, who.Name, who.World, Input.Target, Input.Fail);
+    }
+
+    private void NicknameMenu()
+    {
+        var now = plugin.Nicknames.Of(who.Name, who.World);
+        using var menu = ImRaii.Menu(now.Length > 0 && !Names.Mask.On ? $"Nickname: {now}###nickname" : "Nickname###nickname");
+        if (!menu)
+        {
+            nickname = null;
+            return;
+        }
+
+        if (nickname is null)
+        {
+            nickname = now;
+            ImGui.SetKeyboardFocusHere();
+        }
+
+        ImGui.SetNextItemWidth(UI.Draw.Px(160));
+        if (
+            ImGui.InputTextWithHint(
+                "##nickname",
+                "Type and press Enter",
+                ref nickname,
+                Nicknames.Longest,
+                ImGuiInputTextFlags.EnterReturnsTrue
+            )
+        )
+            Set(nickname);
+        if (now.Length > 0 && ImGui.Selectable("Remove"))
+            Set("");
+
+        void Set(string to)
+        {
+            plugin.SetNickname(who.Name, who.World, to);
+            ImGui.CloseCurrentPopup();
+        }
     }
 
     private void AltMenu()
@@ -436,7 +474,7 @@ public sealed partial class ChatWindow
         {
             var (name, world) = people[i];
             using var c = ImRaii.PushColor(ImGuiCol.Text, plugin.Config.NameColours ? plugin.Theme.NameColour(name) : plugin.Theme.Ink);
-            if (!UI.Draw.Option(Names.Mask.Name(name), name + world, choosing.Only == (name, world)))
+            if (!UI.Draw.Option(Names.Person(name, world), name + world, choosing.Only == (name, world)))
                 continue;
             if (choosing == Search)
                 ShowOnly(name, world);
@@ -453,7 +491,7 @@ public sealed partial class ChatWindow
             if (UI.Draw.Option(plugin.PluginTags.NameOf(id), "mutedplugin" + id))
                 plugin.MutePlugin(id, false);
         foreach (var m in plugin.Mutes.All.ToList())
-            if (UI.Draw.Option($"{Names.Mask.Name(m.Name)}, {Mutes.Left(m, DateTime.Now)}", "muted" + m.Name + m.World))
+            if (UI.Draw.Option($"{Names.Person(m.Name, m.World)}, {Mutes.Left(m, DateTime.Now)}", "muted" + m.Name + m.World))
                 plugin.Unmute(m.Name, m.World);
     }
 
@@ -486,7 +524,7 @@ public sealed partial class ChatWindow
         var part = ImGui.GetCursorPosY();
         if (Convs.ReplyTarget(m.Conv, m.Type) is { } t && UI.Draw.Option("Reply in " + Names.Of(t), "reply"))
             Focus(t, "");
-        if (m.Name.Length > 0 && !m.Mine && UI.Draw.Option(Names.Mask.Name(m.Name) + "…", "who"))
+        if (m.Name.Length > 0 && !m.Mine && UI.Draw.Option(Names.Person(m.Name, m.World) + "…", "who"))
             OpenPlayer(m.Name, m.World);
 
         UI.Draw.MenuLine(ref part);

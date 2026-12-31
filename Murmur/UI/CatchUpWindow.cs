@@ -136,7 +136,7 @@ public sealed class CatchUpWindow : Window
             UI.Draw.Px(11)
         );
         x += UI.Draw.Px(19);
-        var who = Names.Mask.Name(m.Name);
+        var who = Names.Person(m.Name, m.World);
         NameArt.Text(new Vector2(x, UI.Draw.Top(middle)), t.NamePaint(m.Name, colour, null, m.Job), who, 1);
         x += UI.Draw.Size(who).X + UI.Draw.Px(6);
         var more = tell ? (row.Count > 1 ? $"+{row.Count - 1}" : "") : Names.Of(m.Conv);

@@ -46,6 +46,11 @@ public sealed partial class SettingsWindow
             Preferred(c);
         }
 
+        Section("Nicknames");
+        if (plugin.Nicknames.All.Count == 0)
+            ImGui.TextDisabled("Right-click a name to give someone one.");
+        LongList("nicknames", NicknameList);
+
         Section("Favourites");
         ImGui.TextDisabled(
             plugin.Favourites.All.Count == 0
@@ -91,6 +96,28 @@ public sealed partial class SettingsWindow
             return;
         using var indent = ImRaii.PushIndent();
         Check("Count ZoneSync", ref c.PreferZone, "Also for people you only meet there.", plugin.PreferredSync.Changed);
+    }
+
+    private void NicknameList()
+    {
+        var all = plugin.Nicknames.All.OrderBy(n => n.Value, StringComparer.CurrentCultureIgnoreCase).ToList();
+        foreach (var (key, now) in all)
+        {
+            using var id = ImRaii.PushId(key);
+            var (name, world) = Alts.Split(key);
+            var text = now;
+            ImGui.SetNextItemWidth(UI.Draw.Px(170));
+            ImGui.InputText("##nickname", ref text, Nicknames.Longest);
+            // In between it would be moved about in the list.
+            if (ImGui.IsItemDeactivatedAfterEdit() && text != now)
+                plugin.SetNickname(name, world, text);
+            ImGui.SameLine();
+            if (ImGui.Button("Remove"))
+                plugin.SetNickname(name, world, "");
+            ImGui.SameLine();
+            ImGui.AlignTextToFramePadding();
+            ImGui.TextDisabled(Names.Mask.On || world.Length == 0 ? Names.Mask.Name(name) : $"{name}, {world}");
+        }
     }
 
     private void Favourites()

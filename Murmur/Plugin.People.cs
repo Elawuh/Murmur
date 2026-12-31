@@ -62,6 +62,13 @@ public sealed partial class Plugin
             Save();
     }
 
+    public void SetNickname(string name, string world, string nickname)
+    {
+        Nicknames.Give(Core.Alts.Key(name, world), nickname);
+        Restyle();
+        Save();
+    }
+
     public IReadOnlyList<Moodle> MoodlesOf(string name, string world) =>
         Config.Moodles && !Mutes.Has(name, world) ? Moodles.Want(name, world) : [];
 
@@ -72,6 +79,7 @@ public sealed partial class Plugin
         return new Acquaintance
         {
             Name = name,
+            Nickname = Config.HideNames ? "" : Nicknames.Of(name, world),
             Away = world.Length > 0 && world != HomeWorld,
             Friend = People.IsFriend(name, world),
             Company = People.IsCompany(name, world),

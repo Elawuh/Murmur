@@ -96,7 +96,7 @@ public sealed partial class SideList(Plugin plugin)
         var side = UI.Draw.Px(20);
         var looking = finding && id != Convs.Looking;
         if (title && !looking)
-            UI.Draw.Text(line, C(t.Ink), Title(id));
+            UI.Draw.Text(line, C(t.Ink), UI.Draw.Fit(Title(id), (id == Convs.Looking ? panel - side : SortAt) - UI.Draw.Px(16)));
         else if (!title && id != Convs.Pairs && !looking)
             UI.Draw.Text(
                 line,
@@ -285,7 +285,7 @@ public sealed partial class SideList(Plugin plugin)
             NameArt.Text(
                 new Vector2(from.X + UI.Draw.Px(6), UI.Draw.Top(from.Y + (h / 2))),
                 t.NamePaint(w.Name, t.Ink),
-                UI.Draw.Fit(Names.Mask.Name(w.Name), x - UI.Draw.Px(8)),
+                UI.Draw.Fit(Names.Person(w.Name, w.World), x - UI.Draw.Px(8)),
                 (w.Now ? 1 : 0.7f) * fade
             );
         }
@@ -323,7 +323,7 @@ public sealed partial class SideList(Plugin plugin)
         others.Clear();
         foreach (var p in plugin.Neighbours.Sorted(plugin.Config.AroundSort))
         {
-            if (!Found(p.Name))
+            if (!Found(p.Name, Names.Person(p.Name, p.World)))
                 continue;
             (
                 plugin.Config.FriendsFirst
@@ -381,7 +381,7 @@ public sealed partial class SideList(Plugin plugin)
         NameArt.Text(
             new Vector2(from.X + UI.Draw.Px(6), UI.Draw.Top(from.Y + (h / 2))),
             t.NamePaint(p.Name, t.Ink),
-            UI.Draw.Fit(Names.Mask.Name(p.Name), x - UI.Draw.Px(10)),
+            UI.Draw.Fit(Names.Person(p.Name, p.World), x - UI.Draw.Px(10)),
             fade
         );
     }
@@ -391,7 +391,7 @@ public sealed partial class SideList(Plugin plugin)
         if (!plugin.Config.Moodles || plugin.Mutes.Has(who, world) || plugin.Moodles.Of(who, world) is not { Count: > 0 } all)
             return;
         var step = UI.Draw.Px(14);
-        var room = x - UI.Draw.Px(12) - Math.Min(UI.Draw.Size(Names.Mask.Name(who)).X, x * 0.55f);
+        var room = x - UI.Draw.Px(12) - Math.Min(UI.Draw.Size(Names.Person(who, world)).X, x * 0.55f);
         var fits = Math.Max(1, (int)(room / step));
         var shown = all.Count > fits ? Math.Max(1, fits - 1) : all.Count;
         if (all.Count > shown)

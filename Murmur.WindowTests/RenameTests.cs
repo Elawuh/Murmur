@@ -46,6 +46,7 @@ public sealed unsafe partial class WindowTests
         Say(XivChatType.TellIncoming, Juno, "hello");
         config.PeopleColours[hale] = 0xFF112233;
         config.PeopleLooks.Remove(hale);
+        plugin.SetNickname(Hale, here, "Frosty");
         plugin.Alts.Link((Juno, here), (Hale, here));
         plugin.Restyle();
         w.Open(Convs.Tell(Hale, here));
@@ -93,6 +94,8 @@ public sealed unsafe partial class WindowTests
             "names: old messages keep that colour",
             plugin.Theme.NameColour(Hale) == 0xFF112233 && plugin.Theme.NameColour(Hazel) == 0xFF112233
         );
+        Ok("names: so does the nickname", plugin.Nicknames.Of(Hazel, other) == "Frosty" && plugin.Nicknames.Of(Hale, here) == "");
+        plugin.SetNickname(Hazel, other, "");
         Ok("names: links move along", plugin.Alts.Of(Hazel, other)?.Who.Contains(juno) == true && plugin.Alts.Of(Hale, here) is null);
         Ok(
             "names: the tell is theirs now, with what was said",

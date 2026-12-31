@@ -66,7 +66,7 @@ public sealed class TellPicker(Plugin plugin)
             {
                 // As tall as what it takes the place of, or the menu would jump about.
                 Scrolling(
-                    tells.Where(t => Names.Of(t.Conv).Contains(words, StringComparison.OrdinalIgnoreCase)).ToList(),
+                    tells.Where(t => Names.Full(t.Conv).Contains(words, StringComparison.OrdinalIgnoreCase)).ToList(),
                     Recent + 1,
                     "Nobody by that name",
                     pick

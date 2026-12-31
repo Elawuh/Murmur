@@ -148,6 +148,7 @@ public sealed partial class Plugin : IDalamudPlugin
     public OwnButtons Buttons { get; }
 
     public Renames Renames { get; }
+    public Nicknames Nicknames { get; }
     public NameLengths NameLengths { get; }
 
     public NameChanges NameChanges { get; }
@@ -312,6 +313,7 @@ public sealed partial class Plugin : IDalamudPlugin
         PersonTip = new PersonTip(this);
         PersonCard = new PersonCard(this);
         Renames = new Renames(Config.Renames);
+        Nicknames = new Nicknames(Config.Nicknames);
         NameLengths = new NameLengths(this);
         NameChanges = new NameChanges(this);
         Alts = new Alts(Config.Alts, Renames);
@@ -332,6 +334,8 @@ public sealed partial class Plugin : IDalamudPlugin
         Store.Talks = name => UI.Theme.Assigned.Meet(Alts.Main(name), UI.Theme.HasPicked(name));
         Names.Mask.On = Config.HideNames;
         UI.Draw.BarColour = c => Config.NameColours ? Theme.NameColour(Names.Mask.Who(c)) : Theme.Accent;
+        Names.Nickname = Nicknames.Of;
+        Names.WithName = () => Config.NameWithNickname;
         Names.Tab = id => Config.Tabs.Find(t => t.Id == id);
         Names.Folder = key => InBar().Find(f => f.Key() == key);
         Names.PluginName = id => Config.PluginNames.GetValueOrDefault(id, id);

@@ -139,7 +139,7 @@ public sealed class DuelWindow : Window
         foreach (var (name, world) in plugin.Store.People.Take(20).ToList())
         {
             using var c = ImRaii.PushColor(ImGuiCol.Text, plugin.Config.NameColours ? plugin.Theme.NameColour(name) : plugin.Theme.Ink);
-            if (UI.Draw.Option(Names.Mask.Name(name), name + world))
+            if (UI.Draw.Option(Names.Person(name, world), name + world))
                 Pick(name, world);
         }
     }
@@ -147,7 +147,9 @@ public sealed class DuelWindow : Window
     private void Play(Duel d)
     {
         var t = plugin.Theme;
-        var first = Names.Mask.FirstName(d.Name);
+        var first = Names.Short(d.Name, d.World);
+        if (!Names.Mask.On)
+            d.Called = first;
         var full = ImGui.GetContentRegionAvail().X;
 
         var score = $"{d.Won} : {d.Lost}";
@@ -159,7 +161,7 @@ public sealed class DuelWindow : Window
             UI.Draw.Tip("Your wins and theirs");
         ImGui.SameLine();
         using (ImRaii.PushColor(ImGuiCol.Text, NameColour(d.Name)))
-            UI.Draw.Words(UI.Draw.Fit(Names.Mask.Name(d.Name), full - UI.Draw.Px(125)));
+            UI.Draw.Words(UI.Draw.Fit(Names.Person(d.Name, d.World), full - UI.Draw.Px(125)));
         ImGui.SameLine(ImGui.GetWindowWidth() - ImGui.CalcTextSize("Change").X - UI.Draw.Px(20));
         if (ImGui.SmallButton("Change"))
         {

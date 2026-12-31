@@ -90,7 +90,9 @@ public sealed partial class SideList
 
     // Also found by what Lightless and PlayerSync know them as, unless names are hidden.
     private IEnumerable<PairStats.Pair> Pairs() =>
-        plugin.PairStats.All.Where(p => Found(p.Name) || (!Names.Mask.On && p.Syncs.Any(s => Found(s.Id, s.NoteOn(p.Name)))));
+        plugin.PairStats.All.Where(p =>
+            Found(p.Name, Names.Person(p.Name, p.World)) || (!Names.Mask.On && p.Syncs.Any(s => Found(s.Id, s.NoteOn(p.Name))))
+        );
 
     // Whoever is paused comes last.
     private List<PairStats.Pair> SortedPairs()
@@ -214,7 +216,7 @@ public sealed partial class SideList
         NameArt.Text(
             new Vector2(from.X + UI.Draw.Px(21), UI.Draw.Top(from.Y + (h / 2))),
             t.NamePaint(f.Name, t.Ink),
-            UI.Draw.Fit(Names.Mask.Name(f.Name), width - UI.Draw.Px(21) - side),
+            UI.Draw.Fit(Names.Person(f.Name, f.World), width - UI.Draw.Px(21) - side),
             fade
         );
     }
@@ -274,7 +276,7 @@ public sealed partial class SideList
         UI.Draw.Words(s.Plugin, t.Dim);
         var who = plugin.PairStats.All.Where(p => p.Syncs.Any(x => x.Plugin == s.Plugin && x.ShellIds.Contains(s.Id))).ToList();
         foreach (var p in who.Take(Most))
-            UI.Draw.Words(p.Name, t.NameColour(p.Name));
+            UI.Draw.Words(Names.Person(p.Name, p.World), t.NameColour(p.Name));
         if (who.Count > Most)
             UI.Draw.Words($"And {who.Count - Most} more", t.Dim);
     }
@@ -372,7 +374,7 @@ public sealed partial class SideList
         NameArt.Text(
             new Vector2(from.X + start, UI.Draw.Top(from.Y + (h / 2))),
             t.NamePaint(p.Name, t.Ink),
-            UI.Draw.Fit(Names.Mask.Name(p.Name), x - start - UI.Draw.Px(4)),
+            UI.Draw.Fit(Names.Person(p.Name, p.World), x - start - UI.Draw.Px(4)),
             faded * fade
         );
         if (ShowsIds(p))

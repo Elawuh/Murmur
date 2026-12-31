@@ -13,7 +13,7 @@ public sealed class SidePanel : Window
         Zone = "zone",
         Pairs = "pairs";
     private static readonly string[] All = [Looking, Zone, Pairs];
-    private const float MinWidth = 150,
+    private const float MinWidth = 130,
         MaxWidth = 420;
 
     private readonly Plugin plugin;
@@ -22,9 +22,13 @@ public sealed class SidePanel : Window
         panel;
     private readonly SideList list;
     private bool pulling;
+    private (bool Wide, bool High) pulled;
+    private Vector2 grabbed;
 
     public bool OnLeft { get; private set; }
     public uint Key { get; private set; }
+    private float LeastHeight => Math.Max(TabsHeight() + UI.Draw.Px(5), UI.Draw.Px(90));
+
     public (Vector2 At, Vector2 Size) Drawn { get; private set; }
 
     public Vector2 Pointer { get; private set; }
@@ -107,9 +111,10 @@ public sealed class SidePanel : Window
         OnLeft = right < tabs + want && left > right;
         panel = Tab.Length > 0 ? Math.Max(UI.Draw.Px(MinWidth), Math.Min(want, (OnLeft ? left : right) - tabs)) : 0;
 
+        var most = plugin.Config.SideHeight is > 0 and var h ? Math.Min(chat.Height, Math.Max(UI.Draw.Px(h), LeastHeight)) : chat.Height;
         var size = new Vector2(
             tabs + panel,
-            panel > 0 ? Math.Min(chat.Height, Math.Max(TabsHeight() + UI.Draw.Px(5), list.Height(Convs.Side + Tab))) : TabsHeight()
+            panel > 0 ? Math.Min(most, Math.Max(TabsHeight() + UI.Draw.Px(5), list.Height(Convs.Side + Tab))) : TabsHeight()
         );
         Full = panel > 0 && size.Y >= chat.Height;
         var x = OnLeft ? start - size.X : end;
@@ -187,7 +192,7 @@ public sealed class SidePanel : Window
             return;
         var origin = new Vector2(OnLeft ? 0 : tabs, 0);
         if (!plugin.Config.Locked)
-            Grip(at + origin, tall);
+            Grips(at + origin, tall);
         var edge = (OnLeft ? Drawn.At.X : Drawn.At.X + Drawn.Size.X, OnLeft);
         list.Draw(Convs.Side + opened, origin, new Vector2(panel, tall), plugin.Window.Fade, edge, true);
     }
@@ -253,34 +258,78 @@ public sealed class SidePanel : Window
             plugin.Window.TogglePop(conv);
     }
 
-    private void Grip(Vector2 at, float tall)
+    // Its outer edge, the bottom, and both at once where they meet.
+    private void Grips(Vector2 at, float tall)
     {
-        var w = UI.Draw.Px(5);
-        var x = OnLeft ? 0 : panel - w;
-        ImGui.SetCursorScreenPos(at + new Vector2(x, UI.Draw.Px(12)));
-        ImGui.InvisibleButton("width", new Vector2(w, Math.Max(1, tall - UI.Draw.Px(24))));
-        var held = ImGui.IsItemActive();
-        if (held || ImGui.IsItemHovered())
+        var (t, dl, io) = (plugin.Theme, ImGui.GetWindowDrawList(), ImGui.GetIO());
+        var (thick, corner, inset) = (UI.Draw.Px(6), UI.Draw.Px(16), UI.Draw.Px(12));
+        var outer = OnLeft ? 0 : panel - thick;
+        ImGui.SetCursorScreenPos(at + new Vector2(outer, inset));
+        ImGui.InvisibleButton("width", new Vector2(thick, Math.Max(1, tall - inset - thick)));
+        var (side, sideHeld) = (ImGui.IsItemHovered(), ImGui.IsItemActive());
+        var started = ImGui.IsItemActivated();
+        ImGui.SetCursorScreenPos(at + new Vector2(OnLeft ? 0 : inset, tall - thick));
+        ImGui.InvisibleButton("height", new Vector2(Math.Max(1, panel - inset), thick));
+        var (under, underHeld) = (ImGui.IsItemHovered(), ImGui.IsItemActive());
+        started |= ImGui.IsItemActivated();
+        var full = under && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left);
+
+        var mouse = io.MousePos;
+        var edge = at + new Vector2(OnLeft ? 0 : panel, tall);
+        var both = Math.Abs(mouse.X - edge.X) < corner && Math.Abs(mouse.Y - edge.Y) < corner;
+        if (started)
+            (pulled, grabbed) = ((sideHeld || both, underHeld || both), mouse - edge);
+        var held = sideHeld || underHeld;
+        var (wide, high) =
+            held ? pulled
+            : side || under ? (side || both, under || both)
+            : (false, false);
+        if (wide || high)
+            ImGui.SetMouseCursor(
+                !high ? ImGuiMouseCursor.ResizeEw
+                : !wide ? ImGuiMouseCursor.ResizeNs
+                : OnLeft ? ImGuiMouseCursor.ResizeNesw
+                : ImGuiMouseCursor.ResizeNwse
+            );
+        var line = C(t.Accent, 0.6f);
+        var (near, far) = (UI.Draw.Px(1), UI.Draw.Px(3));
+        if (wide)
         {
-            ImGui.SetMouseCursor(ImGuiMouseCursor.ResizeEw);
-            ImGui
-                .GetWindowDrawList()
-                .AddRectFilled(
-                    at + new Vector2(x + UI.Draw.Px(1), UI.Draw.Px(12)),
-                    at + new Vector2(x + UI.Draw.Px(3), tall - UI.Draw.Px(12)),
-                    C(plugin.Theme.Accent, 0.6f),
-                    UI.Draw.Px(1)
-                );
+            var x = OnLeft ? near : panel - far;
+            dl.AddRectFilled(at + new Vector2(x, inset), at + new Vector2(x + far - near, tall - inset), line, near);
         }
 
-        if (held)
-            plugin.Config.SideWidth = Math.Clamp(
-                (OnLeft ? at.X + panel - ImGui.GetMousePos().X : ImGui.GetMousePos().X - at.X) / UI.Draw.Scale,
-                MinWidth,
-                MaxWidth
-            );
-        else if (pulling)
+        if (high)
+            dl.AddRectFilled(at + new Vector2(inset, tall - far), at + new Vector2(panel - inset, tall - near), line, near);
+        if (ImGui.IsWindowHovered(ImGuiHoveredFlags.RootAndChildWindows | ImGuiHoveredFlags.AllowWhenBlockedByActiveItem))
+            Corner(edge, C(wide && high ? t.Accent : t.Dim, wide && high ? 1 : 0.7f));
+
+        if (held && !full && (started || io.MouseDelta != Vector2.Zero))
+        {
+            var to = (mouse - grabbed - at) / UI.Draw.Scale;
+            if (pulled.Wide)
+                plugin.Config.SideWidth = Math.Clamp(OnLeft ? (panel / UI.Draw.Scale) - to.X : to.X, MinWidth, MaxWidth);
+            if (pulled.High)
+                plugin.Config.SideHeight = to.Y * UI.Draw.Scale >= plugin.Window.Height ? 0 : Math.Max(to.Y, LeastHeight / UI.Draw.Scale);
+        }
+
+        if (full)
+            plugin.Config.SideHeight = 0;
+        if (full || (pulling && !held))
             plugin.SavePlaces();
         pulling = held;
+    }
+
+    // Two short lines across it.
+    private void Corner(Vector2 edge, uint colour)
+    {
+        var inward = OnLeft ? 1 : -1;
+        foreach (var far in new[] { 9, 13 })
+        {
+            var (a, b) = (UI.Draw.Px(far), UI.Draw.Px(3));
+            ImGui
+                .GetWindowDrawList()
+                .AddLine(edge + new Vector2(inward * a, -b), edge + new Vector2(inward * b, -a), colour, Math.Max(1, UI.Draw.Px(1.2f)));
+        }
     }
 }

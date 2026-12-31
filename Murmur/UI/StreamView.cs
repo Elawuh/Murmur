@@ -923,7 +923,7 @@ public sealed partial class StreamView(Plugin plugin, string id, bool written = 
         if (hover)
         {
             ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
-            UI.Draw.Tip($"{e.Name} back at {Names.Mask.FirstName(m.Name)}");
+            UI.Draw.Tip($"{e.Name} back at {Names.Short(m.Name, m.World)}");
         }
         if (hit)
             plugin.EmoteBack.Do(m, e);

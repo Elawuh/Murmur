@@ -489,7 +489,7 @@ public sealed partial class WebChat(Plugin plugin) : IDisposable
         var (chats, folders) = Tabs();
         return new State(plugin.PlayerName, plugin.Config.WebSends, LookOf(t), chats, folders, ways);
 
-        Way WayTo(Target to) => new(IdOf(to), Names.Of(to), to.Label, Hex(t.Colour(to)), Names.Hint(to));
+        Way WayTo(Target to) => new(IdOf(to), Names.Of(to), Names.Label(to), Hex(t.Colour(to)), Names.Hint(to));
     }
 
     private Look LookOf(Theme t)

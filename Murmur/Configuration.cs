@@ -139,6 +139,9 @@ public sealed class Configuration : IPluginConfiguration
     public AroundSort AroundSort;
     public string SideTab = "";
     public float SideWidth = 200;
+
+    // At most. Nothing is as tall as the chat.
+    public float SideHeight;
     public bool ShowWorlds;
     public bool CollapseRepeats = true;
 
@@ -265,6 +268,8 @@ public sealed class Configuration : IPluginConfiguration
     public List<AltGroup> Alts = [];
     public bool FollowNames = true;
     public Dictionary<string, string> Renames = [];
+    public Dictionary<string, string> Nicknames = [];
+    public bool NameWithNickname;
     public bool AltNames = true;
     public Dictionary<string, NameLook> PeopleLooks = [];
 
