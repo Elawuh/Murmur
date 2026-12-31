@@ -804,6 +804,28 @@ using (var h = new History(tmp, (e, _) => bad = e))
             && LogReader.AsText(Find(Period.Day(d1)).Messages[0], "Party") == "[2026-03-01 20:00] [Party] Juno Farrow@W: tank here",
         LogReader.AsText(Find(Period.Day(d2)).Messages[1], "Tells")
     );
+    static string Called(string name, string world) => name == "Juno Farrow" ? "Bee" : "";
+    Ok(
+        "as text with nicknames",
+        LogReader.AsText(Find(Period.Day(d1)).Messages[0], "Party", Called) == "[2026-03-01 20:00] [Party] Bee (Juno Farrow@W): tank here"
+            && LogReader
+                .AsText(
+                    new ChatMessage
+                    {
+                        Time = d1,
+                        Body = [],
+                        Mine = true,
+                        Name = "Wren Halloway",
+                        Conv = Convs.Tell("Juno Farrow", "W"),
+                        Text = "hello",
+                        Type = XivChatType.TellOutgoing,
+                    },
+                    "Tells",
+                    Called
+                )
+                .EndsWith("[Tells] to Bee (Juno Farrow@W), Wren Halloway: hello"),
+        LogReader.AsText(Find(Period.Day(d1)).Messages[0], "Party", Called)
+    );
     var copy = h.WriteText(["one", "two"]);
     Ok("the text copy is written", File.ReadAllLines(copy).SequenceEqual(["one", "two"]));
     h.DeleteAll();

@@ -138,12 +138,21 @@ public sealed class LogReader(History history) : IDisposable
         static (long, string, string, string) Key(ChatMessage m) => (Seconds(m.Time), m.Name, m.World, m.Text);
     }
 
-    public static string AsText(ChatMessage m, string channel)
+    public static string AsText(ChatMessage m, string channel, Func<string, string, string>? nickname = null)
     {
-        var name = m.World.Length > 0 ? $"{m.Name}@{m.World}" : m.Name;
-        var to = Convs.IsTell(m.Conv) && m.Mine ? $"to {m.Conv[(m.Conv.IndexOf(':') + 1)..]}, " : "";
+        var name = Called(m.Name, m.World);
+        var to =
+            !Convs.IsTell(m.Conv) || !m.Mine ? ""
+            : nickname is not null && Convs.ReplyTarget(m.Conv) is { } who ? $"to {Called(who.Name, who.World)}, "
+            : $"to {m.Conv[(m.Conv.IndexOf(':') + 1)..]}, ";
         var time = m.Time.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture);
         return $"[{time}] [{channel}] {(m.HasSender ? $"{to}{name}: " : m.IsOwnEmote ? name + " " : "")}{m.Text.ReplaceLineEndings(" ")}";
+
+        string Called(string name, string world)
+        {
+            var full = world.Length > 0 ? $"{name}@{world}" : name;
+            return nickname?.Invoke(name, world) is { Length: > 0 } nick ? $"{nick} ({full})" : full;
+        }
     }
 
     public void Dispose()

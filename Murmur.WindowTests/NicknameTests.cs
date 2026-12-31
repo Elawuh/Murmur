@@ -133,6 +133,18 @@ public sealed unsafe partial class WindowTests
         typeof(LogWindow).GetField("words", Any)!.SetValue(logs, "");
         logs.Reload();
         Ready();
+        string Opened()
+        {
+            Click("Openastext");
+            return File.ReadAllText(links[^1]);
+        }
+
+        var plain = Opened();
+        c.NicknamesInText = true;
+        var named = Opened();
+        c.NicknamesInText = false;
+        Ok("nicknames: not in the text file", plain.Contains($"{Juno}@") && !plain.Contains("Bee ("));
+        Ok("nicknames: or there too", named.Contains($"Bee ({Juno}@{here}): a night like this"));
         logs.IsOpen = false;
         Frames(3);
         plugin.Alts.Link((Sela, here), (Juno, here));
@@ -150,7 +162,7 @@ public sealed unsafe partial class WindowTests
         );
         plugin.Settings.IsOpen = true;
         SettingsPage("Players", true);
-        for (var i = 0; i < 12 && !Paint.Letters().Contains("Nicknames"); i++)
+        for (var i = 0; i < 16 && !Paint.Letters().Contains("CorinBly,"); i++)
         {
             ImGui.GetIO().AddMousePosEvent(620, 300);
             ImGui.GetIO().AddMouseWheelEvent(0, -1);
@@ -165,6 +177,22 @@ public sealed unsafe partial class WindowTests
         seen = See();
         Shot("98f-nickname-list");
         Ok("nicknames: listed in the settings", seen.Contains("JunoFarrow,") && seen.Contains("CorinBly,"), seen);
+        SettingsPage("History");
+        Shot("98i-nickname-text");
+        Ok("nicknames: the text file's setting is with the logs", Paint.Letters().Contains("Nicknamesin"));
+        SettingsPage("Tabs");
+        ImGui.GetIO().AddMousePosEvent(620, 300);
+        ImGui.GetIO().AddMouseWheelEvent(0, 60);
+        Frames(3);
+        for (var i = 0; i < 20 && !Paint.Letters().Contains("ownname"); i++)
+        {
+            ImGui.GetIO().AddMousePosEvent(620, 300);
+            ImGui.GetIO().AddMouseWheelEvent(0, -1);
+            Frames(2);
+        }
+
+        Shot("98j-company-name");
+        Ok("company name: has a setting", Paint.Letters().Contains("ownname"));
         plugin.Settings.IsOpen = false;
         plugin.SetNickname(Juno, here, "");
         plugin.SetNickname(Corin, here, "");

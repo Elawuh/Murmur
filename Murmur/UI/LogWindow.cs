@@ -587,8 +587,11 @@ public sealed class LogWindow : Window, IDisposable
         problem = "";
         try
         {
+            Func<string, string, string>? nickname = plugin.Config.NicknamesInText ? plugin.Nicknames.Of : null;
             UI.Draw.OpenFile(
-                plugin.History.WriteText(Found().Select(m => Names.Mask.On ? Covered(m) : LogReader.AsText(m, Names.Source(m.Source))))
+                plugin.History.WriteText(
+                    Found().Select(m => Names.Mask.On ? Covered(m) : LogReader.AsText(m, Names.Source(m.Source), nickname))
+                )
             );
         }
         catch (Exception e)

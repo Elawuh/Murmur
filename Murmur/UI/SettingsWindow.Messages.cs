@@ -104,6 +104,7 @@ public sealed partial class SettingsWindow
 
         NameLength(c);
         Check("Names after nicknames", ref c.NameWithNickname, "When off, point at a nickname to see it.", plugin.Restyle);
+        TextNicknames(c);
         Check("Hide player names", ref c.HideNames, "Or use /murmur names.");
         if (c.HideNames || c.HideTells)
         {

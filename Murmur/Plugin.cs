@@ -337,6 +337,7 @@ public sealed partial class Plugin : IDalamudPlugin
         Names.Nickname = Nicknames.Of;
         Names.WithName = () => Config.NameWithNickname;
         Names.WantsOnButton = t => t.Chan == Chan.FreeCompany ? Config.CompanyOnButton : Config.ShellOnButton;
+        Names.WantsOnTab = () => Config.CompanyOnTab;
         Names.WantsInBox = t => t.Chan == Chan.FreeCompany ? Config.CompanyInBox : Config.ShellInBox;
         Names.Tab = id => Config.Tabs.Find(t => t.Id == id);
         Names.Folder = key => InBar().Find(f => f.Key() == key);
@@ -596,6 +597,11 @@ public sealed partial class Plugin : IDalamudPlugin
     private readonly WarmUp warmUp;
 
     public bool WarmedUp => warmUp.Done;
+
+    // Once started it never waits again.
+    private bool Starting => starting &= warmUp.Holds;
+
+    private bool starting = true;
 
     public void SaveQuietly()
     {
@@ -877,7 +883,7 @@ public sealed partial class Plugin : IDalamudPlugin
 
     private void Draw()
     {
-        if (!ShouldDraw())
+        if (Starting || !ShouldDraw())
             return;
         using var _ = Cost.Of(Part.Rest);
         try

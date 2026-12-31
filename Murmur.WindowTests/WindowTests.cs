@@ -92,6 +92,7 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
         Murmur.Game.UpdateCheck.Fetch = (_, _) => Task.FromResult("[]");
         Murmur.UI.Draw.OpenUpdates = () => { };
         At("stand-ins ready");
+        Murmur.Core.WarmUp.Patience = TimeSpan.Zero;
         Plugin.MakeSpeller = () => new PretendSpeller();
         plugin = new Plugin(TakeServices());
         At("plugin started");

@@ -44,6 +44,8 @@ public sealed partial class Plugin
 
     private void OnUpdate(Dalamud.Plugin.Services.IFramework game)
     {
+        if (Starting)
+            return;
         // Of the frame before, so what was going on is asked before anything changes.
         var doing =
             HoverFocus.Holds ? Doing.Focus

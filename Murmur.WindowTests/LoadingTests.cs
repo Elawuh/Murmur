@@ -1,3 +1,5 @@
+using Dalamud.Bindings.ImGui;
+using Murmur.Core;
 using Murmur.Game;
 
 public sealed unsafe partial class WindowTests
@@ -32,5 +34,43 @@ public sealed unsafe partial class WindowTests
         plugin.Config.HideNative = false;
         Frames(3);
         Ok("loading: and shows when the setting is off", shown[^1]);
+        TestWarmUp();
+    }
+
+    private void TestWarmUp()
+    {
+        var (warm, starting) = (typeof(Murmur.Plugin).GetField("warmUp", Any)!, typeof(Murmur.Plugin).GetField("starting", Any)!);
+        var draw = typeof(Murmur.Plugin).GetMethod("Draw", Any)!;
+        var was = warm.GetValue(plugin);
+        bool Drawn()
+        {
+            onUpdate!.DynamicInvoke(Murmur.Svc.Framework);
+            ImGui.NewFrame();
+            draw.Invoke(plugin, null);
+            ImGui.Render();
+            return ImGui.GetDrawData().CmdListsCount > 0;
+        }
+
+        using var gate = new ManualResetEventSlim();
+        WarmUp.Patience = TimeSpan.FromMinutes(1);
+        using (var held = new WarmUp(gate.Wait))
+        {
+            warm.SetValue(plugin, held);
+            starting.SetValue(plugin, true);
+            Ok("starting: nothing is drawn until the code is ready", !Drawn() && !Drawn());
+            WarmUp.Patience = TimeSpan.Zero;
+            Ok("starting: but it doesn't wait forever", Drawn());
+            WarmUp.Patience = TimeSpan.FromMinutes(1);
+            Ok("starting: and once is enough", Drawn());
+            starting.SetValue(plugin, true);
+            gate.Set();
+            SpinWait.SpinUntil(() => held.Done, 60000);
+            Ok("starting: drawn when it is", held.Done && Drawn());
+            Ok("starting: ours and what it uses", held.Ready > 3000 && held.Used > 2000, $"{held.Ready} {held.Used}");
+        }
+
+        WarmUp.Patience = TimeSpan.Zero;
+        warm.SetValue(plugin, was);
+        Frames(3);
     }
 }

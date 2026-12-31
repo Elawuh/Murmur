@@ -313,6 +313,8 @@ public sealed partial class SettingsWindow : Window
         importing = plugin.OldChat.Busy;
     }
 
+    private void TextNicknames(Configuration c) => Check("Nicknames in \"Open as text\"", ref c.NicknamesInText, "Before their real name.");
+
     private void HistoryPage(Configuration c)
     {
         Section("Saving");
@@ -324,6 +326,7 @@ public sealed partial class SettingsWindow : Window
         Number("Load at login", ref c.LoadLines, 10000, 100, "messages");
 
         Section("Saved chat");
+        TextNicknames(c);
         ImportPart(c);
         if (Button("Open chat logs"))
             plugin.Logs.OpenLogs();

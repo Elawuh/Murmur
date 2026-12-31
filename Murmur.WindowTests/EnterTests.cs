@@ -261,6 +261,15 @@ public sealed unsafe partial class WindowTests
         var fc = Beside(Chan.FreeCompany);
         Shot("113f-company-button");
         Ok("channel button: the free company's name", fc.Contains("CopperKettle"), fc);
+        Ok(
+            "company name: also what its tab is called",
+            Names.Of(Convs.Company) == "Copper Kettle" && w.TabTip(Convs.Company).Contains("Copper Kettle"),
+            w.TabTip(Convs.Company)
+        );
+        Ok("company name: the text box keeps its own setting", fc.Contains("MessageFreeCompany"), fc);
+        plugin.Config.CompanyOnTab = false;
+        Ok("company name: or as before", Names.Of(Convs.Company) == "Free Company" && Beside(Chan.FreeCompany).Contains("CopperKettle"));
+        plugin.Config.CompanyOnTab = true;
         plugin.Config.CompanyOnButton = false;
         Ok("channel button: linkshells have their own switch", Beside(Chan.CrossLinkshell).Contains("MoonlitTeahouse"));
         Ok(
@@ -280,6 +289,7 @@ public sealed unsafe partial class WindowTests
         Shot("113g-both-names");
         Ok("message text: both at once", shell.Contains("MessageMoonlitTeahouse") && !shell.Contains("CW1"), shell);
         plugin.HideNames(true);
+        Ok("company name: not while names are hidden", Names.Of(Convs.Company) == "Free Company");
         Ok("message text: not while names are hidden", !Beside(Chan.CrossLinkshell).Contains("MessageMoonlitTeahouse"));
         plugin.HideNames(false);
         (plugin.Config.CompanyInBox, plugin.Config.ShellInBox) = (false, false);

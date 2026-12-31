@@ -19,10 +19,13 @@ public static class Names
     // Whether a linkshell or the free company is shown by name there.
     public static Func<Target, bool> WantsOnButton = _ => true;
     public static Func<Target, bool> WantsInBox = _ => false;
+    public static Func<bool> WantsOnTab = () => true;
 
     public static Func<string, string, string> Nickname = (_, _) => "";
 
     public static Func<bool> WithName = () => false;
+
+    private const string Company = "Free Company";
 
     public static readonly Mask Mask = new();
 
@@ -61,7 +64,7 @@ public static class Names
             Convs.Mentions => "Mentions",
             Convs.Near => "Nearby",
             Convs.Party => "Party",
-            Convs.Company => "Free Company",
+            Convs.Company => WantsOnTab() && !Mask.On && CompanyName() is { Length: > 0 } company ? company : Company,
             Convs.Novice => "Novice Network",
             Convs.Pvp => "PvP Team",
             Convs.Alerts => "Alerts",
@@ -145,6 +148,7 @@ public static class Names
                 + (
                     WantsInBox(t) && Group(t) is { Length: > 0 } name ? name
                     : Convs.IsLinkshell(t.Conv) ? t.Label
+                    : t.Chan == Chan.FreeCompany ? Company
                     : Of(t)
                 ),
         };

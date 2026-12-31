@@ -143,6 +143,9 @@ public sealed class Configuration : IPluginConfiguration
     public bool CompanyOnButton = true;
     public bool ShellInBox;
     public bool CompanyInBox;
+
+    // And wherever else a chat is named, where linkshells always are.
+    public bool CompanyOnTab = true;
     public string SideTab = "";
     public List<string> SideOrder = [];
 
@@ -283,6 +286,7 @@ public sealed class Configuration : IPluginConfiguration
     public Dictionary<string, string> Renames = [];
     public Dictionary<string, string> Nicknames = [];
     public bool NameWithNickname;
+    public bool NicknamesInText;
     public bool AltNames = true;
     public Dictionary<string, NameLook> PeopleLooks = [];
 

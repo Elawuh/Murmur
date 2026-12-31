@@ -113,6 +113,7 @@ public sealed partial class SettingsWindow
 
         ImGui.NewLine();
         BuiltIn(c);
+        Check("Free company's own name", ref c.CompanyOnTab, "When off, Free Company.");
 
         Section("Side tabs");
         Check("Nearby players", ref c.ZoneTab, "Not in PvP.");
