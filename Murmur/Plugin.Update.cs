@@ -51,9 +51,9 @@ public sealed partial class Plugin
             : Doing.Nothing;
         using (Cost.Of(Part.Rest))
             Update();
-        Cost.Always = Profiling;
+        Cost.Wanted = Profiling;
         var second = Cost.Frame(game.UpdateDelta.TotalMilliseconds);
-        if (Cost.Always && Cost.On)
+        if (Cost is { Wanted: true, On: true })
             costLog.Frame(second, game.UpdateDelta.TotalMilliseconds, doing, Around);
     }
 

@@ -850,6 +850,52 @@ public sealed unsafe partial class WindowTests
             Frames(4);
             Ok("sides: kept over a restart", Of(Convs.Company).Beside == DockSide.Right && Pop(Convs.Company).Pos.X == End().X, json);
 
+            Vector2 Low(bool right) =>
+                Pop(Convs.Near).Pos + new Vector2(right ? Pop(Convs.Near).Size.X - 6 : 6, Pop(Convs.Near).Size.Y - 2);
+            var deep = Pop(Convs.Near).Size.Y;
+            Drag(Low(true), Low(true) - new Vector2(120, 0), "e5a-corner");
+            Shot("e5b-narrower");
+            Ok(
+                "sides: a corner makes it narrower than the chat",
+                Math.Abs(Pop(Convs.Near).Size.X - (w.Width - 120)) < 8
+                    && Pop(Convs.Near).Pos.X == w.At.X
+                    && Math.Abs(Pop(Convs.Near).Size.Y - deep) < 4,
+                Where(Convs.Near)
+            );
+            var part = Pop(Convs.Near).Size.X / w.Width;
+            ImGui.SetWindowSize("x###MurmurMain", new Vector2(w.Width + 60, w.Height));
+            Frames(3);
+            Ok("sides: and it grows along with the chat", Math.Abs((Pop(Convs.Near).Size.X / w.Width) - part) < 0.02f, Where(Convs.Near));
+            ImGui.SetWindowSize("x###MurmurMain", new Vector2(w.Width - 60, w.Height));
+            Frames(3);
+            Drag(Low(true), new(End().X - 4, Low(true).Y));
+            Ok("sides: it stays at the chat's corner", Of(Convs.Near).End == 1 && Pop(Convs.Near).Size.X == w.Width, Where(Convs.Near));
+            Drag(Low(true), new(End().X + 180, Low(true).Y));
+            Shot("e5c-across");
+            Ok(
+                "sides: or goes on below its neighbour",
+                Math.Abs(Pop(Convs.Near).Size.X - w.Width - Pop(Convs.Company).Size.X) < 2,
+                Where(Convs.Near)
+            );
+            Drag(Low(false), Low(false) + new Vector2(90, 0));
+            Shot("e5d-from-the-left");
+            Ok(
+                "sides: the other corner too",
+                Math.Abs(Pop(Convs.Near).Pos.X - w.At.X - 90) < 8
+                    && Math.Abs(Pop(Convs.Near).Pos.X + Pop(Convs.Near).Size.X - End().X - Pop(Convs.Company).Size.X) < 2,
+                Where(Convs.Near)
+            );
+            Drag(Low(true), new(w.At.X, Low(true).Y));
+            Ok("sides: there is always some of it left", Pop(Convs.Near).Size.X is > 100 and < 200, Where(Convs.Near));
+            (Of(Convs.Near).Start, Of(Convs.Near).End) = (0, 1);
+            Frames(3);
+            var side = Pop(Convs.Company).Pos + Pop(Convs.Company).Size - new Vector2(2, 6);
+            Drag(side, side - new Vector2(0, 70));
+            Shot("e5e-shorter");
+            Ok("sides: one next to it can be shorter", Math.Abs(Pop(Convs.Company).Size.Y - (w.Height - 70)) < 8, Where(Convs.Company));
+            Of(Convs.Company).End = 1;
+            Frames(3);
+
             w.GetType().GetMethod("Tuck", Any)!.Invoke(w, null);
             Frames(6);
             Shot("e6-minimised");

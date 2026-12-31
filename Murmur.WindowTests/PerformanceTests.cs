@@ -66,11 +66,10 @@ public sealed unsafe partial class WindowTests
         OtherPlugins.State = n => n == "LightlessSync" ? PluginState.On : PluginState.Missing;
         Ok("performance: not measured while nobody looks", !plugin.Cost.On && plugin.Cost.Milliseconds == 0);
         SettingsPage("Performance");
-        for (var until = DateTime.Now.AddSeconds(3); plugin.Cost.Milliseconds == 0 && DateTime.Now < until; )
-            Frames(1);
+        Frames(20);
         Shot("performance");
         var page = Paint.Letters();
-        Ok("performance: says what a frame costs", page.Contains("msofeachframe") && plugin.Cost.Milliseconds >= 0, page);
+        Ok("performance: nor on this page", !plugin.Cost.On && !page.Contains("eachframe") && !page.Contains("Measuring"), page);
         Ok("performance: sync switches show with a sync plugin on", page.Contains("Syncpairs") && page.Contains("AnimationsandVFX"), page);
         Ok("performance: no breakdown for others", !page.Contains("Breakdown") && !page.Contains("Showlog"), page);
         Ok("performance: off for others, until they turn it on", page.Contains("Profiling") && !plugin.Profiling);
@@ -79,6 +78,10 @@ public sealed unsafe partial class WindowTests
         Frames(3);
         page = Paint.Letters();
         Ok("performance: they can", plugin.Profiling && page.Contains("Breakdown") && page.Contains("Showlog"), page);
+        for (var until = DateTime.Now.AddSeconds(3); plugin.Cost.Milliseconds == 0 && DateTime.Now < until; )
+            Frames(1);
+        page = Paint.Letters();
+        Ok("performance: says what a frame costs", page.Contains("msofeachframe") && plugin.Cost.Milliseconds > 0, page);
         Shot("performance-friend");
         Directory.CreateDirectory(Path.GetDirectoryName(plugin.CostFile)!);
         File.AppendAllText(plugin.CostFile, "");
@@ -89,7 +92,8 @@ public sealed unsafe partial class WindowTests
         links.Clear();
         ClickOn(box.X - 12, box.Y + 9);
         Frames(3);
-        Ok("performance: and off again", !plugin.Profiling && !plugin.Cost.Always);
+        page = Paint.Letters();
+        Ok("performance: and off again", !plugin.Profiling && !plugin.Cost.On && !page.Contains("Breakdown"), page);
         plugin.Config.Profiling = null;
         plugin.ForDevs = true;
         Frames(3);
@@ -99,7 +103,10 @@ public sealed unsafe partial class WindowTests
         Ok("performance: always measured for me", plugin.Cost.On);
         plugin.Config.Profiling = false;
         Frames(3);
-        Ok("performance: unless it is switched off", !plugin.Cost.On);
+        SettingsPage("Performance", true);
+        Frames(3);
+        page = Paint.Letters();
+        Ok("performance: unless it is switched off, on this page too", !plugin.Cost.On && !page.Contains("Breakdown"), page);
         plugin.Config.Profiling = true;
         SettingsPage("Performance", true);
         var node = LineOf("Breakdown");

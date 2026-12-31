@@ -230,6 +230,16 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
         return 0;
     }
 
+    // Whether what is docked to that side comes as far as its start or end.
+    public bool Reaches(DockSide side, bool end, bool beyond = false) =>
+        Beside(side) > 0
+        && plugin.Config.Docks.Find(d => d.Beside == side && windows.TryGetValue(d.Id, out var w) && w.Up) is { } dock
+        && (
+            beyond ? (end ? dock.End > 1 : dock.Start < 0)
+            : end ? dock.End >= 1
+            : dock.Start <= 0
+        );
+
     private static void Thicken(Dock d, Vector2 size) => d.Thick = Gap + (d.Beside is DockSide.Left or DockSide.Right ? size.X : size.Y);
 
     public List<(Vector2 At, Vector2 Size)> Taken() =>
@@ -657,7 +667,7 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
     private Dock Loose(Dock dock)
     {
         var size = Docks.Measure(dock.Root, Gap);
-        (dock.Beside, dock.Folded) = (DockSide.Middle, false);
+        (dock.Beside, dock.Folded, dock.Start, dock.End) = (DockSide.Middle, false, 0, 1);
         if (windows.TryGetValue(dock.Id, out var w))
             w.Place(w.At + new Vector2(UI.Draw.Px(24)), size);
         return dock;

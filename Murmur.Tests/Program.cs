@@ -2001,6 +2001,27 @@ Ok(
 }
 
 {
+    var d = new Dock();
+    (float, float) At(float full = 400) => Docks.Along(d, full, 150, 30, 200);
+    void Pull(bool end, float to) => Docks.Pull(d, end, to, 400, 150, 30, 200, 10);
+    Ok("dock ends: the whole side at first", At() == (0, 400), At());
+    Pull(true, 300);
+    Ok("dock ends: shorter", At() == (0, 300) && At(800) == (0, 600), At());
+    Pull(true, 395);
+    Ok("dock ends: stays at the corner", d.End == 1 && At() == (0, 400), At());
+    Pull(true, 520);
+    Ok("dock ends: over what is around the corner", At() == (0, 600), At());
+    Pull(false, 100);
+    Ok("dock ends: from the other end", At() == (100, 600), At());
+    Pull(false, -28);
+    Ok("dock ends: over there too", At() == (-30, 600), At());
+    Pull(true, -500);
+    Ok("dock ends: some of it is left", At() == (-30, 150), At());
+    (d.Start, d.End) = (0.9f, 1);
+    Ok("dock ends: also when the chat got smaller", At(200) == (50, 200) && At(100) == (0, 100), At(200));
+}
+
+{
     string Tree(DockPart p) => p.IsSplit() ? $"({Tree(p.A!)}{(p.Down ? "/" : "|")}{Tree(p.B!)})" : string.Join("+", p.Tabs);
     string All(List<Dock> d) => string.Join(" ", d.Select(x => Tree(x.Root)));
     var d = new List<Dock>();
@@ -2199,7 +2220,7 @@ Ok(
     Ok("cost: says what happened in the last frame", cost.LastNotes == "a; b");
     cost.Frame();
     Ok("cost: and only in that one", cost.LastNotes == "");
-    var quiet = new FrameCost(() => time) { Always = false };
+    var quiet = new FrameCost(() => time) { Wanted = false };
     void Measured()
     {
         using (quiet.Of(Part.Rest))
@@ -2209,14 +2230,15 @@ Ok(
     var before = time;
     for (var i = 0; i < 20; i++)
         Measured();
-    Ok("cost: nothing is measured when nobody asks", !quiet.On && quiet.LastTotal == 0);
-    quiet.Ask();
+    Ok("cost: nothing is measured while it's off", !quiet.On && quiet.LastTotal == 0);
+    quiet.Wanted = true;
     for (var i = 0; i < 3; i++)
         Measured();
-    Ok("cost: it is once someone does", quiet.On && near(quiet.LastTotal, 1));
-    for (var i = 0; i < 20; i++)
-        Measured();
-    Ok("cost: and stops after they left", !quiet.On && quiet.LastTotal == 0);
+    Ok("cost: it is once it's on", quiet.On && near(quiet.LastTotal, 1));
+    quiet.Wanted = false;
+    Measured();
+    Measured();
+    Ok("cost: and stops at once", !quiet.On && quiet.LastTotal == 0);
     time = before;
     Ok("cost: settings are left out", near(cost.Average(Part.Settings), 1) && near(cost.Milliseconds, 4.05));
     Ok("cost: the highest is of one frame", near(cost.Highest(Part.Messages), 7) && near(cost.Highest(Part.Rest), 2));

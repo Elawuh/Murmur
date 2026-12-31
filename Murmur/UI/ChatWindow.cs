@@ -297,15 +297,21 @@ public sealed partial class ChatWindow : Window
     {
         var (panels, side) = (plugin.Panels, plugin.Side);
         var (left, right) = (panels.Beside(DockSide.Left) > 0, panels.Beside(DockSide.Right) > 0);
-        var (above, below) = (panels.Beside(DockSide.Above) > 0, panels.Beside(DockSide.Below) > 0);
+        bool Free(DockSide a, bool aEnd, DockSide b, bool bEnd) => !panels.Reaches(a, aEnd) && !panels.Reaches(b, bEnd);
+        bool Open(DockSide a, bool end) => !panels.Reaches(a, end, true);
         var list = side.Tab.Length > 0 && side.DrawConditions();
         var (topLeft, topRight, lowLeft, lowRight) = part switch
         {
-            DockSide.Left => (true, false, true, false),
-            DockSide.Right => (false, true, false, true),
+            DockSide.Left => (Open(DockSide.Above, false), false, Open(DockSide.Below, false), false),
+            DockSide.Right => (false, Open(DockSide.Above, true), false, Open(DockSide.Below, true)),
             DockSide.Above => (true, true, false, false),
             DockSide.Below => (false, false, true, true),
-            _ => (!left && !above, !right && !above, !left && !below, !right && !below),
+            _ => (
+                Free(DockSide.Left, false, DockSide.Above, false),
+                Free(DockSide.Right, false, DockSide.Above, true),
+                Free(DockSide.Left, true, DockSide.Below, false),
+                Free(DockSide.Right, true, DockSide.Below, true)
+            ),
         };
         // The list from the side tabs comes after whatever is docked there.
         if (list && side.OnLeft && part == (left ? DockSide.Left : DockSide.Middle))

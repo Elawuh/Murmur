@@ -37,6 +37,9 @@ public sealed partial class PanelWindow : Window
     private DateTime stirred = DateTime.UtcNow;
     private (Vector2 At, float Side) through;
 
+    // Which end of the edge is held, before or after the middle.
+    private int pulled;
+
     private bool LetsThrough => Dock.ClickThrough && !Joined && !Folded && !Dock.Small;
 
     // 1 is there, 0 is faded out.
@@ -240,13 +243,25 @@ public sealed partial class PanelWindow : Window
     {
         var chat = plugin.Window;
         var (wide, tall, thick) = (chat.Width, chat.Height, Thick);
+        var (_, least, before, after) = Length();
+        var (from, to) = Docks.Along(Dock, Upright ? tall : wide, least, before, after);
         return Dock.Beside switch
         {
-            DockSide.Left => (chat.At - new Vector2(thick, 0), new Vector2(thick, tall)),
-            DockSide.Right => (chat.At + new Vector2(wide, 0), new Vector2(thick, tall)),
-            DockSide.Above => (chat.At - new Vector2(0, thick), new Vector2(wide, thick)),
-            _ => (chat.At + new Vector2(0, tall), new Vector2(wide, thick)),
+            DockSide.Left => (chat.At + new Vector2(-thick, from), new Vector2(thick, to - from)),
+            DockSide.Right => (chat.At + new Vector2(wide, from), new Vector2(thick, to - from)),
+            DockSide.Above => (chat.At + new Vector2(from, -thick), new Vector2(to - from, thick)),
+            _ => (chat.At + new Vector2(from, tall), new Vector2(to - from, thick)),
         };
+    }
+
+    private bool Upright => Dock.Beside is DockSide.Left or DockSide.Right;
+
+    // Of the side it is docked to. Only what is above and below can reach over what is left and right.
+    private (float Full, float Least, float Before, float After) Length()
+    {
+        var chat = plugin.Window;
+        var least = Docks.Least(Dock.Root, new Vector2(UI.Draw.Px(150), UI.Draw.Px(110)), Panels.Gap);
+        return Upright ? (chat.Height, least.Y, 0, 0) : (chat.Width, least.X, panels.Beside(DockSide.Left), panels.Beside(DockSide.Right));
     }
 
     public override void PreDraw()
@@ -443,9 +458,17 @@ public sealed partial class PanelWindow : Window
         var size = flat ? new Vector2(gap, DrawnSize.Y) : new Vector2(DrawnSize.X, gap);
         ImGui.SetCursorScreenPos(at);
         ImGui.InvisibleButton("edge", Vector2.Max(size, Vector2.One));
-        if (ImGui.IsItemActive())
+        var mouse = ImGui.GetMousePos();
+        // At its ends it is pulled both ways.
+        var along = flat ? (Pos: mouse.Y - from.Y, Full: DrawnSize.Y) : (Pos: mouse.X - from.X, Full: DrawnSize.X);
+        var held = ImGui.IsItemActive();
+        if (!held || ImGui.IsItemActivated())
+            pulled =
+                along.Pos < UI.Draw.Px(18) ? -1
+                : along.Pos > along.Full - UI.Draw.Px(18) ? 1
+                : 0;
+        if (held && ImGui.IsMouseDragging(ImGuiMouseButton.Left, 1))
         {
-            var mouse = ImGui.GetMousePos();
             Dock.Thick = side switch
             {
                 DockSide.Left => to.X - mouse.X,
@@ -453,6 +476,10 @@ public sealed partial class PanelWindow : Window
                 DockSide.Above => to.Y - mouse.Y,
                 _ => mouse.Y - from.Y,
             };
+            var (full, least, before, after) = Length();
+            var reached = flat ? mouse.Y - plugin.Window.At.Y : mouse.X - plugin.Window.At.X;
+            if (pulled != 0)
+                Docks.Pull(Dock, pulled > 0, reached, full, least, before, after, UI.Draw.Px(10));
         }
 
         if (ImGui.IsItemDeactivated())
@@ -463,7 +490,22 @@ public sealed partial class PanelWindow : Window
 
         if (!ImGui.IsItemHovered() && !ImGui.IsItemActive())
             return;
-        ImGui.SetMouseCursor(flat ? ImGuiMouseCursor.ResizeEw : ImGuiMouseCursor.ResizeNs);
+        // The two that go down to the right, or the other two.
+        var falling = (side is DockSide.Right or DockSide.Below) == pulled > 0;
+        ImGui.SetMouseCursor(
+            pulled != 0 ? (falling ? ImGuiMouseCursor.ResizeNwse : ImGuiMouseCursor.ResizeNesw)
+            : flat ? ImGuiMouseCursor.ResizeEw
+            : ImGuiMouseCursor.ResizeNs
+        );
+        if (pulled != 0)
+        {
+            var end = flat
+                ? new Vector2(at.X + (size.X / 2), pulled > 0 ? to.Y : from.Y)
+                : new Vector2(pulled > 0 ? to.X : from.X, at.Y + (size.Y / 2));
+            var inward = (flat ? new Vector2(0, -pulled) : new Vector2(-pulled, 0)) * UI.Draw.Px(12);
+            dl.AddCircleFilled(end + inward, UI.Draw.Px(3.5f), t.Accent);
+        }
+
         var (mid, thin) = (at + (size / 2), UI.Draw.Px(1));
         var half = flat ? new Vector2(thin, (size.Y / 2) - UI.Draw.Px(12)) : new Vector2((size.X / 2) - UI.Draw.Px(12), thin);
         dl.AddRectFilled(mid - half, mid + half, t.Accent, thin);

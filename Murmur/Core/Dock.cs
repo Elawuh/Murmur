@@ -26,6 +26,10 @@ public sealed class Dock
     public DockSide Beside;
     public float Thick;
 
+    // Which part of that side it takes up. Below 0 and above 1 it also covers what is docked around the corner.
+    public float Start;
+    public float End = 1;
+
     // Minimised to a bubble. Its size is kept for when it comes back.
     public bool Small;
     public float Wide;

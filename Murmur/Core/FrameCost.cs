@@ -43,7 +43,6 @@ public sealed class FrameCost(Func<long>? clock = null)
     private const int Remembered = 10;
 
     public const int Moments = 200;
-    private const int Lasts = 10;
 
     // In milliseconds. Slower than this can be noticed.
     public const double SlowFrame = 3;
@@ -79,14 +78,11 @@ public sealed class FrameCost(Func<long>? clock = null)
     private long moment;
     private Part lastMost;
     private readonly List<string> notes = [];
-    private int asked;
 
-    // Otherwise it only measures while someone looks at the numbers.
-    public bool Always { get; set; } = true;
+    // Takes effect at the end of the frame.
+    public bool Wanted { get; set; } = true;
 
     public bool On { get; private set; } = true;
-
-    public void Ask() => asked = Lasts;
 
     public double Milliseconds { get; private set; }
 
@@ -174,11 +170,9 @@ public sealed class FrameCost(Func<long>? clock = null)
     // Whether a second is over, and the averages are new.
     public bool Frame(double whole = 0)
     {
-        var on = Always || asked > 0;
-        asked = Math.Max(0, asked - 1);
-        if (on != On)
+        if (Wanted != On)
         {
-            On = on;
+            On = Wanted;
             Reset();
             return false;
         }

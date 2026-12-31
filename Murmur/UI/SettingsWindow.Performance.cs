@@ -10,20 +10,20 @@ public sealed partial class SettingsWindow
 {
     private void Performance(Configuration c)
     {
-        plugin.Cost.Ask();
-        ImGui.TextUnformatted(
-            plugin.Cost is { Milliseconds: > 0 and var ms, Whole: var whole }
-                ? $"Murmur takes {ms:0.00} ms of each frame{(whole > 0 ? $" ({ms / whole:0.0%})" : "")}."
-                : "Measuring..."
-        );
-        if (ImGui.IsItemHovered())
-            UI.Draw.Tip("60 fps is 16.7 ms per frame.");
         var profiling = plugin.Profiling;
-        Check("Profiling", ref profiling, "Keeps a log. No names or messages in it.", () => c.Profiling = profiling);
+        Check("Profiling", ref profiling, "Measures Murmur and keeps a log. No names or messages in it.", () => c.Profiling = profiling);
         if (profiling)
+        {
             ShowLog();
-        if (profiling || plugin.ForDevs)
+            ImGui.TextUnformatted(
+                plugin.Cost is { Milliseconds: > 0 and var ms, Whole: var whole }
+                    ? $"Murmur takes {ms:0.00} ms of each frame{(whole > 0 ? $" ({ms / whole:0.0%})" : "")}."
+                    : "Measuring..."
+            );
+            if (ImGui.IsItemHovered())
+                UI.Draw.Tip("60 fps is 16.7 ms per frame.");
             Breakdown();
+        }
 
         ImGui.TextDisabled("Anything switched off here stops running.");
 

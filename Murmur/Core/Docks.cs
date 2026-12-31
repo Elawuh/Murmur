@@ -154,6 +154,35 @@ public static class Docks
         there.Thick += thick + gap;
     }
 
+    // From where to where along a side of the main window. Before and after is what sticks out around the corners.
+    public static (float From, float To) Along(Dock d, float full, float least, float before, float after)
+    {
+        var from = d.Start < 0 ? -before : d.Start * full;
+        var to = d.End > 1 ? full + after : d.End * full;
+        least = Math.Min(least, full);
+        if (to - from >= least)
+            return (MathF.Round(from), MathF.Round(to));
+        from = Math.Clamp(from, 0, full - least);
+        return (MathF.Round(from), MathF.Round(from + least));
+    }
+
+    // An end of it is pulled to there. It stays at the corners of the main window for a bit.
+    public static void Pull(Dock d, bool end, float to, float full, float least, float before, float after, float near)
+    {
+        var at = end ? to : full - to;
+        var beyond = end ? after : before;
+        var room = end ? full - Math.Max(0, d.Start * full) : Math.Min(1, d.End) * full;
+        at = Math.Max(at, full - room + Math.Min(least, full));
+        var part =
+            at > full + (beyond / 2) && beyond > 0 ? 2
+            : at > full - near ? 1
+            : at / full;
+        if (end)
+            d.End = part;
+        else
+            d.Start = 1 - part;
+    }
+
     public static Vector2 Measure(DockPart p, float gap)
     {
         if (!p.IsSplit())
