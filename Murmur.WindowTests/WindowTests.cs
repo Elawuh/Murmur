@@ -86,6 +86,9 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
         Murmur.UI.Draw.ShowFile = links.Add;
         Murmur.UI.Draw.Copy = copied.Add;
         Murmur.UI.Draw.Paste = () => copied.LastOrDefault() ?? "";
+        Murmur.Game.GameLog.Now = () => (int)DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        Murmur.Game.GameLog.Count = () => 0;
+        Murmur.Game.GameLog.From = _ => [];
         Murmur.Game.UpdateCheck.Fetch = (_, _) => Task.FromResult("[]");
         Murmur.UI.Draw.OpenUpdates = () => { };
         At("stand-ins ready");
@@ -173,6 +176,7 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             TestHomeChoice();
             TestOwnColours();
             TestEnterOpens();
+            TestReload();
             TestSelecting();
             TestTimeInFront();
             TestMentions();
@@ -235,6 +239,10 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             TestNotes();
         if (part is "colours")
             TestOwnColours();
+        if (part is "names")
+            TestNames();
+        if (part is "reload")
+            TestReload();
         if (part is "enter")
             TestEnterOpens();
         if (part is "front")

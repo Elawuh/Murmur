@@ -12,9 +12,11 @@ public sealed partial class ChatListener : IDisposable
 {
     private readonly Plugin plugin;
     private readonly DeathRoll deathRoll = new();
+    private readonly LastHeard heard = new();
     private static string? diceWord;
 
     public event Action<ChatMessage>? Received;
+    public event Action<ChatMessage>? CaughtUp;
 
     private static string DiceWord =>
         diceWord ??= Svc.Data.GetExcelSheet<Lumina.Excel.Sheets.Addon>().GetRowOrDefault(3567)?.Text.ExtractText().Trim() ?? "";
@@ -27,19 +29,54 @@ public sealed partial class ChatListener : IDisposable
         Svc.Chat.ChatMessageUnhandled += OnMessage;
     }
 
-    public void Dispose() => Svc.Chat.ChatMessageUnhandled -= OnMessage;
+    public void Dispose()
+    {
+        Svc.Chat.ChatMessageUnhandled -= OnMessage;
+        heard.Leave(plugin.Character);
+    }
 
     private void OnMessage(IChatMessage e)
     {
         using var _ = plugin.Cost.Of(Part.NewMessages);
         try
         {
-            if (Read(e) is { } m)
+            var line = new GameLog.Line(e.LogKind, e.Sender, e.Message, e.SourceKind, e.TargetKind, e.Timestamp);
+            if (plugin.Character.Length == 0)
+                heard.Unkept();
+            if (Read(line) is { } m)
                 Put(m);
         }
         catch (Exception ex)
         {
             Svc.Log.Error(ex, "Could not read a chat message of type {Type}", e.LogKind);
+        }
+    }
+
+    public void LoggedOut() => heard.Clear();
+
+    // What was said while Murmur was being loaded, from the game's own log.
+    public void CatchUp()
+    {
+        try
+        {
+            var missed = heard.Missed(plugin.Character);
+            // The rest of the chat goes by the clock of this computer, and the two can differ by some seconds.
+            var ahead = GameLog.Now() - (int)DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            foreach (var line in missed)
+                if (Read(line.Time > 0 ? line with { Time = line.Time - ahead } : line) is { } m)
+                {
+                    plugin.Store.Add(m);
+                    Save(m);
+                    if (!plugin.IsMuted(m))
+                        CaughtUp?.Invoke(m);
+                }
+
+            if (missed.Count > 0)
+                Svc.Log.Info("Caught up on {Count} chat messages", missed.Count);
+        }
+        catch (Exception ex)
+        {
+            Svc.Log.Error(ex, "Could not catch up on the chat");
         }
     }
 
@@ -64,21 +101,27 @@ public sealed partial class ChatListener : IDisposable
             plugin.PairStats.OnNotice(m.Text);
         if (m.Name.Length == 0)
             plugin.NameChanges.OnNotice(m.Text);
-        if (keep && plugin.Config.SaveHistory && m.Conv != Convs.Battle)
-            plugin.History.Add(plugin.Character, m);
+        if (keep)
+            Save(m);
         if (!plugin.IsMuted(m))
             Received?.Invoke(m);
     }
 
-    private ChatMessage? Read(IChatMessage e)
+    private void Save(ChatMessage m)
     {
-        var type = e.LogKind;
+        if (plugin.Config.SaveHistory && m.Conv != Convs.Battle)
+            plugin.History.Add(plugin.Character, m);
+    }
+
+    private ChatMessage? Read(GameLog.Line e)
+    {
+        var type = e.Type;
         var isTell = Convs.IsTellType(type);
         var conv = Convs.For(type);
         if (!isTell && conv == Convs.Hidden)
             return null;
         // Before anything costly: a big fight sends many of these a second.
-        if (conv == Convs.Battle && !Wanted(plugin.Config.Battle, e.SourceKind, e.TargetKind))
+        if (conv == Convs.Battle && !Wanted(plugin.Config.Battle, e.Source, e.Target))
             return null;
 
         var player = e.Sender.Payloads.OfType<PlayerPayload>().FirstOrDefault();
@@ -98,14 +141,14 @@ public sealed partial class ChatListener : IDisposable
                 !isTell
                 && name.Length > 0
                 && (
-                    e.SourceKind == XivChatRelationKind.LocalPlayer
+                    e.Source == XivChatRelationKind.LocalPlayer
                     || (name == plugin.PlayerName && (player is null || world == plugin.HomeWorld))
                 )
             );
         if (mine)
             (name, world) = (plugin.PlayerName, plugin.HomeWorld);
 
-        var body = MessageText.Resolve(e.Message.Encode(), s => Svc.Evaluator.Evaluate(s));
+        var body = MessageText.Resolve(e.Text.Encode(), s => Svc.Evaluator.Evaluate(s));
         var text = MessageText.Plain(body);
         if (text.Length == 0)
             return null;
@@ -119,14 +162,14 @@ public sealed partial class ChatListener : IDisposable
             && plugin.Store.Translated(translation, text, DateTime.Now) is { } of
         )
             (translates, conv, type, name, world, mine, quiet) = (of, of.Conv, of.Type, "", "", false, true);
-        var time = e.Timestamp > 0 ? DateTimeOffset.FromUnixTimeSeconds(e.Timestamp).LocalDateTime : DateTime.Now;
+        var time = e.Time > 0 ? DateTimeOffset.FromUnixTimeSeconds(e.Time).LocalDateTime : DateTime.Now;
 
         int[]? rolls = null;
         if (type == XivChatType.RandomNumber && DeathRoll.Read(text, name) is { } random)
         {
             var me =
                 mine
-                || e.SourceKind == XivChatRelationKind.LocalPlayer
+                || e.Source == XivChatRelationKind.LocalPlayer
                 || You().IsMatch(text)
                 || (plugin.PlayerName.Length > 0 && Duel.Mentions(text, plugin.PlayerName));
             rolls = deathRoll.Add(random.Roll, random.Max, time);
@@ -153,7 +196,7 @@ public sealed partial class ChatListener : IDisposable
             Quiet = quiet,
             Of = translates,
             Job = talk && (IsGroup(type) || !Svc.ClientState.IsPvP) ? plugin.Jobs.Names.Of(name, world) : (byte)0,
-            Fighters = conv == Convs.Battle ? Fighters(text, e.SourceKind) : null,
+            Fighters = conv == Convs.Battle ? Fighters(text, e.Source) : null,
             Mention = !mine && talk && !Convs.IsEmote(type) && MessageText.Find(text, plugin.HighlightWords).At >= 0,
         };
     }

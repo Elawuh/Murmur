@@ -396,6 +396,15 @@ public sealed partial class Plugin : IDalamudPlugin
         Listener.Received += OnTell;
         Listener.Received += Window.OnReceived;
         Listener.Received += Panels.OnReceived;
+        // These only mark what is new. A preview for each would be too much.
+        Listener.CaughtUp += m =>
+        {
+            if (!m.Quiet)
+                Panels.Join(m.Conv);
+        };
+        Listener.CaughtUp += OnTell;
+        Listener.CaughtUp += Window.OnReceived;
+        Listener.CaughtUp += Panels.OnReceived;
         Listener.Received += Previews.OnReceived;
         EmoteBack = new EmoteBack(this);
         Listener.Received += EmoteBack.OnReceived;

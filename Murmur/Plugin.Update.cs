@@ -199,7 +199,11 @@ public sealed partial class Plugin
     private void CheckCharacter()
     {
         if (!Svc.ClientState.IsLoggedIn)
+        {
             LoggedInAt = null;
+            Listener.LoggedOut();
+        }
+
         var name = Svc.ClientState.IsLoggedIn && Svc.Player.IsLoaded ? Svc.Player.CharacterName : "";
         var world = name.Length > 0 ? Svc.Player.HomeWorld.ValueNullable?.Name.ExtractText() ?? "" : "";
         var now = name.Length > 0 && world.Length > 0 ? $"{name}@{world}" : "";
@@ -273,6 +277,7 @@ public sealed partial class Plugin
             Panels.Forget();
         }
 
+        Listener.CatchUp();
         Web.StartOver();
         SayWhatsNew();
     }
