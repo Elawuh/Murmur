@@ -16,6 +16,7 @@ using Murmur.UI;
 Console.OutputEncoding = Encoding.UTF8;
 int fails = 0,
     passes = 0;
+History.Patience = TimeSpan.FromMinutes(1);
 Ok("the tests run in another time zone", Elsewhere.Go());
 
 void Ok(string what, bool good, object? got = null)

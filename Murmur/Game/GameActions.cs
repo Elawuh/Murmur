@@ -552,6 +552,16 @@ public sealed unsafe class GameActions(Plugin plugin)
     public static string LinkshellName(string conv) =>
         Safe(() => ReadLinkshellName(conv) is { Length: > 0 } n ? n : ChannelListName(conv), "");
 
+    public static string CompanyName() =>
+        Safe(
+            () =>
+            {
+                var company = InfoProxyFreeCompany.Instance();
+                return company == null || company->Id == 0 ? "" : company->NameString.Trim();
+            },
+            ""
+        );
+
     public static List<string> Linkshells() =>
         [.. new[] { "ls", "cw" }.SelectMany(k => Enumerable.Range(1, 8).Select(i => k + i)).Where(c => LinkshellName(c).Length > 0)];
 

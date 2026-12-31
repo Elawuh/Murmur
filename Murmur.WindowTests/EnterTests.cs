@@ -239,6 +239,41 @@ public sealed unsafe partial class WindowTests
         Shot("113d-linkshell-names");
         Ok("commands: and it is in the list", Paint.Letters().Contains("MoonlitTeahouse"), Paint.Letters());
         Clear();
+        var company = Names.CompanyName;
+        Names.CompanyName = () => "Copper Kettle";
+        string Beside(Chan chan)
+        {
+            w.Open(chan == Chan.FreeCompany ? Convs.Company : "cw1");
+            w.Input.SetTarget(new Target(chan, 1));
+            Frames(4);
+            ImGui.GetIO().AddMousePosEvent(5, 5);
+            Frames(3);
+            return Paint.Letters().Replace("\n", " ");
+        }
+
+        var shell = Beside(Chan.CrossLinkshell);
+        Shot("113e-linkshell-button");
+        Ok(
+            "channel button: a linkshell's name, and which one it is",
+            shell.Contains("MoonlitTeahouse") && shell.Contains("MessageCW1"),
+            shell
+        );
+        var fc = Beside(Chan.FreeCompany);
+        Shot("113f-company-button");
+        Ok("channel button: the free company's name", fc.Contains("CopperKettle"), fc);
+        plugin.Config.GroupNames = false;
+        Ok(
+            "channel button: or as short as before",
+            Beside(Chan.FreeCompany) is var off && !off.Contains("CopperKettle") && off.Contains("FC"),
+            off
+        );
+        plugin.Config.GroupNames = true;
+        plugin.HideNames(true);
+        Ok("channel button: not while names are hidden", !Beside(Chan.CrossLinkshell).Contains("MoonlitTeahouse"));
+        Ok("channel button: nor the company's", !Beside(Chan.FreeCompany).Contains("CopperKettle"));
+        plugin.HideNames(false);
+        Names.CompanyName = company;
+        w.Open(Convs.Near);
         plugin.HideNames(true);
         Ok("commands: not while names are hidden", For("/cwl1") == "/cwlinkshell1", For("/cwl1"));
         plugin.HideNames(false);

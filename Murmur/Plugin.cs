@@ -336,6 +336,7 @@ public sealed partial class Plugin : IDalamudPlugin
         UI.Draw.BarColour = c => Config.NameColours ? Theme.NameColour(Names.Mask.Who(c)) : Theme.Accent;
         Names.Nickname = Nicknames.Of;
         Names.WithName = () => Config.NameWithNickname;
+        Names.WithGroups = () => Config.GroupNames;
         Names.Tab = id => Config.Tabs.Find(t => t.Id == id);
         Names.Folder = key => InBar().Find(f => f.Key() == key);
         Names.PluginName = id => Config.PluginNames.GetValueOrDefault(id, id);

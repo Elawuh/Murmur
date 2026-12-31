@@ -256,7 +256,7 @@ public sealed partial class ChatInput
         at.Y += over;
         origin.Y += over;
 
-        var lw = ChannelButton(at, origin, alpha);
+        var lw = ChannelButton(at, origin, width, alpha);
         DrawChannels();
 
         var right = width - in3;
@@ -320,18 +320,26 @@ public sealed partial class ChatInput
         }
     }
 
-    private float ChannelButton(Vector2 at, Vector2 origin, float alpha)
+    // Its name is on the button, so the text box says which one it is.
+    private bool byName;
+
+    private float ChannelButton(Vector2 at, Vector2 origin, float width, float alpha)
     {
         var (t, h, in3) = (plugin.Theme, BarHeight, UI.Draw.Px(3));
         var bh = h - (in3 * 2);
         var command = Outbox();
+        // Little ones have no room for a whole name.
+        var group = command || width < UI.Draw.Px(260) ? "" : Names.Group(Target);
         var label = UI.Draw.Fit(
             command ? "Command"
                 : Names.Mask.On && Target.Chan == Chan.Tell ? "Tell"
-                : Names.Label(Target),
-            UI.Draw.Px(90)
+                : Target.Chan == Chan.Tell ? Names.Label(Target)
+                : group.Length > 0 ? group
+                : Target.Label,
+            Math.Clamp(width * 0.3f, UI.Draw.Px(90), UI.Draw.Px(130))
         );
         var named = own is null || command || Target.Prefix != home?.Prefix || Own().Skip(1).Any();
+        byName = named && group.Length > 0 && Convs.IsLinkshell(Target.Conv);
         var lw = named ? ImGui.CalcTextSize(label).X + UI.Draw.Px(16) : 0;
         if (named)
         {
@@ -339,7 +347,7 @@ public sealed partial class ChatInput
             if (ImGui.InvisibleButton("channel", new Vector2(lw, bh)))
                 ImGui.OpenPopup("channels");
             if (ImGui.IsItemHovered())
-                UI.Draw.Tip(command ? "This runs as a command" : "Sends to " + Names.Of(Target));
+                UI.Draw.Tip(command ? "This runs as a command" : "Sends to " + Names.Of(Target) + (byName ? $" ({Target.Label})" : ""));
             var colour = command ? t.Dim : t.Colour(Target);
             UI.Draw.List.AddRectFilled(
                 at + new Vector2(in3),
@@ -476,7 +484,7 @@ public sealed partial class ChatInput
             UI.Draw.Text(
                 ImGui.GetItemRectMin(),
                 Theme.Alpha(plugin.Theme.Dim, ImGui.GetStyle().Alpha),
-                UI.Draw.Fit(Names.Hint(Target), size.X)
+                UI.Draw.Fit(byName ? "Message " + Target.Label : Names.Hint(Target), size.X)
             );
 
         var was = active;

@@ -137,6 +137,9 @@ public sealed class Configuration : IPluginConfiguration
     public bool Moodles = true;
     public bool FriendsFirst = true;
     public AroundSort AroundSort;
+
+    // Linkshells and the free company by name on the button beside the text box.
+    public bool GroupNames = true;
     public string SideTab = "";
     public List<string> SideOrder = [];
 

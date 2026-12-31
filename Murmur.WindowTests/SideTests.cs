@@ -375,7 +375,12 @@ public sealed unsafe partial class WindowTests
         Frames(3);
         plugin.Reminders.Set(tell, TimeSpan.FromMinutes(10));
         Frames(3);
-        Ok("reminder: nothing yet", !plugin.Flashes(tell) && w.TabTip(tell).Contains("Reminder at"), w.TabTip(tell));
+        Ok(
+            "reminder: nothing yet",
+            !plugin.Flashes(tell)
+                && w.TabTip(tell).Contains(time.AddMinutes(10).Date == DateTime.Today ? "Reminder at" : "Reminder tomorrow"),
+            w.TabTip(tell)
+        );
         plugin.Store.HideTell(tell, DateTime.Now);
         time = time.AddMinutes(11);
         Frames(4);

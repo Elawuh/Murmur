@@ -14,6 +14,10 @@ public static class Names
 
     public static Func<string, string> LinkshellName = GameActions.LinkshellName;
 
+    public static Func<string> CompanyName = GameActions.CompanyName;
+
+    public static Func<bool> WithGroups = () => true;
+
     public static Func<string, string, string> Nickname = (_, _) => "";
 
     public static Func<bool> WithName = () => false;
@@ -28,7 +32,17 @@ public static class Names
 
     public static string Called(string nickname, string name) => WithName() ? $"{nickname} ({name})" : nickname;
 
-    public static string Label(Target t) => t.Chan == Chan.Tell ? Short(t.Name, t.World) : t.Label;
+    public static string Label(Target t) =>
+        t.Chan == Chan.Tell ? Short(t.Name, t.World)
+        : Group(t) is { Length: > 0 } name ? name
+        : t.Label;
+
+    // What a linkshell or the free company is called, unless that isn't wanted on buttons.
+    public static string Group(Target t) =>
+        Mask.On || !WithGroups() ? ""
+        : t.Chan == Chan.FreeCompany ? CompanyName()
+        : t.Chan is Chan.Linkshell or Chan.CrossLinkshell ? LinkshellName(t.Conv)
+        : "";
 
     // Where there isn't much room.
     public static string Short(string name, string world) =>

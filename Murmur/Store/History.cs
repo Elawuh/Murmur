@@ -86,6 +86,9 @@ public sealed class History : IDisposable
         }
     }
 
+    // How long closing waits for what is still being written.
+    public static TimeSpan Patience = TimeSpan.FromSeconds(1.5);
+
     private void Write(string file, string json, int from)
     {
         for (var i = 1; ; i++)
@@ -613,7 +616,7 @@ public sealed class History : IDisposable
     {
         queue.CompleteAdding();
         // While it is still busy it needs these.
-        if (writer.Join(1500))
+        if (writer.Join(Patience))
             queue.Dispose();
     }
 }
