@@ -21,8 +21,14 @@ public sealed record Filter
     // Instead of the words.
     public Regex? Pattern { get; init; }
 
+    // Also matches what is from them or names them, as their nickname does.
+    public IReadOnlySet<(string Name, string World)>? Named { get; init; }
+
     // What has to be in a message for it to match.
-    public IReadOnlyList<string> Sure => Pattern is null ? [Words] : Core.Pattern.Sure(Pattern.ToString());
+    public IReadOnlyList<string> Sure =>
+        Named is { Count: > 0 } ? []
+        : Pattern is null ? [Words]
+        : Core.Pattern.Sure(Pattern.ToString());
     public bool Mentions { get; init; }
     public Period When { get; init; }
 
@@ -34,11 +40,14 @@ public sealed record Filter
         && (!Mentions || (l.Mention && !Core.Convs.IsTell(l.Conv)))
         && Is(l.Conv, l.Name, l.World, l.Mine)
         && (
-            Pattern is { } p
-                ? p.IsMatch(l.Name) || p.IsMatch(l.Text)
-                : Words.Length == 0
-                    || l.Name.Contains(Words, StringComparison.OrdinalIgnoreCase)
-                    || l.Text.Contains(Words, StringComparison.OrdinalIgnoreCase)
+            Core.Nicknames.In(Named, l.Name, l.World, l.Text)
+            || (
+                Pattern is { } p
+                    ? p.IsMatch(l.Name) || p.IsMatch(l.Text)
+                    : Words.Length == 0
+                        || l.Name.Contains(Words, StringComparison.OrdinalIgnoreCase)
+                        || l.Text.Contains(Words, StringComparison.OrdinalIgnoreCase)
+            )
         );
 
     private bool Is(string conv, string name, string world, bool mine) =>

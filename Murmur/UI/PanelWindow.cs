@@ -77,7 +77,7 @@ public sealed partial class PanelWindow : Window
         var view = Screens.Of(whole.At, whole.Size);
         var size = Size.Value * ImGuiHelpers.GlobalScale;
         var step = size.X + UI.Draw.Px(8);
-        var beside = UI.Draw.Px(35 + (side.Tab.Length > 0 ? plugin.Config.SideWidth : 0));
+        var beside = UI.Draw.Px(35 + (side.Tab.Length > 0 ? side.Wide : 0));
         var from = side.OnLeft ? whole.At.X - beside - size.X : whole.At.X + whole.Size.X + beside;
         var room = side.OnLeft ? from - view.Pos.X : view.Pos.X + view.Size.X - from - size.X;
         var fits = Math.Max(1, 1 + (int)(room / step));

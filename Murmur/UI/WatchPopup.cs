@@ -62,7 +62,7 @@ public sealed class WatchPopup : Window
     private (Vector2 At, bool Left)? Place()
     {
         if (!plugin.IsPopped(Convs.Looking))
-            return plugin.Side.Tab == SidePanel.Looking ? null : (plugin.Side.Pointer, plugin.Side.OnLeft);
+            return plugin.Side.IsOpened(SidePanel.Looking) ? null : (plugin.Side.Pointer, plugin.Side.OnLeft);
         if (plugin.Panels.ButtonWith(Convs.Looking) is not { } b)
             return null;
         var view = Screens.Of(b.At, b.Size);

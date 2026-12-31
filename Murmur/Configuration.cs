@@ -138,10 +138,17 @@ public sealed class Configuration : IPluginConfiguration
     public bool FriendsFirst = true;
     public AroundSort AroundSort;
     public string SideTab = "";
+    public List<string> SideOrder = [];
+
+    // A second one that was opened with it.
+    public string SideBelow = "";
     public float SideWidth = 200;
 
     // At most. Nothing is as tall as the chat.
     public float SideHeight;
+
+    // Of each one, or of two together, once they were given one of their own.
+    public Dictionary<string, SideSize> SideSizes = [];
     public bool ShowWorlds;
     public bool CollapseRepeats = true;
 

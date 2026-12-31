@@ -34,6 +34,11 @@ public sealed class LogWindow : Window, IDisposable
         version;
     private string shown = "log:";
     private DateTime readAt = DateTime.MaxValue;
+    private DateTime began;
+    private float filled;
+
+    // How full the bar is that shows now.
+    public float Bar { get; private set; }
     private bool toToday,
         allDays,
         narrowed,
@@ -184,11 +189,16 @@ public sealed class LogWindow : Window, IDisposable
             else
             {
                 asked++;
+                (began, filled) = (DateTime.UtcNow, 0);
                 reader.Start(
                     new LogReader.Query(character, period.At(DateTime.Now), regex ? "" : words.Trim(), channels.ToHashSet(), who)
                     {
                         Pattern = pattern,
                         Starred = starred,
+                        Named =
+                            Names.Mask.On ? null
+                            : pattern is null ? plugin.Nicknames.Like(words.Trim())
+                            : plugin.Nicknames.Like(pattern.IsMatch),
                     }
                 );
             }
@@ -234,12 +244,31 @@ public sealed class LogWindow : Window, IDisposable
         ImGui.SetCursorPos(at + new Vector2(x, 0));
         Heading(full - x);
         ImGui.SetCursorPos(at + new Vector2(x, head));
+        LoadingBar(ImGui.GetCursorScreenPos(), full - x);
         stream.Grown = version;
         using (ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, Vector2.Zero))
             stream.Draw(new Vector2(full - x, tall - head), shown, Found(), version, true, Empty());
         ImGui.SetCursorPos(at + new Vector2(0, tall + ImGui.GetStyle().ItemSpacing.Y));
 
         Footer(full, foot);
+    }
+
+    // Above the messages. Most of the time it is done before anyone could see it.
+    private void LoadingBar(Vector2 at, float wide)
+    {
+        if (!reader.Busy || DateTime.UtcNow - began < TimeSpan.FromSeconds(0.25))
+        {
+            Bar = 0;
+            return;
+        }
+
+        filled = Math.Max(filled, filled + ((reader.Done - filled) * Math.Min(1, ImGui.GetIO().DeltaTime * 10)));
+        Bar = filled;
+        var (t, dl) = (plugin.Theme, ImGui.GetWindowDrawList());
+        var (from, size) = (at - new Vector2(0, UI.Draw.Px(4)), new Vector2(wide, UI.Draw.Px(3)));
+        dl.AddRectFilled(from, from + size, t.Raise, size.Y / 2);
+        if (wide * filled > size.Y)
+            dl.AddRectFilled(from, from + size with { X = wide * filled }, t.Accent, size.Y / 2);
     }
 
     private string Empty() =>
@@ -336,7 +365,10 @@ public sealed class LogWindow : Window, IDisposable
                 if (listedFor != (result.People, find))
                 {
                     listedFor = (result.People, find);
-                    listed = result.People.FindAll(p => (p.Me ? "You" : p.Name).Contains(find, StringComparison.OrdinalIgnoreCase));
+                    listed = result.People.FindAll(p =>
+                        NameOf(p).Contains(find, StringComparison.OrdinalIgnoreCase)
+                        || (!p.Me && p.Name.Contains(find, StringComparison.OrdinalIgnoreCase))
+                    );
                 }
 
                 OnlySeen(listed, One);
@@ -370,7 +402,7 @@ public sealed class LogWindow : Window, IDisposable
         clip.End();
     }
 
-    private static string NameOf(LogReader.Person p) => p.Me ? "You" : Names.Mask.Name(p.Name);
+    private static string NameOf(LogReader.Person p) => p.Me ? "You" : Names.Person(p.Name, p.World);
 
     private bool Lit(string text, bool on, float width)
     {

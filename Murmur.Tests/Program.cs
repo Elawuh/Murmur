@@ -1593,6 +1593,10 @@ Ok(
     var names = new Nicknames(given);
     names.Give("Juno Farrow@Kujata", " Bee ");
     Ok("nicknames: by name and world", names.Of("Juno Farrow", "Kujata") == "Bee" && names.Of("Juno Farrow", "Siren") == "");
+    Ok(
+        "nicknames: who is called that",
+        names.Like("be").SetEquals([("Juno Farrow", "Kujata")]) && names.Like("").Count == 0 && names.Like("x").Count == 0
+    );
     Ok("nicknames: or by the name alone", names.Of("Juno Farrow", "") == "Bee");
     names.Give("Juno Farrow@Kujata", new string('a', Nicknames.Longest - 1) + "😀");
     Ok("nicknames: no half letters at the end", names.Of("Juno Farrow", "Kujata") == new string('a', Nicknames.Longest - 1));
@@ -1748,6 +1752,21 @@ Ok(
     {
         whole = Texts(h.Load("W@W", 5000));
         plain.AddRange(searches.Select(w => Texts(Look(logs, w).Messages)));
+        var far = new List<float>();
+        logs.Start(new LogReader.Query("W@W", default, "e", new HashSet<string>(), null));
+        LogReader.Result? ended = null;
+        while (logs.Busy)
+        {
+            far.Add(logs.Done);
+            ended = logs.Take() ?? ended;
+        }
+
+        Ok(
+            "logs: how far it is only goes up",
+            ended is { Messages.Count: > 0 } && far.Zip(far.Skip(1)).All(p => p.Second >= p.First) && far.All(p => p is >= 0 and <= 1),
+            string.Join(" ", far.Distinct())
+        );
+        Ok("logs: and is all of it in the end", logs.Done == 1);
         Ok("kept: found without an index", plain[0] == "Zucchini festival" && plain[1] == plain[0] && plain[^2] == "", plain[0]);
         Tidy(h);
         Ok(
@@ -1772,6 +1791,17 @@ Ok(
         Ok("kept: all of it loads the same", Texts(h.Load("W@W", 5000)) == whole && h.Days("W@W").Count == 30);
         for (var i = 0; i < searches.Length; i++)
             Ok("kept: the index finds the same for " + searches[i], Texts(Look(logs, searches[i]).Messages) == plain[i]);
+        var nell = h.Load("W@W", 5000).First(m => m.Name == "Nell Ashby");
+        logs.Start(
+            new LogReader.Query("W@W", default, "bee", new HashSet<string>(), null)
+            {
+                Named = new HashSet<(string, string)> { (nell.Name, nell.World) },
+            }
+        );
+        LogReader.Result? called = null;
+        while (logs.Busy)
+            called = logs.Take() ?? called;
+        Ok("kept: found by a nickname that isn't in there", Texts(called!.Messages) == "Zucchini festival", Texts(called.Messages));
 
         var all = Look(logs, "zucchini");
         Ok(

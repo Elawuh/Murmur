@@ -31,6 +31,7 @@ public sealed unsafe partial class WindowTests
 
         bool Near(Vector2 size, float x, float y) => Math.Abs(size.X - x) < 2 && Math.Abs(size.Y - y) < 2;
         (c.Locked, c.SideWidth, c.SideHeight) = (false, 200, 0);
+        c.SideSizes.Clear();
         w.Open(Convs.Home);
         side.Show(SidePanel.Zone);
         for (var until = DateTime.Now.AddSeconds(1.2); DateTime.Now < until; )
@@ -48,6 +49,7 @@ public sealed unsafe partial class WindowTests
         now = side.Drawn.Size;
         side.Show(SidePanel.Looking);
         Frames(3);
+        Ok("side size: the others keep their own", Math.Abs(side.Drawn.Size.X - was.X) < 2, side.Drawn.Size);
         side.Show(SidePanel.Zone);
         Frames(3);
         Ok("side size: kept when it's opened again", Near(side.Drawn.Size, now.X, now.Y), side.Drawn.Size);
@@ -56,8 +58,17 @@ public sealed unsafe partial class WindowTests
         Shot("99a-side-size-least");
         var small = side.Drawn.Size;
         Pull(at + new Vector2(small.X / 2, small.Y - 3), new Vector2(0, 500));
-        Ok("side size: all the way down is as tall as it needs", side.Full && c.SideHeight == 0, side.Drawn.Size);
+        Ok("side size: all the way down is as tall as it needs", side.Full && c.SideSizes[SidePanel.Zone].Tall == 0, side.Drawn.Size);
 
+        plugin.ResetPlaces();
+        Frames(3);
+        Ok(
+            "side size: back to normal with the window positions",
+            Math.Abs(side.Drawn.Size.X - (Murmur.UI.Draw.Px(227))) < 2,
+            side.Drawn.Size
+        );
+        ImGui.SetWindowPos("Murmur###MurmurMain", place);
+        Frames(3);
         c.Locked = true;
         Frames(2);
         was = side.Drawn.Size;
@@ -65,7 +76,7 @@ public sealed unsafe partial class WindowTests
         Ok("side size: not while it's locked", side.Drawn.Size == was, side.Drawn.Size);
         c.Locked = false;
 
-        c.SideWidth = 200;
+        c.SideSizes.Clear();
         ImGui.SetWindowPos("Murmur###MurmurMain", new Vector2(W - w.Width - 5, place.Y));
         Frames(4);
         (at, was) = side.Drawn;
@@ -79,6 +90,7 @@ public sealed unsafe partial class WindowTests
         side.Show("");
         plugin.Neighbours.Read = read;
         (c.Locked, c.SideWidth, c.SideHeight) = (locked, 200, 0);
+        c.SideSizes.Clear();
         ImGui.GetIO().AddMousePosEvent(5, 5);
         Frames(3);
     }

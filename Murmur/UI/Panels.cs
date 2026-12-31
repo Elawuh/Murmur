@@ -249,7 +249,7 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
     public void PutBack()
     {
         var (chat, view) = (plugin.Window, ImGui.GetMainViewport());
-        var beside = UI.Draw.Px(35 + (plugin.Side.Tab.Length > 0 ? plugin.Config.SideWidth : 0));
+        var beside = UI.Draw.Px(35 + (plugin.Side.Tab.Length > 0 ? plugin.Side.Wide : 0));
         var whole = chat.Whole;
         var from = Math.Min(whole.At.X + whole.Size.X + beside, view.Pos.X + (view.Size.X / 2));
         var at = new Vector2(from, chat.At.Y);
@@ -284,7 +284,10 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
 
     // On a tab of the main window.
     public void Down(string conv) =>
-        (press, Sliding) = (new Press(null, conv, ImGui.GetMousePos(), plugin.Config.TabOrder, InFolders()), false);
+        (press, Sliding) = (
+            new Press(null, conv, ImGui.GetMousePos(), Convs.IsSide(conv) ? plugin.Config.SideOrder : plugin.Config.TabOrder, InFolders()),
+            false
+        );
 
     // A tab of the main window was put somewhere else. Stays on while letting go, so that doesn't open it.
     public bool Sliding { get; private set; }
@@ -321,9 +324,13 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
             var at = ImGui.GetMousePos();
             if (Convs.IsSide(tab.Conv))
             {
-                Sliding |= Vector2.Distance(at, tab.At) >= UI.Draw.Px(12);
-                if (Sliding)
+                if (plugin.Side.OnTabs(at, UI.Draw.Px(12)))
+                    Sliding |=
+                        (Sliding || Math.Abs(at.Y - tab.At.Y) >= UI.Draw.Px(5)) && plugin.Side.Slide(tab.Conv[Convs.Side.Length..], at.Y);
+                else
                 {
+                    Sliding = true;
+                    plugin.Config.SideOrder = tab.Order!;
                     press = null;
                     PullOut(tab.Conv);
                 }

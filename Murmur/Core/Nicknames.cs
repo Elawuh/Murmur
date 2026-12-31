@@ -18,6 +18,26 @@ public sealed class Nicknames(Dictionary<string, string> given)
         return known.GetValueOrDefault((name, world), "");
     }
 
+    // Who is called something like that, to be found by it.
+    public IReadOnlySet<(string Name, string World)> Like(Func<string, bool> matches) =>
+        given.Where(g => matches(g.Value)).Select(g => Alts.Split(g.Key)).ToHashSet();
+
+    public IReadOnlySet<(string Name, string World)> Like(string words) =>
+        words.Length == 0 ? new HashSet<(string, string)>() : Like(n => n.Contains(words, StringComparison.OrdinalIgnoreCase));
+
+    // From one of them, or with their name in it.
+    public static bool In(IReadOnlySet<(string Name, string World)>? named, string name, string world, ReadOnlySpan<char> text)
+    {
+        if (named is not { Count: > 0 })
+            return false;
+        if (named.Contains((name, world)))
+            return true;
+        foreach (var who in named)
+            if (text.Contains(who.Name, StringComparison.Ordinal))
+                return true;
+        return false;
+    }
+
     public void Give(string key, string nickname)
     {
         var tidy = Tidy(nickname);

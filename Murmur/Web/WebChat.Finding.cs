@@ -127,6 +127,7 @@ public sealed partial class WebChat
             )
             {
                 Everyone = false,
+                Named = plugin.Nicknames.Like(words),
             }
         );
         return searches;

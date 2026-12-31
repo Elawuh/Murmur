@@ -193,6 +193,8 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             TestNameLengths();
             TestNicknames();
             TestSideSize();
+            TestLogBar();
+            TestTwoSides();
             TestLinedUp();
             TestClickThrough();
             TestSidePopouts();
@@ -244,6 +246,10 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             TestOwnColours();
         if (part is "names")
             TestNames();
+        if (part is "twosides")
+            TestTwoSides();
+        if (part is "logbar")
+            TestLogBar();
         if (part is "sidesize")
             TestSideSize();
         if (part is "nicknames")

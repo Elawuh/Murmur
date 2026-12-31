@@ -846,6 +846,7 @@ public sealed partial class Plugin : IDalamudPlugin
         if (resetPlaces)
         {
             Config.BubbleAt = null;
+            Side.PutBack();
             Window.PutBack();
             Panels.PutBack();
             astray.UnionWith([Settings, Duel, Compose, NoteWindow, Logs, ActionEditor]);

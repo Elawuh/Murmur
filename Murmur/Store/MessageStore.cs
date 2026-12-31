@@ -525,17 +525,23 @@ public sealed class MessageStore
         return found;
     }
 
-    public static List<ChatMessage> Search(IEnumerable<ChatMessage> among, string q, int max) =>
-        among.Where(m => Matches(m, q)).TakeLast(max).ToList();
+    public static List<ChatMessage> Search(
+        IEnumerable<ChatMessage> among,
+        string q,
+        int max,
+        IReadOnlySet<(string Name, string World)>? named = null
+    ) => among.Where(m => Matches(m, q, named)).TakeLast(max).ToList();
 
-    private static bool Matches(ChatMessage m, string q) =>
-        m.Text.Contains(q, StringComparison.OrdinalIgnoreCase) || m.Name.Contains(q, StringComparison.OrdinalIgnoreCase);
+    private static bool Matches(ChatMessage m, string q, IReadOnlySet<(string Name, string World)>? named) =>
+        Nicknames.In(named, m.Name, m.World, m.Text)
+        || m.Text.Contains(q, StringComparison.OrdinalIgnoreCase)
+        || m.Name.Contains(q, StringComparison.OrdinalIgnoreCase);
 
-    public List<ChatMessage> Search(string q, int max, bool battle = false) =>
+    public List<ChatMessage> Search(string q, int max, bool battle = false, IReadOnlySet<(string Name, string World)>? named = null) =>
         convs
             .Where(c => c.Key == Convs.Battle == battle)
             .SelectMany(c => c.Value)
-            .Where(m => Matches(m, q))
+            .Where(m => Matches(m, q, named))
             .OrderBy(m => m.Time)
             .ThenBy(m => m.Number)
             .TakeLast(max)

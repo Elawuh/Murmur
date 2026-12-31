@@ -19,9 +19,13 @@ public sealed class LogReader(History history) : IDisposable
         public readonly CancellationTokenSource Stop = new();
         public Task<Result?>? Work;
         public Result? SoFar;
+        public volatile float Done;
     }
 
     public bool Busy => now is not null;
+
+    // How much of the days it has been through, up to 1.
+    public float Done => now?.Done ?? 1;
 
     public void Start(Query q)
     {
@@ -52,7 +56,7 @@ public sealed class LogReader(History history) : IDisposable
     private Result? Find(Query q, Search search)
     {
         var token = search.Stop.Token;
-        var filter = (q.Within ?? new Filter()) with { When = q.When, Who = q.Who, Words = q.Words, Pattern = q.Pattern };
+        var filter = (q.Within ?? new Filter()) with { When = q.When, Who = q.Who, Words = q.Words, Pattern = q.Pattern, Named = q.Named };
         if (q.Channels.Count > 0)
             filter = filter with { Kinds = (conv, type) => q.Channels.Contains(Sources.Of(conv, type)) };
         var index = q.When.OneDay is null && !q.Starred ? history.Index(q.Character, filter, q.Everyone, token) : new SearchIndex.Found();
@@ -66,12 +70,14 @@ public sealed class LogReader(History history) : IDisposable
             return Everything();
         }
 
-        foreach (var day in history.Days(q.Character).Where(q.When.HasDay))
+        var all = history.Days(q.Character).Where(d => q.When.HasDay(d) && index.Days.GetValueOrDefault(d, true)).ToList();
+        for (var i = 0; i < all.Count && count <= Most; i++)
         {
             if (token.IsCancellationRequested)
                 return null;
-            if (count > Most || !index.Days.GetValueOrDefault(day, true))
-                continue;
+            var day = all[i];
+            // It is over once there are enough, however many days are left.
+            search.Done = Math.Max(search.Done, Math.Max((float)i / all.Count, (float)count / Most));
             var hits = history.Read(q.Character, day, filter, !q.Everyone || index.Days.ContainsKey(day) ? null : Meet);
             if (q.Wanted is { } wanted)
                 hits.RemoveAll(m => !wanted(m));
@@ -156,6 +162,7 @@ public sealed class LogReader(History history) : IDisposable
     public sealed record Query(string Character, Period When, string Words, IReadOnlySet<string> Channels, Person? Who)
     {
         public Regex? Pattern { get; init; }
+        public IReadOnlySet<(string Name, string World)>? Named { get; init; }
         public Filter? Within { get; init; }
         public Func<ChatMessage, bool>? Wanted { get; init; }
 

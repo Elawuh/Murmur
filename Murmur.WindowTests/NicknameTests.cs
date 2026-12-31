@@ -89,6 +89,52 @@ public sealed unsafe partial class WindowTests
 
         var elsewhere = here == "Excalibur" ? "Gilgamesh" : "Excalibur";
         Ok("nicknames: someone else with that name has none", plugin.Nicknames.Of(Juno, elsewhere) == "");
+        w.Search.Start("bee");
+        Frames(4);
+        seen = Paint.Letters().Replace("\n", " ");
+        Shot("98g-nickname-search");
+        Ok(
+            "nicknames: found in the chat",
+            seen.Contains("anightlikethis") && seen.Contains("wavesto") && !seen.Contains("madefortea"),
+            seen
+        );
+        w.Search.Close();
+        Frames(3);
+        var logs = plugin.Logs;
+        void Ready()
+        {
+            Frames(2);
+            for (var i = 0; i < 400 && logs.Reading; i++)
+            {
+                Frames(1);
+                Thread.Sleep(2);
+            }
+
+            Frames(3);
+        }
+
+        logs.IsOpen = true;
+        Ready();
+        typeof(LogWindow).GetField("words", Any)!.SetValue(logs, "bee");
+        logs.Reload();
+        Ready();
+        seen = Paint.Letters().Replace("\n", " ");
+        Shot("98h-nickname-logs");
+        Ok(
+            "nicknames: found in the logs",
+            logs.Shown.Messages is { Count: >= 3 } lines
+                && lines.TrueForAll(m =>
+                    m.Name == Juno || m.Text.Contains(Juno) || (m.Name + m.Text).Contains("bee", StringComparison.OrdinalIgnoreCase)
+                )
+                && lines.Exists(m => m.Text.Contains("waves to"))
+                && !lines.Exists(m => m.Text == "is made for tea"),
+            logs.Shown.Messages.Count
+        );
+        typeof(LogWindow).GetField("words", Any)!.SetValue(logs, "");
+        logs.Reload();
+        Ready();
+        logs.IsOpen = false;
+        Frames(3);
         plugin.Alts.Link((Sela, here), (Juno, here));
         Say(XivChatType.Say, Sela, "me too");
         seen = See();

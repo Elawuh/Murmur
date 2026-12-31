@@ -26,6 +26,9 @@ public sealed class ChatSearch(Plugin plugin, string? conv = null)
     private bool more;
     private int theirsAt = -1;
 
+    // Who has a nickname like what is searched for.
+    private IReadOnlySet<(string Name, string World)>? named;
+
     public bool Finding { get; private set; }
 
     public (string Name, string World)? Only { get; private set; }
@@ -138,9 +141,10 @@ public sealed class ChatSearch(Plugin plugin, string? conv = null)
         if (q != searched)
         {
             searched = q;
+            named = Names.Mask.On ? null : plugin.Nicknames.Like(q);
             loaded = found = conv is null
-                ? plugin.Store.Search(q, LogReader.Most, battle)
-                : MessageStore.Search(plugin.Store.Get(conv), q, LogReader.Most);
+                ? plugin.Store.Search(q, LogReader.Most, battle, named)
+                : MessageStore.Search(plugin.Store.Get(conv), q, LogReader.Most, named);
             foundVersion++;
             more = false;
             saved.Stop();
@@ -187,6 +191,7 @@ public sealed class ChatSearch(Plugin plugin, string? conv = null)
                     Within = within,
                     Wanted = wanted,
                     Everyone = false,
+                    Named = named,
                 }
             );
         }
