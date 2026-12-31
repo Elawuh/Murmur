@@ -16,8 +16,9 @@ public static class Names
 
     public static Func<string> CompanyName = GameActions.CompanyName;
 
-    public static Func<bool> WithGroups = () => true;
-    public static Func<bool> HintsGroups = () => false;
+    // Whether a linkshell or the free company is shown by name there.
+    public static Func<Target, bool> WantsOnButton = _ => true;
+    public static Func<Target, bool> WantsInBox = _ => false;
 
     public static Func<string, string, string> Nickname = (_, _) => "";
 
@@ -38,7 +39,7 @@ public static class Names
         : OnButton(t) is { Length: > 0 } name ? name
         : t.Label;
 
-    public static string OnButton(Target t) => WithGroups() ? Group(t) : "";
+    public static string OnButton(Target t) => WantsOnButton(t) ? Group(t) : "";
 
     // What a linkshell or the free company is called.
     private static string Group(Target t) =>
@@ -142,7 +143,7 @@ public static class Names
             Chan.Tell => "Message " + Short(t.Name, t.World),
             _ => "Message "
                 + (
-                    HintsGroups() && Group(t) is { Length: > 0 } name ? name
+                    WantsInBox(t) && Group(t) is { Length: > 0 } name ? name
                     : Convs.IsLinkshell(t.Conv) ? t.Label
                     : Of(t)
                 ),

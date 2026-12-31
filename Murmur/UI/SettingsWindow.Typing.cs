@@ -6,6 +6,22 @@ namespace Murmur.UI;
 
 public sealed partial class SettingsWindow
 {
+    private void GroupNames(string label, ref bool shells, ref bool company, string shell, string fc)
+    {
+        Label(label);
+        Learn(label, "Linkshells and free company.");
+        using var id = ImRaii.PushId(label);
+        if (ImGui.Checkbox("Linkshells", ref shells))
+            plugin.Save();
+        if (ImGui.IsItemHovered())
+            UI.Draw.Tip($"When off, {shell}.");
+        ImGui.SameLine();
+        if (ImGui.Checkbox("Free company", ref company))
+            plugin.Save();
+        if (ImGui.IsItemHovered())
+            UI.Draw.Tip($"When off, {fc}.");
+    }
+
     private void Typing(Configuration c)
     {
         Section("Opening and sending");
@@ -42,8 +58,8 @@ public sealed partial class SettingsWindow
         PopoutInput(c);
 
         Section("Text box");
-        Check("Linkshell and FC names on the button", ref c.GroupNames, "When off, CW1 or FC.");
-        Check("Linkshell and FC names in the text box", ref c.GroupHints, "When off, \"Message CW1\".");
+        GroupNames("Names on button", ref c.ShellOnButton, ref c.CompanyOnButton, "CW1", "FC");
+        GroupNames("Names in text box", ref c.ShellInBox, ref c.CompanyInBox, "\"Message CW1\"", "\"Message Free Company\"");
         Label("Message preview");
         foreach (
             var (when, name) in new[]

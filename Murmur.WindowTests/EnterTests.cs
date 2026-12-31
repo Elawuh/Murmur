@@ -261,29 +261,35 @@ public sealed unsafe partial class WindowTests
         var fc = Beside(Chan.FreeCompany);
         Shot("113f-company-button");
         Ok("channel button: the free company's name", fc.Contains("CopperKettle"), fc);
-        plugin.Config.GroupNames = false;
+        plugin.Config.CompanyOnButton = false;
+        Ok("channel button: linkshells have their own switch", Beside(Chan.CrossLinkshell).Contains("MoonlitTeahouse"));
         Ok(
             "channel button: or as short as before",
             Beside(Chan.FreeCompany) is var off && !off.Contains("CopperKettle") && off.Contains("FC"),
             off
         );
-        plugin.Config.GroupHints = true;
+        plugin.Config.CompanyInBox = true;
+        Ok("message text: linkshells have their own switch", Beside(Chan.CrossLinkshell).Contains("MessageCW1"));
         Ok(
             "message text: a name of its own",
             Beside(Chan.FreeCompany) is var hint && hint.Contains("MessageCopperKettle") && hint.Contains("FC"),
             hint
         );
-        plugin.Config.GroupNames = true;
+        (plugin.Config.CompanyOnButton, plugin.Config.ShellInBox) = (true, true);
         shell = Beside(Chan.CrossLinkshell);
         Shot("113g-both-names");
         Ok("message text: both at once", shell.Contains("MessageMoonlitTeahouse") && !shell.Contains("CW1"), shell);
         plugin.HideNames(true);
         Ok("message text: not while names are hidden", !Beside(Chan.CrossLinkshell).Contains("MessageMoonlitTeahouse"));
         plugin.HideNames(false);
-        plugin.Config.GroupHints = false;
+        (plugin.Config.CompanyInBox, plugin.Config.ShellInBox) = (false, false);
         plugin.Settings.IsOpen = true;
         Frames(3);
-        SettingsPage("Typing");
+        SettingsPage("Typing", true);
+        ImGui.GetIO().AddMousePosEvent(500, 400);
+        Frames(2);
+        ImGui.GetIO().AddMouseWheelEvent(0, -4);
+        Frames(4);
         Shot("113h-name-switches");
         plugin.Settings.IsOpen = false;
         Frames(3);
