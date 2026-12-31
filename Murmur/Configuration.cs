@@ -53,6 +53,15 @@ public enum PairSort
     Memory,
     Triangles,
     Sound,
+    Distance,
+    Name,
+}
+
+public enum AroundSort
+{
+    Distance,
+    Newest,
+    Name,
 }
 
 public sealed class Configuration : IPluginConfiguration
@@ -123,6 +132,7 @@ public sealed class Configuration : IPluginConfiguration
     public bool Broadcasts = true;
     public bool Moodles = true;
     public bool FriendsFirst = true;
+    public AroundSort AroundSort;
     public string SideTab = "";
     public float SideWidth = 200;
     public bool ShowWorlds;

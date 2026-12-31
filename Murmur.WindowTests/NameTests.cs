@@ -1,5 +1,6 @@
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.Text;
+using Murmur;
 using Murmur.Core;
 using Murmur.Game;
 using Murmur.UI;
@@ -198,8 +199,37 @@ public sealed unsafe partial class WindowTests
         Frames(3);
         Ok("list: closing it brings everyone back", Panel().Contains("31y"));
 
-        var asked = new List<nint>();
+        // The test before this one leaves its own, and whoever is pointed at by that would be kept.
         plugin.Moodles.Clock = () => DateTime.UtcNow;
+
+        void Pick(string what)
+        {
+            ClickOn(right - 20, w.At.Y + 14);
+            Frames(4);
+            Shot("84-sort");
+            var line = Paint.FindLowest(what) ?? new System.Numerics.Vector2(5, 5);
+            ClickOn(line.X + 6, line.Y + 6);
+            Frames(4);
+        }
+
+        Pick("Name");
+        Ok("list: sorted by name", config.AroundSort == AroundSort.Name && Order() == "Juno,Corin,Hale,Miri,Sela", Order());
+        Pick("Friendsandpairsfirst");
+        Ok("list: the menu can stop putting friends first", !config.FriendsFirst && Order() == "Corin,Hale,Juno,Miri,Sela", Order());
+        near = [.. near.Where(n => n.Name != Corin)];
+        for (var until = DateTime.Now.AddSeconds(0.6); DateTime.Now < until; )
+            Frames(1);
+        near = [.. near, (Corin, 40)];
+        for (var until = DateTime.Now.AddSeconds(0.6); DateTime.Now < until; )
+            Frames(1);
+        Pick("Newest");
+        Ok("list: whoever came last is on top", config.AroundSort == AroundSort.Newest && Order() == "Corin,Sela,Hale,Juno,Miri", Order());
+        Pick("Nearest");
+        Ok("list: and by distance again", config.AroundSort == AroundSort.Distance && Order() == "Sela,Hale,Juno,Miri,Corin", Order());
+        config.FriendsFirst = true;
+        Frames(3);
+
+        var asked = new List<nint>();
         plugin.Moodles.Running = () => true;
         plugin.Moodles.ReadNearby = () => near.Select((n, i) => ((nint)(i + 1), n.Name, here));
         plugin.Moodles.Ask = a =>

@@ -51,7 +51,44 @@ public sealed unsafe partial class WindowTests
         config.PairSort = PairSort.Triangles;
         Frames(3);
         Ok("pairs: can go by triangles", Paint.Letters().Contains("900kSelaMarsh240kJunoFarrow"), Paint.Letters());
+        config.PairSort = PairSort.Name;
+        Frames(3);
+        Ok("pairs: can go by name", Paint.Letters().Contains("216MBJunoFarrow34MBSelaMarsh"), Paint.Letters());
+        var read = plugin.Neighbours.Read;
+        plugin.Neighbours.Read = () => stats.All.Select(p => new Neighbours.Person(p.Name, p.World, p.Name == Juno ? 12 : 3)).ToList();
+        Thread.Sleep(1100);
+        ClickOn(plugin.Side.Drawn.At.X + plugin.Side.Drawn.Size.X - 37, plugin.Window.At.Y + 14);
+        Frames(4);
+        Shot("pairs-sort");
+        var nearest = Paint.FindLowest("Nearest") ?? new Vector2(5, 5);
+        ClickOn(nearest.X + 6, nearest.Y + 6);
+        ImGui.GetIO().AddMousePosEvent(5, 5);
+        Frames(4);
+        Ok(
+            "pairs: can go by distance, from the menu",
+            config.PairSort == PairSort.Distance && Paint.Letters().Contains("3ySelaMarsh12yJunoFarrow"),
+            Paint.Letters()
+        );
+        plugin.Neighbours.Read = read;
         config.PairSort = PairSort.Memory;
+        var search = plugin.Side.Drawn.At.X + plugin.Side.Drawn.Size.X - 17;
+        ClickOn(search, plugin.Window.At.Y + 14);
+        Frames(4);
+        Type("mars");
+        Frames(4);
+        Shot("pairs-find");
+        Ok(
+            "pairs: finding someone",
+            Paint.Letters().Contains("34MBSelaMarsh") && !Paint.Letters().Contains("216MBJunoFarrow"),
+            Paint.Letters()
+        );
+        Type("zzz");
+        Frames(4);
+        Ok("pairs: or nobody", Paint.Letters().Contains("Nobodybythatname"), Paint.Letters());
+        ClickOn(search, plugin.Window.At.Y + 14);
+        ImGui.GetIO().AddMousePosEvent(5, 5);
+        Frames(4);
+        Ok("pairs: closing it brings everyone back", Paint.Letters().Contains("216MBJunoFarrow34MBSelaMarsh"), Paint.Letters());
         plugin.HideNames(true);
         Frames(3);
         Ok("pairs: names can be hidden", !Paint.Letters().Contains("34MBSelaMarsh"), Paint.Letters());

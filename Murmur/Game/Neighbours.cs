@@ -7,10 +7,19 @@ public sealed class Neighbours
     public Func<IEnumerable<Person>> Read = Around;
     private DateTime at;
     private List<Person> all = [];
+    private Dictionary<(string Name, string World), DateTime> since = [];
 
     public IReadOnlyList<Person> All => Fresh(0.4);
 
     public int Count => Fresh(1).Count;
+
+    public IEnumerable<Person> Sorted(AroundSort by) =>
+        by switch
+        {
+            AroundSort.Name => All.OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase),
+            AroundSort.Newest => All.OrderByDescending(p => since.GetValueOrDefault((p.Name, p.World))),
+            _ => All,
+        };
 
     private List<Person> Fresh(double seconds)
     {
@@ -20,6 +29,10 @@ public sealed class Neighbours
         try
         {
             all = Read().OrderBy(p => p.Distance).ToList();
+            var before = since;
+            since = [];
+            foreach (var p in all)
+                since[(p.Name, p.World)] = before.GetValueOrDefault((p.Name, p.World), at);
         }
         catch (Exception e)
         {

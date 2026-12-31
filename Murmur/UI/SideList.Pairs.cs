@@ -8,22 +8,23 @@ namespace Murmur.UI;
 
 public sealed partial class SideList
 {
+    private static readonly (PairSort, string)[] PairOrders =
+    [
+        (PairSort.Memory, "Memory"),
+        (PairSort.Triangles, "Triangles"),
+        (PairSort.Sound, "Last modded sound"),
+        (PairSort.Distance, "Nearest"),
+        (PairSort.Name, "Name"),
+    ];
+
+    private readonly Dictionary<(string Name, string World), float> far = [];
+
     private void PairTotal(Vector2 origin, float head)
     {
-        var (t, c, side) = (plugin.Theme, plugin.Config, UI.Draw.Px(20));
-        var x = panel - side - UI.Draw.Px(7);
-        ImGui.SetCursorPos(origin + new Vector2(x, (head - side) / 2));
-        var (icon, tip) = c.PairSort switch
-        {
-            PairSort.Memory => (FontAwesomeIcon.Memory, "By memory. Click for triangles"),
-            PairSort.Triangles => (FontAwesomeIcon.DrawPolygon, "By triangles. Click for sounds"),
-            _ => (FontAwesomeIcon.VolumeUp, "By last modded sound. Click for memory"),
-        };
-        if (UI.Draw.IconButton("by", icon, tip, side, UI.Draw.Px(11), t.Dim, t.Raise, fade))
-        {
-            c.PairSort = (PairSort)(((int)c.PairSort + 1) % 3);
-            plugin.SavePlaces();
-        }
+        var (t, c, x) = (plugin.Theme, plugin.Config, SortAt);
+        using (var menu = SortMenu(origin, head))
+            if (menu.Open)
+                Sorts(ref c.PairSort, PairOrders);
 
         var total = plugin.PairStats.Total;
         var text = total == default || c.PairSort == PairSort.Sound ? "" : Amount(total);
@@ -73,6 +74,9 @@ public sealed partial class SideList
     private string Shown(PairStats.Pair p) =>
         p.Paused ? "paused"
         : plugin.Config.PairSort == PairSort.Sound ? p.Sound?.Ago(DateTime.UtcNow) ?? ""
+        : plugin.Config.PairSort == PairSort.Distance
+            ? far.TryGetValue((p.Name, p.World), out var yalms) ? $"{yalms:0} y"
+                : ""
         : p.Cost is { } cost ? Amount(cost)
         : "...";
 
@@ -84,15 +88,37 @@ public sealed partial class SideList
             _ => p.Cost?.Memory ?? -1,
         };
 
+    // Also found by what Lightless and PlayerSync know them as, unless names are hidden.
+    private IEnumerable<PairStats.Pair> Pairs() =>
+        plugin.PairStats.All.Where(p => Found(p.Name) || (!Names.Mask.On && p.Syncs.Any(s => Found(s.Id, s.NoteOn(p.Name)))));
+
+    // Whoever is paused comes last.
+    private List<PairStats.Pair> SortedPairs()
+    {
+        var by = plugin.Config.PairSort;
+        far.Clear();
+        if (by == PairSort.Distance)
+            foreach (var p in plugin.Neighbours.All)
+                far[(p.Name, p.World)] = p.Distance;
+        var pairs = Pairs().OrderBy(p => p.Paused);
+        pairs = by switch
+        {
+            PairSort.Name => pairs,
+            PairSort.Distance => pairs.ThenBy(p => far.GetValueOrDefault((p.Name, p.World), float.MaxValue)),
+            _ => pairs.ThenByDescending(Weight),
+        };
+        return [.. pairs.ThenBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase)];
+    }
+
     private void PairList()
     {
-        var pairs = plugin.PairStats.All.OrderBy(p => p.Paused).ThenByDescending(Weight).ThenBy(p => p.Name).ToList();
+        var pairs = SortedPairs();
         var width = ImGui.GetContentRegionAvail().X;
         foreach (var note in plugin.PairStats.Notes)
             Say(UI.Draw.Fit(note, width - UI.Draw.Px(10)));
         if (pairs.Count == 0)
-            Say("No pairs nearby");
-        var most = plugin.Config.PairSort == PairSort.Sound || pairs.Count == 0 ? 0 : Weight(pairs[0]);
+            Say(plugin.PairStats.All.Count > 0 ? "Nobody by that name" : "No pairs nearby");
+        var most = plugin.Config.PairSort is PairSort.Sound or PairSort.Distance || pairs.Count == 0 ? 0 : pairs.Max(Weight);
         for (var i = 0; i < pairs.Count; i++)
             PairRow(i, pairs[i], width, most > 0 ? Math.Max(0, Weight(pairs[i])) / (float)most : 0);
 
@@ -110,31 +136,29 @@ public sealed partial class SideList
             Divide("Lightfinder", width);
         for (var i = 0; i < finders.Count; i++)
             FinderRow(1000 + i, finders[i], width);
-        var shells = plugin.PairStats.Nearby.Shells;
+        var shells = OpenShells();
         if (shells.Count > 0)
             Divide("Open syncshells", width);
         for (var i = 0; i < shells.Count; i++)
             ShellRow(2000 + i, shells[i], width);
     }
 
-    private List<Finder> Finders() => plugin.PairStats.Nearby.Finders.Where(f => plugin.PairStats.Of(f.Name, f.World) is null).ToList();
+    private List<Finder> Finders() =>
+        plugin.PairStats.Nearby.Finders.Where(f => Found(f.Name) && plugin.PairStats.Of(f.Name, f.World) is null).ToList();
 
-    private IReadOnlyList<SyncShell> OwnShells() => Names.Mask.On ? [] : plugin.PairStats.Shells;
+    private List<OpenShell> OpenShells() => [.. plugin.PairStats.Nearby.Shells.Where(s => Found(s.Name))];
+
+    private IReadOnlyList<SyncShell> OwnShells() => Names.Mask.On ? [] : [.. plugin.PairStats.Shells.Where(s => Found(s.Name))];
 
     private float PairListHeight()
     {
-        var (finders, shells, mine) = (Finders().Count, plugin.PairStats.Nearby.Shells.Count, OwnShells().Count);
+        var (finders, shells, mine) = (Finders().Count, OpenShells().Count, OwnShells().Count);
+        var pairs = Pairs().ToList();
         return (
-                (
-                    (plugin.PairStats.All.Count == 0 ? 1 : 0)
-                    + finders
-                    + shells
-                    + mine
-                    + plugin.PairStats.Notes.Count
-                    + plugin.PairStats.Doubles.Count
-                ) * LineHeight
+                ((pairs.Count == 0 ? 1 : 0) + finders + shells + mine + plugin.PairStats.Notes.Count + plugin.PairStats.Doubles.Count)
+                * LineHeight
             )
-            + plugin.PairStats.All.Sum(PairHeight)
+            + pairs.Sum(PairHeight)
             + (mine > 0 ? Divider : 0)
             + (finders > 0 ? Divider : 0)
             + (shells > 0 ? Divider : 0);

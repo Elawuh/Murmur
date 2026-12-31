@@ -94,14 +94,19 @@ public sealed partial class SideList(Plugin plugin)
         ImGui.SetCursorPos(origin);
         var line = ImGui.GetCursorScreenPos() + new Vector2(UI.Draw.Px(12), (head - ImGui.GetTextLineHeight()) / 2);
         var side = UI.Draw.Px(20);
-        if (title && !(id == Convs.Around && finding))
+        var looking = finding && id != Convs.Looking;
+        if (title && !looking)
             UI.Draw.Text(line, C(t.Ink), Title(id));
-        else if (!title && id != Convs.Pairs && !(id == Convs.Around && finding))
-            UI.Draw.Text(line, C(t.Dim), UI.Draw.Fit(CountText(plugin, id), panel - side - UI.Draw.Px(26)));
+        else if (!title && id != Convs.Pairs && !looking)
+            UI.Draw.Text(
+                line,
+                C(t.Dim),
+                UI.Draw.Fit(CountText(plugin, id), panel - (side * (id == Convs.Around ? 2 : 1)) - UI.Draw.Px(26))
+            );
         if (id == Convs.Around)
-            Finder(origin, head);
+            Finder(origin, head, "Find someone", AroundMenu);
         if (id == Convs.Pairs)
-            PairTotal(origin, head);
+            Finder(origin, head, "Find a pair", PairTotal);
         if (id == Convs.Looking && plugin.Watchers.All.Count > plugin.Watchers.Count)
         {
             ImGui.SetCursorPos(origin + new Vector2(panel - side - UI.Draw.Px(7), (head - side) / 2));
@@ -126,7 +131,8 @@ public sealed partial class SideList(Plugin plugin)
             Around();
     }
 
-    private void Finder(Vector2 origin, float head)
+    // The search, or what else is there while nobody is looked for.
+    private void Finder(Vector2 origin, float head, string what, Action<Vector2, float> rest)
     {
         var t = plugin.Theme;
         var side = UI.Draw.Px(20);
@@ -138,17 +144,19 @@ public sealed partial class SideList(Plugin plugin)
             if (startFind)
                 ImGui.SetKeyboardFocusHere();
             startFind = false;
-            ImGui.InputTextWithHint("##find", "Find someone", ref find, 40);
+            ImGui.InputTextWithHint("##find", what, ref find, 40);
             if (ImGui.IsItemDeactivated() && ImGui.IsKeyPressed(ImGuiKey.Escape))
                 finding = false;
         }
+        else
+            rest(origin, head);
 
         ImGui.SetCursorPos(origin + new Vector2(panel - side - UI.Draw.Px(7), (head - side) / 2));
         if (
             !UI.Draw.IconButton(
                 "find",
                 finding ? FontAwesomeIcon.Times : FontAwesomeIcon.Search,
-                finding ? "Close" : "Find someone",
+                finding ? "Close" : what,
                 side,
                 UI.Draw.Px(11),
                 t.Dim,
@@ -158,6 +166,77 @@ public sealed partial class SideList(Plugin plugin)
         )
             return;
         (finding, startFind, find) = (!finding, !finding, "");
+    }
+
+    private static readonly (AroundSort, string)[] Orders =
+    [
+        (AroundSort.Distance, "Nearest"),
+        (AroundSort.Newest, "Newest"),
+        (AroundSort.Name, "Name"),
+    ];
+
+    private void AroundMenu(Vector2 origin, float head)
+    {
+        var c = plugin.Config;
+        using var menu = SortMenu(origin, head);
+        if (!menu.Open)
+            return;
+        Sorts(ref c.AroundSort, Orders);
+        ImGui.Separator();
+        if (!ImGui.MenuItem("Friends and pairs first", "", c.FriendsFirst))
+            return;
+        c.FriendsFirst = !c.FriendsFirst;
+        plugin.SavePlaces();
+    }
+
+    // To the left of the search.
+    private float SortAt => panel - UI.Draw.Px(47);
+
+    private Menu SortMenu(Vector2 origin, float head)
+    {
+        var (t, side) = (plugin.Theme, UI.Draw.Px(20));
+        ImGui.SetCursorPos(origin + new Vector2(SortAt, (head - side) / 2));
+        if (UI.Draw.IconButton("sort", FontAwesomeIcon.SortAmountDown, "Sort", side, UI.Draw.Px(11), t.Dim, t.Raise, fade))
+            ImGui.OpenPopup("sorting");
+        return new Menu("sorting");
+    }
+
+    private void Sorts<T>(ref T now, (T, string)[] all)
+        where T : struct, Enum
+    {
+        foreach (var (by, name) in all)
+            if (ImGui.MenuItem(name, "", now.Equals(by)))
+            {
+                now = by;
+                plugin.SavePlaces();
+            }
+    }
+
+    // The list around it has no room between its lines, but a menu does.
+    private readonly ref struct Menu
+    {
+        private readonly ImRaii.StyleDisposable style;
+
+        public readonly bool Open;
+
+        public Menu(string id)
+        {
+            style = ImRaii
+                .PushStyle(ImGuiStyleVar.WindowPadding, new Vector2(UI.Draw.Px(10), UI.Draw.Px(8)))
+                .Push(ImGuiStyleVar.ItemSpacing, new Vector2(UI.Draw.Px(6), UI.Draw.Px(5)));
+            Open = ImGui.BeginPopup(id);
+        }
+
+        public void Dispose()
+        {
+            if (Open)
+            {
+                Screens.KeepMenu();
+                ImGui.EndPopup();
+            }
+
+            style.Dispose();
+        }
     }
 
     private void Watching()
@@ -225,14 +304,26 @@ public sealed partial class SideList(Plugin plugin)
             .AddLine(new Vector2(top.X + label.X + UI.Draw.Px(12), mid), new Vector2(top.X + width - UI.Draw.Px(6), mid), C(t.Dim, 0.3f));
     }
 
+    private string Word => finding ? find.Trim() : "";
+
+    private bool Found(params ReadOnlySpan<string> texts)
+    {
+        var word = Word;
+        if (word.Length == 0)
+            return true;
+        foreach (var text in texts)
+            if (text.Contains(word, StringComparison.OrdinalIgnoreCase))
+                return true;
+        return false;
+    }
+
     private void Sort()
     {
         close.Clear();
         others.Clear();
-        var word = finding ? find.Trim() : "";
-        foreach (var p in plugin.Neighbours.All)
+        foreach (var p in plugin.Neighbours.Sorted(plugin.Config.AroundSort))
         {
-            if (word.Length > 0 && !p.Name.Contains(word, StringComparison.OrdinalIgnoreCase))
+            if (!Found(p.Name))
                 continue;
             (
                 plugin.Config.FriendsFirst

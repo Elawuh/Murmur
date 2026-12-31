@@ -170,7 +170,8 @@ public sealed partial class WebChat
             plugin.Online.Look(any.Name, any.World);
 
         var around = plugin
-            .Neighbours.All.Select(p => Of(p.Name, p.World) with { Far = $"{p.Distance:0} y", Marks = Marks(p.Name, p.World) })
+            .Neighbours.Sorted(plugin.Config.AroundSort)
+            .Select(p => Of(p.Name, p.World) with { Far = $"{p.Distance:0} y", Marks = Marks(p.Name, p.World) })
             .OrderByDescending(p => plugin.Config.FriendsFirst && p.Marks?.Exists(m => m != "company") == true);
         var friends = people
             .FriendList.Select(f => (f.Name, f.World, On: plugin.Online.Of(f.Name, f.World)))
