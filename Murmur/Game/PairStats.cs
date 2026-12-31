@@ -46,6 +46,8 @@ public sealed class PairStats(Plugin plugin) : IDisposable
     public Func<Finder, bool>? SendFinderProfile;
     public Func<string, bool>? SendOpenShells;
     public Func<string, bool>? SendOpenWindow;
+    public Func<string, bool, bool>? SendConnect;
+    public Func<string, List<SyncShell>>? ReadAllShells;
     public Func<SyncPair, bool, bool>? SendPause;
     public Func<SyncShell, bool, bool>? SendPauseShell;
     public Func<SyncPair, bool>? SendProfile;
@@ -103,6 +105,17 @@ public sealed class PairStats(Plugin plugin) : IDisposable
         !plugin.People.Syncs.Contains(sync) ? false
         : states.GetValueOrDefault(sync, "") is { Length: > 0 } state ? state == "Connected"
         : null;
+
+    public bool Connecting(string sync) => SyncState.Busy(states.GetValueOrDefault(sync, ""));
+
+    public bool Connect(string sync, bool on)
+    {
+        next = default;
+        return (SendConnect ?? inside.Connect)(sync, on);
+    }
+
+    public List<SyncShell> AllShells(string sync) =>
+        [.. (ReadAllShells ?? inside.AllShells)(sync).OrderBy(s => s.Name, StringComparer.CurrentCultureIgnoreCase)];
 
     public bool Pause(SyncPair who, bool pause)
     {

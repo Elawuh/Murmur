@@ -279,24 +279,42 @@ public sealed unsafe partial class SyncInside
                     return;
                 foreach (var id in ids)
                     if (ShellOf(f, ids.Key, id) is { } shell)
-                        all.Add(
-                            new SyncShell(
-                                ids.Key,
-                                id,
-                                ShellName(f, ids.Key, shell),
-                                (Convert.ToInt32(Get(shell, "GroupUserPermissions")) & PausedFlag(shell)) != 0
-                            )
-                        );
+                        all.Add(Shell(f, ids.Key, id, shell));
             });
         return all;
     }
 
-    private static object? ShellOf(Found f, string plugin, string id)
+    // Every one you are in, also with nobody around. Only for when you ask, as it can be a lot.
+    public List<SyncShell> AllShells(string plugin)
+    {
+        var all = new List<SyncShell>();
+        Try(plugin, "read your syncshells", () =>
+        {
+            if (Running(plugin) is not { } f)
+                return;
+            foreach (var shell in ShellsIn(f, plugin))
+                if (!IsZone(shell) && Get(shell, "Group.GID") is string id)
+                    all.Add(Shell(f, plugin, id, shell));
+        });
+        return all;
+    }
+
+    private SyncShell Shell(Found f, string plugin, string id, object shell) =>
+        new(plugin, id, ShellName(f, plugin, shell), (Convert.ToInt32(Get(shell, "GroupUserPermissions")) & PausedFlag(shell)) != 0);
+
+    private static IEnumerable<object> ShellsIn(Found f, string plugin)
     {
         var manager = f.Service(Root(plugin) + ".PlayerData.Pairs.PairManager");
         return plugin == Lightless
-            ? OutOf(manager, "TryGetGroupByGid", id)
-            : Items((Get(manager, "Groups") as IDictionary)?.Values).FirstOrDefault(s => Get(s, "Group.GID") as string == id);
+            ? Items(Get(Call(manager, "GetCollectionView"), "Groups"))
+            : Items((Get(manager, "Groups") as IDictionary)?.Values);
+    }
+
+    private static object? ShellOf(Found f, string plugin, string id)
+    {
+        return plugin == Lightless
+            ? OutOf(f.Service(Root(plugin) + ".PlayerData.Pairs.PairManager"), "TryGetGroupByGid", id)
+            : ShellsIn(f, plugin).FirstOrDefault(s => Get(s, "Group.GID") as string == id);
     }
 
     private static int PausedFlag(object shell) => ValueOf(Get(shell, "GroupUserPermissions")!.GetType(), "Paused");

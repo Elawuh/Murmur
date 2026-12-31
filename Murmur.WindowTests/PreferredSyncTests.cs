@@ -458,6 +458,71 @@ public sealed unsafe partial class WindowTests
         ClickOn(end, spot.Y + 5);
         Frames(3);
         Ok("shells: and can be resumed", asked is [_, "PlayerSync SHELL on"], string.Join(",", asked));
+
+        var (states, reading) = (new Dictionary<string, string>(), stats.ReadState);
+        stats.ReadState = who => states.GetValueOrDefault(who, "Connected");
+        stats.SendConnect = (who, on) =>
+        {
+            asked.Add($"{who} {(on ? "connect" : "disconnect")}");
+            return true;
+        };
+        stats.ReadAllShells = who => [new SyncShell(who, "FAR2", "Quiet Lanterns", true), new SyncShell(who, "FAR1", "Garden Club", false)];
+        var line = ImGui.GetTextLineHeight() + 4;
+        var sync = plugin.Window.At + new Vector2(plugin.Window.Width + 27 + 12 + ImGui.CalcTextSize("Pairs").X + 5 + 10, 28 - line + 8);
+        void Pick(string word)
+        {
+            var at = Paint.Find(word) ?? new Vector2(-1);
+            ClickOn(at.X + 5, at.Y + 5);
+            Frames(3);
+        }
+        asked.Clear();
+        Wait();
+        ClickOn(sync.X, sync.Y, 1);
+        Shot("sync-menu");
+        Ok("sync menu: both can be disconnected at once", Paint.Letters().Contains("Disconnectboth"), Paint.Letters());
+        At("Pausesyncshells", 0);
+        Frames(20);
+        Shot("sync-menu-shells");
+        Ok(
+            "sync menu: every syncshell, also with nobody here, by name",
+            Paint.Letters().Contains("GardenClubQuietLanterns"),
+            Paint.Letters()
+        );
+        Pick("GardenClub");
+        Ok("sync menu: one is paused", asked is ["Lightless FAR1 off"], string.Join(",", asked));
+        ClickOn(sync.X, sync.Y, 1);
+        At("Pausesyncshells", 0);
+        Frames(20);
+        Pick("QuietLanterns");
+        Ok("sync menu: a paused one is resumed", asked is [_, "Lightless FAR2 on"], string.Join(",", asked));
+        asked.Clear();
+        ClickOn(sync.X, sync.Y, 1);
+        Pick("Disconnect");
+        Ok("sync menu: disconnects one", asked is ["Lightless disconnect"], string.Join(",", asked));
+        states[SyncInside.Lightless] = "Disconnecting";
+        Wait();
+        ClickOn(sync.X, sync.Y, 1);
+        Pick("Connect");
+        Ok("sync menu: not again while it is still busy", asked.Count == 1, string.Join(",", asked));
+        ClickOn(5, 5);
+        states[SyncInside.Lightless] = "Disconnected";
+        Wait();
+        ClickOn(sync.X, sync.Y, 1);
+        Shot("sync-menu-off");
+        Ok(
+            "sync menu: not both while only one is off, and no syncshells",
+            !Paint.Letters().Contains("both") && !Paint.Letters().Contains("Pausesyncshells"),
+            Paint.Letters()
+        );
+        Pick("Connect");
+        Ok("sync menu: connects it again", asked is [_, "Lightless connect"], string.Join(",", asked));
+        states[SyncInside.PlayerSync] = "Disconnected";
+        asked.Clear();
+        Wait();
+        ClickOn(sync.X, sync.Y, 1);
+        Pick("Connectboth");
+        Ok("sync menu: connects both", asked is ["Lightless connect", "PlayerSync connect"], string.Join(",", asked));
+        stats.ReadState = reading;
         ImGui.GetIO().AddMousePosEvent(5, 5);
         plugin.Side.Show("");
         plugin.People.AskSync = (_, _) => null;

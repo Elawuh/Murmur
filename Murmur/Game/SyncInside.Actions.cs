@@ -23,6 +23,9 @@ public sealed unsafe partial class SyncInside
 
     public bool OpenWindow(string plugin) => Try(plugin, "open its window", () => Command(plugin));
 
+    public bool Connect(string plugin, bool on) =>
+        Try(plugin, on ? "connect it" : "disconnect it", () => Command(plugin, on ? " toggle on" : " toggle off"));
+
     public bool Pause(SyncPair who, bool pause) => Try(who.Plugin, pause ? "pause someone" : "resume someone", () =>
         {
             var f = Needed(who.Plugin);
@@ -121,9 +124,10 @@ public sealed unsafe partial class SyncInside
                 f.Publish("MareSynchronos.Services.Mediator.ProfileOpenStandaloneMessage", pair);
         });
 
-    private static void Command(string plugin)
+    // PlayerSync only has /psync when another plugin already took /sync.
+    private static void Command(string plugin, string with = "")
     {
-        if (!Svc.Commands.ProcessCommand(plugin == Lightless ? "/light" : "/psync"))
+        if (!(plugin == Lightless ? ["/light"] : new[] { "/psync", "/sync" }).Any(c => Svc.Commands.ProcessCommand(c + with)))
             throw new InvalidOperationException("It has no such command.");
     }
 

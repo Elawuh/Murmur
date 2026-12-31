@@ -1,6 +1,7 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
+using Dalamud.Interface.Utility.Raii;
 using Murmur.Core;
 using Murmur.Game;
 
@@ -53,12 +54,23 @@ public sealed partial class SideList
             var at = ImGui.GetCursorScreenPos();
             if (ImGui.InvisibleButton("open" + name, size))
                 plugin.PairStats.OpenWindow(name);
+            var off = plugin.PairStats.Connected(name) == false;
             if (ImGui.IsItemHovered())
             {
                 ImGui.GetWindowDrawList().AddRectFilled(at, at + size, C(t.Raise), side * 0.28f);
-                UI.Draw.Tip($"Open {name}\n{count} {(count == 1 ? "pair" : "pairs")} nearby");
+                UI.Draw.Tip(
+                    $"Open {name}\n{(off ? "Not connected" : $"{count} {(count == 1 ? "pair" : "pairs")} nearby")}\nRight-click for options"
+                );
             }
-            var colour = C(name == SyncInside.Lightless ? t.Lightless : t.Link);
+            if (ImGui.IsItemClicked(ImGuiMouseButton.Right))
+            {
+                everyShell = off || Names.Mask.On ? [] : plugin.PairStats.AllShells(name);
+                ImGui.OpenPopup("sync" + name);
+            }
+            using (var menu = new Menu("sync" + name))
+                if (menu.Open)
+                    SyncMenu(name);
+            var colour = C(name == SyncInside.Lightless ? t.Lightless : t.Link, off ? 0.5f : 1);
             UI.Draw.Icon(FontAwesomeIcon.Link, at + new Vector2(side / 2), colour, UI.Draw.Px(11));
             if (numbers)
             {
@@ -67,6 +79,29 @@ public sealed partial class SideList
             }
             x += size.X;
         }
+    }
+
+    // As it was when the menu was opened.
+    private List<SyncShell> everyShell = [];
+
+    private void SyncMenu(string name)
+    {
+        var (stats, all) = (plugin.PairStats, plugin.People.Syncs);
+        var on = stats.Connected(name) == true;
+        if (ImGui.MenuItem(on ? "Disconnect" : "Connect", "", false, !stats.Connecting(name)))
+            stats.Connect(name, !on);
+        if (all.Count > 1 && all.All(s => !stats.Connecting(s) && stats.Connected(s) == on))
+            if (ImGui.MenuItem(on ? "Disconnect both" : "Connect both"))
+                foreach (var s in all)
+                    stats.Connect(s, !on);
+        if (everyShell.Count == 0)
+            return;
+        using var menu = ImRaii.Menu("Pause syncshells");
+        if (!menu)
+            return;
+        foreach (var s in everyShell)
+            if (ImGui.MenuItem($"{s.Name}##{s.Id}", "", s.Paused))
+                stats.Pause(s, !s.Paused);
     }
 
     private string Amount(ModCost c) => plugin.Config.PairSort == PairSort.Triangles ? ModCost.Count(c.Triangles) : ModCost.Size(c.Memory);
@@ -225,16 +260,14 @@ public sealed partial class SideList
     {
         var (t, h, side, faded) = (plugin.Theme, LineHeight, UI.Draw.Px(20), s.Paused ? 0.5f : 1);
         var (top, from) = (ImGui.GetCursorPos(), ImGui.GetCursorScreenPos());
-        var (over, hover) = (Pointed(width, h), false);
+        var over = Pointed(width, h);
         if (over)
-        {
             ImGui.GetWindowDrawList().AddRectFilled(from, from + new Vector2(width, h), C(t.Raise), UI.Draw.Px(5));
-            ImGui.SetCursorPos(top + new Vector2(width - side, 0));
-            if (ImGui.InvisibleButton($"own{i}", new Vector2(side, h)))
-                plugin.PairStats.Pause(s, !s.Paused);
-            hover = ImGui.IsItemHovered();
-            ImGui.SetCursorPos(top);
-        }
+        ImGui.SetCursorPos(top + new Vector2(width - side, 0));
+        if (ImGui.InvisibleButton($"own{i}", new Vector2(side, h)))
+            plugin.PairStats.Pause(s, !s.Paused);
+        var hover = ImGui.IsItemHovered();
+        ImGui.SetCursorPos(top);
 
         ImGui.Dummy(new Vector2(width, h));
         if (hover)
@@ -243,19 +276,14 @@ public sealed partial class SideList
             UI.Draw.Tip("", () => WhoOf(s));
 
         UI.Draw.Icon(FontAwesomeIcon.Users, from + new Vector2(UI.Draw.Px(11), h / 2), C(t.Dim, faded), UI.Draw.Px(9));
-        var x = width - UI.Draw.Px(18);
-        if (over)
-            UI.Draw.Icon(
-                s.Paused ? FontAwesomeIcon.Play : FontAwesomeIcon.Pause,
-                from + new Vector2(width - (side / 2), h / 2),
-                C(hover ? t.Ink : t.Dim),
-                UI.Draw.Px(11)
-            );
-        else
-        {
-            var at = from + new Vector2(x + UI.Draw.Px(8), h / 2);
-            SyncLook.Draw(s.Plugin, at, UI.Draw.Px(10), C(t.Lightless, faded), C(t.Link, faded));
-        }
+        UI.Draw.Icon(
+            s.Paused ? FontAwesomeIcon.Play : FontAwesomeIcon.Pause,
+            from + new Vector2(width - (side / 2), h / 2),
+            C(hover ? t.Ink : t.Dim),
+            UI.Draw.Px(11)
+        );
+        var x = width - side - UI.Draw.Px(16);
+        SyncLook.Draw(s.Plugin, from + new Vector2(x + UI.Draw.Px(8), h / 2), UI.Draw.Px(10), C(t.Lightless, faded), C(t.Link, faded));
 
         var state = s.Paused ? "paused" : $"{s.Here} here";
         var size = UI.Draw.Size(state, true);

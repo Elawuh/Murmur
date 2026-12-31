@@ -15,6 +15,9 @@ public static partial class SyncState
 
     public static bool Over(DateTime refresh, DateTime now) => now - refresh > Late;
 
+    public static bool Busy(string state) =>
+        state is "Connecting" or "Reconnecting" or "Disconnecting" or "Discovering" or "WaitingForDatabase" or "WaitingForCache";
+
     // Nothing to say while it is connected and nothing is about to happen.
     public static string Note(string plugin, string state, DateTime? refresh, DateTime now) =>
         state switch
@@ -22,8 +25,7 @@ public static partial class SyncState
             "" or "Connected" => refresh is not { } at || Over(at, now) ? ""
             : at - now < TimeSpan.FromMinutes(1) ? $"{plugin} refreshes any moment"
             : $"{plugin} refreshes in {Math.Ceiling((at - now).TotalMinutes):0} min",
-            "Connecting" or "Reconnecting" or "Disconnecting" or "Discovering" or "WaitingForDatabase" or "WaitingForCache" =>
-                $"{plugin} is reconnecting…",
+            _ when Busy(state) => $"{plugin} is reconnecting…",
             "Unauthorized" or "Forbidden" or "NoSecretKey" => $"{plugin} needs a new login",
             _ when state.StartsWith("OAuth", StringComparison.Ordinal) => $"{plugin} needs a new login",
             _ => $"{plugin} is not connected",
