@@ -12,6 +12,7 @@ public static class Looks
         if (Colours.Choose(plugin.Theme, plugin.Theme.FullColour(name), 6, out var now, out var done))
         {
             colours[key] = now;
+            plugin.Config.PeopleOff.Remove(key);
             plugin.Restyle();
         }
 
@@ -20,6 +21,7 @@ public static class Looks
         if (Edit(look, plugin.Theme, plugin.Theme.FullColour(name), out var stop))
         {
             looks[key] = look;
+            plugin.Config.PeopleOff.Remove(key);
             plugin.Restyle();
         }
 
@@ -36,6 +38,7 @@ public static class Looks
     {
         plugin.Config.PeopleColours.Remove(key);
         plugin.Config.PeopleLooks.Remove(key);
+        plugin.Config.PeopleOff.Remove(key);
         plugin.Restyle();
         plugin.Save();
     }

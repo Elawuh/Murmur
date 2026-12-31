@@ -31,7 +31,7 @@ public sealed partial class SettingsWindow
 
         ImGui.TextDisabled("All optional.");
         if (OtherPlugins.IsOn(Translation.Babel))
-            Check("Babel translations under messages", ref c.Translations, "Otherwise in Alerts.");
+            Check("Babel translations under messages", ref c.Translations, "When off, they're in Alerts.");
         if (OtherPlugins.IsOn("Moodles"))
             Check("Show Moodles", ref c.Moodles);
         FollowNames(c);

@@ -80,6 +80,7 @@ public sealed partial class Plugin : IDalamudPlugin
     public Alts Alts { get; }
 
     public Jobs Jobs { get; } = new();
+    public Hair Hair { get; }
 
     public FrameCost Cost { get; } = new();
 
@@ -326,6 +327,8 @@ public sealed partial class Plugin : IDalamudPlugin
         UI.Theme.Main = Alts.Main;
         UI.Theme.Use(Config);
         UI.Theme.Assigned = new NameColours(Config.NamePlaces);
+        Hair = new Hair(Config.Hair);
+        UI.Theme.Hair = Hair.Of;
         Store.Talks = name => UI.Theme.Assigned.Meet(Alts.Main(name), UI.Theme.HasPicked(name));
         Names.Mask.On = Config.HideNames;
         UI.Draw.BarColour = c => Config.NameColours ? Theme.NameColour(Names.Mask.Who(c)) : Theme.Accent;

@@ -1,3 +1,4 @@
+using System.Reflection;
 using Dalamud.Bindings.ImGui;
 using Murmur.Core;
 using Murmur.Game;
@@ -37,6 +38,10 @@ public sealed unsafe partial class WindowTests
         var until = DateTime.Now.AddSeconds(1.3);
         while (DateTime.Now < until)
             Frames(1);
+        // Not the save of once a minute, which a slow run can end up at.
+        var quiet = plugin.GetType().GetField("nextQuiet", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        var usual = quiet.GetValue(plugin);
+        quiet.SetValue(plugin, DateTime.UtcNow.AddMinutes(1));
         written = 0;
         for (var i = 0; i < 5; i++)
             plugin.SavePlaces();
@@ -45,6 +50,7 @@ public sealed unsafe partial class WindowTests
         while (DateTime.Now < until)
             Frames(1);
         Ok("saving: five changes are written once", written == 1, written);
+        quiet.SetValue(plugin, usual);
 
         // New people get their colours one after another.
         written = 0;

@@ -27,8 +27,8 @@ public sealed partial class SettingsWindow
                 UI.Draw.Tip(
                     key switch
                     {
-                        SendKey.Ctrl => "Shift+Enter starts a new message.",
-                        SendKey.Shift => "Ctrl+Enter starts a new message.",
+                        SendKey.Ctrl => "Ctrl+Enter sends, Shift+Enter starts a new message.",
+                        SendKey.Shift => "Shift+Enter sends, Ctrl+Enter starts a new message.",
                         _ => "Both start a new message.",
                     }
                 );
@@ -83,7 +83,7 @@ public sealed partial class SettingsWindow
             UI.Draw.Tip("While you hold Enter.");
 
         Section("Commands and suggestions");
-        Check("Autocomplete", ref c.Suggests, "Tab still opens it.");
+        Check("Autocomplete", ref c.Suggests, "When off, Tab still opens it.");
         Check("Hold Ctrl to pick by number", ref c.CtrlNumbers);
         Check("Switch channel with /p, /fc", ref c.SwitchAsTyped);
         Check("Space before / sends as text", ref c.SpaceIsText, "For lines like /shrug.");

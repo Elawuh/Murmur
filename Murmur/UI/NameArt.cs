@@ -12,6 +12,9 @@ public static unsafe class NameArt
     private const float OnDark = 0.17f,
         OnLight = 0.1f;
 
+    // Hair as it is, behind letters that had to be lighter.
+    private const float Behind = 0.33f;
+
     private static NameLook every = new();
     private static Dictionary<string, NameLook> looks = [];
     private static readonly Dictionary<(uint, bool), uint> partners = [];
@@ -30,7 +33,7 @@ public static unsafe class NameArt
     public static void Use(Configuration c)
     {
         every = c.EveryName;
-        looks = c.PeopleLooks.GroupBy(p => p.Key.Split('@')[0]).ToDictionary(g => g.Key, g => g.First().Value);
+        looks = c.PeopleLooks.Where(p => c.Uses(p.Key)).GroupBy(p => p.Key.Split('@')[0]).ToDictionary(g => g.Key, g => g.First().Value);
     }
 
     public static NameLook LookOf(string name) => looks.GetValueOrDefault(Theme.Main(name)) ?? every;
@@ -55,7 +58,16 @@ public static unsafe class NameArt
 
     private static Paint Of(Theme t, string name, uint colour)
     {
-        var look = LookOf(name);
+        var look = looks.GetValueOrDefault(Theme.Main(name));
+        uint behind = 0;
+        if (look is null && Theme.HairOf(name) is { } hair && !Names.Mask.On)
+        {
+            look = HairInk.Look(t, hair, every);
+            if (HairInk.Glows(t, hair.Main))
+                behind = HairInk.Behind(t, hair);
+        }
+
+        look ??= every;
         if (Names.Mask.On || !(look.Glow || look.Gradient))
             return new Paint(colour, 0, 0, 0, false);
         var to =
@@ -64,9 +76,12 @@ public static unsafe class NameArt
             : Partner(t, colour);
         if (!look.Glow)
             return new Paint(colour, to, 0, 0, look.Moves);
-        var strength = t.Light ? OnLight : OnDark;
+        var strength =
+            behind != 0 ? Behind
+            : t.Light ? OnLight
+            : OnDark;
         if (look.GlowColour != 0)
-            return new Paint(colour, to, look.GlowColour, look.GlowColour, look.Moves, strength);
+            return new Paint(colour, to, look.GlowColour, behind != 0 ? behind : look.GlowColour, look.Moves, strength);
         uint Pale(uint c) =>
             c == 0 ? 0
             : t.Light ? c

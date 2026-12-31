@@ -279,9 +279,13 @@ public sealed partial class ChatWindow
             var from = UI.Draw.Round(mid - (box / 2));
             var name = Convs.ReplyTarget(conv)!.Name;
             var paint = t.NamePaint(name, t.Colour(conv), t.Colour(conv));
+            // What helps to read a name is only a dark rim here.
+            if (Theme.HairOf(name) is { } hair && HairInk.Glows(t, hair.Main))
+                paint = paint with { Glow = 0 };
             NameArt.Square(ImGui.GetWindowDrawList(), from, from + box, paint, UI.Draw.Px(little ? 5 : 6), alpha);
             var letter = Names.Mask.On ? "" : name[..1];
-            UI.Draw.Centred(from, box, Theme.Alpha(t.Bg, alpha), letter, little);
+            var back = paint.To == 0 ? paint.Colour : Theme.Mix(paint.Colour, paint.To, 0.5f);
+            UI.Draw.Centred(from, box, Theme.Alpha(t.Over(back), alpha), letter, little);
         }
         else
             UI.Draw.Icon(

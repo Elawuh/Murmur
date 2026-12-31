@@ -105,7 +105,7 @@ public sealed partial class ChatWindow
                 UI.Draw.Tip("They flash in any chat.");
         }
 
-        if (plugin.Config.NameColours)
+        if (plugin.Config is { NameColours: true, UsePeopleColours: true })
             ColourMenu();
         AltMenu();
 

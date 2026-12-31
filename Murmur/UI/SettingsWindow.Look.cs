@@ -290,6 +290,14 @@ public sealed partial class SettingsWindow
         {
             Strength("Name colours", ref c.NameStrength);
             Check("Colour names by job", ref c.JobColours, "When the job is known. Colours you've picked stay.");
+            Check("Colour names by hair (experimental)", ref c.HairColours, "When they've been near you. Goes before the job.");
+            if (c.HairColours)
+            {
+                using var indent = ImRaii.PushIndent();
+                Strength("Contrast", ref c.HairContrast);
+                if (ImGui.IsItemHovered())
+                    UI.Draw.Tip("For hair that's hard to read");
+            }
         }
     }
 
@@ -353,6 +361,8 @@ public sealed partial class SettingsWindow
         Section("Players");
         if (c.PeopleColours.Count == 0 && c.PeopleLooks.Count == 0)
             ImGui.TextDisabled("Click a name in chat to set its colour.");
+        else
+            Check("Use picked colours", ref c.UsePeopleColours, changed: plugin.Restyle);
         var people = PeopleWithColours(c);
         var found = people.Count > 1 ? FindPeople(c, people) : people;
         var top = ImGui.GetCursorPosY();
@@ -483,13 +493,15 @@ public sealed partial class SettingsWindow
         {
             using var id = ImRaii.PushId(p.Key);
             var t = plugin.Theme;
+            Uses(p.Key);
             var at = ImGui.GetCursorScreenPos() + new Vector2(UI.Draw.Px(2), ImGui.GetStyle().FramePadding.Y);
             NameArt.Text(at, t.NamePaint(p.Name), p.Shown);
             UI.Draw.Text(at + new Vector2(world, 0), t.Dim, p.World);
             ImGui.Dummy(new Vector2(wide, ImGui.GetFrameHeight()));
             ImGui.SameLine();
-            if (ImGui.Button("Change…"))
-                ImGui.OpenPopup("look");
+            using (ImRaii.Disabled(!plugin.Config.UsePeopleColours))
+                if (ImGui.Button("Change…"))
+                    ImGui.OpenPopup("look");
             ImGui.SameLine();
             if (ImGui.Button("Remove"))
                 Looks.Forget(plugin, p.Key);
@@ -500,6 +512,24 @@ public sealed partial class SettingsWindow
             // It gets longer when more is switched on.
             Screens.KeepMenu();
         }
+    }
+
+    private void Uses(string person)
+    {
+        var c = plugin.Config;
+        var on = !c.PeopleOff.Contains(person);
+        using (ImRaii.Disabled(!c.UsePeopleColours))
+            if (ImGui.Checkbox("##on", ref on))
+            {
+                if (on)
+                    c.PeopleOff.Remove(person);
+                else
+                    c.PeopleOff.Add(person);
+                plugin.Restyle();
+                plugin.Save();
+            }
+
+        ImGui.SameLine();
     }
 
     private void Own(string label, ref uint colour)

@@ -100,6 +100,10 @@ public sealed class Configuration : IPluginConfiguration
     public bool JobIcons = true;
     public bool JobIconsAll;
     public bool JobColours;
+    public bool HairColours;
+
+    // In percent, how far it is from the window behind it at least. At 0 it is exactly the hair.
+    public int HairContrast = 45;
     public bool PluginTags = true;
 
     // How much of their colour names and plugin alerts keep, in percent.
@@ -254,6 +258,8 @@ public sealed class Configuration : IPluginConfiguration
         FullSize;
     public bool RpStyles = true;
     public Dictionary<string, uint> Colours = [];
+    public bool UsePeopleColours = true;
+    public List<string> PeopleOff = [];
     public Dictionary<string, uint> PeopleColours = [];
     public NameLook EveryName = new();
     public List<AltGroup> Alts = [];
@@ -261,8 +267,15 @@ public sealed class Configuration : IPluginConfiguration
     public Dictionary<string, string> Renames = [];
     public bool AltNames = true;
     public Dictionary<string, NameLook> PeopleLooks = [];
+
+    // What was picked for them, or as if nothing was.
+    public bool Uses(string person) => UsePeopleColours && !PeopleOff.Contains(person);
+
     public bool PeopleByWorld;
     public Dictionary<string, int> NamePlaces = [];
+
+    // Of who talked near you.
+    public Dictionary<string, HairLook> Hair = [];
     public OwnTheme MyTheme = new();
     public List<CustomTab> Tabs = [];
     public List<CustomCommand> Commands = [];

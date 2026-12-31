@@ -59,6 +59,7 @@ public sealed class Theme
     private static Dictionary<string, uint> people = [];
     public static NameColours Assigned = new([]);
     public static Func<string, string> Main = n => n;
+    public static Func<string, HairLook?> Hair = _ => null;
 
     public required string Name { get; init; }
 
@@ -99,7 +100,7 @@ public sealed class Theme
         config = c;
         own = c.MyTheme.Bg == 0 ? null : Build(c.MyTheme);
         NameArt.Use(c);
-        people = c.PeopleColours.GroupBy(p => p.Key.Split('@')[0]).ToDictionary(g => g.Key, g => g.First().Value);
+        people = c.PeopleColours.Where(p => c.Uses(p.Key)).GroupBy(p => p.Key.Split('@')[0]).ToDictionary(g => g.Key, g => g.First().Value);
     }
 
     private static Theme Build(OwnTheme o)
@@ -155,6 +156,9 @@ public sealed class Theme
 
     public static uint InkOn(uint back) => Bright(back) > 0.45f ? Mix(back, 0xFF000000, 0.82f) : 0xFFFFFFFF;
 
+    // The window's own light or dark, whichever is easier to see there.
+    public uint Over(uint back) => Contrast(Bg, back) >= Contrast(Ink, back) ? Bg : Ink;
+
     public static float Bright(uint c) => (((c & 255) * 0.299f) + (((c >> 8) & 255) * 0.587f) + (((c >> 16) & 255) * 0.114f)) / 255;
 
     public OwnTheme Copy() =>
@@ -191,6 +195,7 @@ public sealed class Theme
     public NameArt.Paint NamePaint(string name, uint? without = null, uint? plain = null, byte job = 0) =>
         NameArt.Of(this, name, config?.NameColours == false && without is { } w ? w : FullColour(name, job), NameStrength, plain ?? Ink);
 
+    public static float HairContrast => (config?.HairContrast ?? 45) / 100f;
     private static float NameStrength => (config?.NameStrength ?? 100) / 100f;
     public static float AlertStrength => (config?.AlertStrength ?? 100) / 100f;
 
@@ -212,10 +217,16 @@ public sealed class Theme
         name = Main(name);
         if (people.TryGetValue(name, out var picked))
             return picked;
+        if (HairOf(name) is { } hair)
+            return HairInk.Of(this, hair.Main);
         return config is { JobColours: true } && JobNames.Role(job) is not JobRole.None and var role
             ? RoleColour(role)
             : NameSet[Assigned.Of(name)];
     }
+
+    // Unless they have a colour of their own.
+    public static HairLook? HairOf(string name) =>
+        config is { HairColours: true, NameColours: true } && !HasPicked(name) ? Hair(Main(name)) ?? Hair(name) : null;
 
     public static string Key(JobRole role) => "job:" + role.ToString().ToLowerInvariant();
 

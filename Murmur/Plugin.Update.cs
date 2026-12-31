@@ -188,6 +188,14 @@ public sealed partial class Plugin
         if (Config.JobIcons || Config.HideNames || allJobs)
             using (Cost.Slow("jobs"))
                 Jobs.Refresh(allJobs);
+        if (Config is { HairColours: true, NameColours: true })
+            using (Cost.Slow("hair colours"))
+                if (Hair.Refresh(Store.HasFrom))
+                {
+                    Relook("hair colours");
+                    used |= Config.SaveHistory;
+                }
+
         if (Config.HideNames && LearnNames())
             Relook("hidden names");
         PartyWatch.Update();
@@ -240,6 +248,7 @@ public sealed partial class Plugin
         Unsent.Clear();
         CatchUp.Clear();
         Jobs.Clear();
+        Hair.Clear();
         Names.Mask.Clear();
         Watchers.Reset();
         PartyWatch.Clear();

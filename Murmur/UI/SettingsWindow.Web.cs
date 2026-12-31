@@ -15,7 +15,7 @@ public sealed partial class SettingsWindow
         if (!c.Web)
             return;
         using var indent = ImRaii.PushIndent();
-        Check("Other devices on my network", ref c.WebAtHome, "Otherwise only this PC.");
+        Check("Other devices on my network", ref c.WebAtHome, "When off, only this PC.");
         Check("Allow sending", ref c.WebSends);
 
         Label("Port");

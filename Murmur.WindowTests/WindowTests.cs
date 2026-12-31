@@ -150,6 +150,7 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             TestPluginTags();
             TestTranslations();
             TestJobsElsewhere();
+            TestHair();
             TestWebPage();
         }
         if (part is "" or "tools")
@@ -241,6 +242,8 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             TestOwnColours();
         if (part is "names")
             TestNames();
+        if (part is "hair")
+            TestHair();
         if (part is "reload")
             TestReload();
         if (part is "enter")

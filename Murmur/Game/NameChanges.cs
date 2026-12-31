@@ -123,6 +123,8 @@ public sealed class NameChanges(Plugin plugin)
         var c = plugin.Config;
         Move(c.PeopleColours, was, now);
         Move(c.PeopleLooks, was, now);
+        if (c.PeopleOff.Remove(was))
+            c.PeopleOff.Add(now);
         plugin.Alts.Rename(was, now);
         plugin.Mutes.Rename(Alts.Split(was), Alts.Split(now));
         plugin.Favourites.Rename(was, now);
