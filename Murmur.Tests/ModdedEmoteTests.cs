@@ -12,7 +12,7 @@ internal static class ModdedEmoteTests
         there.Add("chara/human/c0801/animation/f0002/nonresident/grin.pap");
         there.Add("chara/human/c0801/animation/f0003/nonresident/grin.pap");
         there.Add("chara/action/emote/battle.tmb");
-        string? Of(string what, int race, int face = 1) => EmoteFiles.Of(what, race, face, there.Contains);
+        string? Of(string what, int race, int face = 1, uint job = 0) => EmoteFiles.Of(what, new Body(race, face, job), there.Contains);
         ok("emote files: borrowed from the race before", Of("emote/a", 801) == Body(101, "emote/a"), Of("emote/a", 801));
         ok("emote files: from the nearest one", Of("emote/b", 1401) == Body(201, "emote/b"), Of("emote/b", 1401));
         ok("emote files: men and women differ", Of("emote/b", 1301) == Body(101, "emote/b"), Of("emote/b", 1301));
@@ -20,6 +20,18 @@ internal static class ModdedEmoteTests
         ok("emote files: your own face", Of("facial/pose/grin", 801, 3)!.Contains("f0003"), Of("facial/pose/grin", 801, 3));
         ok("emote files: or the usual one", Of("facial/pose/grin", 801)!.Contains("f0002"), Of("facial/pose/grin", 801));
         ok("emote files: with a weapon", Of("emote/battle", 801) == "chara/action/emote/battle.tmb", Of("emote/battle", 801));
+        there.Add("chara/human/c0101/animation/a0001/bt_2bk_emp/emote/battle.pap");
+        there.Add("chara/human/c0101/animation/a0001/bt_2bk_emp/resident/idle.pap");
+        there.Add(Body(101, "resident/idle"));
+        ok("emote files: one for each job", Of("emote/battle", 801, 1, 28)!.Contains("bt_2bk_emp"), Of("emote/battle", 801, 1, 28));
+        ok(
+            "emote files: the one for all when it has none",
+            Of("emote/battle", 801, 1, 19)!.EndsWith("tmb"),
+            Of("emote/battle", 801, 1, 19)
+        );
+        ok("emote files: standing with a weapon", Of("weapon:resident/idle", 801, 1, 28)!.Contains("bt_2bk_emp"), null);
+        ok("emote files: and without", Of("resident/idle", 801, 1, 28) == Body(101, "resident/idle"), null);
+        ok("emote files: no weapon, no pose with one", Of("weapon:resident/idle", 801) is null, null);
         ok("emote files: none is none", Of("emote/no", 801) is null, null);
 
         var asked = Body(101, "emote/a");
@@ -120,21 +132,23 @@ internal static class ModdedEmoteTests
                 if (e.Icon == 0 || e.TextCommand.RowId == 0 || plays.Count == 0)
                     continue;
                 many++;
-                if (plays.All(p => EmoteFiles.Of(p, race, 1, game.FileExists) is null))
+                if (plays.All(p => EmoteFiles.Of(p, new Body(race, 1, 19), game.FileExists) is null))
                     none.Add(e.Name.ExtractText());
             }
 
             ok($"emote files: the game has them for {race}", many > 250 && none.Count == 0, $"{many}: {string.Join(", ", none)}");
         }
 
-        List<ModdedEmotes.Play> Whole(string command)
+        List<ModdedEmotes.Play> Whole(string command, uint job = 24)
         {
-            var e = game.GetExcelSheet<Emote>()!.First(e => e.Icon != 0 && e.TextCommand.ValueNullable?.Command.ExtractText() == command);
+            var e = game.GetExcelSheet<Emote>()!
+                .First(e =>
+                    e.Icon != 0 && (e.TextCommand.ValueNullable?.Command.ExtractText() == command || e.Name.ExtractText() == command)
+                );
             return EmoteFiles.PlaysOf(
                 e.RowId,
                 [.. e.ActionTimeline.Select(t => t.RowId == 0 ? "" : t.Value.Key.ExtractText())],
-                801,
-                1,
+                new Body(801, 1, job),
                 game.FileExists
             );
         }
@@ -142,7 +156,7 @@ internal static class ModdedEmoteTests
         ok(
             "emote files: all poses",
             Ways("/changepose")
-                == "pose 0|pose 1|pose 2|pose 3|pose 4|pose 5|pose 6|chair pose 0|chair pose 1|chair pose 2|chair pose 3|chair pose 4|ground pose 0|ground pose 1|ground pose 2|ground pose 3|doze pose 0|doze pose 1|doze pose 2|parasol pose 1|parasol pose 2|parasol pose 3|accessory pose 1",
+                == "pose 0|pose 1|pose 2|pose 3|pose 4|pose 5|pose 6|chair pose 0|chair pose 1|chair pose 2|chair pose 3|chair pose 4|ground pose 0|ground pose 1|ground pose 2|ground pose 3|doze pose 0|doze pose 1|doze pose 2|weapon pose 0|weapon pose 1|parasol pose 1|parasol pose 2|parasol pose 3|accessory pose 1",
             Ways("/changepose")
         );
         ok(
@@ -204,12 +218,31 @@ internal static class ModdedEmoteTests
         ok("modded emotes: the same is no news", !all.See(standing), null);
         ok("modded emotes: none when that one isn't changed", all.See(standing with { Chair = 0 }) && all.Of(50).Count == 0, null);
 
+        var jobs = game.GetExcelSheet<ClassJob>()!
+            .Where(j => j.RowId > 0 && j.DohDolJobIndex < 0 && j.Abbreviation.ExtractText().Length > 0)
+            .ToList();
+        foreach (var j in jobs)
+            ok(
+                $"emote files: {j.Abbreviation.ExtractText()} has its own with a weapon",
+                Whole("/changepose", j.RowId).Count(p => p.Way.StartsWith("weapon pose") && p.File.Contains("/bt_")) >= 3
+                    && Whole("Victory", j.RowId) is [{ File: var f }]
+                    && f.EndsWith("/emote/battle03.pap"),
+                string.Join(",", Whole("/changepose", j.RowId).Where(p => p.Way.StartsWith("weapon")).Select(p => p.File))
+            );
+        ok("emote files: which are all jobs", jobs.Count > 28, jobs.Count);
+        ok(
+            "emote files: crafters have none",
+            !Whole("/changepose", 8).Any(p => p.Way.StartsWith("weapon") && p.File.Contains("/bt_")),
+            null
+        );
+        ok("emote now: with a weapon drawn", Does("/changepose", standing with { Next = "weapon pose 1" }) == "weapon pose 1", null);
+
         ok("emote files: a dance has none", Ways("/stepdance") == "standing", Ways("/stepdance"));
         var heard = game.GetExcelSheet<Emote>()!
             .SelectMany(e => e.ActionTimeline.Where(t => t.RowId != 0).Select(t => t.Value.Key.ExtractText()))
             .Distinct()
             .Take(400)
-            .Select(t => EmoteFiles.Of(t, 101, 1, game.FileExists))
+            .Select(t => EmoteFiles.Of(t, new Body(101, 1, 19), game.FileExists))
             .OfType<string>()
             .SelectMany(f => EmoteFiles.Starts(game.GetFile(f)!.Data))
             .Distinct()

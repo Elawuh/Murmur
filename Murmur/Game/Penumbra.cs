@@ -11,7 +11,7 @@ public static unsafe class Penumbra
     public const string Name = "Penumbra";
 
     private static bool warned;
-    private static ((int Race, int Face) Who, List<ModdedEmotes.Play> Plays) kept = ((0, 0), []);
+    private static (Body Who, List<ModdedEmotes.Play> Plays) kept = (default, []);
 
     // What sounds and effects are in a file, and when that file was written.
     private static readonly ConcurrentDictionary<string, (DateTime Written, string[] Starts)> known = new();
@@ -40,12 +40,12 @@ public static unsafe class Penumbra
     }
 
     // Not on the game's thread: it reads many files the first time.
-    private static Dictionary<uint, ModdedEmotes.Emote> Read((int Race, int Face) who, string mods, Dictionary<string, string> names)
+    private static Dictionary<uint, ModdedEmotes.Emote> Read(Body who, string mods, Dictionary<string, string> names)
     {
         try
         {
             if (kept.Who != who)
-                kept = (who, PlaysOf(who.Race, who.Face));
+                kept = (who, PlaysOf(who));
             var ask = Svc.Interface.GetIpcSubscriber<string[], string[], Task<(string[], string[][])>>("Penumbra.ResolvePlayerPathsAsync");
             return ModdedEmotes.Sort(
                 kept.Plays,
@@ -90,7 +90,7 @@ public static unsafe class Penumbra
     }
 
     // As drawn, so with whatever another plugin changed.
-    private static (int Race, int Face)? Looks()
+    private static Body? Looks()
     {
         if (Svc.Objects.LocalPlayer is not { } me)
             return null;
@@ -101,10 +101,10 @@ public static unsafe class Penumbra
             || body->GetModelType() != CharacterBase.ModelType.Human
         )
             return null;
-        return (((Human*)body)->RaceSexId, ((Human*)body)->FaceId);
+        return new Body(((Human*)body)->RaceSexId, ((Human*)body)->FaceId, me.ClassJob.RowId);
     }
 
-    private static List<ModdedEmotes.Play> PlaysOf(int race, int face)
+    private static List<ModdedEmotes.Play> PlaysOf(Body body)
     {
         var plays = new List<ModdedEmotes.Play>();
         foreach (var e in Svc.Data.GetExcelSheet<Emote>())
@@ -113,8 +113,7 @@ public static unsafe class Penumbra
                     EmoteFiles.PlaysOf(
                         e.RowId,
                         [.. e.ActionTimeline.Select(t => t.RowId == 0 ? "" : t.ValueNullable?.Key.ExtractText() ?? "")],
-                        race,
-                        face,
+                        body,
                         Svc.Data.FileExists
                     )
                 );

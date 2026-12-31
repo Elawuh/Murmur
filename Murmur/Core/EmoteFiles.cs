@@ -10,9 +10,13 @@ public enum PoseKind
     Chair,
     Ground,
     Doze,
+    Weapon,
     Parasol,
     Accessory,
 }
+
+// How your character looks. Race is as the game counts them, 801 for a Miqo'te woman.
+public readonly record struct Body(int Race, int Face, uint Job);
 
 // How your character is now, and the pose you last picked for each. Next is where changing it goes, null when that can't be told.
 public readonly record struct Poses(string Posture, int Chair, int Ground, int Doze, string? Next);
@@ -21,6 +25,38 @@ public readonly record struct Poses(string Posture, int Chair, int Ground, int D
 public static partial class EmoteFiles
 {
     private const string Faces = "facial/pose/";
+
+    // In front of one that is also there without a weapon.
+    private const string InHand = "weapon:";
+
+    // Where the ones with a weapon in hand are, by job.
+    private static string? Weapon(uint job) =>
+        job switch
+        {
+            1 or 19 => "swd_sld",
+            2 or 20 => "clw_clw",
+            3 or 21 => "2ax_emp",
+            4 or 22 => "2sp_emp",
+            5 or 23 => "2bw_emp",
+            6 or 24 => "stf_sld",
+            7 or 25 => "jst_sld",
+            26 or 27 or 28 => "2bk_emp",
+            29 or 30 => "dgr_dgr",
+            31 => "2gn_emp",
+            32 => "2sw_emp",
+            33 => "2gl_emp",
+            34 => "2kt_emp",
+            35 => "2rp_emp",
+            36 => "rod_emp",
+            37 => "2gb_emp",
+            38 => "chk_chk",
+            39 => "2km_emp",
+            40 => "2ff_emp",
+            41 => "bld_bld",
+            42 => "brs_plt",
+            43 => "axe_sld",
+            _ => null,
+        };
 
     // Who borrows an animation from whom when there is none of their own.
     private static int Borrows(int race) =>
@@ -50,6 +86,7 @@ public static partial class EmoteFiles
         (PoseKind.Chair, "emote/sit", "emote/s_pose", 4),
         (PoseKind.Ground, "emote/jmn", "emote/j_pose", 3),
         (PoseKind.Doze, "emote/bed_liedown_loop", "emote/l_pose", 2),
+        (PoseKind.Weapon, InHand + "resident/idle", "emote/b_pose", 1),
         (PoseKind.Parasol, "", "ornament_sp/m6001/onm_pose", 3),
         (PoseKind.Accessory, "", "ornament_sp/m6016/onm_pose", 1),
     ];
@@ -100,17 +137,11 @@ public static partial class EmoteFiles
     }
 
     // The same, as files. Each only once for a way.
-    public static List<ModdedEmotes.Play> PlaysOf(
-        uint emote,
-        IReadOnlyList<string> timelines,
-        int race,
-        int face,
-        Func<string, bool> exists
-    )
+    public static List<ModdedEmotes.Play> PlaysOf(uint emote, IReadOnlyList<string> timelines, Body body, Func<string, bool> exists)
     {
         var plays = new List<ModdedEmotes.Play>();
         foreach (var (timeline, way) in Plays(emote, timelines))
-            if (Of(timeline, race, face, exists) is { } file && !plays.Exists(p => p.File == file && p.Way == way))
+            if (Of(timeline, body, exists) is { } file && !plays.Exists(p => p.File == file && p.Way == way))
                 plays.Add(new ModdedEmotes.Play(emote, way, file, Events(timeline) is var e && e != file && exists(e) ? e : null));
         return plays;
     }
@@ -140,18 +171,29 @@ public static partial class EmoteFiles
     [GeneratedRegex(@"[A-Za-z0-9_/.\-]+\.(?:scd|avfx)(?![A-Za-z0-9])", RegexOptions.CultureInvariant)]
     private static partial Regex Named();
 
-    // Race is as the game counts them, 801 for a Miqo'te woman. Null when there is no such file.
-    public static string? Of(string timeline, int race, int face, Func<string, bool> exists)
+    // Null when there is no such file.
+    public static string? Of(string timeline, Body body, Func<string, bool> exists)
     {
+        var (race, face, job) = body;
         if (timeline.StartsWith(Faces, StringComparison.Ordinal))
             // A few of them are together in one file.
             return new[] { $"nonresident/{timeline[Faces.Length..]}", "resident/face" }
                 .SelectMany(f => new[] { face, 2 }, (f, n) => $"chara/human/c{race:0000}/animation/f{n:0000}/{f}.pap")
                 .FirstOrDefault(exists);
-        for (var r = race; r > 0; r = Borrows(r))
-            if ($"chara/human/c{r:0000}/animation/a0001/bt_common/{timeline}.pap" is var file && exists(file))
-                return file;
-        // Those with a weapon have one for each job, but this one is for all of them.
+        string? In(string folder, string name)
+        {
+            for (var r = race; r > 0; r = Borrows(r))
+                if ($"chara/human/c{r:0000}/animation/a0001/bt_{folder}/{name}.pap" is var file && exists(file))
+                    return file;
+            return null;
+        }
+
+        var weapon = Weapon(job);
+        if (timeline.StartsWith(InHand, StringComparison.Ordinal))
+            return weapon is null ? null : In(weapon, timeline[InHand.Length..]);
+        if ((In("common", timeline) ?? (weapon is null ? null : In(weapon, timeline))) is { } own)
+            return own;
+        // What isn't there for this job.
         return Events(timeline) is var all && exists(all) ? all : null;
     }
 

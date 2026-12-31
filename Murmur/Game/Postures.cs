@@ -30,9 +30,9 @@ public static unsafe class Postures
             PoseType.Sit => PoseKind.Chair,
             PoseType.GroundSit => PoseKind.Ground,
             PoseType.Doze => PoseKind.Doze,
+            PoseType.WeaponDrawn => PoseKind.Weapon,
             PoseType.Umbrella => PoseKind.Parasol,
             PoseType.Accessory => PoseKind.Accessory,
-            // With a weapon it is another file for each job.
             _ => null,
         };
         // After the last one it starts over.
