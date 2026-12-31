@@ -18,6 +18,7 @@ public sealed unsafe partial class WindowTests
                 Frames(1);
         }
 
+        string Too() => string.Join("+", c.SideToo);
         string Seen() => Paint.Letters().Replace("\n", " ");
         (c.Locked, c.Watchers, c.SideWidth, c.SideHeight) = (false, true, 200, 0);
         c.SideSizes.Clear();
@@ -38,16 +39,16 @@ public sealed unsafe partial class WindowTests
         var seen = Seen();
         Ok(
             "two side tabs: both open with Shift",
-            (c.SideTab, c.SideBelow) == (SidePanel.Zone, SidePanel.Looking) && seen.Contains("Aroundyou") && seen.Contains("Lookingatyou"),
+            (c.SideTab, Too()) == (SidePanel.Zone, SidePanel.Looking) && seen.Contains("Aroundyou") && seen.Contains("Lookingatyou"),
             seen
         );
         Ok("two side tabs: in the order of the tabs", LineOf("Aroundyou").Y > LineOf("Lookingatyou").Y + 30, LineOf("Lookingatyou"));
         Ok("two side tabs: both count as open", side.Shows(SidePanel.Zone) && side.Shows(SidePanel.Looking));
         Ok("two side tabs: together no taller than the chat", side.Drawn.Size.Y <= w.Height + 1, side.Drawn.Size);
         ClickOn(eye.X, eye.Y);
-        Ok("two side tabs: a click closes that one", (side.Tab, c.SideBelow) == (SidePanel.Zone, ""), c.SideTab + c.SideBelow);
+        Ok("two side tabs: a click closes that one", (side.Tab, Too()) == (SidePanel.Zone, ""), c.SideTab + Too());
         ClickOn(eye.X, eye.Y);
-        Ok("two side tabs: without Shift it takes the other's place", (side.Tab, c.SideBelow) == (SidePanel.Looking, ""), c.SideTab);
+        Ok("two side tabs: without Shift it takes the other's place", (side.Tab, Too()) == (SidePanel.Looking, ""), c.SideTab);
         ClickOn(eye.X, eye.Y);
         side.Show(SidePanel.Zone);
         Frames(3);
@@ -61,7 +62,7 @@ public sealed unsafe partial class WindowTests
         var below = LineOf("Openaswell");
         ClickOn(below.X + 6, below.Y + 6);
         Frames(3);
-        Ok("two side tabs: or from the menu", (c.SideTab, c.SideBelow) == (SidePanel.Zone, SidePanel.Looking), c.SideTab + c.SideBelow);
+        Ok("two side tabs: or from the menu", (c.SideTab, Too()) == (SidePanel.Zone, SidePanel.Looking), c.SideTab + Too());
 
         // Two long ones, so that they have to share.
         plugin.Watchers.Read = _ => Enumerable.Range(1, 14).Select(i => ("Someone " + (char)('A' + i), plugin.HomeWorld));
@@ -114,9 +115,39 @@ public sealed unsafe partial class WindowTests
         Ok("side order: dragged out it is a popout", plugin.IsPopped(Convs.Around), string.Join(" ", c.SideOrder));
         Ok("side order: and what it passed stays", c.SideOrder.SequenceEqual(order), string.Join(" ", c.SideOrder));
         plugin.Window.TogglePop(Convs.Around);
+        Frames(4);
         c.SideOrder.Clear();
         side.Show(SidePanel.Zone);
         side.ShowToo(SidePanel.Looking);
+        Frames(3);
+        var ask = plugin.People.AskSync;
+        plugin.People.AskSync = (_, _) => [];
+        for (var until = DateTime.Now.AddSeconds(4); !side.HasPairs && DateTime.Now < until; )
+            Frames(1);
+        side.ShowToo(SidePanel.Pairs);
+        Settle(0.5);
+        Shot("99h-three-sides");
+        var (one, two, three) = (LineOf("Lookingatyou").Y, LineOf("Aroundyou").Y, LineOf("Pairs").Y);
+        Ok(
+            "three side tabs: all open together",
+            side.IsOpened(SidePanel.Pairs) && side.IsOpened(SidePanel.Zone) && side.IsOpened(SidePanel.Looking) && Seen().Contains("Pairs"),
+            c.SideTab + "+" + Too()
+        );
+        Ok("three side tabs: under one another", two > one + 55 && three > two + 55, $"{one} {two} {three}");
+        Ok("three side tabs: inside the panel", three < at.Y + side.Drawn.Size.Y - 20, $"{three} {side.Drawn}");
+        Pull(new Vector2(at.X + 120, two - 10), new Vector2(at.X + 120, two + 10), new Vector2(at.X + 120, two + 20));
+        var moved = LineOf("Aroundyou").Y;
+        Ok(
+            "three side tabs: a line moves only the two beside it",
+            Math.Abs(moved - two - 30) < 8 && Math.Abs(LineOf("Pairs").Y - three) < 3,
+            $"{two} to {moved}, {three} to {LineOf("Pairs").Y}"
+        );
+        side.Show("");
+        side.Show(SidePanel.Zone);
+        side.ShowToo(SidePanel.Looking);
+        plugin.People.AskSync = ask;
+        for (var until = DateTime.Now.AddSeconds(4); side.HasPairs && DateTime.Now < until; )
+            Frames(1);
         Frames(3);
         c.SideSizes["looking+zone"].Tall = 100;
         Frames(3);
@@ -126,7 +157,7 @@ public sealed unsafe partial class WindowTests
         Ok("two side tabs: the other stays when one is switched off", side.Tab == SidePanel.Looking && Seen().Contains("Lookingatyou"));
         c.ZoneTab = true;
         side.Show("");
-        Ok("two side tabs: closed again", side.Tab == "" && c.SideBelow == "");
+        Ok("two side tabs: closed again", side.Tab == "" && Too() == "");
         plugin.Neighbours.Read = read;
         plugin.Watchers.Read = look;
         plugin.Watchers.Clear();

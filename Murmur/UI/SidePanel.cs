@@ -16,6 +16,9 @@ public sealed class SidePanel : Window
     private const float MinWidth = 130,
         MaxWidth = 420;
 
+    // How tall one of several is, at least.
+    private const float Least = 65;
+
     private readonly Plugin plugin;
     private IDisposable? style;
     private float tabs,
@@ -23,14 +26,15 @@ public sealed class SidePanel : Window
     private readonly Dictionary<string, SideList> lists;
     private readonly Dictionary<string, float> middles = [];
     private List<string> open = [];
-    private float first;
+    private List<float> needed = [],
+        heights = [];
     private bool pulling;
     private (bool Wide, bool High) pulled;
     private Vector2 grabbed;
 
     public bool OnLeft { get; private set; }
     public uint Key { get; private set; }
-    private float LeastHeight => Math.Max(TabsHeight() + UI.Draw.Px(5), UI.Draw.Px(open.Count > 1 ? 150 : 90));
+    private float LeastHeight => Math.Max(TabsHeight() + UI.Draw.Px(5), UI.Draw.Px(open.Count > 1 ? 20 + (Least * open.Count) : 90));
 
     public (Vector2 At, Vector2 Size) Drawn { get; private set; }
 
@@ -44,7 +48,7 @@ public sealed class SidePanel : Window
         (plugin.Config.SideWidth, plugin.Config.SideHeight) = (200, 0);
     }
 
-    // Two that were never given a size are as wide as the first one was.
+    // Several that were never given a size are as wide as the first one was.
     private SideSize SizeOf(List<string> tabs)
     {
         var c = plugin.Config;
@@ -62,19 +66,19 @@ public sealed class SidePanel : Window
 
     private IEnumerable<string> Rail => TabOrder.Of(plugin.Config.SideOrder, All).Where(Here);
 
-    // The one on top, when there are two.
+    // The one on top, when there are more.
     public string Tab => Opened() is [var top, ..] ? top : "";
 
     public bool IsOpened(string tab) => Opened().Contains(tab);
 
-    // Two are in the same order as their tabs.
+    // In the same order as their tabs.
     private List<string> Opened()
     {
-        var both = Chosen();
-        return both.Count > 1 ? [.. Rail.Where(both.Contains)] : both;
+        var all = Chosen();
+        return all.Count > 1 ? [.. Rail.Where(all.Contains)] : all;
     }
 
-    private List<string> Chosen() => [.. new[] { plugin.Config.SideTab, plugin.Config.SideBelow }.Where(Here).Distinct()];
+    private List<string> Chosen() => [.. plugin.Config.SideToo.Prepend(plugin.Config.SideTab).Where(Here).Distinct()];
 
     public bool Has(string tab) =>
         tab switch
@@ -119,21 +123,20 @@ public sealed class SidePanel : Window
         ShowCloseButton = false;
     }
 
-    // In place of the one that is open, or of the last of two.
+    // In place of the one that is open, or of the last of them.
     public void Show(string tab)
     {
         var now = Chosen();
         Open(
             tab.Length == 0 ? []
             : now.Contains(tab) ? now
-            : now is [var kept, _] ? [kept, tab]
-            : [tab]
+            : [.. now.SkipLast(1), tab]
         );
         if (tab.Length > 0 && plugin.IsPopped(Convs.Side + tab))
             plugin.Panels.Raise(Convs.Side + tab);
     }
 
-    public void ShowToo(string tab) => Open(Chosen() is [var kept, ..] && kept != tab ? [kept, tab] : [tab]);
+    public void ShowToo(string tab) => Open([.. Chosen().Where(t => t != tab), tab]);
 
     private void Close(string tab) => Open([.. Chosen().Where(t => t != tab)]);
 
@@ -164,7 +167,7 @@ public sealed class SidePanel : Window
         foreach (var (tab, list) in lists)
             if (!tabs.Contains(tab))
                 list.StopFinding();
-        (plugin.Config.SideTab, plugin.Config.SideBelow) = (tabs.ElementAtOrDefault(0) ?? "", tabs.ElementAtOrDefault(1) ?? "");
+        (plugin.Config.SideTab, plugin.Config.SideToo) = (tabs.FirstOrDefault() ?? "", tabs.Skip(1).ToList());
         plugin.SavePlaces();
     }
 
@@ -196,12 +199,12 @@ public sealed class SidePanel : Window
         panel = open.Count > 0 ? Math.Max(UI.Draw.Px(MinWidth), Math.Min(want, (OnLeft ? left : right) - tabs)) : 0;
 
         var most = given.Tall is > 0 and var h ? Math.Min(chat.Height, Math.Max(UI.Draw.Px(h), LeastHeight)) : chat.Height;
-        var talls = open.ConvertAll(id => lists[id].Height(Convs.Side + id));
+        needed = open.ConvertAll(id => lists[id].Height(Convs.Side + id));
         var size = new Vector2(
             tabs + panel,
-            panel > 0 ? Math.Min(most, Math.Max(TabsHeight() + UI.Draw.Px(5), talls.Sum())) : TabsHeight()
+            panel > 0 ? Math.Min(most, Math.Max(TabsHeight() + UI.Draw.Px(5), needed.Sum())) : TabsHeight()
         );
-        first = Split(talls, size.Y, given.Share);
+        heights = SideSize.Split(needed, open.ConvertAll(id => given.Shares.GetValueOrDefault(id, 1)), size.Y, UI.Draw.Px(Least));
         Full = panel > 0 && size.Y >= chat.Height;
         var x = OnLeft ? start - size.X : end;
         x = Math.Clamp(x, view.Pos.X, Math.Max(view.Pos.X, view.Pos.X + view.Size.X - size.X));
@@ -223,19 +226,7 @@ public sealed class SidePanel : Window
         style = null;
     }
 
-    // How tall the upper one is. What one doesn't need goes to the other.
-    private float Split(List<float> talls, float room, float share)
-    {
-        if (talls is not [var a, var b])
-            return room;
-        var least = UI.Draw.Px(65);
-        var part = Math.Clamp(room * share, least, Math.Max(least, room - least));
-        return MathF.Round(
-            a + b <= room || a < part ? a
-            : b < room - part ? room - b
-            : part
-        );
-    }
+    private float LeastOf(int i) => Math.Min(UI.Draw.Px(Least), needed[i]);
 
     private static float TabHeight(int count) => UI.Draw.Px(count > 0 ? 37 : 27);
 
@@ -293,28 +284,37 @@ public sealed class SidePanel : Window
         if (!plugin.Config.Locked)
             Grips(at + origin, tall);
         var edge = (OnLeft ? Drawn.At.X : Drawn.At.X + Drawn.Size.X, OnLeft);
-        if (open.Count > 1)
-            Between(at + origin, tall);
-        var (from2, room) = (origin, open.Count > 1 ? first : tall);
-        foreach (var id in open)
+        var top = 0f;
+        for (var i = 0; i < open.Count; i++)
         {
-            using var own = ImRaii.PushId(id);
-            lists[id].Draw(Convs.Side + id, from2, new Vector2(panel, room), plugin.Window.Fade, edge, true);
-            (from2.Y, room) = (from2.Y + room, tall - room);
+            using var own = ImRaii.PushId(open[i]);
+            var last = i == open.Count - 1;
+            var end = last ? tall : MathF.Round(top + heights[i]);
+            if (!last)
+                Between(i, at + origin, end);
+            lists[open[i]]
+                .Draw(Convs.Side + open[i], origin + new Vector2(0, top), new Vector2(panel, end - top), plugin.Window.Fade, edge, true);
+            top = end;
         }
     }
 
-    // The line between the two. Pulled, one gets more of the room.
-    private void Between(Vector2 at, float tall)
+    // The line below one of them. Pulled, that one or the next gets more of the room.
+    private void Between(int i, Vector2 at, float end)
     {
         var (inset, thick) = (UI.Draw.Px(8), UI.Draw.Px(8));
-        ImGui.SetCursorScreenPos(at + new Vector2(inset, first - (thick * 0.75f)));
+        ImGui.SetCursorScreenPos(at + new Vector2(inset, end - (thick * 0.75f)));
         ImGui.InvisibleButton("between", new Vector2(Math.Max(1, panel - (inset * 2)), thick));
         var held = ImGui.IsItemActive();
         if (held && ImGui.IsMouseDragging(ImGuiMouseButton.Left, 1))
         {
             var size = SizeOf(open);
-            size.Share = Math.Clamp((ImGui.GetMousePos().Y - at.Y) / tall, 0.05f, 0.95f);
+            var both = heights[i] + heights[i + 1];
+            var (low, high) = (Math.Max(LeastOf(i), both - needed[i + 1]), Math.Min(needed[i], both - LeastOf(i + 1)));
+            var now = heights.ToList();
+            now[i] = Math.Clamp(ImGui.GetMousePos().Y - at.Y - heights.Take(i).Sum(), low, Math.Max(low, high));
+            now[i + 1] = both - now[i];
+            for (var n = 0; n < open.Count; n++)
+                size.Shares[open[n]] = now[n] / now.Sum();
             Keep(size);
         }
 
@@ -323,7 +323,7 @@ public sealed class SidePanel : Window
         var lit = held || ImGui.IsItemHovered();
         if (lit)
             ImGui.SetMouseCursor(ImGuiMouseCursor.ResizeNs);
-        var y = at.Y + first - UI.Draw.Px(2);
+        var y = at.Y + end - UI.Draw.Px(2);
         ImGui
             .GetWindowDrawList()
             .AddRectFilled(

@@ -1589,6 +1589,21 @@ Ok(
 }
 
 {
+    string Parts(float[] needed, float[] shares, float room) =>
+        string.Join(" ", SideSize.Split(needed, shares, room, 65).Select(p => MathF.Round(p)));
+    Ok("side tabs: all fit", Parts([80, 90, 60], [1, 1, 1], 300) == "80 90 60");
+    Ok("side tabs: the same for each", Parts([900, 900, 900], [1, 1, 1], 300) == "100 100 100");
+    Ok("side tabs: as they were given", Parts([900, 900], [1, 2], 300) == "100 200");
+    Ok("side tabs: what one doesn't need goes to the others", Parts([40, 900, 900], [1, 1, 1], 300) == "40 130 130");
+    Ok(
+        "side tabs: never too small to read",
+        Parts([900, 900, 900], [0.01f, 1, 1], 300) == "65 118 118",
+        Parts([900, 900, 900], [0.01f, 1, 1], 300)
+    );
+    Ok("side tabs: also when there is no room", Parts([900, 900, 900], [0.01f, 1, 1], 90) == "30 30 30");
+}
+
+{
     var given = new Dictionary<string, string>();
     var names = new Nicknames(given);
     names.Give("Juno Farrow@Kujata", " Bee ");
