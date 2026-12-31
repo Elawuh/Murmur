@@ -5,6 +5,9 @@ using Murmur.Game;
 
 public sealed unsafe partial class WindowTests
 {
+    private int lettersBuilt;
+    private Task lettersDone = Task.CompletedTask;
+
     private void TestLetters()
     {
         foreach (var (name, sample) in samples)
@@ -28,15 +31,40 @@ public sealed unsafe partial class WindowTests
         ImGui.SetWindowSize(plugin.Window.WindowName, new Vector2(700, 440));
         Frames(6);
         Shot("88-letters");
-        var made = plugin.Fonts;
+        var (made, built) = (plugin.Fonts, lettersBuilt);
+        plugin.Config.Letters.Clear();
         Say(Dalamud.Game.Text.XivChatType.Say, "Juno Farrow", "안녕하세요");
         Frames(4);
-        Ok("letters: Korean is loaded once someone writes in it", !ReferenceEquals(made, plugin.Fonts));
-        made = plugin.Fonts;
+        Ok(
+            "letters: Korean is loaded once someone writes in it, and the ones there stay in use",
+            lettersBuilt == built + 1 && ReferenceEquals(made, plugin.Fonts),
+            lettersBuilt - built
+        );
+        Ok("letters: and is remembered for the next time", plugin.Config.Letters is ["Korean"], string.Join(", ", plugin.Config.Letters));
         Say(Dalamud.Game.Text.XivChatType.Say, "Juno Farrow", "안녕");
         Say(Dalamud.Game.Text.XivChatType.Say, "Juno Farrow", "สวัสดี hello");
         Frames(4);
-        Ok("letters: only the first time, and not for other text", ReferenceEquals(made, plugin.Fonts));
+        Ok("letters: only the first time, and not for other text", lettersBuilt == built + 1, lettersBuilt - built);
+
+        // While they are being loaded, what else is needed waits, and then goes in one go.
+        var loading = new TaskCompletionSource();
+        lettersDone = loading.Task;
+        foreach (var line in new[] { "你们好吗", "謝謝你們", "a rare one 㐂", "and another 龘", "again 㐂龘" })
+        {
+            Say(Dalamud.Game.Text.XivChatType.Say, "Juno Farrow", line);
+            Frames(3);
+        }
+
+        Ok("letters: one load at a time", lettersBuilt == built + 2, lettersBuilt - built);
+        lettersDone = Task.CompletedTask;
+        loading.SetResult();
+        Frames(5);
+        Ok("letters: the rest follows together, once", lettersBuilt == built + 3, lettersBuilt - built);
+        Ok(
+            "letters: both kinds of Chinese are remembered",
+            plugin.Config.Letters is ["Korean", "Chinese", "Traditional Chinese"],
+            string.Join(", ", plugin.Config.Letters)
+        );
         ImGui.SetWindowPos(plugin.Window.WindowName, new Vector2(20, 220));
         ImGui.SetWindowSize(plugin.Window.WindowName, new Vector2(400, 285));
         plugin.Store.Clear();

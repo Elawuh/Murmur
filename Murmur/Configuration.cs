@@ -255,6 +255,9 @@ public sealed class Configuration : IPluginConfiguration
     public bool UpdateNotice = true;
     public string HiddenUpdate = "";
     public string LastVersion = "";
+
+    // Languages with thousands of letters that someone has written in.
+    public List<string> Letters = [];
     public List<string>? HomeFrom;
 
     // Only read once, for settings from before HomeFrom.

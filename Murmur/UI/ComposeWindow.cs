@@ -194,7 +194,12 @@ public sealed class ComposeWindow : Window
         active = ImGui.IsItemActive();
         // The box lets go of the keyboard on Ctrl+Enter, so ask before that is forgotten.
         var holding = ImGui.GetIO().KeyCtrl && (ImGui.IsKeyDown(ImGuiKey.Enter) || ImGui.IsKeyDown(ImGuiKey.KeypadEnter));
-        focus |= was && !active && holding;
+        if (was && !active && holding)
+        {
+            focus = true;
+            ChatInput.KeepKeys();
+        }
+
         sendNow =
             (was || active || focus)
             && holding

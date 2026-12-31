@@ -459,6 +459,7 @@ public sealed partial class ChatInput
 
     private void TextBox(Vector2 size)
     {
+        CatchUp();
         if (focusNext)
         {
             ImGui.SetKeyboardFocusHere();
@@ -542,6 +543,7 @@ public sealed partial class ChatInput
 
         if (enter)
         {
+            enterFrame = ImGui.GetFrameCount();
             Entered(otherWay);
             return;
         }

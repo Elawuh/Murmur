@@ -297,6 +297,7 @@ public sealed partial class Plugin : IDalamudPlugin
         EmojiArt = new EmojiRenderer(Path.Combine(pi.AssemblyLocation.DirectoryName!, "Emoji"));
         PluginArt = new BorrowedIcons(Path.Combine(pi.GetPluginConfigDirectory(), "plugin-icons"));
         EmojiArt.DrawPlugin = (from, at, size, alpha) => PluginFace.Draw(this, from, at, size, alpha);
+        Fonts.Expect(Config.Letters);
         Fonts = new Fonts(Config);
         HoverFocus = new HoverFocus(() => Config.HoverFocus);
         Watchers = new Watchers(() => Config.Watchers && Character.Length > 0, () => Config.WatchParty);
@@ -746,7 +747,13 @@ public sealed partial class Plugin : IDalamudPlugin
     // Asked for while windows are being drawn, and the ones still to come use the old font. So it changes before the next frame.
     public void RebuildFont() => fontChanged = true;
 
-    public void NeedLetters(string text) => fontChanged |= Fonts.Need(text);
+    public void NeedLetters(string text)
+    {
+        if (!Fonts.Need(text))
+            return;
+        Config.Letters = [.. Fonts.Needed];
+        SaveQuietly();
+    }
 
     private void NewFont()
     {
@@ -783,6 +790,7 @@ public sealed partial class Plugin : IDalamudPlugin
     {
         if (fontChanged)
             NewFont();
+        Fonts.Update();
         UI.Draw.SmallFont = Fonts.Small;
         UI.Draw.IconFont = Fonts.Icons;
         EmojiArt.FriendColour = Theme.Colour(Convs.Party);

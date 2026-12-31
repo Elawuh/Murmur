@@ -3,6 +3,7 @@ using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.FontIdentifier;
 using Dalamud.Interface.GameFonts;
 using Dalamud.Interface.ManagedFontAtlas;
+using Murmur.Text;
 
 namespace Murmur.UI;
 
@@ -10,6 +11,9 @@ public sealed class Fonts : IDisposable
 {
     public static readonly float[] GameSizes = [9.6f, 12, 14, 18, 36];
     private readonly Dictionary<int, IFontHandle> icons = [];
+
+    // Apart from the icons, so that a new size of those doesn't load all the letters again.
+    private readonly IFontAtlas atlas = Svc.Interface.UiBuilder.CreateFontAtlas(FontAtlasAutoRebuildMode.Async);
 
     private static int changes;
 
@@ -37,10 +41,12 @@ public sealed class Fonts : IDisposable
         else
             small = MathF.Round(pt * 4 / 3 * 0.85f) * 0.75f;
 
+        builtFrom = Environment.TickCount64;
         Ink.Family = FamilyOf(c);
         Ink.Read = () => Interlocked.Increment(ref changes);
-        Main = Make(c, pt, true);
-        Small = Make(c, small, false);
+        Main = Make(atlas, c, pt, true);
+        Small = Make(Svc.Interface.UiBuilder.FontAtlas, c, small, false);
+        Small.ImFontChanged += (_, _) => Interlocked.Increment(ref changes);
         Main.ImFontChanged += (_, now) =>
         {
             Check(now.ImFont);
@@ -57,12 +63,12 @@ public sealed class Fonts : IDisposable
             ? one
             : null;
 
-    private static IFontHandle Make(Configuration c, float pt, bool main)
+    private static IFontHandle Make(IFontAtlas atlas, Configuration c, float pt, bool main)
     {
         // Whole pixels, except for the game's font, whose sizes are what they are.
         var px = Fixed(c) ? pt * 4 / 3 : MathF.Round(pt * 4 / 3);
         var smooth = c.SmoothFont;
-        return Svc.Interface.UiBuilder.FontAtlas.NewDelegateFontHandle(e =>
+        return atlas.NewDelegateFontHandle(e =>
             e.OnPreBuild(tk =>
             {
                 if (!smooth)
@@ -120,30 +126,59 @@ public sealed class Fonts : IDisposable
         (["seguisym.ttf"], [0x2010, 0x205E, 0x2190, 0x2BFF, 0], [("symbols", '❥')]),
     ];
 
-    // These have thousands of letters each, so they are only loaded once someone writes in them.
-    private static readonly (string Name, char Letter, int Face, ushort[] Range)[] Large =
+    // These have thousands of letters each. The common ones are loaded once someone writes in them, the rest one by one.
+    private static readonly (string Name, char Letter, int Face, Lazy<ushort[]> Range)[] Large =
     [
-        ("Korean", '한', 3, [0x1100, 0x11FF, 0x3130, 0x318F, 0xAC00, 0xD7A3, 0]),
-        ("Chinese", '们', 2, [0x3100, 0x312F, 0x3400, 0x4DBF, 0x4E00, 0x9FFF, 0]),
+        ("Korean", '한', 3, CommonLetters.Korean),
+        ("Chinese", '们', 2, CommonLetters.Simplified),
+        ("Traditional Chinese", '們', 3, CommonLetters.Traditional),
     ];
 
-    private static readonly HashSet<string> needed = [];
+    // Read while the fonts are built, which is on another thread.
+    private static volatile string[] needed = [];
+    private static volatile char[] rare = [];
 
-    // True when the fonts have to be made again for this. Only while drawing with the main font.
-    public static unsafe bool Need(string text)
+    private bool outdated;
+    private Task? building;
+    private long builtFrom;
+
+    public static string[] Needed => needed;
+
+    // From the last time, so that they are there from the start.
+    public static void Expect(IEnumerable<string> names) =>
+        needed = [.. Large.Select(l => l.Name).Where(n => names.Contains(n) || needed.Contains(n))];
+
+    // Only while drawing with the main font. True when it is a language that wasn't needed before.
+    public unsafe bool Need(string text)
     {
         var more = false;
         foreach (var c in text)
         {
-            if (c < 0x1100)
+            if (!CommonLetters.IsOne(c) || rare.Contains(c) || ImGui.GetFont().FindGlyphNoFallback(c) is not null)
                 continue;
-            foreach (var (name, _, _, range) in Large)
-                for (var i = 0; range[i] != 0; i += 2)
-                    if (c >= range[i] && c <= range[i + 1] && !needed.Contains(name) && ImGui.GetFont().FindGlyphNoFallback(c) is null)
-                        more |= needed.Add(name);
+            var of = Large.FirstOrDefault(l => CommonLetters.Has(l.Range.Value, c)).Name;
+            if (of is not null && needed.Contains(of))
+                continue;
+            if (of is null)
+                rare = [.. rare.Append(c).Order()];
+            else
+                needed = [.. needed, of];
+            outdated = true;
+            more |= of is not null;
         }
 
         return more;
+    }
+
+    // The letters there are stay in use until the new ones are ready.
+    public void Update()
+    {
+        if (!outdated || !Main.Available || building is { IsCompleted: false })
+            return;
+        outdated = false;
+        builtFrom = Environment.TickCount64;
+        building = atlas.BuildFontsAsync();
+        building.ContinueWith(t => Svc.Log.Warning(t.Exception, "Could not load more letters"), TaskContinuationOptions.OnlyOnFaulted);
     }
 
     public static string? FileOf(string[] files) =>
@@ -151,18 +186,26 @@ public sealed class Fonts : IDisposable
 
     private static void AddLetters(IFontAtlasBuildToolkitPreBuild tk, ImFontPtr font, float px, bool main)
     {
-        foreach (var (name, _, face, range) in Large)
-            if (main && needed.Contains(name))
-                tk.AddDalamudAssetFont(
-                    DalamudAsset.NotoSansCjkMedium,
-                    new SafeFontConfig
-                    {
-                        SizePx = px,
-                        MergeFont = font,
-                        FontNo = face,
-                        GlyphRanges = range,
-                    }
-                );
+        void Add(int face, ushort[] range) =>
+            tk.AddDalamudAssetFont(
+                DalamudAsset.NotoSansCjkMedium,
+                new SafeFontConfig
+                {
+                    SizePx = px,
+                    MergeFont = font,
+                    FontNo = face,
+                    GlyphRanges = range,
+                }
+            );
+
+        if (main)
+        {
+            foreach (var (name, _, face, range) in Large)
+                if (needed.Contains(name))
+                    Add(face, range.Value);
+            if (rare is { Length: > 0 } some)
+                Add(2, CommonLetters.Ranges(some));
+        }
 
         foreach (var (files, range, samples) in Extra)
             try
@@ -184,7 +227,7 @@ public sealed class Fonts : IDisposable
             }
     }
 
-    private static unsafe void Check(ImFontPtr font)
+    private unsafe void Check(ImFontPtr font)
     {
         var all = Extra
             .SelectMany(e => e.Samples)
@@ -192,10 +235,12 @@ public sealed class Fonts : IDisposable
             .ToList();
         var missing = all.Where(s => font.FindGlyphNoFallback(s.Letter) is null).Select(s => s.Name).ToList();
         Svc.Log.Information(
-            "Letters of {There} of {All} languages are there. Missing: {Missing}",
+            "Letters of {There} of {All} languages are there. Missing: {Missing}. {Rare} rare ones, took {Took} ms",
             all.Count - missing.Count,
             all.Count,
-            missing.Count == 0 ? "none" : string.Join(", ", missing)
+            missing.Count == 0 ? "none" : string.Join(", ", missing),
+            rare.Length,
+            Environment.TickCount64 - builtFrom
         );
     }
 
@@ -216,5 +261,7 @@ public sealed class Fonts : IDisposable
             h.Dispose();
         Main.Dispose();
         Small.Dispose();
+        atlas.Dispose();
+        Interlocked.Increment(ref changes);
     }
 }

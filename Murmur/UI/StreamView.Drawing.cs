@@ -18,7 +18,16 @@ public sealed partial class StreamView
         known ??= t => letters.Contains(t) || plugin.EmojiArt.Owns(t) || t == Sheet();
         sheet = null;
         letters.Clear();
-        ref var textures = ref ImGui.GetFont().ContainerAtlas.Textures;
+        Know(ImGui.GetFont());
+        // The icons are in the same ones as the small text.
+        if (plugin.Fonts.Small.Available)
+            using (plugin.Fonts.Small.Push())
+                Know(ImGui.GetFont());
+    }
+
+    private void Know(ImFontPtr font)
+    {
+        ref var textures = ref font.ContainerAtlas.Textures;
         for (var i = 0; i < textures.Size; i++)
             letters.Add(textures[i].TexID);
     }

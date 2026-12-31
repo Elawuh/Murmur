@@ -226,6 +226,8 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             (W, H) = (1114, 706);
             TakeOverview();
         }
+        if (part is "lag" or "" or "typing")
+            TestLag();
         if (part is "breaks")
             TestLineBreaks();
         if (part is "cost")
@@ -387,7 +389,7 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             onUpdate!.DynamicInvoke(Svc.Framework);
             var io = ImGui.GetIO();
             io.DisplaySize = new Vector2(W, H);
-            io.DeltaTime = 1 / 60f;
+            io.DeltaTime = frameTime;
             step = "new frame";
             ImGui.NewFrame();
             step = "prepare";
@@ -653,21 +655,25 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             )
         );
         var icons2 = new Font(icon);
+        var atlas = Fake.Of<Dalamud.Interface.ManagedFontAtlas.IFontAtlas>(("NewDelegateFontHandle", a => new Font(
+                // Murmur makes its two text fonts in turn, each time the size changes.
+                ((Delegate)a[0]!).Method.Name.Contains("Icons")
+                    ? icon
+                : made++ % 2 == 0 ? text
+                : small
+            )
+            {
+                Kind = ((Delegate)a[0]!).Method.Name.Contains("Icons") ? 0 : 2 - (made % 2),
+            }), ("BuildFontsAsync", _ =>
+            {
+                lettersBuilt++;
+                return lettersDone;
+            }));
         var ui = Fake.Of<Dalamud.Interface.IUiBuilder>(
             ("get_IconFontFixedWidthHandle", _ => icons2),
             ("add_Draw", a => onDraw = (Delegate)a[0]!),
-            ("get_FontAtlas", _ =>
-                Fake.Of<Dalamud.Interface.ManagedFontAtlas.IFontAtlas>(("NewDelegateFontHandle", a => new Font(
-                        // Murmur makes its two text fonts in turn, each time the size changes.
-                        ((Delegate)a[0]!).Method.Name.Contains("Icons")
-                            ? icon
-                        : made++ % 2 == 0 ? text
-                        : small
-                    )
-                    {
-                        Kind = ((Delegate)a[0]!).Method.Name.Contains("Icons") ? 0 : 2 - (made % 2),
-                    }))
-            )
+            ("get_FontAtlas", _ => atlas),
+            ("CreateFontAtlas", _ => atlas)
         );
         var dir = Path.Combine(outDir, "config");
         if (Directory.Exists(dir))

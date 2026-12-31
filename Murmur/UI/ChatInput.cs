@@ -32,8 +32,10 @@ public sealed partial class ChatInput
         held = "";
     private int caret,
         heldCaret;
+    private static int enterFrame = -1;
     private bool active,
         focusNext,
+        goesOn,
         settleCaret,
         changed,
         onlyWrap;
@@ -180,6 +182,33 @@ public sealed partial class ChatInput
             plugin.Compose.Focus();
         else
             focusNext = true;
+        if (ImGui.GetFrameCount() == enterFrame)
+        {
+            goesOn = true;
+            KeepKeys();
+        }
+    }
+
+    // Enter lets go of the box, and it takes a frame to get back in. When the game lags that is long enough to type
+    // something: without this, those keys would go to the game.
+    public static void KeepKeys() => ImGui.GetCurrentContext().WantTextInputNextFrame = 1;
+
+    private void CatchUp()
+    {
+        if (!goesOn || active || ImGui.GetFrameCount() - enterFrame > 5)
+        {
+            goesOn = false;
+            return;
+        }
+
+        KeepKeys();
+        var typed = "";
+        ref var queue = ref ImGui.GetIO().InputQueueCharacters;
+        for (var i = 0; i < queue.Size; i++)
+            if (!char.IsControl((char)queue[i]))
+                typed += (char)queue[i];
+        if (typed.Length > 0)
+            Insert(typed, false);
     }
 
     public void Attach()

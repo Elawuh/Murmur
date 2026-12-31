@@ -743,6 +743,7 @@ using (var h = new History(tmp, (e, _) => bad = e))
         Ok("stars: not without a character", stars.Count == 0);
     }
     RightToLeftTests.Run(Ok);
+    CommonLettersTests.Run((name, good, got) => Ok(name, good, got));
     WebTests.Run(Ok);
     var due = new Reminder { At = new(2026, 3, 1, 12, 0, 0) };
     Ok("reminder: at its time", !due.IsDue(new(2026, 3, 1, 11, 59, 0), false) && due.IsDue(new(2026, 3, 1, 12, 0, 0), true));
