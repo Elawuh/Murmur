@@ -173,6 +173,7 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             TestHomeChoice();
             TestOwnColours();
             TestSelecting();
+            TestTimeInFront();
             TestMentions();
             TestStart();
             TestStartingTells();
@@ -228,6 +229,8 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
         }
         if (part is "lag" or "" or "typing")
             TestLag();
+        if (part is "front")
+            TestTimeInFront();
         if (part is "breaks")
             TestLineBreaks();
         if (part is "cost")

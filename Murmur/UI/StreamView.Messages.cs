@@ -119,7 +119,7 @@ public sealed partial class StreamView
             && m.Time - prev.Lines[^1].Message.Time < TimeSpan.FromMinutes(5);
         if (!join)
         {
-            var time = m.Time.ToString(c.Clock24 ? "HH:mm" : "h:mm");
+            var time = ClockOf(m);
             var shown = blocks.FindLast(b => b.Time.Length > 0)?.Time;
             var day = prev is null ? m.Time.Date != DateTime.Today : m.Time.Date > prev.Lines[^1].Message.Time.Date;
             blocks.Add(
@@ -128,7 +128,7 @@ public sealed partial class StreamView
                     First = m,
                     Flat = rows || !m.HasSender,
                     Right = m.Mine && !rows && m.HasSender,
-                    Time = time == shown && !day ? "" : time,
+                    Time = TimeInFront || (time == shown && !day) ? "" : time,
                     // A pinned macro says where it is from by itself.
                     Tag = TagOf(m, mixed && !(key.Conv == Convs.Pinned && Convs.IsEvents(m.Conv))),
                     New = first,
@@ -219,6 +219,34 @@ public sealed partial class StreamView
 
     // Macros and plugins draw lines between things. Two of those are the end of one thing and the start of the next.
     private static bool IsRule(ChatMessage m) => m.Type == XivChatType.Echo && !m.Text.Any(char.IsLetterOrDigit);
+
+    // What is pinned keeps it beside, as a macro may have columns.
+    private bool TimeInFront => !written && plugin.Config.TimeInFront && key.Conv != Convs.Pinned;
+
+    private string ClockOf(ChatMessage m) => m.Time.ToString(plugin.Config.Clock24 ? "HH:mm" : "h:mm");
+
+    private string TimeBefore(ChatMessage m) => TimeInFront ? $"[{ClockOf(m)}] " : "";
+
+    // In front of a whole block. The back of the channel needs some room.
+    private string TimeBefore(Block b) =>
+        TimeBefore(b.First) is { Length: > 0 } time ? time + (b is { Flat: false, Tag.Length: > 0 } ? " " : "") : "";
+
+    // The same for a line by where it is in its block. The first one has it before the name.
+    private string TimeBefore(Block b, int line, ChatMessage m)
+    {
+        if (line == 0)
+            return b.Head is null ? TimeBefore(m) : "";
+        if (Columns.IsRow(m.Text) || m.Translation is not null)
+            return "";
+        // Lined up text stays lined up, unless there is a new time to tell.
+        return b.Head is not null && ClockOf(b.Lines[line - 1].Message) == ClockOf(m) ? "" : TimeBefore(m);
+    }
+
+    private void AppendTime(SeStringBuilder sb, string time, Block? b = null)
+    {
+        if (time.Length > 0)
+            sb.PushColorRgba(b is { Right: true } ? Theme.Mix(b.Ink, b.Back, 0.25f) : plugin.Theme.Dim).Append(time).PopColor();
+    }
 
     private bool Fold(ChatMessage m)
     {
@@ -313,8 +341,9 @@ public sealed partial class StreamView
     {
         var t = plugin.Theme;
         var all = opened.Contains(l.Message);
-        var sb = new SeStringBuilder()
-            .PushLink(MessageText.HaulLink, 0, 0, 0)
+        var sb = new SeStringBuilder();
+        AppendTime(sb, TimeBefore(l.Message));
+        sb.PushLink(MessageText.HaulLink, 0, 0, 0)
             .Append(l.Haul!.Text())
             .PushColorRgba(t.Dim)
             .Append(all ? "  show less" : $"  show all {l.All.Count()}")
@@ -352,6 +381,7 @@ public sealed partial class StreamView
         var (g, m, t) = (l.Emotes!, l.Message, plugin.Theme);
         var sb = new SeStringBuilder();
         var mask = Names.Mask;
+        AppendTime(sb, TimeBefore(m));
         var named = !m.Mine && g.Before.StartsWith(m.Name, StringComparison.Ordinal);
         if (named)
         {
@@ -459,6 +489,7 @@ public sealed partial class StreamView
     private void Header(SeStringBuilder sb, ChatMessage m, Block b)
     {
         var (t, on, mask) = (plugin.Theme, b.Ink, Names.Mask);
+        AppendTime(sb, TimeBefore(b), b);
         if (b.Tag.Length > 0)
             sb.PushLink(MessageText.ChannelLink, 0, 0, 0)
                 .PushColorRgba(on != 0 ? on : t.Colour(m.Conv, m.Type))
@@ -552,6 +583,9 @@ public sealed partial class StreamView
             if (Named(m, b))
                 sb.Append(m.IsOwnEmote ? " " : "  ");
         }
+        else if (!first)
+            // Of a repeated one, when it was said first.
+            AppendTime(sb, count > 1 ? TimeBefore(b, b.Lines.Count - 1, b.Lines[^1].Message) : TimeBefore(b, b.Lines.Count, m), b);
 
         urls.Clear();
         var words = m.Mine || m.Conv is Convs.Log or Convs.Battle ? [] : plugin.HighlightWords;

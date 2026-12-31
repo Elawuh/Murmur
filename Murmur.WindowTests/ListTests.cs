@@ -7,11 +7,11 @@ public sealed unsafe partial class WindowTests
         var config = plugin.Config;
         var words = config.HighlightWords.ToList();
         var before = H;
-        H = 1200;
+        H = 1240;
         plugin.Settings.IsOpen = true;
         Frames(4);
         var size = ImGuiP.FindWindowByName("x###MurmurSettings").Size;
-        ImGui.SetWindowSize("x###MurmurSettings", size with { Y = 1050 });
+        ImGui.SetWindowSize("x###MurmurSettings", size with { Y = 1090 });
         config.HighlightWords.Clear();
         config.HighlightWords.AddRange(["one", "two"]);
         SettingsPage("Messages");
@@ -23,7 +23,7 @@ public sealed unsafe partial class WindowTests
         Shot("82-long-list");
         var letters = Paint.Letters();
         Ok("settings: a long one doesn't stretch the window", letters.Contains("word01") && !letters.Contains("word40"), letters);
-        Ok("settings: what's below it stays in reach", Paint.Find("Addaword") is { Y: < 1160 }, Paint.Find("Addaword"));
+        Ok("settings: what's below it stays in reach", Paint.Find("Addaword") is { Y: < 1200 }, Paint.Find("Addaword"));
         var at = LineOf("Removeword03");
         ImGui.GetIO().AddMousePosEvent(at.X + 90, at.Y + 6);
         Frames(2);

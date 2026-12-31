@@ -78,6 +78,7 @@ public sealed class Configuration : IPluginConfiguration
     // Where the bubble was dragged to. Until then it stays at the corner of the chat.
     public System.Numerics.Vector2? BubbleAt;
     public bool Clock24;
+    public bool TimeInFront;
     public bool BarInChat = true;
     public bool BarTime = true;
     public ClockKind BarClock;

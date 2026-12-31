@@ -59,6 +59,7 @@ public sealed partial class SettingsWindow
 
         Section("Messages");
         Check("24-hour clock", ref c.Clock24);
+        Check("Time in front", ref c.TimeInFront, "Selected and copied with the message.");
         Check("Plugin icons", ref c.PluginTags, "Instead of [Plugin].");
         PluginColours(c);
         Check("Big emoji", ref c.BigEmoji, "When there's only emoji.");

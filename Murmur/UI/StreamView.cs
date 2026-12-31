@@ -73,7 +73,8 @@ public sealed partial class StreamView(Plugin plugin, string id, bool written = 
 
     private static float NewLine => UI.Draw.Px(18);
 
-    private static float TimeSpace => MathF.Ceiling(UI.Draw.Size("00:00", true).X) + UI.Draw.Px(6);
+    // With the time in front, the eye and the star still need a little.
+    private float TimeSpace => TimeInFront ? UI.Draw.Px(18) : MathF.Ceiling(UI.Draw.Size("00:00", true).X) + UI.Draw.Px(6);
 
     public bool Choosing => chosen is not null;
 
@@ -683,7 +684,8 @@ public sealed partial class StreamView(Plugin plugin, string id, bool written = 
         var size = new Vector2(UI.Draw.Size(b.Tag).X + (room * 2), UI.Draw.Fit(ImGui.GetFontSize() + UI.Draw.Px(1)));
         if (size.X > b.Size.X)
             return;
-        var from = UI.Draw.Round(at + new Vector2(UI.Draw.Lean(b.Tag) - room, TagLine(b) - UI.Draw.Top(size.Y / 2)));
+        var before = TimeBefore(b) is { Length: > 0 } time ? UI.Draw.Size(time).X : 0;
+        var from = UI.Draw.Round(at + new Vector2(before + UI.Draw.Lean(b.Tag) - room, TagLine(b) - UI.Draw.Top(size.Y / 2)));
         UI.Draw.List.AddRectFilled(from, from + size, Theme.Alpha(ink, 0.18f * seen), UI.Draw.Px(5));
     }
 
