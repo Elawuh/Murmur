@@ -291,7 +291,11 @@ public sealed partial class Plugin : IDalamudPlugin
             : Actions.ReplyTo() is { } r ? new Target(Chan.Tell, 0, r.Name, r.World)
             : null;
         using (var game = System.Diagnostics.Process.GetCurrentProcess())
+        {
             Mutes = new Mutes(Config.Muted, $"{game.Id}-{game.StartTime.Ticks}");
+            LoggedInAt = game.StartTime;
+        }
+
         Store.Skips = IsMuted;
         Online = new Online(this);
         PairStats = new PairStats(this);

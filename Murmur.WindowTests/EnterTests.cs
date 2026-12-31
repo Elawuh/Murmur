@@ -5,10 +5,13 @@ using Dalamud.Plugin.Services;
 using Murmur;
 using Murmur.Core;
 using Murmur.Game;
+using Murmur.Store;
 using Murmur.UI;
 
 public sealed unsafe partial class WindowTests
 {
+    private bool loggedOut;
+
     // The tab that Enter opens, alone and with a key held.
     private void TestEnterOpens()
     {
@@ -80,7 +83,28 @@ public sealed unsafe partial class WindowTests
         c.EnterOpens["Shift"] = Convs.AnyTell;
         c.EnterOpens["Ctrl"] = Convs.Near;
         Ok("enter: Shift for a tell, when there was none", With(VirtualKey.SHIFT) && w.View == tab.Id && w.Input.Active, w.View);
+        void Tell(string name, DateTime time, bool mine = false) =>
+            store.Add(
+                new ChatMessage
+                {
+                    Time = time,
+                    Type = mine ? XivChatType.TellOutgoing : XivChatType.TellIncoming,
+                    Conv = Convs.Tell(name, here),
+                    Name = mine ? plugin.PlayerName : name,
+                    World = here,
+                    Body = [],
+                    Text = "hello",
+                    Mine = mine,
+                    Old = true,
+                }
+            );
+        w.Open(Convs.Near);
+        Tell("Sela Marsh", DateTime.Now.AddDays(-1));
+        Ok("enter: not a tell from another day", With(VirtualKey.SHIFT) && w.View == Convs.Near && w.Input.Active, w.View);
+        Tell("Juno Farrow", DateTime.Now.AddSeconds(-2), true);
+        Ok("enter: nor one that only you wrote", With(VirtualKey.SHIFT) && w.View == Convs.Near, w.View);
         Say(XivChatType.TellIncoming, "Hale Winter", "are you coming?");
+        Tell("Sela Marsh", DateTime.Now.AddDays(-1));
         var tell = Convs.Tell("Hale Winter", here);
         Frames(3);
         Ok("enter: Shift opens the last tell", With(VirtualKey.SHIFT) && w.View == tell && w.Input.Active, w.View);
@@ -184,6 +208,23 @@ public sealed unsafe partial class WindowTests
         Names.LinkshellName = name;
 
         Leave();
+        Say(XivChatType.TellIncoming, "Hale Winter", "good night");
+        Ok("enter: a tell before Murmur was loaded again counts", store.LastTell(plugin.LoggedInAt!.Value) == tell);
+        void Log(bool on)
+        {
+            loggedOut = !on;
+            typeof(Plugin).GetField("nextCheck", Any)!.SetValue(plugin, default(DateTime));
+            Frames(3);
+        }
+
+        Log(false);
+        Ok("enter: logged out", plugin.LoggedInAt is null && !w.EnterTo("Shift"));
+        Log(true);
+        Ok(
+            "enter: a new session starts without one",
+            plugin.LoggedInAt is { } at2 && DateTime.Now - at2 < TimeSpan.FromMinutes(1) && !w.EnterTo("Shift"),
+            plugin.LoggedInAt
+        );
         c.EnterOpens.Clear();
         c.TakeKeys = took;
         state.SetValue(null, before);

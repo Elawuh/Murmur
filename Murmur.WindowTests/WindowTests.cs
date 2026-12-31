@@ -618,7 +618,7 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
         Set<IDataManager>(new DataFake(game));
         Set(
             Fake.Of<IClientState>(
-                ("get_IsLoggedIn", _ => true),
+                ("get_IsLoggedIn", _ => !loggedOut),
                 ("get_IsGPosing", _ => posing),
                 ("add_CfPop", a => onPop = (Delegate)a[0]!)
             )

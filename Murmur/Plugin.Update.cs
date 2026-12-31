@@ -193,8 +193,13 @@ public sealed partial class Plugin
         PartyWatch.Update();
     }
 
+    // When Murmur is loaded later than that, it is when the game was started.
+    public DateTime? LoggedInAt { get; private set; }
+
     private void CheckCharacter()
     {
+        if (!Svc.ClientState.IsLoggedIn)
+            LoggedInAt = null;
         var name = Svc.ClientState.IsLoggedIn && Svc.Player.IsLoaded ? Svc.Player.CharacterName : "";
         var world = name.Length > 0 ? Svc.Player.HomeWorld.ValueNullable?.Name.ExtractText() ?? "" : "";
         var now = name.Length > 0 && world.Length > 0 ? $"{name}@{world}" : "";
@@ -209,6 +214,7 @@ public sealed partial class Plugin
             return;
         }
 
+        LoggedInAt ??= DateTime.Now;
         (PlayerName, HomeWorld) = (name, world);
         // Before there were lists for each character, whoever logs in first keeps what is there.
         if (Config.TellPopouts.Count > 0)

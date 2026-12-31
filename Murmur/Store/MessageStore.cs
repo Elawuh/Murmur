@@ -54,6 +54,16 @@ public sealed class MessageStore
 
     public (string Name, string World)? LastTeller { get; private set; }
 
+    // The chat of whoever wrote the newest tell since then.
+    public string? LastTell(DateTime since)
+    {
+        string? found = null;
+        foreach (var (conv, all) in convs)
+            if (Convs.IsTell(conv) && all.FindLast(m => !m.Mine && !Skips(m)) is { } last && last.Time >= since)
+                (found, since) = (conv, last.Time);
+        return found;
+    }
+
     public IEnumerable<string> Tells =>
         convs
             .Where(c => Convs.IsTell(c.Key) && c.Value.Count > 0)

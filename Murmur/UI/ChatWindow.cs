@@ -501,9 +501,10 @@ public sealed partial class ChatWindow : Window
             return false;
         if (conv == Convs.AnyTell)
         {
-            if (plugin.Actions.ReplyTo() is not { } who)
+            // Not someone from another day, who is easily written to by mistake.
+            if (plugin.LoggedInAt is not { } since || plugin.Store.LastTell(since) is not { } tell)
                 return false;
-            conv = Convs.Tell(who.Name, who.World);
+            conv = tell;
         }
         else if (!Every().Contains(conv))
             return false;
