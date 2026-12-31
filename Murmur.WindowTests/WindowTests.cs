@@ -232,6 +232,8 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             TestLag();
         if (part is "notes")
             TestNotes();
+        if (part is "colours")
+            TestOwnColours();
         if (part is "front")
             TestTimeInFront();
         if (part is "breaks")

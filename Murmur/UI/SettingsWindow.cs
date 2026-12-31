@@ -98,7 +98,7 @@ public sealed partial class SettingsWindow : Window
 
     public override void OnClose() => confirmDelete = confirmTab = codeShown = helping = false;
 
-    public override void OnOpen() => find = "";
+    public override void OnOpen() => find = person = "";
 
     private readonly HelpPage help;
     private bool helping;
@@ -238,10 +238,12 @@ public sealed partial class SettingsWindow : Window
     private static ImRaii.ChildDisposable Scrolling(string name) =>
         ImRaii.Child(name, Vector2.Zero, false, ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.HorizontalScrollbar);
 
+    private static float LongestList => UI.Draw.Px(190);
+
     // A list that has grown long scrolls by itself, so what's below it stays in reach.
     private void LongList(string name, Action draw)
     {
-        var most = UI.Draw.Px(190);
+        var most = LongestList;
         if (tall.GetValueOrDefault(name) <= most)
         {
             Measured();

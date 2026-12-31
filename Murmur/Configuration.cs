@@ -242,6 +242,7 @@ public sealed class Configuration : IPluginConfiguration
     public Dictionary<string, string> Renames = [];
     public bool AltNames = true;
     public Dictionary<string, NameLook> PeopleLooks = [];
+    public bool PeopleByWorld;
     public Dictionary<string, int> NamePlaces = [];
     public OwnTheme MyTheme = new();
     public List<CustomTab> Tabs = [];

@@ -353,7 +353,14 @@ public sealed partial class SettingsWindow
         Section("Players");
         if (c.PeopleColours.Count == 0 && c.PeopleLooks.Count == 0)
             ImGui.TextDisabled("Click a name in chat to set its colour.");
-        LongList("people", () => PeopleColours(c));
+        var people = PeopleWithColours(c);
+        var found = people.Count > 1 ? FindPeople(c, people) : people;
+        var top = ImGui.GetCursorPosY();
+        LongList("people", () => PeopleColours(found, people));
+        // As tall as with all of them, or the page would move while a name is typed.
+        var left = top + Math.Min(people.Count * ImGui.GetFrameHeightWithSpacing(), LongestList) - ImGui.GetCursorPosY();
+        if (found.Count < people.Count && left > 0)
+            ImGui.Dummy(new Vector2(1, left));
     }
 
     private void MyTheme(Configuration c)
@@ -421,34 +428,75 @@ public sealed partial class SettingsWindow
         }
     }
 
-    private void PeopleColours(Configuration c)
+    private string person = "";
+
+    private static List<(string Key, string Name, string Shown, string World)> PeopleWithColours(Configuration c) =>
+        c
+            .PeopleColours.Keys.Union(c.PeopleLooks.Keys)
+            .Select(who => (Key: who, Name: who.Split('@')[0], World: Names.Mask.On ? "" : who.Split('@')[^1]))
+            .Select(p => (p.Key, p.Name, Shown: Names.Mask.Name(p.Name), p.World))
+            .ToList();
+
+    // The ones that are looked for, in order.
+    private List<(string Key, string Name, string Shown, string World)> FindPeople(
+        Configuration c,
+        List<(string Key, string Name, string Shown, string World)> all
+    )
     {
-        foreach (var who in c.PeopleColours.Keys.Union(c.PeopleLooks.Keys).ToList())
+        ImGui.SetNextItemWidth(UI.Draw.Px(180));
+        ImGui.InputTextWithHint("##person", "Find a player", ref person, 40);
+        ImGui.SameLine();
+        ImGui.AlignTextToFramePadding();
+        ImGui.TextDisabled("Sort by");
+        foreach (var (byWorld, name) in new[] { (false, "Name"), (true, "World") })
         {
-            using var id = ImRaii.PushId(who);
-            var (name, world) = (who.Split('@')[0], who.Split('@')[^1]);
+            ImGui.SameLine();
+            if (!Choice(name, c.PeopleByWorld == byWorld))
+                continue;
+            c.PeopleByWorld = byWorld;
+            plugin.SaveQuietly();
+        }
+
+        var words = person.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return all.Where(p => words.All(w => $"{p.Shown} {p.World}".Contains(w, StringComparison.OrdinalIgnoreCase)))
+            .OrderBy(p => c.PeopleByWorld ? p.World : "", StringComparer.CurrentCultureIgnoreCase)
+            .ThenBy(p => p.Shown, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+    }
+
+    private void PeopleColours(
+        List<(string Key, string Name, string Shown, string World)> people,
+        List<(string Key, string Name, string Shown, string World)> all
+    )
+    {
+        if (people.Count == 0)
+        {
+            if (all.Count > 0)
+                ImGui.TextDisabled("Nobody found");
+            return;
+        }
+
+        // The worlds below each other, and the buttons too.
+        var world = all.Max(p => UI.Draw.Size(p.Shown).X) + UI.Draw.Px(14);
+        var wide = Math.Max(world + all.Max(p => UI.Draw.Size(p.World).X) + UI.Draw.Px(8), UI.Draw.Px(210));
+        foreach (var p in people)
+        {
+            using var id = ImRaii.PushId(p.Key);
             var t = plugin.Theme;
             var at = ImGui.GetCursorScreenPos() + new Vector2(UI.Draw.Px(2), ImGui.GetStyle().FramePadding.Y);
-            var shown = Names.Mask.Name(name);
-            NameArt.Text(at, t.NamePaint(name), shown);
-            var wide = UI.Draw.Size(shown).X;
-            if (!Names.Mask.On)
-            {
-                UI.Draw.Text(at + new Vector2(wide + UI.Draw.Px(6), 0), t.Dim, world);
-                wide += UI.Draw.Px(6) + UI.Draw.Size(world).X;
-            }
-
-            ImGui.Dummy(new Vector2(Math.Max(wide + UI.Draw.Px(8), UI.Draw.Px(210)), ImGui.GetFrameHeight()));
+            NameArt.Text(at, t.NamePaint(p.Name), p.Shown);
+            UI.Draw.Text(at + new Vector2(world, 0), t.Dim, p.World);
+            ImGui.Dummy(new Vector2(wide, ImGui.GetFrameHeight()));
             ImGui.SameLine();
             if (ImGui.Button("Change…"))
                 ImGui.OpenPopup("look");
             ImGui.SameLine();
             if (ImGui.Button("Remove"))
-                Looks.Forget(plugin, who);
+                Looks.Forget(plugin, p.Key);
             using var menu = ImRaii.Popup("look");
             if (!menu)
                 continue;
-            Looks.Person(plugin, who, name);
+            Looks.Person(plugin, p.Key, p.Name);
             // It gets longer when more is switched on.
             Screens.KeepMenu();
         }
