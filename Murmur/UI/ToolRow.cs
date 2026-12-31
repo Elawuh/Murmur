@@ -82,7 +82,12 @@ public sealed class ToolRow(Plugin plugin)
     public IEnumerable<Tool> Shared(string conv, ChatInput input, System.Action logs, Dock? popout = null)
     {
         var t = plugin.Theme;
-        yield return new("duel", FontAwesomeIcon.Dice, "Death roll", () => plugin.Duel.Open());
+        var rolling = plugin.Duel.IsOpen;
+        yield return new("duel", FontAwesomeIcon.Dice, "Death roll", plugin.Duel.OpenOrClose)
+        {
+            Lit = rolling,
+            Colour = rolling ? t.Accent : t.Dim,
+        };
         var away = plugin.Standing.Now.Away;
         yield return new("afk", FontAwesomeIcon.Moon, away ? "Stop being away" : "Mark yourself as away", () =>
         {

@@ -149,6 +149,9 @@ public sealed class Configuration : IPluginConfiguration
     // Enter goes on where you typed last, also in a popout.
     public bool EnterLast;
 
+    // Which tab Enter opens, by the key held with it. Without an entry, plain Enter opens the chat as it was.
+    public Dictionary<string, string> EnterOpens = [];
+
     // The list that opens by itself. Tab still opens it.
     public bool Suggests = true;
     public bool PanelInput = true;

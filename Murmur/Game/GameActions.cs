@@ -18,6 +18,7 @@ using Lumina.Text.Payloads;
 using Lumina.Text.ReadOnly;
 using Murmur.Core;
 using Murmur.Text;
+using Murmur.UI;
 
 namespace Murmur.Game;
 
@@ -33,6 +34,7 @@ public sealed unsafe class GameActions(Plugin plugin)
 {
     private List<EmoteInfo>? emotes;
     private List<CommandEntry>? gameCommands;
+    private readonly Dictionary<string, string> shellCommands = new(StringComparer.OrdinalIgnoreCase);
     private static bool warned;
     private static IReadOnlyList<(Vector2 At, Vector2 Size)> menuAround = [];
     private static Vector2 menuFrom;
@@ -168,8 +170,12 @@ public sealed unsafe class GameActions(Plugin plugin)
     public IReadOnlyList<CommandEntry> Commands()
     {
         gameCommands ??= TextCommands();
-        return gameCommands.Concat(PluginCommands()).Concat(plugin.Commands.Entries).DistinctBy(c => c.Name).ToList();
+        return gameCommands.Select(Named).Concat(PluginCommands()).Concat(plugin.Commands.Entries).DistinctBy(c => c.Name).ToList();
     }
+
+    // The ones for a linkshell say which it is.
+    private CommandEntry Named(CommandEntry c) =>
+        shellCommands.TryGetValue(c.Name, out var conv) && Names.Tag(conv, "") is { Length: > 0 } name ? c with { Detail = name } : c;
 
     // Looked through once, not on the first frame that needs them.
     public bool Ready => gameCommands is not null;
@@ -210,6 +216,8 @@ public sealed unsafe class GameActions(Plugin plugin)
                 if (name.StartsWith('/'))
                 {
                     list.Add(new CommandEntry(name, emote?.Name ?? (name == main ? "" : main), emote is not null, Icon: emote?.Icon ?? 0));
+                    if (english.Length > 1 && char.IsDigit(english[^1]))
+                        shellCommands[name] = (english[0] == 'c' ? "cw" : "ls") + english[^1];
                     if (english.Length > 0)
                         local[name[1..].ToLowerInvariant()] = english;
                 }

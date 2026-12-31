@@ -1,0 +1,195 @@
+using Dalamud.Bindings.ImGui;
+using Dalamud.Game.ClientState.Keys;
+using Dalamud.Game.Text;
+using Dalamud.Plugin.Services;
+using Murmur;
+using Murmur.Core;
+using Murmur.Game;
+using Murmur.UI;
+
+public sealed unsafe partial class WindowTests
+{
+    // The tab that Enter opens, alone and with a key held.
+    private void TestEnterOpens()
+    {
+        var (w, c, store) = (plugin.Window, plugin.Config, plugin.Store);
+        var here = plugin.HomeWorld;
+        var held = new HashSet<VirtualKey>();
+        var state = typeof(Svc).GetProperties(Any).Single(p => p.PropertyType == typeof(IKeyState));
+        var before = state.GetValue(null);
+        state.SetValue(null, Fake.Of<IKeyState>(("get_Item", a => a![0] is VirtualKey k && held.Contains(k)), ("set_Item", a =>
+                {
+                    if (a![0] is VirtualKey k && a[1] is false)
+                        held.Remove(k);
+                    return null;
+                })));
+        var keys = new KeyTakeover(plugin);
+        var took = c.TakeKeys;
+        c.TakeKeys = true;
+        store.Clear();
+        var tab = new CustomTab
+        {
+            Id = "tab:77",
+            Name = "Raid night",
+            From = [Sources.Say, Convs.Company],
+            Reply = Convs.Company,
+        };
+        c.Tabs.Add(tab);
+        plugin.TabsChanged();
+
+        void Leave()
+        {
+            ClickOn(W - 3, 3);
+            Frames(4);
+        }
+
+        bool With(params VirtualKey[] also)
+        {
+            Leave();
+            keys.EnterWith(false);
+            held.UnionWith([VirtualKey.RETURN, .. also]);
+            var ours = keys.EnterWith(false);
+            Ok("enter: the game " + (ours ? "doesn't get" : "gets") + " the key", held.Contains(VirtualKey.RETURN) != ours);
+            held.Clear();
+            keys.EnterWith(false);
+            Frames(4);
+            return ours;
+        }
+
+        w.Open(Convs.Near);
+        Leave();
+        Ok("enter: opens the chat as it was", !w.EnterTo("") && w.View == Convs.Near);
+        Ok("enter: with Shift it is the game's", !With(VirtualKey.SHIFT) && w.View == Convs.Near && !w.Input.Active);
+
+        c.EnterOpens[""] = tab.Id;
+        Ok("enter: opens the chosen tab", w.EnterTo(""));
+        Frames(4);
+        Ok(
+            "enter: ready to type in its channel",
+            w.View == tab.Id && w.Input.Active && w.Input.Target.Chan == Chan.FreeCompany,
+            $"{w.View} {w.Input.Active} {w.Input.Target}"
+        );
+        w.Input.SetTarget(new Target(Chan.Party));
+        Leave();
+        w.EnterTo("");
+        Frames(4);
+        Ok("enter: keeps the channel when that tab is open already", w.Input.Active && w.Input.Target.Chan == Chan.Party, w.Input.Target);
+        w.Reset();
+        Ok("enter: the chat starts there too", w.View == tab.Id, w.View);
+
+        c.EnterOpens["Shift"] = Convs.AnyTell;
+        c.EnterOpens["Ctrl"] = Convs.Near;
+        Ok("enter: Shift for a tell, when there was none", With(VirtualKey.SHIFT) && w.View == tab.Id && w.Input.Active, w.View);
+        Say(XivChatType.TellIncoming, "Hale Winter", "are you coming?");
+        var tell = Convs.Tell("Hale Winter", here);
+        Frames(3);
+        Ok("enter: Shift opens the last tell", With(VirtualKey.SHIFT) && w.View == tell && w.Input.Active, w.View);
+        Ok("enter: which it goes to", w.Input.Target is { Chan: Chan.Tell, Name: "Hale Winter" }, w.Input.Target);
+        Ok("enter: Ctrl opens another tab", With(VirtualKey.CONTROL) && w.View == Convs.Near && w.Input.Active, w.View);
+        Ok("enter: not with both held", !With(VirtualKey.CONTROL, VirtualKey.SHIFT));
+        Ok("enter: nor with Alt, which has none", !With(VirtualKey.MENU));
+        w.Open(Convs.Near);
+        held.UnionWith([VirtualKey.RETURN, VirtualKey.SHIFT]);
+        Ok("enter: nothing while typing", !keys.EnterWith(true) && held.Count == 2 && w.View == Convs.Near);
+        Ok("enter: nor for a key still held from it", keys.EnterWith(false) && w.View == Convs.Near, w.View);
+        held.Clear();
+
+        w.TogglePop(tell);
+        Frames(6);
+        w.Open(Convs.Near);
+        With(VirtualKey.SHIFT);
+        Ok("enter: a tell in a popout is typed in there", !w.Input.Active && plugin.Panels.For(tell)!.Input.Active, w.View);
+        w.TogglePop(tell);
+        Frames(6);
+
+        Leave();
+        SettingsPage("Typing", true);
+        Shot("113-enter-opens");
+        var all = Paint.Letters();
+        Ok("enter: in the settings", all.Contains("EnteropensRaidnight") && all.Contains("Shift+EnteropensLasttell"), all);
+        var at = LineOf("Raidnight");
+        ClickOn(at.X + 8, at.Y + 8);
+        Frames(4);
+        Shot("113b-enter-choice");
+        all = Paint.Letters();
+        Ok("enter: any tab that can be typed in", all.Contains("Currenttab") && all.Contains("Party") && all.Contains("Lasttell"), all);
+        void Choose(string what)
+        {
+            var row = LineOf(what);
+            ClickOn(row.X + 8, row.Y + 8);
+            Frames(4);
+        }
+
+        Choose("Lastwindow");
+        Ok(
+            "enter: the last window is one of them",
+            c.EnterLast && !c.EnterOpens.ContainsKey("") && Paint.Letters().Contains("EnteropensLastwindow")
+        );
+        Choose("Lastwindow");
+        Choose("Raidnight");
+        Ok("enter: and not any more with a tab", !c.EnterLast && c.EnterOpens[""] == tab.Id);
+        ClickOn(W - 3, 3);
+        plugin.Settings.IsOpen = false;
+        w.TogglePop(Convs.Company);
+        Frames(6);
+        c.EnterOpens[""] = Convs.Company;
+        c.NoTextBox.Add(Convs.Company);
+        Leave();
+        w.EnterTo("");
+        Frames(4);
+        Ok(
+            "enter: a popout without a text box is written to from the main window",
+            w.Input.Active && w.Input.Target.Chan == Chan.FreeCompany,
+            w.Input.Target
+        );
+        c.NoTextBox.Remove(Convs.Company);
+        w.TogglePop(Convs.Company);
+        Frames(6);
+        c.EnterOpens[""] = tab.Id;
+
+        c.Tabs.Remove(tab);
+        plugin.TabsChanged();
+        Ok("enter: forgets a tab that is deleted", !c.EnterOpens.ContainsKey("") && c.EnterOpens.Count == 2);
+
+        // The death roll button.
+        plugin.Duel.Targeted = () => null;
+        plugin.Duel.OpenOrClose();
+        Frames(3);
+        var open = plugin.Duel.IsOpen;
+        Shot("113c-duel-lit");
+        plugin.Duel.OpenOrClose();
+        Ok("death roll: its button opens and closes it", open && !plugin.Duel.IsOpen);
+
+        // Linkshell names beside their commands.
+        var name = Names.LinkshellName;
+        Names.LinkshellName = conv => conv == "cw1" ? "Moonlit Teahouse" : "";
+        string For(string command) => plugin.Actions.Commands().First(e => e.Name == command).Detail;
+        Ok(
+            "commands: a linkshell's has its name",
+            For("/cwl1") == "Moonlit Teahouse" && For("/cwlinkshell1") == "Moonlit Teahouse",
+            For("/cwl1")
+        );
+        Ok("commands: others are as before", For("/cwl2") == "/cwlinkshell2" && For("/l1") != "Moonlit Teahouse", For("/cwl2"));
+        w.Open(Convs.Near);
+        w.Focus(null, "");
+        Frames(4);
+        Type("/cwl");
+        Frames(3);
+        Shot("113d-linkshell-names");
+        Ok("commands: and it is in the list", Paint.Letters().Contains("MoonlitTeahouse"), Paint.Letters());
+        Clear();
+        plugin.HideNames(true);
+        Ok("commands: not while names are hidden", For("/cwl1") == "/cwlinkshell1", For("/cwl1"));
+        plugin.HideNames(false);
+        Names.LinkshellName = name;
+
+        Leave();
+        c.EnterOpens.Clear();
+        c.TakeKeys = took;
+        state.SetValue(null, before);
+        store.Clear();
+        w.Open(Convs.Home);
+        plugin.Save();
+        Frames(3);
+    }
+}

@@ -172,6 +172,7 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             TestChatTwoTabs();
             TestHomeChoice();
             TestOwnColours();
+            TestEnterOpens();
             TestSelecting();
             TestTimeInFront();
             TestMentions();
@@ -234,6 +235,8 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             TestNotes();
         if (part is "colours")
             TestOwnColours();
+        if (part is "enter")
+            TestEnterOpens();
         if (part is "front")
             TestTimeInFront();
         if (part is "breaks")

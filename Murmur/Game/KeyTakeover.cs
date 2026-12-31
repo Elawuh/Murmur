@@ -11,6 +11,7 @@ public sealed unsafe class KeyTakeover(Plugin plugin)
 {
     private readonly Dictionary<int, bool> wasDown = [];
     private Dictionary<int, VirtualKey> keys = [];
+    private bool enterDown;
 
     private static readonly (InputId Id, Target? Target, string Text)[] Binds =
     [
@@ -81,11 +82,13 @@ public sealed unsafe class KeyTakeover(Plugin plugin)
         if (!plugin.TakesInput)
             return;
         var typing = ImGui.GetIO().WantTextInput || atk->IsTextInputActive();
+        if (EnterWith(typing))
+            return;
 
         foreach (var (id, target, text) in Binds)
             if (Held(ui, id, typing, out var pressed))
             {
-                if (pressed && !(target is null && text.Length == 0 && plugin.Panels.TypeAgain()))
+                if (pressed && !(target is null && text.Length == 0 && (plugin.Window.EnterTo("") || plugin.Panels.TypeAgain())))
                     plugin.Window.Focus(target, text);
                 return;
             }
@@ -96,6 +99,29 @@ public sealed unsafe class KeyTakeover(Plugin plugin)
                     Next(chan, step);
                 return;
             }
+    }
+
+    // Enter with Shift, Ctrl or Alt held, for the ones that were given a tab.
+    public bool EnterWith(bool typing)
+    {
+        var down = Svc.Keys[VirtualKey.RETURN];
+        var pressed = down && !enterDown;
+        enterDown = down;
+        if (!down || typing)
+            return false;
+        var with = Modifiers() switch
+        {
+            KeyModifierFlag.Shift => "Shift",
+            KeyModifierFlag.Ctrl => "Ctrl",
+            KeyModifierFlag.Alt => "Alt",
+            _ => "",
+        };
+        if (with.Length == 0 || !plugin.Config.EnterOpens.ContainsKey(with))
+            return false;
+        Svc.Keys[VirtualKey.RETURN] = false;
+        if (pressed && !plugin.Window.EnterTo(with))
+            plugin.Window.Focus(null, "");
+        return true;
     }
 
     private void Next(Chan chan, int step)

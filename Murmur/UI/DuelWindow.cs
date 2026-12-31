@@ -38,6 +38,14 @@ public sealed class DuelWindow : Window
         IsOpen = true;
     }
 
+    public void OpenOrClose()
+    {
+        if (IsOpen)
+            IsOpen = false;
+        else
+            Open();
+    }
+
     private void Pick(string name, string world)
     {
         Duel = new Duel(name, world, plugin.Config.DuelStart);

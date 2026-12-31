@@ -223,6 +223,9 @@ public sealed partial class Plugin
         Config.TabOrder.RemoveAll(id => Convs.IsTab(id) && Names.Tab(id) is null);
         foreach (var f in Config.Folders)
             f.Tabs.RemoveAll(id => Convs.IsTab(id) && Names.Tab(id) is null);
+        foreach (var (with, id) in Config.EnterOpens)
+            if (Convs.IsTab(id) && Names.Tab(id) is null)
+                Config.EnterOpens.Remove(with);
         TabFolders.Tidy(Config.Folders);
         if (Convs.IsTab(Window.View) && Names.Tab(Window.View) is null)
             Window.Open(Convs.Home);

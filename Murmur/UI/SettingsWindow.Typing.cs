@@ -1,5 +1,6 @@
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility.Raii;
+using Murmur.Core;
 
 namespace Murmur.UI;
 
@@ -10,6 +11,9 @@ public sealed partial class SettingsWindow
         Section("Opening and sending");
         Check("Open with Enter and chat keys", ref c.TakeKeys, "Uses the game's keybinds.");
         NeedsChat2Off();
+        EnterOpens(c, "", "Enter opens");
+        foreach (var with in new[] { "Shift", "Ctrl", "Alt" })
+            EnterOpens(c, with, with + "+Enter opens");
         Check("Keep typing after sending", ref c.KeepFocus, "Escape stops.");
         Label(c.KeepFocus ? "Send and stop" : "Send and keep on");
         foreach (var (key, name) in new[] { (SendKey.Ctrl, "Ctrl+Enter"), (SendKey.Shift, "Shift+Enter"), (SendKey.Off, "Off") })
@@ -97,7 +101,62 @@ public sealed partial class SettingsWindow
     private void PopoutInput(Configuration c)
     {
         Check("Text box in popouts", ref c.PanelInput, "Or right-click a popout's name.");
-        Check("Enter returns to last window", ref c.EnterLast, "The popout you last typed in.");
+    }
+
+    private void EnterOpens(Configuration c, string with, string label)
+    {
+        if (!c.TakeKeys)
+            return;
+        var plain = with.Length == 0;
+        var none = plain ? "Current tab" : "Nothing";
+        c.EnterOpens.TryGetValue(with, out var now);
+        var last = plain && now is null && c.EnterLast;
+        Label(label);
+        ImGui.SetNextItemWidth(UI.Draw.Px(180));
+        using var combo = ImRaii.Combo(
+            "##enter" + with,
+            last ? "Last window"
+                : now is null ? none
+                : Called(now)
+        );
+        if (!combo)
+        {
+            if (!plain && ImGui.IsItemHovered())
+                UI.Draw.Tip("While you aren't typing.");
+            return;
+        }
+
+        if (ImGui.Selectable(none, now is null && !last))
+            Pick(null, false);
+        if (plain && ImGui.Selectable("Last window", last))
+            Pick(null, true);
+        if (plain && ImGui.IsItemHovered())
+            UI.Draw.Tip("The popout you last typed in.");
+
+        Offer(Convs.AnyTell);
+        ImGui.Separator();
+        foreach (var t in plugin.Window.Every().ToList())
+            if (t == Convs.Home || Convs.IsTab(t) || (!Convs.IsTell(t) && Names.ReplyTarget(t) is not null))
+                Offer(t);
+
+        void Offer(string conv)
+        {
+            if (ImGui.Selectable($"{Called(conv)}##{conv}", now == conv))
+                Pick(conv, false);
+        }
+
+        void Pick(string? conv, bool lastWindow)
+        {
+            if (conv is null)
+                c.EnterOpens.Remove(with);
+            else
+                c.EnterOpens[with] = conv;
+            if (plain)
+                c.EnterLast = lastWindow;
+            plugin.Save();
+        }
+
+        static string Called(string conv) => conv == Convs.AnyTell ? "Last tell" : Names.Of(conv);
     }
 
     private void StartSpelling()

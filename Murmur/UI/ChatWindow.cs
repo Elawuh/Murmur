@@ -327,6 +327,8 @@ public sealed partial class ChatWindow : Window
         View = Convs.Home;
         Search.Close();
         Input.Reset();
+        if (plugin.Config.EnterOpens.TryGetValue("", out var first) && Every().Contains(first) && plugin.Panels.For(first) is null)
+            Open(first);
     }
 
     public void ShowEnd() => stream.ScrollToEnd();
@@ -489,6 +491,31 @@ public sealed partial class ChatWindow : Window
             p.Input.Focus();
         else if (Names.ReplyTarget(conv) is { } target)
             Focus(target, "");
+    }
+
+    // Opens what was chosen for Enter with that key held, ready to type.
+    public bool EnterTo(string with)
+    {
+        // The small chat in duties has a tab of its own.
+        if (!plugin.Config.EnterOpens.TryGetValue(with, out var conv) || (with.Length == 0 && Small))
+            return false;
+        if (conv == Convs.AnyTell)
+        {
+            if (plugin.Actions.ReplyTo() is not { } who)
+                return false;
+            conv = Convs.Tell(who.Name, who.World);
+        }
+        else if (!Every().Contains(conv))
+            return false;
+        // A popout with nowhere to type, and no channel to write to from here.
+        if (plugin.Panels.For(conv) is { Typing: false } && Names.ReplyTarget(conv) is null)
+            return false;
+        plugin.Summon();
+        if (conv == View && plugin.Panels.For(conv) is null)
+            Focus(null, "");
+        else
+            Answer(conv);
+        return true;
     }
 
     public void OpenPlayer(string name, string world)

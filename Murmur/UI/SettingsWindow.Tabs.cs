@@ -63,6 +63,7 @@ public sealed partial class SettingsWindow
         }
 
         ImGui.TextDisabled("Drag tabs to reorder them. Right-click one for folders.");
+        EnterOpens(c, "", "Enter opens");
         Section("Home");
         SourceBoxes("home", c.HomeFrom!, plugin.ShowInHome);
         ImGui.TextDisabled("Channels left out don't show previews.");
