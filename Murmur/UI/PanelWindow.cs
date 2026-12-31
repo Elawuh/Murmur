@@ -43,10 +43,10 @@ public sealed partial class PanelWindow : Window
     public float Shown { get; private set; } = 1;
     public bool Gone => Shown <= 0;
     private float Fade => Glued ? plugin.Window.Fade : 1;
-    private readonly int others;
+    private int? spot;
     private bool started;
 
-    public PanelWindow(Plugin plugin, Panels panels, Dock dock, int others)
+    public PanelWindow(Plugin plugin, Panels panels, Dock dock)
         : base($"Murmur###MurmurPop{dock.Id}")
     {
         (this.plugin, this.panels, Dock) = (plugin, panels, dock);
@@ -54,7 +54,6 @@ public sealed partial class PanelWindow : Window
         RespectCloseHotkey = false;
         DisableWindowSounds = true;
         ShowCloseButton = false;
-        this.others = others;
         shrink = new Shrinker(plugin);
         tells = new TellPicker(plugin);
     }
@@ -79,8 +78,16 @@ public sealed partial class PanelWindow : Window
         var from = side.OnLeft ? whole.At.X - beside - size.X : whole.At.X + whole.Size.X + beside;
         var room = side.OnLeft ? from - view.Pos.X : view.Pos.X + view.Size.X - from - size.X;
         var fits = Math.Max(1, 1 + (int)(room / step));
-        var at = new Vector2(from + (others % fits * step * (side.OnLeft ? -1 : 1)), chat.At.Y - (others / fits * UI.Draw.Px(28)));
-        Position = Vector2.Clamp(at, view.Pos, Vector2.Max(view.Pos, view.Pos + view.Size - size));
+        // Further ones a little lower, so that the names of those behind stay in sight.
+        Vector2 Nth(int n)
+        {
+            var (down, x) = (n / fits * UI.Draw.Px(28), from + (n % fits * step * (side.OnLeft ? -1 : 1)));
+            var fitsBelow = chat.At.Y + down + size.Y <= view.Pos.Y + view.Size.Y;
+            var at = new Vector2(x, fitsBelow ? chat.At.Y + down : chat.At.Y - down);
+            return Vector2.Clamp(at, view.Pos, Vector2.Max(view.Pos, view.Pos + view.Size - size));
+        }
+        spot ??= Enumerable.Range(0, 40).FirstOrDefault(n => !panels.At(Nth(n), this));
+        Position = Nth(spot.Value);
         PositionCondition = ImGuiCond.FirstUseEver;
     }
 

@@ -486,8 +486,10 @@ public sealed partial class StreamView(Plugin plugin, string id, bool written = 
         if (b.Right)
             local.X += width - b.Size.X;
         var seen = Shown(b.Lines[0]);
-        ImGui.SetCursorPos(local);
-        var at = picture ? UI.Draw.Round(local) : ImGui.GetCursorScreenPos();
+        // For a picture this is a place in that, not in the window.
+        if (!picture)
+            ImGui.SetCursorPos(local);
+        var at = picture ? local : ImGui.GetCursorScreenPos();
 
         if (!b.Flat)
         {
@@ -716,6 +718,8 @@ public sealed partial class StreamView(Plugin plugin, string id, bool written = 
             ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
         if (link == MessageText.TranslatedLink)
             UI.Draw.Tip("Translated by Babel");
+        else if (link == MessageText.SilentLink)
+            UI.Draw.Tip("Hidden emote");
         else if (link is { } kind)
         {
             if (!OwnLink(l, kind, arg, r.Clicked, right))
@@ -961,6 +965,9 @@ public sealed partial class StreamView(Plugin plugin, string id, bool written = 
             Bytes = UI.Draw.RightToLeft(was, p);
             (written, OnRight) = (was, RightToLeft.IsOnRight(was));
         }
+
+        // Its lines are made already, so a few pixels too many must not break them once more.
+        public float Room(float wrap) => written is null ? wrap : wrap + ImGui.GetFontSize();
 
         // Without any, the drawer need not ask about every letter.
         public bool Pictures { get; private set; }

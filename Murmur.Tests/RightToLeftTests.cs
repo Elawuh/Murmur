@@ -64,6 +64,8 @@ internal static unsafe class RightToLeftTests
         ok("rtl: nothing else changes", Bidi.Show("hello (there) 42") == "hello (there) 42", null);
         ok("rtl: joined", Bidi.Shaped("سلام") == "\uFEB3\uFEFC\uFEE1", Bidi.Shaped("سلام"));
         ok("rtl: vowel signs are left out", Bidi.Shaped("مَرْ") == Bidi.Shaped("مر"), null);
+        var gold = new Lumina.Text.SeStringBuilder().PushColorRgba(0xDA, 0xA5, 0x20, 0xFF).Append("Juno").PopColor().ToArray();
+        ok("rtl: a colour is no letter", Bidi.Any(gold) && !RightToLeft.Any(gold), Convert.ToHexString(gold));
         ok("rtl: found in the bytes too", Bidi.Any("a ש"u8) && Bidi.Any("ب"u8) && !Bidi.Any("ｗide \uE03C Հ é"u8), null);
 
         // How Windows sees each character. Not the ones that are left out, and what is above are pictures.

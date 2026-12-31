@@ -403,7 +403,7 @@ function add(m, now) {
   tail = { last: m, block, line: said, times: null, count: 1, time: t };
 }
 
-const MARKS = { translated: "\uf1ab", friend: "\uf500", company: "\uf024", player: "\uf0c1", lightless: "\uf0c1", both: "\uf0c1" };
+const MARKS = { translated: "\uf1ab", silent: "\uf070", friend: "\uf500", company: "\uf024", player: "\uf0c1", lightless: "\uf0c1", both: "\uf0c1" };
 const picture = (kind, what, className, alt) => {
   const i = make("img", className);
   i.src = `/api/picture?${kind}=${encodeURIComponent(what)}`;
@@ -419,7 +419,7 @@ function runs(to, list, art, who) {
     if (r.emoji) to.append(picture("emoji", r.emoji, "emoji", letters(r.emoji)));
     else if (r.icon) { const p = picture("icon", r.icon, "icon", ""); p.onerror = () => p.remove(); to.append(p); }
     else if (r.mark === "world") { const p = picture("icon", 88, "icon", ""); p.onerror = () => p.remove(); to.append(p); }
-    else if (r.mark) { const k = make("i", "fa mark " + r.mark, MARKS[r.mark]); k.dataset.icon = MARKS[r.mark]; if (r.mark === "translated") k.title = "Translated by Babel"; to.append(k); }
+    else if (r.mark) { const k = make("i", "fa mark " + r.mark, MARKS[r.mark]); k.dataset.icon = MARKS[r.mark]; if (r.mark === "translated") k.title = "Translated by Babel"; if (r.mark === "silent") k.title = "Hidden emote"; to.append(k); }
     else if (r.plugin !== undefined) {
       const p = picture("plugin", r.plugin, "face", ""), name = list.slice(i + 1).find(n => n.text?.trim());
       // Its first letter, as in the game, for one without a picture.

@@ -9,6 +9,7 @@ namespace Murmur.UI;
 public sealed class Panels(Plugin plugin, WindowSystem system)
 {
     private const int MostTells = 12;
+    private const int MostWindows = 6;
 
     private readonly Dictionary<string, Panel> all = [];
     private readonly Dictionary<string, PanelWindow> windows = [];
@@ -61,6 +62,9 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
                 layers.Raise(w);
         }
     }
+
+    public bool At(Vector2 spot, PanelWindow besides) =>
+        windows.Values.Any(w => w != besides && w.DrawnSize.X >= 1 && Vector2.Distance(w.At, spot) < UI.Draw.Px(12));
 
     private PanelWindow? WindowOf(string conv)
     {
@@ -186,7 +190,7 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
         foreach (var d in plugin.Config.Docks)
             if (!windows.ContainsKey(d.Id))
             {
-                system.AddWindow(windows[d.Id] = new PanelWindow(plugin, this, d, windows.Count));
+                system.AddWindow(windows[d.Id] = new PanelWindow(plugin, this, d));
                 system.AddWindow(speech[d.Id] = new SpeechWindow(plugin, windows[d.Id]));
             }
     }
@@ -378,6 +382,13 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
             return;
         plugin.Store.ShowTell(conv);
         c.Popouts.Add(conv);
+        if (c.TellsEach)
+        {
+            TooMany(conv);
+            Later();
+            return;
+        }
+
         Docks.Join(c.Docks, conv);
         if (c.Docks.Find(d => d.Tells) is { } shared)
             foreach (
@@ -394,9 +405,34 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
         Later();
     }
 
+    // With a window each it gets crowded sooner. The one nobody wrote in for the longest goes back.
+    private void TooMany(string besides)
+    {
+        var c = plugin.Config;
+        // One that came just now has no window yet.
+        bool Alone(string t) =>
+            c.Docks.Find(d => d.Find(t) is not null) is not { } d
+            || (d is { Tells: false, Beside: DockSide.Middle } && d.Tabs().Count() == 1);
+        var each = c.Popouts.Where(t => Convs.IsTell(t) && t != besides && Alone(t)).ToList();
+        foreach (
+            var old in each.Where(t => !(all.GetValueOrDefault(t)?.Input.HasText ?? false) && t != TypedIn)
+                .OrderBy(t => plugin.Store.Get(t).LastOrDefault()?.Time ?? DateTime.MaxValue)
+                .Take(Math.Max(0, each.Count + 1 - MostWindows))
+                .ToList()
+        )
+            c.Popouts.Remove(old);
+    }
+
     public void Gather()
     {
         var c = plugin.Config;
+        // A window for each only opens once something is said, or all of them would at once.
+        if (c.TellsEach)
+        {
+            Scatter();
+            return;
+        }
+
         foreach (var t in plugin.Store.Tells.Where(t => !plugin.IsMuted(t)).Take(8).Reverse())
             if (!c.Popouts.Contains(t))
                 c.Popouts.Add(t);
@@ -409,9 +445,11 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
     }
 
     // Back to the main window, except those popped out one by one.
-    public void Scatter()
+    public void Scatter(bool each = false)
     {
         var c = plugin.Config;
+        if (each)
+            c.Popouts.RemoveAll(Convs.IsTell);
         foreach (var d in c.Docks.Where(d => d.Tells))
             c.Popouts.RemoveAll(t => Convs.IsTell(t) && d.Find(t) is not null);
         Later();

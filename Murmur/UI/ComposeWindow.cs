@@ -6,6 +6,7 @@ using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Windowing;
 using Murmur.Core;
+using Murmur.Store;
 using Murmur.Text;
 
 namespace Murmur.UI;
@@ -115,10 +116,14 @@ public sealed class ComposeWindow : Window
 
         var bar = ImGui.GetFrameHeight();
         var room = ImGui.GetContentRegionAvail().Y - bar - UI.Draw.Px(6);
-        var list = parts.Count > 1 ? Math.Min(room * 0.45f, UI.Draw.Px(180)) : 0;
+        var all = Previews(parts, total);
+        var list = 0f;
+        for (var i = 0; i < all.Count; i++)
+            list += Sketch(i, all[i].Line, all[i].Label, full - ImGui.GetStyle().ScrollbarSize) + UI.Draw.Px(5);
+        list = MathF.Ceiling(Math.Min(list, room * 0.45f));
         TextBox(new Vector2(full, room - list - (list > 0 ? UI.Draw.Px(5) : 0)));
         if (list > 0)
-            Messages(parts, total, new Vector2(full, list));
+            Messages(all, new Vector2(full, list));
 
         ImGui.AlignTextToFramePadding();
         var left = input.Room(parts);
@@ -296,45 +301,43 @@ public sealed class ComposeWindow : Window
         return 0;
     }
 
-    private void Messages(List<string> parts, int total, Vector2 size)
+    // How they will look, one below the other.
+    private readonly List<(string Line, Target To, ChatMessage Message, StreamView View)> sketches = [];
+
+    // Several are always shown, or you wouldn't see where one ends.
+    private List<(string Line, string Label)> Previews(List<string> parts, int total)
     {
-        var t = plugin.Theme;
         var input = plugin.Window.Input;
+        if (parts.Count > 1)
+            return input.Numbered(parts).Select((p, i) => (p, $"Preview {input.PartsSent + i + 1}/{total}")).ToList();
+        return parts.Count == 1 && input.Preview() is not null ? [(input.Numbered(parts)[0], "Preview")] : [];
+    }
+
+    private float Sketch(int at, string line, string label, float width)
+    {
+        var input = plugin.Window.Input;
+        if (sketches.Count == at)
+            sketches.Add(("", input.Target, input.Unsent(line), new StreamView(plugin, "sketch" + at)));
+        var s = sketches[at];
+        if (s.Line != line || s.To != input.Target)
+            sketches[at] = s = s with { Line = line, To = input.Target, Message = input.Unsent(line) };
+        return s.View.Sketch(s.Message, width, label);
+    }
+
+    private void Messages(List<(string Line, string Label)> all, Vector2 size)
+    {
         using var child = ImRaii.Child("parts", size, false, ImGuiWindowFlags.NoBackground);
         if (!child)
             return;
-        var width = ImGui.GetContentRegionAvail().X - UI.Draw.Px(8);
-        var pad = new Vector2(UI.Draw.Px(8), UI.Draw.Px(3));
-        for (var i = 0; i < parts.Count; i++)
+        var width = size.X - ImGui.GetStyle().ScrollbarSize;
+        for (var i = 0; i < all.Count; i++)
         {
-            var style2 = input.PreviewStyle(width - UI.Draw.Px(66));
-            var bytes = input.Drawn(parts[i]);
-            var measured = style2 with
-            {
-                TargetDrawList = default(ImDrawListPtr),
-                Font = ImGui.GetFont(),
-                FontSize = ImGui.GetFontSize(),
-                ScreenOffset = Vector2.Zero,
-            };
-            if (RightToLeft.Any(bytes))
-                bytes = UI.Draw.RightToLeft(bytes, measured);
-            var tall = ImGuiHelpers.SeStringWrapped(bytes, measured).Size.Y;
+            var tall = Sketch(i, all[i].Line, all[i].Label, width);
             var from = ImGui.GetCursorPos();
-            var at = ImGui.GetCursorScreenPos();
-            ImGui
-                .GetWindowDrawList()
-                .AddRectFilled(at, at + new Vector2(width, tall + (pad.Y * 2)), Theme.Alpha(t.Raise, i == 0 ? 1 : 0.6f), UI.Draw.Px(7));
-            ImGui.SetCursorPos(from + pad);
-            ImGuiHelpers.SeStringWrapped(bytes, style2);
-            var n = $"{input.PartsSent + i + 1}/{total}";
-            UI.Draw.Text(
-                at + new Vector2(width - UI.Draw.Size(n, true).X - UI.Draw.Px(8), UI.Draw.Px(5)),
-                i == 0 ? t.Accent : t.Dim,
-                n,
-                true
-            );
-            ImGui.SetCursorPos(from + new Vector2(0, tall + (pad.Y * 2)));
-            ImGui.Dummy(Vector2.Zero);
+            sketches[i].View.DrawSketch(ImGui.GetCursorScreenPos(), width);
+            ImGui.SetCursorPos(from + new Vector2(0, tall + UI.Draw.Px(5)));
         }
+
+        ImGui.Dummy(Vector2.Zero);
     }
 }

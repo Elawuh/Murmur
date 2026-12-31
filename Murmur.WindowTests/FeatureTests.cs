@@ -406,6 +406,7 @@ public sealed unsafe partial class WindowTests
         var standing = new Murmur.Game.Standing.State(false, false, false);
         var asked = new List<string>();
         plugin.Standing.Read = () => standing;
+        TestSilentLog(s => standing = standing with { Silent = s });
         plugin.Standing.Join = () =>
         {
             asked.Add("join");
@@ -538,7 +539,7 @@ public sealed unsafe partial class WindowTests
             Leaks() is var plain && plain.Contains("Hale") && plain.Contains("Farrow") && plain.Contains("Sophia"),
             plain
         );
-        ClickOn(w.At.X + w.Width - 16 - (24 * 7), w.At.Y + 14);
+        ClickOn(w.At.X + w.Width - 16 - (24 * 8), w.At.Y + 14);
         Ok("the button hides names", plugin.Config.HideNames && Murmur.UI.Names.Mask.On);
         ImGui.GetIO().AddMousePosEvent(890, 550);
         Hidden("Nearby", "33-hidden-near");
@@ -658,7 +659,7 @@ public sealed unsafe partial class WindowTests
 
         w.Open(Convs.Near);
         Frames(3);
-        ClickOn(w.At.X + w.Width - 16 - (24 * 6), w.At.Y + 14);
+        ClickOn(w.At.X + w.Width - 16 - (24 * 7), w.At.Y + 14);
         var logs = plugin.Logs;
         void Ready()
         {
@@ -808,10 +809,10 @@ public sealed unsafe partial class WindowTests
         ImGui.GetIO().AddMousePosEvent(700, 60);
         Shot("29b-novice-out");
         Ok("typing goes to the Novice Network", input.Target.Chan == Chan.Novice);
-        ClickOn(Button(8), w.At.Y + 14);
+        ClickOn(Button(9), w.At.Y + 14);
         Settle();
         Ok("the arrow joins", asked is ["join"], string.Join(",", asked));
-        ClickOn(Button(8), w.At.Y + 14);
+        ClickOn(Button(9), w.At.Y + 14);
         Settle();
         Ok("leaving asks first", asked.Count == 1, string.Join(",", asked));
         Shot("29c-novice-leave");
@@ -823,7 +824,7 @@ public sealed unsafe partial class WindowTests
         standing = default;
         Settle();
         var before = sent.Count;
-        ClickOn(Button(9), w.At.Y + 14);
+        ClickOn(Button(10), w.At.Y + 14);
         Settle();
         Ok(
             "no leave button without a party",
@@ -833,7 +834,7 @@ public sealed unsafe partial class WindowTests
         plugin.Config.ToolsFolded = false;
         standing = standing with { InParty = true };
         Settle();
-        ClickOn(Button(8), w.At.Y + 14);
+        ClickOn(Button(9), w.At.Y + 14);
         Settle();
         Ok("leaving the party asks first", sent.Count == before, raw);
         Shot("29d-leave-party");
@@ -879,6 +880,13 @@ public sealed unsafe partial class WindowTests
         plugin.Compose.Open();
         Frames(5);
         Ok("the big box takes over the text", plugin.Compose.Active && input.Text == "start", input.Text);
+        Ok("no preview of plain words", !Paint.Letters().Contains("Preview"));
+        input.SetText("start :fox:", 11);
+        Frames(3);
+        Shot("24-compose-one");
+        Ok("one with an emoji has a preview in the big box", Paint.Letters().Contains("Preview"), Paint.Letters());
+        input.SetText("start", 5);
+        Frames(3);
         Type(" of a story");
         Ok("typing goes on at the end", input.Text == "start of a story", input.Text);
         Press(ImGuiKey.Enter);
@@ -897,6 +905,7 @@ public sealed unsafe partial class WindowTests
         );
         Ok("and is counted", input.Parts().Count == 3, input.Parts().Count);
         Frames(3);
+        Ok("each part says which one it is", Paint.Letters().Contains("Preview1/3"), Paint.Letters());
         Shot("24-compose");
         Press(ImGuiKey.LeftArrow, 5);
         Type("X");

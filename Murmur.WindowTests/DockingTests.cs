@@ -1366,12 +1366,74 @@ public sealed unsafe partial class WindowTests
         io.AddMouseWheelEvent(0, -50);
         Frames(6);
         Shot("b6-settings");
-        var tick = LineOf("Alltellsinonepopout");
-        ClickOn(tick.X - 12, tick.Y + 9);
-        Frames(5);
+        void Pick(string name)
+        {
+            var at = LineOf(name);
+            ClickOn(at.X + 8, at.Y + 9);
+            Frames(5);
+        }
+        Pick("Onepopout");
         Ok("tells: the setting turns it on", config.TellWindow && config.Docks.Count == 1 && config.Docks[0].Tells, Look());
-        ClickOn(tick.X - 12, tick.Y + 9);
+        Pick("Ownpopouts");
+        Ok(
+            "tells: a popout each opens none by itself",
+            config is { TellWindow: true, TellsEach: true } && !config.Popouts.Exists(Convs.IsTell),
+            Look()
+        );
+        Shot("b6-settings-each");
+        var many = Enumerable.Range(0, 8).Select(i => $"{(char)('A' + i)}bby Marsh").ToList();
+        foreach (var name in many.Take(3))
+            Say(XivChatType.TellIncoming, name, "are you around?");
+        Frames(6);
+        var own = many.ConvertAll(n => Convs.Tell(n, here));
+        Vector2 Spot(string t) => ImGuiP.FindWindowByName(Name(DockOf(t)!.Id)).Pos;
+        Dock? DockOf(string t) => config.Docks.Find(d => d.Find(t) is not null);
+        Ok(
+            "tells: one each",
+            own.Take(3).All(t => DockOf(t) is { Tells: false } d && d.Tabs().Count() == 1),
+            Look() + " " + string.Join(",", config.Popouts)
+        );
+        Ok("tells: those aren't in the sidebar as well", !own.Take(3).Any(Rail().Contains), string.Join(",", Rail()));
+        Ok(
+            "tells: every window's name is in sight",
+            Spot(own[1]).Y >= Spot(own[0]).Y + 20 && Spot(own[2]).Y >= Spot(own[1]).Y + 20 && Spot(own[2]).X == Spot(own[0]).X,
+            $"{Spot(own[0])} {Spot(own[1])} {Spot(own[2])}"
+        );
+        plugin.Settings.IsOpen = false;
+        Frames(3);
+        Shot("b6-each");
+        plugin.Settings.IsOpen = true;
+        foreach (var name in many.Skip(3))
+            Say(XivChatType.TellIncoming, name, "are you around?");
+        Frames(6);
+        Ok(
+            "tells: not more than six, the oldest go back to the tabs",
+            config.Popouts.Count(Convs.IsTell) == 6
+                && DockOf(own[7]) is not null
+                && DockOf(own[0]) is null
+                && plugin.Store.Tells.Contains(own[0]),
+            string.Join(",", config.Popouts)
+        );
+        w.Open(own[0]);
         Frames(5);
+        Ok("tells: opening one from the tabs gives it a popout", DockOf(own[0]) is { Tells: false } && w.View != own[0], Look());
+        SettingsPage("Tabs");
+        io.AddMousePosEvent(page.X + 20, page.Y + 5);
+        Frames(2);
+        io.AddMouseWheelEvent(0, -50);
+        Frames(6);
+        Pick("Owntabs");
+        Ok("tells: from each to the tabs", !config.TellWindow && !config.Popouts.Exists(Convs.IsTell), Look());
+        Pick("Ownpopouts");
+        Say(XivChatType.TellIncoming, many[7], "still there?");
+        Frames(5);
+        Pick("Onepopout");
+        Ok(
+            "tells: from each to one",
+            DockOf(own[7]) is { Tells: true } && config.Docks.Count(d => d.Tabs().Any(Convs.IsTell)) == 1,
+            Look()
+        );
+        Pick("Owntabs");
         Ok("tells: and off, which puts them back", !config.TellWindow && !config.Popouts.Exists(Convs.IsTell), Look());
         var someone = plugin.Store.Tells.First();
         w.Open(Convs.Home);

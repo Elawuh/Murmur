@@ -25,7 +25,7 @@ public sealed record Tool(string Id, FontAwesomeIcon Icon, string Tip, System.Ac
 public sealed class ToolRow(Plugin plugin)
 {
     // What a narrow window goes without, first to last.
-    private static readonly string[] Spare = ["through", "lock", "logs", "names", "afk", "duel", "fold", "pop", "only"];
+    private static readonly string[] Spare = ["through", "silent", "lock", "logs", "names", "afk", "duel", "fold", "pop", "only"];
 
     // Those that can be taken away.
     public static readonly (string Id, string Name, FontAwesomeIcon Icon)[] Buttons =
@@ -37,6 +37,7 @@ public sealed class ToolRow(Plugin plugin)
         ("fold", "Collapse", FontAwesomeIcon.ChevronUp),
         ("duel", "Death roll", FontAwesomeIcon.Dice),
         ("afk", "Away", FontAwesomeIcon.Moon),
+        ("silent", "Silent emotes", FontAwesomeIcon.EyeSlash),
         ("logs", "Chat logs", FontAwesomeIcon.Book),
         ("names", "Hide names", FontAwesomeIcon.UserSecret),
         ("lock", "Lock", FontAwesomeIcon.Lock),
@@ -88,6 +89,12 @@ public sealed class ToolRow(Plugin plugin)
             if (plugin.Outbox.Send(away ? "/afk off" : "/afk on", Target.Say) is { } problem)
                 input.Fail(problem);
         }) { Lit = away, Colour = away ? t.Accent : t.Dim };
+        var silent = plugin.Standing.Now.Silent;
+        yield return new("silent", FontAwesomeIcon.EyeSlash, silent ? "Show your emotes in chat" : "Keep your emotes out of chat", () =>
+        {
+            if (plugin.Standing.SilentEmotes(plugin, !silent) is { } problem)
+                input.Fail(problem);
+        }) { Lit = silent, Colour = silent ? t.Accent : t.Dim };
         yield return new("logs", FontAwesomeIcon.Book, "Chat logs", logs) { Px = 11 };
         var hiding = plugin.Config.HideNames;
         yield return new("names", FontAwesomeIcon.UserSecret, hiding ? "Show names" : "Hide names", () => plugin.HideNames(!hiding))

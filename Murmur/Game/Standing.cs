@@ -1,4 +1,5 @@
 using Dalamud.Game.ClientState.Conditions;
+using Dalamud.Game.Config;
 using FFXIVClientStructs.FFXIV.Client.Game.UI;
 using FFXIVClientStructs.FFXIV.Client.UI.Info;
 
@@ -20,6 +21,13 @@ public sealed unsafe class Standing
     private bool warned;
 
     public State Now { get; private set; }
+
+    // Whether what you do with an emote is written in chat, which the game never shows.
+    public string? SilentEmotes(Plugin plugin, bool on)
+    {
+        next = DateTime.UtcNow.AddSeconds(0.2);
+        return plugin.Outbox.Send(on ? "/emotelog off" : "/emotelog on", Core.Target.Say);
+    }
 
     public void Update()
     {
@@ -64,9 +72,10 @@ public sealed unsafe class Standing
             Svc.Objects.LocalPlayer?.OnlineStatus.RowId == AwayStatus,
             n != null && n->IsInNoviceNetwork,
             p != null && (p->IsMentor() || p->IsNovice() || p->IsReturner()),
-            !Svc.Condition[ConditionFlag.BoundByDuty] && (Svc.Party.Length > 1 || InfoProxyCrossRealm.IsCrossRealmParty())
+            !Svc.Condition[ConditionFlag.BoundByDuty] && (Svc.Party.Length > 1 || InfoProxyCrossRealm.IsCrossRealmParty()),
+            Svc.GameConfig.TryGet(UiConfigOption.EmoteTextType, out uint shows) && shows == 0
         );
     }
 
-    public readonly record struct State(bool Away, bool InNovice, bool Allowed, bool InParty = false);
+    public readonly record struct State(bool Away, bool InNovice, bool Allowed, bool InParty = false, bool Silent = false);
 }

@@ -21,7 +21,16 @@ public static class RightToLeft
 
     private sealed record Switch(MacroCode Code, byte[] On, byte[] Off);
 
-    public static bool Any(ReadOnlySpan<byte> text) => Bidi.Any(text);
+    // Only in what is written: the numbers of a colour can look like one of their letters.
+    public static bool Any(ReadOnlySpan<byte> text)
+    {
+        if (!Bidi.Any(text))
+            return false;
+        foreach (var p in new ReadOnlySeStringSpan(text))
+            if (p.Type == ReadOnlySePayloadType.Text && Bidi.Any(p.Body))
+                return true;
+        return false;
+    }
 
     // Whether all of it should be on the right. Not with something in front of it.
     public static bool IsOnRight(ReadOnlySpan<byte> text) =>

@@ -91,6 +91,7 @@ public sealed partial class StreamView
             && l.Message.Text == m.Text
             && l.Message.Name == m.Name
             && l.Message.Type == m.Type
+            && l.Message.Silent == m.Silent
             && l.Message.Time.Date == m.Time.Date
             && m.Rolls is null
             && !IsRule(m)
@@ -135,6 +136,8 @@ public sealed partial class StreamView
                 }
             );
             prev.Back = prev.Right ? plugin.Theme.Mine(m.Conv, m.Type) : plugin.Theme.Bubble(m.Conv);
+            if (sketched is not null)
+                prev.Back = Theme.Mix(plugin.Theme.Bg | 0xFF000000, prev.Back, 0.22f);
             prev.Ink = prev.Right ? Theme.InkOn(prev.Back) : 0;
             // The name would push the first row of a table out of line with the others.
             prev.Table = !c.LineUp && Columns.IsRow(m.Text);
@@ -231,7 +234,7 @@ public sealed partial class StreamView
                 || (i < blocks.Count - 1 && blocks[i + 1].New)
             )
                 return false;
-            if (was.Name != m.Name || was.World != m.World)
+            if (was.Name != m.Name || was.World != m.World || was.Silent != m.Silent)
                 continue;
             if (text.Length == 0)
                 text = MessageText.PlainNames(m.Body);
@@ -599,6 +602,13 @@ public sealed partial class StreamView
                 .Append("  ");
         }
 
+        if (m.Silent)
+            sb.PushLink(MessageText.SilentLink, 0, 0, 0)
+                .PushColorRgba(t.Dim)
+                .Append(EmojiRenderer.SilentMark)
+                .PopColor()
+                .PopLink()
+                .Append(" ");
         var aside = m.Conv == Convs.Party && m.Name.Length == 0;
         if (aside)
             sb.PushColorRgba(t.Dim);
@@ -707,7 +717,7 @@ public sealed partial class StreamView
         new()
         {
             Opacity = alpha * ImGui.GetStyle().Alpha,
-            WrapWidth = wrap,
+            WrapWidth = l.Room(wrap),
             Color = InkOf(b),
             // No outline unless the text asks for one: Dalamud can carry one over from a text of another plugin.
             EdgeColor = 0,
@@ -752,6 +762,7 @@ public sealed partial class StreamView
                 Font = ImGui.GetFont(),
                 FontSize = font,
                 ScreenOffset = Vector2.Zero,
+                WrapWidth = width - (pad.X * 2),
             };
             var total = Vector2.Zero;
             if (b.Head is { } head)
@@ -780,7 +791,7 @@ public sealed partial class StreamView
                     try
                     {
                         l.Lay(p);
-                        l.Size = ImGuiHelpers.SeStringWrapped(l.Bytes, p).Size;
+                        l.Size = ImGuiHelpers.SeStringWrapped(l.Bytes, p with { WrapWidth = l.Room(p.WrapWidth!.Value) }).Size;
                     }
                     catch (Exception e)
                     {

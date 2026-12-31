@@ -370,6 +370,9 @@ public sealed class Picker(Plugin plugin, ChatInput input)
 
     private void DrawEmotes()
     {
+        var shows = !plugin.Standing.Now.Silent;
+        if (ImGui.Checkbox("Show in chat", ref shows) && plugin.Standing.SilentEmotes(plugin, !shows) is { } no)
+            input.Fail(no);
         using var gap = ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, Vector2.Zero);
         for (var i = 0; i < emotes.Count; i++)
         {

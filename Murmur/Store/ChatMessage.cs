@@ -27,6 +27,9 @@ public sealed class ChatMessage
 
     public uint EmoteAtMe { get; set; }
 
+    // An emote that wasn't in the game's own chat.
+    public bool Silent { get; init; }
+
     // On the report of a message that wasn't sent: what it said, until that has been put back in the text box.
     public (Target To, string Text)? Unsent { get; set; }
 

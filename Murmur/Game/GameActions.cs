@@ -257,6 +257,24 @@ public sealed unsafe class GameActions(Plugin plugin)
         return o == null ? "" : o->NameString;
     }
 
+    // The item or place a link in chat would show.
+    public static unsafe string LinkFor(string sign)
+    {
+        if (sign == "<item>")
+        {
+            var chat = AgentChatLog.Instance();
+            var id = chat == null ? 0 : chat->LinkedItem.ItemId;
+            return id == 0 ? "" : Dalamud.Utility.ItemUtil.GetItemName(id).ExtractText();
+        }
+
+        var map = AgentMap.Instance();
+        if (map == null || map->FlagMarkerCount == 0)
+            return "";
+        var flag = map->FlagMapMarkers[0];
+        var link = new MapLinkPayload(flag.TerritoryId, flag.MapId, (int)(flag.XFloat * 1000), (int)(flag.YFloat * 1000));
+        return $"{link.PlaceName} {link.CoordinateString}";
+    }
+
     // The same for a tell. Only players can get one.
     public static unsafe Target? PlayerFor(string sign)
     {

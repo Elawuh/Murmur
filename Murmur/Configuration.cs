@@ -26,6 +26,14 @@ public enum RoomLeft
     Bar,
 }
 
+// What is being written, above the text box as it will look.
+public enum PreviewWhen
+{
+    Changed,
+    Always,
+    Off,
+}
+
 public enum SendKey
 {
     Ctrl,
@@ -195,6 +203,8 @@ public sealed class Configuration : IPluginConfiguration
     public float HeldPause = 1;
     public RoomLeft RoomLeft = RoomLeft.Number;
     public bool ShowMeant = true;
+    public PreviewWhen WritingPreview;
+    public bool RaiseWindows = true;
     public bool SpaceIsText = true;
     public bool TypingSounds = true;
     public bool MenuSounds = true;
@@ -300,6 +310,9 @@ public sealed class Configuration : IPluginConfiguration
     // Only those that aren't the same as in the game.
     public Dictionary<Core.Relation, Core.NameStyle> NameStyles = [];
     public bool TellWindow;
+
+    // Every tell in a popout of its own rather than all in one.
+    public bool TellsEach;
     public Core.TabStyle TellTabs;
     public bool FlashTells = true;
 

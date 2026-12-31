@@ -66,8 +66,7 @@ public sealed unsafe class EmoteBack : IDisposable
         try
         {
             if (
-                plugin.Config is { EmoteBack: true, SilentEmotes: true }
-                && how != null
+                how != null
                 && who != null
                 && who->OwnerObject != null
                 && who->OwnerObject->ObjectKind == ObjectKind.Pc
@@ -93,7 +92,7 @@ public sealed unsafe class EmoteBack : IDisposable
     public void AtMe(Doer who, string world, uint emote)
     {
         var name = who.Name;
-        if (name.Length == 0 || (heard.TryGetValue(name, out var at) && Now() - at < Report))
+        if (!plugin.Config.SilentEmotes || name.Length == 0 || (heard.TryGetValue(name, out var at) && Now() - at < Report))
             return;
         silent.RemoveAll(s => s.Who.Name == name);
         silent.Add((who, world, emote, Now()));
@@ -147,6 +146,7 @@ public sealed unsafe class EmoteBack : IDisposable
                 Body = Encoding.UTF8.GetBytes(text),
                 Text = text,
                 EmoteAtMe = plain,
+                Silent = true,
             },
             false
         );

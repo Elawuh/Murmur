@@ -68,11 +68,7 @@ public sealed partial class SettingsWindow
         Check("Clickable places", ref c.Places, "Addresses and coordinates. Travel needs Lifestream.");
         Check("Ask before opening links", ref c.AskLinks);
         Check("Return emote button", ref c.EmoteBack);
-        if (c.EmoteBack)
-        {
-            using var indent = ImRaii.PushIndent();
-            Check("Silent emotes too", ref c.SilentEmotes, "Ones without a chat message.");
-        }
+        Check("Show hidden emotes", ref c.SilentEmotes, "Emotes at you without a chat message.");
 
         PartyChanges(c);
 

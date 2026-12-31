@@ -1,10 +1,12 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Game.Text;
 using Dalamud.Interface;
 using Dalamud.Interface.ImGuiSeStringRenderer;
 using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
 using Murmur.Core;
+using Murmur.Store;
 using Murmur.Text;
 
 namespace Murmur.UI;
@@ -73,107 +75,94 @@ public sealed partial class ChatInput
             return h + (Notice.Length > 0 ? RowHeight : 0);
         if (list.Items.Count > 0 && active)
             h += (Math.Min(Rows, list.Items.Count) * RowHeight) + UI.Draw.Px(10);
-        else if (NeedsPreview())
-            h += PreviewHeight(width);
+        else if (Preview() is { } sketched)
+            h += PreviewHeight(sketched, width - UI.Draw.Px(12)) + UI.Draw.Px(6);
         if (Notice.Length > 0)
             h += RowHeight;
         return h + (Standing().Count > 0 ? RowHeight : 0);
     }
 
-    private bool NeedsPreview() => PreviewBytes() is { Length: > 0 } && fancy;
-
-    private byte[] PreviewBytes()
+    // Your message as it will look, or nothing when there is no need to show it.
+    public ChatMessage? Preview()
     {
-        if (previewFor == text)
-            return preview;
-        previewFor = text;
-        fancy = false;
-        if (Outbox())
-            return preview = [];
-        fancy = Bidi.Any(text) || plugin.Phrases.Parse(text).Any(p => p.Item2 is not null || Emoji.Any(p.Item1));
-        return preview = Drawn(text);
-    }
-
-    // Hebrew and Arabic depend on how wide it is.
-    private byte[] Laid(SeStringDrawParams p)
-    {
-        var bytes = PreviewBytes();
-        if (!RightToLeft.Any(bytes))
-            return bytes;
-        if (laidFor != bytes || laidAt != p.WrapWidth)
-            (laidFor, laidAt, laid) = (bytes, p.WrapWidth!.Value, UI.Draw.RightToLeft(bytes, p));
-        return laid;
-    }
-
-    private byte[] laid = [];
-    private byte[]? laidFor;
-    private float laidAt;
-
-    public byte[] Drawn(string s)
-    {
-        var sb = new Lumina.Text.SeStringBuilder();
-        var state = new RpText.State();
-        var t = plugin.Theme;
-        foreach (var (part, phrase) in plugin.Phrases.Parse(s))
+        var when = plugin.Config.WritingPreview;
+        if (when is PreviewWhen.Off || text.Length == 0)
+            return null;
+        if (previewFor != (text, Target, plugin.PlayerName))
         {
-            if (phrase is not null)
-            {
-                MessageText.AppendPhrase(sb, phrase.Text);
-                continue;
-            }
-            if (!plugin.Config.RpStyles)
-            {
-                sb.Append(part);
-                continue;
-            }
-            foreach (var (piece, kind) in RpText.Split(part, state))
-            {
-                var c = kind switch
-                {
-                    RpText.Kind.Speech => t.Speech,
-                    RpText.Kind.Action => t.Action,
-                    RpText.Kind.Ooc => t.Ooc,
-                    _ => 0u,
-                };
-                if (c != 0)
-                    sb.PushColorRgba(c).Append(piece).PopColor();
-                else
-                    sb.Append(piece);
-            }
+            previewFor = (text, Target, plugin.PlayerName);
+            fancy = Bidi.Any(text) || plugin.Phrases.Parse(text).Any(p => p.Item2 is not null || Emoji.Any(p.Item1));
+            preview = Outbox() || string.IsNullOrWhiteSpace(text) ? null : Unsent(text);
         }
 
-        return sb.ToArray();
+        return fancy || when is PreviewWhen.Always ? preview : null;
     }
 
-    public SeStringDrawParams PreviewStyle(float width) =>
-        new()
-        {
-            EdgeColor = 0,
-            WrapWidth = width - UI.Draw.Px(28),
-            Color = plugin.Theme.Ink,
-            LineHeight = 1.18f,
-            GetEntity = plugin.EmojiArt.Entities,
-            ThemeIndex = plugin.Theme.Light ? 1 : 0,
-        };
+    private bool fancy;
 
-    private float PreviewHeight(float width)
+    // The parts of a long one, with the numbers they get.
+    public List<string> Numbered(List<string> parts) =>
+        plugin.Config.NumberParts && !Outbox() && !Several && partsSent + parts.Count > 1
+            ? parts.Select((p, i) => Splitter.Number(p, partsSent + i + 1, partsSent + parts.Count)).ToList()
+            : parts;
+
+    // A command is only what is typed, so it has no name and no channel.
+    public ChatMessage Unsent(string line)
     {
-        var p = PreviewStyle(width) with
+        var command = Outbox();
+        var sb = new Lumina.Text.SeStringBuilder();
+        foreach (var (part, phrase) in plugin.Phrases.Parse(line.Trim()))
+            if (phrase is null)
+                sb.Append(part);
+            else
+                MessageText.AppendPhrase(sb, phrase.Text);
+        var body = sb.ToArray();
+        return new ChatMessage
         {
-            TargetDrawList = default(ImDrawListPtr),
-            Font = ImGui.GetFont(),
-            FontSize = ImGui.GetFontSize(),
-            ScreenOffset = Vector2.Zero,
+            Time = DateTime.Now,
+            Type = Target.Chan switch
+            {
+                _ when command => XivChatType.Echo,
+                Chan.Yell => XivChatType.Yell,
+                Chan.Shout => XivChatType.Shout,
+                Chan.Party => XivChatType.Party,
+                Chan.Alliance => XivChatType.Alliance,
+                Chan.FreeCompany => XivChatType.FreeCompany,
+                Chan.Linkshell => XivChatType.Ls1,
+                Chan.CrossLinkshell => XivChatType.CrossLinkShell1,
+                Chan.Novice => XivChatType.NoviceNetwork,
+                Chan.PvpTeam => XivChatType.PvPTeam,
+                Chan.Echo => XivChatType.Echo,
+                Chan.Tell => XivChatType.TellOutgoing,
+                _ => XivChatType.Say,
+            },
+            Conv = command ? Convs.Alerts : Target.Conv,
+            Name = command || Target.Chan == Chan.Echo ? "" : plugin.PlayerName,
+            World = plugin.HomeWorld,
+            Mine = true,
+            Body = body,
+            Text = MessageText.Plain(body),
         };
-        return Math.Min(
-                ImGuiHelpers.SeStringWrapped(Laid(p), p).Size.Y,
-                ImGui.GetTextLineHeight()
-                    * (
-                        own is not null ? 2
-                        : tall ? 3
-                        : 7
-                    )
-            ) + UI.Draw.Px(12);
+    }
+
+    // A long one shows its end, or its start while you are changing something further up.
+    private float PreviewHeight(ChatMessage m, float width)
+    {
+        var most =
+            own is not null ? 2
+            : tall ? 3
+            : 7;
+        return MathF.Ceiling(Math.Min(sketch.Sketch(m, width), (ImGui.GetTextLineHeight() * 1.18f * most) + UI.Draw.Px(6)));
+    }
+
+    private void DrawPreview(ChatMessage m, float width)
+    {
+        var (whole, height) = (sketch.Sketch(m, width), PreviewHeight(m, width));
+        var at = ImGui.GetCursorScreenPos();
+        var up = caret >= text.Length ? whole - height : 0;
+        ImGui.PushClipRect(at - new Vector2(UI.Draw.Px(2)), at + new Vector2(width + UI.Draw.Px(2), height + 1), true);
+        sketch.DrawSketch(at - new Vector2(0, Math.Max(0, up)), width);
+        ImGui.PopClipRect();
     }
 
     public void Draw(float width, float alpha)
@@ -189,7 +178,7 @@ public sealed partial class ChatInput
         {
             UI.Draw.Text(
                 ImGui.GetCursorScreenPos() + new Vector2(UI.Draw.Px(4), 0),
-                DateTime.UtcNow < errorUntil ? t.Colour(Convs.Alerts, Dalamud.Game.Text.XivChatType.ErrorMessage) : t.Accent,
+                DateTime.UtcNow < errorUntil ? t.Colour(Convs.Alerts, XivChatType.ErrorMessage) : t.Accent,
                 UI.Draw.Fit(notice, width)
             );
             var below = ImGui.GetCursorPosY() + RowHeight;
@@ -207,19 +196,11 @@ public sealed partial class ChatInput
         if (Big) { }
         else if (list.Items.Count > 0 && active)
             DrawList(width);
-        else if (NeedsPreview())
+        else if (Preview() is { } sketched)
         {
-            var h = PreviewHeight(width + (pad * 2)) - UI.Draw.Px(6);
-            using (var c = ImRaii.Child("full", new Vector2(width, h), false, ImGuiWindowFlags.NoBackground))
-            {
-                if (c)
-                {
-                    ImGui.SetCursorPos(new Vector2(UI.Draw.Px(6), UI.Draw.Px(2)));
-                    ImGuiHelpers.SeStringWrapped(laidFor == PreviewBytes() ? laid : PreviewBytes(), PreviewStyle(width + (pad * 2)));
-                    if (caret >= text.Length)
-                        ImGui.SetScrollHereY(1);
-                }
-            }
+            var below = ImGui.GetCursorPosY() + PreviewHeight(sketched, width) + UI.Draw.Px(6);
+            DrawPreview(sketched, width);
+            ImGui.SetCursorPos(new Vector2(left, below));
         }
 
         if (!Big && Standing() is { Count: > 0 } signs)
@@ -233,19 +214,26 @@ public sealed partial class ChatInput
         DrawBar(width, alpha);
     }
 
-    private void DrawMeant(List<(string Sign, string Name)> signs, float width)
+    private void DrawMeant(List<Standin> signs, float width)
     {
         var t = plugin.Theme;
         var at = ImGui.GetCursorScreenPos() + new Vector2(UI.Draw.Px(6), 0);
         var end = at.X + width - UI.Draw.Px(12);
-        foreach (var (sign, name) in signs)
+        foreach (var (sign, words, someone) in signs)
         {
             UI.Draw.Text(at, t.Dim, sign);
             at.X += UI.Draw.Size(sign).X + UI.Draw.Px(5);
-            var shown = UI.Draw.Fit(name.Length > 0 ? Names.Mask.Name(name) : "nobody", end - at.X);
+            var shown = UI.Draw.Fit(
+                words.Length == 0 ? (someone ? "nobody" : "nothing")
+                    : someone ? Names.Mask.Name(words)
+                    : words,
+                end - at.X
+            );
             UI.Draw.Text(
                 at,
-                name.Length > 0 ? t.NameColour(name) : t.Colour(Convs.Alerts, Dalamud.Game.Text.XivChatType.ErrorMessage),
+                words.Length == 0 ? t.Colour(Convs.Alerts, XivChatType.ErrorMessage)
+                    : someone ? t.NameColour(words)
+                    : t.Ink,
                 shown
             );
             at.X += UI.Draw.Size(shown).X + UI.Draw.Px(12);

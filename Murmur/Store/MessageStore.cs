@@ -41,6 +41,17 @@ public sealed class MessageStore
 
     public IReadOnlyList<(string Name, string World)> People => people;
 
+    // Everyone with a message here, or read from further back.
+    private readonly HashSet<(string Name, string World)> writers = [];
+
+    public bool HasFrom(string name, string world) => writers.Contains((name, world));
+
+    public void Wrote(ChatMessage m)
+    {
+        if (m.Name.Length > 0)
+            writers.Add((m.Name, m.World));
+    }
+
     public (string Name, string World)? LastTeller { get; private set; }
 
     public IEnumerable<string> Tells =>
@@ -301,6 +312,7 @@ public sealed class MessageStore
             m.Of?.Translated = m;
         }
 
+        Wrote(m);
         Push(list, m);
         if (m.Own.Length == 0 && mixed.TryGetValue(m.Conv, out var rest))
             Push(rest, m);
@@ -451,6 +463,7 @@ public sealed class MessageStore
         foreach (var t in mixed.Values)
             t.Clear();
         people.Clear();
+        writers.Clear();
         versions.Clear();
         LastTeller = null;
         Epoch++;

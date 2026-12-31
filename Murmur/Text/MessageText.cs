@@ -18,6 +18,7 @@ public static partial class MessageText
     public const LinkMacroPayloadType OthersLink = (LinkMacroPayloadType)0x65;
     public const LinkMacroPayloadType HaulLink = (LinkMacroPayloadType)0x66;
     public const LinkMacroPayloadType TranslatedLink = (LinkMacroPayloadType)0x67;
+    public const LinkMacroPayloadType SilentLink = (LinkMacroPayloadType)0x68;
     public const uint CrossWorldIcon = 88;
 
     [GeneratedRegex(@"\b(?:https?://|www\.)[^\s<>""«»]+[^\s<>""«».,;:!?')\]]", RegexOptions.IgnoreCase)]

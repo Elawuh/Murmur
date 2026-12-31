@@ -412,6 +412,11 @@ public sealed unsafe partial class WindowTests
         var line = plugin.Store.Get(Convs.Near)[^1];
         Ok("silent emote: a line of its own", line.Text == "Hazel Frost waves to you.", line.Text);
         Ok("silent emote: with the button", back.For(line)?.Command == "/wave");
+        Ok("silent emote: marked as hidden", line.Silent);
+        Say(XivChatType.StandardEmote, "Hazel Frost", "Hazel Frost waves to you.");
+        Frames(4);
+        Shot("q9-silent-and-not");
+        Ok("silent emote: apart from an ordinary one", Count(Paint.Letters(), "HazelFrostwavestoyou.") == 2, Paint.Letters());
         count = plugin.Store.Get(Convs.Near).Count;
         back.AtMe(new("Hazel Frost"), "Gilgamesh", wave);
         now = now.AddSeconds(2);
@@ -429,6 +434,13 @@ public sealed unsafe partial class WindowTests
         now = now.AddSeconds(2);
         Frames(3);
         Ok("silent emote: also when that comes first", plugin.Store.Get(Convs.Near).Count == count + 2);
+        now = now.AddSeconds(20);
+        plugin.Config.SilentEmotes = false;
+        back.AtMe(new("Tam Reed"), "Gilgamesh", wave);
+        now = now.AddSeconds(2);
+        Frames(3);
+        Ok("silent emote: none when switched off", plugin.Store.Get(Convs.Near).Count == count + 2);
+        plugin.Config.SilentEmotes = true;
 
         // Every emote that asks for it, as the game fills it in for a man and for a woman.
         string As(bool woman)

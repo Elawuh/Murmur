@@ -62,6 +62,10 @@ public static partial class Placeholders
     public static List<string> In(string text) =>
         text.Contains('<') ? Sign().Matches(text).Select(m => m.Value).Where(IsSomeone).Distinct().ToList() : [];
 
+    // What was linked last can be anything, so it is good to see before sending.
+    public static IEnumerable<string> Links(string text) =>
+        new[] { "<item>", "<flag>" }.Where(s => text.Contains(s, StringComparison.OrdinalIgnoreCase));
+
     [GeneratedRegex("<[A-Za-z0-9]{1,10}>")]
     private static partial Regex Sign();
 }

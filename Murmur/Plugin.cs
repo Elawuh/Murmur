@@ -122,6 +122,7 @@ public sealed partial class Plugin : IDalamudPlugin
     public ChatWindow Window { get; }
 
     public PreviewWindow Previews { get; }
+    public CommandWindows CommandWindows { get; }
     public CatchUpWindow CatchUpWindow { get; }
 
     public SettingsWindow Settings { get; }
@@ -334,6 +335,7 @@ public sealed partial class Plugin : IDalamudPlugin
         (Commands, Macros, Buttons) = (new CustomCommands(this), new GameMacros(this), new OwnButtons(this));
         Window = new ChatWindow(this);
         Previews = new PreviewWindow(this);
+        CommandWindows = new CommandWindows(this);
         CatchUpWindow = new CatchUpWindow(this);
         Settings = new SettingsWindow(this);
         Start = new StartWindow(this);
@@ -545,6 +547,7 @@ public sealed partial class Plugin : IDalamudPlugin
 
     private void OnSending(string line)
     {
+        CommandWindows.Sent(line);
         if (Outbox.IsCommand(line) && Actions.EmoteOf(line) is { } emote)
         {
             Habits.Use(Config.EmoteUse, emote.Command, DateTime.Now);
@@ -848,6 +851,7 @@ public sealed partial class Plugin : IDalamudPlugin
 
         using (Fonts.Main.Available ? Fonts.Main.Push() : null)
             windows.Draw();
+        CommandWindows.Update();
         MenuSound.Update(Config.MenuSounds, OpenWindows);
     }
 }

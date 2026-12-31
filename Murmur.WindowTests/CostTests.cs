@@ -84,6 +84,43 @@ public sealed unsafe partial class WindowTests
             file.Finish(TimeSpan.FromSeconds(10)) && slowly is [1, 2, 3],
             string.Join(" ", slowly)
         );
+        TestPairsComing(After);
+    }
+
+    // In a busy place pairs come and go all the time, and most of them never say anything.
+    private void TestPairsComing(Func<Action, int, string> after)
+    {
+        var (people, said) = (plugin.People, "Odile Pemberton");
+        var (near, ask) = (people.ReadNearby, people.AskSync);
+        List<(nint, string, string)> here = [];
+        people.ReadNearby = () => here;
+        people.AskSync = (_, _) => [901, 902];
+        Say(Dalamud.Game.Text.XivChatType.Say, said, "good evening");
+        // They can get a colour of their own first.
+        for (var until = DateTime.Now.AddSeconds(1.3); DateTime.Now < until; )
+            Frames(1);
+        string Comes(nint address, string name) =>
+            after(
+                () =>
+                {
+                    here = [(address, name, plugin.HomeWorld)];
+                    var until = DateTime.Now.AddSeconds(1.2);
+                    while (DateTime.Now < until && people.SyncedBy(name, plugin.HomeWorld).Length == 0)
+                        Frames(1);
+                },
+                4
+            );
+        var before = plugin.StyleStamp;
+        Comes(901, "Rook Tanner");
+        Ok(
+            "pairs: one who said nothing leaves the messages alone",
+            people.SyncedBy("Rook Tanner", plugin.HomeWorld).Length > 0 && plugin.StyleStamp == before,
+            plugin.StyleStamp - before
+        );
+        var why = Comes(902, said);
+        Ok("pairs: one who did gets the icon", plugin.StyleStamp == before + 1, $"{plugin.StyleStamp - before} {why}");
+        (people.ReadNearby, people.AskSync) = (near, ask);
+        Frames(3);
     }
 
     private void TestFirstOpening()

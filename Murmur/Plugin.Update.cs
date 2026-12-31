@@ -130,7 +130,7 @@ public sealed partial class Plugin
         if (UI.Theme.Assigned.Changes != coloured)
         {
             coloured = UI.Theme.Assigned.Changes;
-            StyleStamp++;
+            Relook("name colour");
             used = Config.SaveHistory;
         }
         if (Mutes.Expire(DateTime.Now))
@@ -151,7 +151,7 @@ public sealed partial class Plugin
         if (!shells.SequenceEqual(joined))
         {
             joined = shells;
-            StyleStamp++;
+            Relook("linkshells");
             Svc.Log.Information(
                 "Linkshells found: {Local}, cross-world: {Cross}",
                 shells.Count(c => c[0] == 'l'),
@@ -161,6 +161,13 @@ public sealed partial class Plugin
 
         if (Character.Length > 0)
             Shells.Update(shells);
+    }
+
+    // Every open chat is laid out again after this, so the log says what it was for.
+    private void Relook(string why)
+    {
+        StyleStamp++;
+        Cost.Note(why);
     }
 
     private void UpdatePeople()
@@ -173,16 +180,16 @@ public sealed partial class Plugin
                 Online.Update();
         People.ReadsSync = Config.PairTab || Config.SyncIcon || PreferredSync.Works;
         using (Cost.Slow("friends"))
-            if (People.Refresh())
-                StyleStamp++;
+            if (People.Refresh(Store.HasFrom))
+                Relook("friends or pairs");
         if (NameLengths.Refresh())
-            StyleStamp++;
+            Relook("name lengths");
         var allJobs = (Config.JobIcons && Config.JobIconsAll) || (Config.JobColours && Config.NameColours);
         if (Config.JobIcons || Config.HideNames || allJobs)
             using (Cost.Slow("jobs"))
                 Jobs.Refresh(allJobs);
         if (Config.HideNames && LearnNames())
-            StyleStamp++;
+            Relook("hidden names");
         PartyWatch.Update();
     }
 

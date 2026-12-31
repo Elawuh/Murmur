@@ -97,7 +97,10 @@ public sealed class Older(MessageStore store, History history, Renames renames, 
         if (found.Count == 0)
             return;
         foreach (var m in found)
+        {
             m.Conv = renames.Conv(m.Conv);
+            store.Wrote(m);
+        }
         var from = found[0].Time;
         p.Skip = found.Count(m => m.Time == from) + (from == p.From ? p.Skip : 0);
         p.From = from;

@@ -143,6 +143,42 @@ public sealed unsafe partial class WindowTests
         Ok("placeholders: and when it is nobody", See().Contains("<f>nobody"), Paint.Letters());
         w.Input.SetText("hp is <hp> and 1 < 2 > 1 ", 25);
         Ok("placeholders: only for people", !See().Contains("nobody"), Paint.Letters());
+        ChatInput.LinkFor = s => s == "<item>" ? "Grade 8 Tincture" : "";
+        w.Input.SetText("anyone need <item> ", 19);
+        Ok("placeholders: what is linked", See().Contains("<item>Grade8Tincture"), Paint.Letters());
+        Shot("91-meant-item");
+        w.Input.SetText("meet at <flag> ", 15);
+        Ok("placeholders: and when nothing is", See().Contains("<flag>nothing"), Paint.Letters());
+        ChatInput.LinkFor = _ => "";
+        bool Twice(string text)
+        {
+            w.Input.SetText(text, text.Length);
+            return Count(See(), "goodevening") == 2;
+        }
+        Ok("preview: not for plain words", !Twice("good evening"));
+        Ok("preview: with an emoji", Twice("good evening :fox:"));
+        plugin.Config.WritingPreview = Murmur.PreviewWhen.Always;
+        Ok("preview: always, as an option", Twice("good evening"), Paint.Letters());
+        Ok("preview: says that it is one", Paint.Letters().Contains("Preview"));
+        Shot("91-preview-always");
+        const string Long =
+            "«Nice to meet you.» I'll be by the fountain with everyone else :fox: come and find us whenever you're ready, there is no hurry at all";
+        w.Input.SetTarget(new Target(Chan.Party));
+        w.Input.SetText(Long, Long.Length);
+        See();
+        Shot("91-preview-long");
+        plugin.Config.Layout = Murmur.Layout.Rows;
+        plugin.Save();
+        See();
+        Shot("91-preview-rows");
+        plugin.Config.Layout = Murmur.Layout.Blocks;
+        plugin.Save();
+        w.Input.SetText("", 0);
+        w.Input.SetTarget(Target.Say);
+        Ok("preview: not of a command", !Twice("/sit good evening"));
+        plugin.Config.WritingPreview = Murmur.PreviewWhen.Off;
+        Ok("preview: or never", !Twice("good evening :fox:"));
+        plugin.Config.WritingPreview = Murmur.PreviewWhen.Changed;
         w.Input.SetText("look at <t", 10);
         Frames(3);
         Shot("91-meant-list");

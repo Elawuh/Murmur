@@ -56,6 +56,14 @@ public sealed class CostLog(FrameCost cost, string file, Func<string> about, Fun
         lines.Clear();
     }
 
+    // With the setup those lines were written with, which can be from long before.
+    public static IEnumerable<string> NewerHalf(string[] all)
+    {
+        var from = all.Length / 2;
+        var setup = all.Take(from + 1).LastOrDefault(l => l.Contains(" setup ", StringComparison.Ordinal));
+        return setup is null || all[from] == setup ? all.Skip(from) : all.Skip(from).Prepend(setup);
+    }
+
     private static string Line(string what, double total, Func<Part, double> of, Func<Part, string> more)
     {
         var parts = Parts.Where(p => of(p) >= 0.0005).OrderByDescending(of).Select(p => $"{p} {Number(of(p))}{more(p)}");
@@ -74,7 +82,7 @@ public sealed class CostLog(FrameCost cost, string file, Func<string> about, Fun
                 try
                 {
                     if (new FileInfo(file) is { Exists: true, Length: > Longest })
-                        File.Delete(file);
+                        File.WriteAllLines(file, NewerHalf(File.ReadAllLines(file)));
                     File.AppendAllLines(file, all);
                 }
                 catch (IOException)

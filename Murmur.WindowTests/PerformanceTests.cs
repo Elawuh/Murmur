@@ -146,6 +146,13 @@ public sealed unsafe partial class WindowTests
                 && written[1].EndsWith("two popouts"),
             string.Join(" / ", written)
         );
+        Ok(
+            "performance: a long one keeps its newer half, and the setup of it",
+            CostLog.NewerHalf(["1 setup a", "2 average", "3 setup b", "4 average", "5 long", "6 average", "7 average", "8 average"])
+                is var half
+                && string.Join("|", half) == "3 setup b|5 long|6 average|7 average|8 average",
+            string.Join("|", half)
+        );
         Directory.Delete(folder, true);
         (plugin.ForDevs, plugin.Config.Profiling) = (false, null);
         OtherPlugins.State = _ => PluginState.Off;

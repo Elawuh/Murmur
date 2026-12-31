@@ -59,8 +59,10 @@ public sealed unsafe class People
 
     public string SyncedBy(string name, string world) => pairs.GetValueOrDefault((name, world), "");
 
-    public bool Refresh()
+    // Whether anything changed about anyone this is asked of. Without it, about anyone.
+    public bool Refresh(Func<string, string, bool>? matters = null)
     {
+        matters ??= (_, _) => true;
         try
         {
             var changed = false;
@@ -83,8 +85,8 @@ public sealed unsafe class People
                 // The game drops its list now and then. Nobody left because of that.
                 if (members.Count > 0 && !members.SetEquals(company))
                 {
+                    changed |= members.Except(company).Concat(company.Except(members)).Any(m => matters(m.Name, m.World));
                     company = members;
-                    changed = true;
                 }
             }
 
@@ -96,7 +98,7 @@ public sealed unsafe class People
             Syncs = lists.ConvertAll(l => l.Name);
             if (lists.Count == 0)
             {
-                changed |= pairs.Count > 0;
+                changed |= pairs.Keys.Any(p => matters(p.Name, p.World));
                 pairs.Clear();
                 return changed;
             }
@@ -110,7 +112,7 @@ public sealed unsafe class People
                     pairs[(name, world)] = by;
                 else
                     pairs.Remove((name, world));
-                changed = true;
+                changed |= matters(name, world);
             }
 
             return changed;

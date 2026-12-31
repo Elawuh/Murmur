@@ -105,14 +105,7 @@ public sealed partial class SettingsWindow
         ImGui.TextDisabled("More under Players.");
 
         Section("Popouts");
-        using (ImRaii.Disabled(plugin.TellsAtHome))
-            Check("All tells in one popout", ref c.TellWindow, "", () =>
-            {
-                if (plugin.TellWindow)
-                    plugin.Panels.Gather();
-                else
-                    plugin.Panels.Scatter();
-            });
+        TellsOpen(c);
         Label("Tell tabs in popouts");
         foreach (var (style, name) in PanelWindow.Styles)
         {
@@ -134,6 +127,29 @@ public sealed partial class SettingsWindow
         Slider("Fade after", ref c.PopoutFade, 3, 60, "%d seconds");
         ImGui.TextDisabled("Right-click a popout's name to make it fade.");
         Layouts(c);
+    }
+
+    private void TellsOpen(Configuration c)
+    {
+        Label("Open tells in");
+        using var off = ImRaii.Disabled(plugin.TellsAtHome);
+        foreach (var (window, each, name) in new[] { (false, false, "Own tabs"), (true, false, "One popout"), (true, true, "Own popouts") })
+        {
+            if (Choice(name, c.TellWindow == window && (!window || c.TellsEach == each)))
+            {
+                var had = c is { TellWindow: true, TellsEach: true };
+                (c.TellWindow, c.TellsEach) = (window, each);
+                if (plugin.TellWindow)
+                    plugin.Panels.Gather();
+                else
+                    plugin.Panels.Scatter(each: had);
+                plugin.Save();
+            }
+
+            ImGui.SameLine();
+        }
+
+        ImGui.NewLine();
     }
 
     private void PoppedTells(Configuration c)
@@ -261,6 +277,16 @@ public sealed partial class SettingsWindow
         ImGui.EndTable();
     }
 
+    private static string? Like(string kind) =>
+        kind switch
+        {
+            "alerts:debug" => "Where most plugins write.",
+            "log:system" => "Like party invites, sanctuaries and the emote log.",
+            "log:errors" => "Like why something can't be done.",
+            "log:progress" => "Like EXP, levels and new emotes.",
+            _ => null,
+        };
+
     private void SourceBoxes(string name, IReadOnlyList<string> from, Action<string, bool> set)
     {
         if (ImGui.BeginTable(name, 3))
@@ -294,8 +320,8 @@ public sealed partial class SettingsWindow
             foreach (var kind in Kind.In(source))
             {
                 Box(kind.Id, 0, kind.Name);
-                if (kind.Id == "alerts:debug" && ImGui.IsItemHovered())
-                    UI.Draw.Tip("Where most plugins write.");
+                if (Like(kind.Id) is { } like && ImGui.IsItemHovered())
+                    UI.Draw.Tip(like);
             }
         }
 

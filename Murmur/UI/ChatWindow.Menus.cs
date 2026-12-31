@@ -475,6 +475,7 @@ public sealed partial class ChatWindow
         if (!starred && ImGui.IsItemHovered())
             UI.Draw.Tip("Keeps it. Find it in the chat logs");
         RemindMenu(m.Conv);
+        HomeMenu(m);
         if (Convs.ReplyTarget(m.Conv, m.Type) is { } t && UI.Draw.Option("Reply in " + Names.Of(t), "reply"))
             Focus(t, "");
         if (m.Name.Length > 0 && !m.Mine && UI.Draw.Option(Names.Mask.Name(m.Name) + "…", "who"))
@@ -491,6 +492,16 @@ public sealed partial class ChatWindow
             plugin.MutePlugin(from.Id, true);
             stream.Mention("Muted. The filter button can undo it");
         }
+    }
+
+    // Says what it counts as in the settings, too.
+    private void HomeMenu(ChatMessage m)
+    {
+        if (Array.Find(Kind.All, k => k.Id == m.Kind) is not { } kind)
+            return;
+        var there = Kind.Has(plugin.Config.HomeFrom!, kind.Id);
+        if (ImGui.Selectable($"{(there ? "Keep out of" : "Show in")} Home ({kind.Name})###inhome"))
+            Svc.Framework.RunOnTick(() => plugin.ShowInHome(kind.Id, !there));
     }
 
     private void PinMenu()

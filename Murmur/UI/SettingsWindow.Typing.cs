@@ -39,9 +39,29 @@ public sealed partial class SettingsWindow
         Check("Space before / sends as text", ref c.SpaceIsText, "For lines like /shrug.");
         Check("Confirm Shout, Yell and FC", ref c.AskFirst, "When you last talked elsewhere.");
         Check("Keep messages sent too fast", ref c.TakeBack, "They follow in order.");
-        Check("Show who <t> is", ref c.ShowMeant, "Above the text box.");
+        Check("Show what <t> and <item> are", ref c.ShowMeant, "Above the text box.");
         StayHome(c);
         PopoutInput(c);
+        Check("Raise plugin windows", ref c.RaiseWindows, "When a command's window is behind others.");
+        Label("Message preview");
+        foreach (
+            var (when, name) in new[]
+            {
+                (PreviewWhen.Changed, "Emoji and phrases"),
+                (PreviewWhen.Always, "Always"),
+                (PreviewWhen.Off, "Off"),
+            }
+        )
+        {
+            if (Choice(name, c.WritingPreview == when))
+            {
+                c.WritingPreview = when;
+                plugin.Save();
+            }
+            ImGui.SameLine();
+        }
+
+        ImGui.NewLine();
         Label("Character count");
         foreach (var (kind, name) in new[] { (RoomLeft.Number, "Number"), (RoomLeft.Bar, "Bar"), (RoomLeft.Off, "Off") })
         {

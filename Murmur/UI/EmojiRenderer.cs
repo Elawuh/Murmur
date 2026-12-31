@@ -19,7 +19,8 @@ public sealed class EmojiRenderer : IDisposable
         LightlessMark = "\uF8F3",
         BothSyncsMark = "\uF8F4",
         CompanyMark = "\uF8F5",
-        TranslatedMark = "\uF8F6";
+        TranslatedMark = "\uF8F6",
+        SilentMark = "\uF8F7";
     public const char FirstPlugin = '\uF700',
         LastPlugin = '\uF7FF';
     public const float BigLine = 2.4f;
@@ -148,7 +149,9 @@ public sealed class EmojiRenderer : IDisposable
                     UI.Draw.Icon(FontAwesomeIcon.Flag, centre, Theme.Alpha(CompanyColour, alpha), px)
                 );
             if (rest.StartsWith("\uF8F6"u8))
-                return Translated(state);
+                return Inked(state, FontAwesomeIcon.Language);
+            if (rest.StartsWith("\uF8F7"u8))
+                return Inked(state, FontAwesomeIcon.EyeSlash);
             if (rest.Length > 2)
             {
                 var c = (char)(((rest[0] & 0xF) << 12) | ((rest[1] & 0x3F) << 6) | (rest[2] & 0x3F));
@@ -229,7 +232,7 @@ public sealed class EmojiRenderer : IDisposable
     }
 
     // In the colour of the text it is with.
-    private static SeStringReplacementEntity Translated(scoped in SeStringDrawState state)
+    private static SeStringReplacementEntity Inked(scoped in SeStringDrawState state, FontAwesomeIcon icon)
     {
         var px = MathF.Round(state.FontSize * 0.74f);
         var width = MathF.Ceiling(px * 1.3f) + 2;
@@ -241,7 +244,7 @@ public sealed class EmojiRenderer : IDisposable
                 if (s.DrawList.IsNull)
                     return;
                 var centre = s.ScreenOffset + offset + new Vector2(width / 2, LetterMiddle(s));
-                UI.Draw.Icon(FontAwesomeIcon.Language, centre, Theme.Alpha(s.Color | 0xFF000000, Math.Clamp(s.Opacity, 0, 1)), px);
+                UI.Draw.Icon(icon, centre, Theme.Alpha(s.Color | 0xFF000000, Math.Clamp(s.Opacity, 0, 1)), px);
             }
         );
     }

@@ -2,6 +2,7 @@ using System.Text;
 using Dalamud.Bindings.ImGui;
 using Murmur.Core;
 using Murmur.Game;
+using Murmur.Store;
 using Murmur.Text;
 
 namespace Murmur.UI;
@@ -61,9 +62,9 @@ public sealed partial class ChatInput
     private string listFor = "\0";
     private int tab,
         move;
-    private string previewFor = "";
-    private byte[] preview = [];
-    private bool fancy;
+    private readonly StreamView sketch;
+    private (string Text, Target To, string Name) previewFor = ("", Target.Say, "");
+    private ChatMessage? preview;
     private string error = "";
     private DateTime errorUntil;
 
@@ -88,20 +89,30 @@ public sealed partial class ChatInput
 
     // Replaced in tests.
     public static Func<string, string> NameFor = GameActions.NameFor;
+    public static Func<string, string> LinkFor = GameActions.LinkFor;
 
-    // Who <t> and the like stand for. Not while the list is open, which says it as well.
-    private List<(string Sign, string Name)> Standing()
+    private readonly record struct Standin(string Sign, string Words, bool Someone);
+
+    // Who <t> and the like stand for, and what is linked. Not while the list is open, which says it as well.
+    private List<Standin> Standing()
     {
         if (!plugin.Config.ShowMeant || !text.Contains('<') || (list.Items.Count > 0 && active))
             return [];
         if (meantFor != text || (DateTime.UtcNow - meantAt).TotalSeconds > 0.2)
-            (meantFor, meantAt, stands) = (text, DateTime.UtcNow, Placeholders.In(text).Select(s => (s, NameFor(s))).ToList());
+            (meantFor, meantAt, stands) = (
+                text,
+                DateTime.UtcNow,
+                [
+                    .. Placeholders.In(text).Select(s => new Standin(s, NameFor(s), true)),
+                    .. Placeholders.Links(text).Select(s => new Standin(s, LinkFor(s), false)),
+                ]
+            );
         return stands;
     }
 
     private string meantFor = "";
     private DateTime meantAt;
-    private List<(string Sign, string Name)> stands = [];
+    private List<Standin> stands = [];
 
     private string Notice =>
         DateTime.UtcNow < errorUntil ? error
@@ -123,6 +134,7 @@ public sealed partial class ChatInput
     {
         this.plugin = plugin;
         (this.own, this.scroll) = (own, scroll);
+        sketch = new StreamView(plugin, "sketch");
         sentLines = own is null ? [] : plugin.Window.Input.sentLines;
         completer = new Completer(
             plugin.Phrases,

@@ -155,6 +155,8 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             TestPlaces();
             TestCommands();
             TestActions();
+            TestCommandWindows();
+            TestLineBreaks();
             TestReplyButton();
             TestUnsent();
             TestOlder();
@@ -224,6 +226,8 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             (W, H) = (1114, 706);
             TakeOverview();
         }
+        if (part is "breaks")
+            TestLineBreaks();
         if (part is "cost")
         {
             (W, H) = (1114, 706);
@@ -392,6 +396,7 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             if (plugin.ShouldDraw())
                 foreach (var w in windows.Windows.OfType<Window>().ToList())
                     DrawWindow(w);
+            plugin.CommandWindows.Update();
             cost.Dispose();
             plugin.MenuSound.Update(plugin.Config.MenuSounds, plugin.OpenWindows);
             step = "render";
