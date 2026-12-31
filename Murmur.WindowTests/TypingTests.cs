@@ -245,6 +245,7 @@ public sealed unsafe partial class WindowTests
         Frames(4);
         Ok("but not for one you have", See().Contains("/dance") && !See().Contains("BypassEmote"), See());
         (OtherPlugins.State, GameActions.Unlocked) = (state, unlocked);
+        TestModdedEmotes((Murmur.UI.Picker)picker);
 
         Fresh(Convs.Near);
         plugin.Store.Clear();

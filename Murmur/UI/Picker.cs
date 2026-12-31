@@ -129,12 +129,18 @@ public sealed class Picker(Plugin plugin, ChatInput input)
                 emoji = q.Length == 0 ? [.. FrontEmoji(), .. Emoji.All] : Emoji.Search(q).ToList();
                 break;
             case 1:
+                using (plugin.Cost.Slow("modded emotes"))
+                    if (plugin.ModdedEmotes.Look(plugin.Config.ModdedEmotes) is { } modded)
+                        plugin.Cost.Note($"{modded} modded");
                 plays = GameActions.Bypass;
                 locked.Clear();
                 locked.UnionWith(plugin.Actions.Emotes().Where(e => !GameActions.Unlocked(e)).Select(e => e.Id));
                 emotes = plugin
                     .Actions.Emotes()
-                    .Where(e => (Has(e.Name) || Has(e.Command)) && (plays is not null || !locked.Contains(e.Id)))
+                    .Where(e =>
+                        (Has(e.Name) || Has(e.Command) || Has(plugin.ModdedEmotes.Of(e.Name) ?? ""))
+                        && (plays is not null || !locked.Contains(e.Id))
+                    )
                     .ToList();
                 heads.Clear();
                 if (q.Length == 0)
@@ -301,8 +307,16 @@ public sealed class Picker(Plugin plugin, ChatInput input)
         ImGui.Dummy(new Vector2(0, UI.Draw.Px(2)));
     }
 
-    private bool Row(int i, uint icon, string name, string detail, PluginIcon? from = null, PluginIcon? by = null, bool star = false) =>
-        Row(plugin, i, icon, name, detail, from, icon > 0 || from is not null ? 28 : 23, by, star);
+    private bool Row(
+        int i,
+        uint icon,
+        string name,
+        string detail,
+        PluginIcon? from = null,
+        PluginIcon? by = null,
+        bool star = false,
+        bool modded = false
+    ) => Row(plugin, i, icon, name, detail, from, icon > 0 || from is not null ? 28 : 23, by, star, modded);
 
     public static bool Row(
         Plugin plugin,
@@ -313,7 +327,8 @@ public sealed class Picker(Plugin plugin, ChatInput input)
         PluginIcon? from,
         float height,
         PluginIcon? by = null,
-        bool star = false
+        bool star = false,
+        bool modded = false
     )
     {
         var h = UI.Draw.Px(height);
@@ -348,7 +363,8 @@ public sealed class Picker(Plugin plugin, ChatInput input)
         detail = UI.Draw.Fit(detail, w * 0.5f, true);
         var dw = detail.Length > 0 ? UI.Draw.Size(detail, true).X + UI.Draw.Px(12) : 0;
         var mark = by is null ? 0 : UI.Draw.Px(15);
-        name = UI.Draw.Fit(name, at.X + w - dw - x - (mark > 0 ? mark + UI.Draw.Px(6) : 0) - (star ? UI.Draw.Px(16) : 0));
+        var after = (mark > 0 ? mark + UI.Draw.Px(6) : 0) + (modded ? UI.Draw.Px(18) : 0);
+        name = UI.Draw.Fit(name, at.X + w - dw - x - after - (star ? UI.Draw.Px(16) : 0));
         UI.Draw.Text(new Vector2(x, y), plugin.Theme.Ink, name);
         if (by is not null)
             PluginFace.Draw(
@@ -357,11 +373,12 @@ public sealed class Picker(Plugin plugin, ChatInput input)
                 new Vector2(MathF.Round(x + UI.Draw.Size(name).X + UI.Draw.Px(6)), MathF.Round(at.Y + ((h - mark) / 2))),
                 mark
             );
+        var end = x + UI.Draw.Size(name).X + after;
+        var middle = MathF.Round(y) + UI.Draw.Halfway("H");
+        if (modded)
+            UI.Draw.Icon(FontAwesomeIcon.PuzzlePiece, new Vector2(end - UI.Draw.Px(6), middle), plugin.Theme.Accent, UI.Draw.Px(10));
         if (star)
-        {
-            var after = x + UI.Draw.Size(name).X + (mark > 0 ? mark + UI.Draw.Px(6) : 0);
-            Star(plugin, new Vector2(after + UI.Draw.Px(12), MathF.Round(y) + UI.Draw.Halfway("H")));
-        }
+            Star(plugin, new Vector2(end + UI.Draw.Px(12), middle));
 
         if (detail.Length > 0)
             UI.Draw.Text(new Vector2(at.X + w - dw + UI.Draw.Px(6), y + UI.Draw.Px(1)), plugin.Theme.Dim, detail, true);
@@ -379,9 +396,10 @@ public sealed class Picker(Plugin plugin, ChatInput input)
             Head(i);
             var by = locked.Contains(emotes[i].Id) ? plays : null;
             var star = plugin.Config.EmoteKept.Contains(emotes[i].Command);
-            var hit = Row(i, emotes[i].Icon, emotes[i].Name, emotes[i].Command, by: by, star: star);
+            var mod = plugin.ModdedEmotes.Of(emotes[i].Name);
+            var hit = Row(i, emotes[i].Icon, emotes[i].Name, emotes[i].Command, by: by, star: star, modded: mod is not null);
             if (ImGui.IsItemHovered())
-                UI.Draw.Tip((by is null ? "" : $"With {by.Name}\n") + KeepTip(plugin.Config.EmoteKept, emotes[i].Command));
+                UI.Draw.Tip((by is null ? "" : $"With {by.Name}\n") + ModTip(mod) + KeepTip(plugin.Config.EmoteKept, emotes[i].Command));
             Keep(plugin.Config.EmoteKept, emotes[i].Command);
             if (!hit)
                 continue;
@@ -393,6 +411,14 @@ public sealed class Picker(Plugin plugin, ChatInput input)
         if (emotes.Count == 0)
             ImGui.TextDisabled("No emotes match");
     }
+
+    private static string ModTip(string? mod) =>
+        mod switch
+        {
+            null => "",
+            "" => "Modded\n",
+            _ => $"Modded by {mod}\n",
+        };
 
     private void DrawPhrases()
     {

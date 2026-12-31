@@ -10,6 +10,7 @@ public sealed partial class SettingsWindow
     private static readonly (string Name, string Id, string Adds)[] Supported =
     [
         .. People.SyncPlugins.Select(s => (s.Name, s.Plugin, "Sync icons and the pairs list")),
+        ("Penumbra", Penumbra.Name, "Marks modded emotes"),
         ("Moodles", "Moodles", "Shows players' Moodles"),
         ("Lifestream", "Lifestream", "Travel from chat, /li suggestions"),
         ("PlayerTrack", NameChanges.PlayerTrack, "Follows name and world changes"),
@@ -32,6 +33,8 @@ public sealed partial class SettingsWindow
         ImGui.TextDisabled("All optional.");
         if (OtherPlugins.IsOn(Translation.Babel))
             Check("Babel translations under messages", ref c.Translations, "When off, they're in Alerts.");
+        if (OtherPlugins.IsOn(Penumbra.Name))
+            Check("Mark modded emotes", ref c.ModdedEmotes, "In the emote picker.");
         if (OtherPlugins.IsOn("Moodles"))
             Check("Show Moodles", ref c.Moodles);
         FollowNames(c);

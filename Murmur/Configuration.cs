@@ -287,6 +287,7 @@ public sealed class Configuration : IPluginConfiguration
     public Dictionary<string, string> Nicknames = [];
     public bool NameWithNickname;
     public bool NicknamesInText;
+    public bool ModdedEmotes = true;
     public bool AltNames = true;
     public Dictionary<string, NameLook> PeopleLooks = [];
 
