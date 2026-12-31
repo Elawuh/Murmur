@@ -152,6 +152,12 @@ public sealed class Configuration : IPluginConfiguration
     // Which tab Enter opens, by the key held with it. Without an entry, plain Enter opens the chat as it was.
     public Dictionary<string, string> EnterOpens = [];
 
+    // With this before the key, it is what opens when the chosen one can't be.
+    public const string Otherwise = "Otherwise";
+
+    // Stands for the window that was typed in last.
+    public const string LastWindow = "window";
+
     // The list that opens by itself. Tab still opens it.
     public bool Suggests = true;
     public bool PanelInput = true;

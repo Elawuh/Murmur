@@ -88,7 +88,7 @@ public sealed unsafe class KeyTakeover(Plugin plugin)
         foreach (var (id, target, text) in Binds)
             if (Held(ui, id, typing, out var pressed))
             {
-                if (pressed && !(target is null && text.Length == 0 && (plugin.Window.EnterTo("") || plugin.Panels.TypeAgain())))
+                if (pressed && !(target is null && text.Length == 0 && plugin.Window.EnterTo("")))
                     plugin.Window.Focus(target, text);
                 return;
             }

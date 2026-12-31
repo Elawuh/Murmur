@@ -76,9 +76,9 @@ public sealed unsafe partial class WindowTests
         near.Focus();
         Frames(4);
         Leave();
-        Ok("enter: opens the main window", !near.Active && !plugin.Panels.TypeAgain());
-        config.EnterLast = true;
-        Ok("enter: or the popout you typed in last", plugin.Panels.TypeAgain());
+        Ok("enter: opens the main window", !near.Active && !w.EnterTo(""));
+        config.EnterOpens[""] = Murmur.Configuration.LastWindow;
+        Ok("enter: or the popout you typed in last", w.EnterTo(""));
         Frames(4);
         Ok("enter: which is ready to type in", near.Active && !w.Input.Active);
         Leave();
@@ -91,8 +91,12 @@ public sealed unsafe partial class WindowTests
         Leave();
         config.NoTextBox.Add(Convs.Near);
         Ok("enter: nor when it has no text box any more", !plugin.Panels.TypeAgain());
+        Ok("enter: the main window instead", w.EnterTo(""));
+        Frames(4);
+        Ok("enter: ready to type in as well", w.Input.Active && !near.Active, w.View);
+        Leave();
         config.NoTextBox.Remove(Convs.Near);
-        config.EnterLast = false;
+        config.EnterOpens.Clear();
         Ok(
             "panels: each has its own channel",
             fc.Target.Chan == Chan.FreeCompany && hale.Target is { Chan: Chan.Tell, Name: Hale } && near.Target == Target.Say,

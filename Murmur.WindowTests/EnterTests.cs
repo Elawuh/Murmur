@@ -1,3 +1,4 @@
+using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.ClientState.Keys;
 using Dalamud.Game.Text;
@@ -101,6 +102,27 @@ public sealed unsafe partial class WindowTests
         w.Open(Convs.Near);
         Tell("Sela Marsh", DateTime.Now.AddDays(-1));
         Ok("enter: not a tell from another day", With(VirtualKey.SHIFT) && w.View == Convs.Near && w.Input.Active, w.View);
+        c.EnterOpens[Configuration.Otherwise + "Shift"] = tab.Id;
+        Ok("enter: or a tab of your choice then", With(VirtualKey.SHIFT) && w.View == tab.Id && w.Input.Active, w.View);
+        c.EnterOpens[Configuration.Otherwise + "Shift"] = Convs.AnyTell;
+        w.Open(Convs.Near);
+        Ok("enter: or an older tell", With(VirtualKey.SHIFT) && w.Input.Target is { Chan: Chan.Tell, Name: "Sela Marsh" }, w.Input.Target);
+        c.EnterOpens["Ctrl"] = "ls5";
+        c.EnterOpens[Configuration.Otherwise] = c.EnterOpens[Configuration.Otherwise + "Ctrl"] = Convs.Party;
+        Ok("enter: the same for a linkshell you left", With(VirtualKey.CONTROL) && w.View == Convs.Party && w.Input.Active, w.View);
+        c.HiddenTabs.Add(Convs.Company);
+        c.EnterOpens[""] = Convs.Company;
+        w.Open(Convs.Near);
+        Ok("enter: and for a hidden tab", w.EnterTo("") && w.View == Convs.Party, w.View);
+        w.Open(Convs.Near);
+        c.HiddenTabs.Add(Convs.Party);
+        Ok("enter: the current tab when that is hidden too", !w.EnterTo("") && w.View == Convs.Near, w.View);
+        c.HiddenTabs.Clear();
+        c.EnterOpens[""] = tab.Id;
+        c.EnterOpens["Ctrl"] = Convs.Near;
+        foreach (var with in new[] { "", "Shift", "Ctrl" })
+            c.EnterOpens.Remove(Configuration.Otherwise + with);
+        w.Open(Convs.Near);
         Tell("Juno Farrow", DateTime.Now.AddSeconds(-2), true);
         Ok("enter: nor one that only you wrote", With(VirtualKey.SHIFT) && w.View == Convs.Near, w.View);
         Say(XivChatType.TellIncoming, "Hale Winter", "are you coming?");
@@ -137,6 +159,20 @@ public sealed unsafe partial class WindowTests
         Shot("113b-enter-choice");
         all = Paint.Letters();
         Ok("enter: any tab that can be typed in", all.Contains("Currenttab") && all.Contains("Party") && all.Contains("Lasttell"), all);
+        Inside("Ifnotavailable");
+        Shot("113e-enter-otherwise");
+        var party = Paint.FindLowest("Party") ?? new Vector2(5, 5);
+        ClickOn(party.X + 8, party.Y + 8);
+        Frames(4);
+        Ok(
+            "enter: and one for when it can't be opened",
+            c.EnterOpens.GetValueOrDefault(Configuration.Otherwise) == Convs.Party && c.EnterOpens[""] == tab.Id,
+            string.Join(", ", c.EnterOpens)
+        );
+        Ok("enter: which closes the list", !Paint.Letters().Contains("Ifnotavailable"));
+        c.EnterOpens.Remove(Configuration.Otherwise);
+        Choose("Raidnight");
+
         void Choose(string what)
         {
             var row = LineOf(what);
@@ -147,11 +183,12 @@ public sealed unsafe partial class WindowTests
         Choose("Lastwindow");
         Ok(
             "enter: the last window is one of them",
-            c.EnterLast && !c.EnterOpens.ContainsKey("") && Paint.Letters().Contains("EnteropensLastwindow")
+            c.EnterOpens[""] == Configuration.LastWindow && Paint.Letters().Contains("EnteropensLastwindow")
         );
         Choose("Lastwindow");
+        Ok("enter: it needs nothing else", !Paint.Letters().Contains("Ifnotavailable"));
         Choose("Raidnight");
-        Ok("enter: and not any more with a tab", !c.EnterLast && c.EnterOpens[""] == tab.Id);
+        Ok("enter: and not any more with a tab", c.EnterOpens[""] == tab.Id);
         ClickOn(W - 3, 3);
         plugin.Settings.IsOpen = false;
         w.TogglePop(Convs.Company);

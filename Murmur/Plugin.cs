@@ -336,6 +336,9 @@ public sealed partial class Plugin : IDalamudPlugin
         Store.SetTabs(Config.Tabs);
         Store.SetFolders([.. Config.Folders, AllTells]);
         Config.HomeFrom ??= Sources.FromBefore(Config.HomeWithout, Config.HomeTells);
+        if (Config.EnterLast)
+            Config.EnterOpens.TryAdd("", Configuration.LastWindow);
+        Config.EnterLast = false;
         UseHome();
 
         ServerBar = new ServerBar(this);

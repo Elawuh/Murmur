@@ -103,60 +103,69 @@ public sealed partial class SettingsWindow
         Check("Text box in popouts", ref c.PanelInput, "Or right-click a popout's name.");
     }
 
+    private const string LastWindow = "Last window",
+        LastTell = "Last tell";
+
     private void EnterOpens(Configuration c, string with, string label)
     {
         if (!c.TakeKeys)
             return;
-        var plain = with.Length == 0;
-        var none = plain ? "Current tab" : "Nothing";
+        const string Current = "Current tab";
+        var none = with.Length == 0 ? Current : "Nothing";
         c.EnterOpens.TryGetValue(with, out var now);
-        var last = plain && now is null && c.EnterLast;
         Label(label);
         ImGui.SetNextItemWidth(UI.Draw.Px(180));
-        using var combo = ImRaii.Combo(
-            "##enter" + with,
-            last ? "Last window"
-                : now is null ? none
-                : Called(now)
-        );
+        var shown = now switch
+        {
+            null => none,
+            Configuration.LastWindow => LastWindow,
+            Convs.AnyTell => LastTell,
+            _ => Names.Of(now),
+        };
+        using var combo = ImRaii.Combo("##enter" + with, shown, ImGuiComboFlags.HeightLargest);
         if (!combo)
         {
-            if (!plain && ImGui.IsItemHovered())
+            if (with.Length > 0 && ImGui.IsItemHovered())
                 UI.Draw.Tip("While you aren't typing.");
             return;
         }
 
-        if (ImGui.Selectable(none, now is null && !last))
-            Pick(null, false);
-        if (plain && ImGui.Selectable("Last window", last))
-            Pick(null, true);
-        if (plain && ImGui.IsItemHovered())
-            UI.Draw.Tip("The popout you last typed in.");
-
-        Offer(Convs.AnyTell);
+        Choices(with, none, LastTell);
+        if (now is null or Configuration.LastWindow)
+            return;
         ImGui.Separator();
-        foreach (var t in plugin.Window.Every().ToList())
-            if (t == Convs.Home || Convs.IsTab(t) || (!Convs.IsTell(t) && Names.ReplyTarget(t) is not null))
-                Offer(t);
+        using var menu = ImRaii.Menu("If not available");
+        if (ImGui.IsItemHovered())
+            UI.Draw.Tip("Like a hidden tab, or no tell since you logged in.");
+        if (menu)
+            Choices(Configuration.Otherwise + with, Current, "Older tell");
 
-        void Offer(string conv)
+        void Choices(string key, string first, string tell)
         {
-            if (ImGui.Selectable($"{Called(conv)}##{conv}", now == conv))
-                Pick(conv, false);
-        }
+            var chosen = c.EnterOpens.GetValueOrDefault(key);
+            if (ImGui.Selectable(first, chosen is null))
+            {
+                c.EnterOpens.Remove(key);
+                plugin.Save();
+            }
 
-        void Pick(string? conv, bool lastWindow)
-        {
-            if (conv is null)
-                c.EnterOpens.Remove(with);
-            else
-                c.EnterOpens[with] = conv;
-            if (plain)
-                c.EnterLast = lastWindow;
-            plugin.Save();
-        }
+            Offer(LastWindow, Configuration.LastWindow);
+            if (ImGui.IsItemHovered())
+                UI.Draw.Tip("The one you last typed in.");
+            Offer(tell, Convs.AnyTell);
+            ImGui.Separator();
+            foreach (var t in plugin.Window.Every().ToList())
+                if (t == Convs.Home || Convs.IsTab(t) || (!Convs.IsTell(t) && Names.ReplyTarget(t) is not null))
+                    Offer(Names.Of(t), t);
 
-        static string Called(string conv) => conv == Convs.AnyTell ? "Last tell" : Names.Of(conv);
+            void Offer(string name, string conv)
+            {
+                if (!ImGui.Selectable($"{name}##{conv}", chosen == conv))
+                    return;
+                c.EnterOpens[key] = conv;
+                plugin.Save();
+            }
+        }
     }
 
     private void StartSpelling()

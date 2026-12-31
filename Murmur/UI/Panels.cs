@@ -93,9 +93,10 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
     // Where was typed last. The main window has no name here.
     public string? TypedIn { get; set; }
 
+    // False for the main window, or for a popout that is gone.
     public bool TypeAgain()
     {
-        if (!plugin.Config.EnterLast || TypedIn is not { } conv || For(conv) is not { Typing: true } p)
+        if (TypedIn is not { } conv || For(conv) is not { Typing: true } p)
             return false;
         plugin.Summon();
         Raise(conv);

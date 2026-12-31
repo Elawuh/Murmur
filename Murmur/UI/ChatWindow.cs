@@ -496,27 +496,43 @@ public sealed partial class ChatWindow : Window
     // Opens what was chosen for Enter with that key held, ready to type.
     public bool EnterTo(string with)
     {
+        var opens = plugin.Config.EnterOpens;
         // The small chat in duties has a tab of its own.
-        if (!plugin.Config.EnterOpens.TryGetValue(with, out var conv) || (with.Length == 0 && Small))
+        if (!opens.TryGetValue(with, out var chosen) || (with.Length == 0 && Small && chosen != Configuration.LastWindow))
             return false;
-        if (conv == Convs.AnyTell)
+        // Not a tell from another day, unless asked for: it is easily written to by mistake.
+        var last = plugin.LoggedInAt is { } since ? plugin.Store.LastTell(since) : null;
+        if ((Writable(chosen, last) ?? Writable(opens.GetValueOrDefault(Configuration.Otherwise + with), OlderTell())) is not { } conv)
+            return false;
+        if (conv == Configuration.LastWindow)
         {
-            // Not someone from another day, who is easily written to by mistake.
-            if (plugin.LoggedInAt is not { } since || plugin.Store.LastTell(since) is not { } tell)
-                return false;
-            conv = tell;
+            // Without that popout it is the main window.
+            if (!plugin.Panels.TypeAgain())
+                Focus(null, "");
+            return true;
         }
-        else if (!Every().Contains(conv))
-            return false;
-        // A popout with nowhere to type, and no channel to write to from here.
-        if (plugin.Panels.For(conv) is { Typing: false } && Names.ReplyTarget(conv) is null)
-            return false;
+
         plugin.Summon();
         if (conv == View && plugin.Panels.For(conv) is null)
             Focus(null, "");
         else
             Answer(conv);
         return true;
+    }
+
+    private string? OlderTell() => plugin.Actions.ReplyTo() is { } who ? Convs.Tell(who.Name, who.World) : null;
+
+    // The chat itself, when it is there and has somewhere to type.
+    private string? Writable(string? conv, string? tell)
+    {
+        if (conv == Convs.AnyTell)
+            return tell;
+        if (conv == Configuration.LastWindow)
+            return conv;
+        if (conv is null || !Every().Contains(conv))
+            return null;
+        // A popout with nowhere to type, and no channel to write to from here.
+        return plugin.Panels.For(conv) is { Typing: false } && Names.ReplyTarget(conv) is null ? null : conv;
     }
 
     public void OpenPlayer(string name, string world)
