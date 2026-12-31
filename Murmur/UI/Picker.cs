@@ -118,6 +118,12 @@ public sealed class Picker(Plugin plugin, ChatInput input)
 
     private void Refresh()
     {
+        // Mods can be searched for too, so the list can be another one now.
+        if (plugin.ModdedEmotes.Take() is { } modded)
+            plugin.Cost.Note($"{modded} modded, {Postures.Now()}");
+        if (tab == 1 && plugin.Config.ModdedEmotes && plugin.ModdedEmotes.See(Postures.Now()))
+            cached = (-1, "");
+
         if (cached == (tab, query))
             return;
         cached = (tab, query);
@@ -130,15 +136,14 @@ public sealed class Picker(Plugin plugin, ChatInput input)
                 break;
             case 1:
                 using (plugin.Cost.Slow("modded emotes"))
-                    if (plugin.ModdedEmotes.Look(plugin.Config.ModdedEmotes) is { } modded)
-                        plugin.Cost.Note($"{modded} modded");
+                    plugin.ModdedEmotes.Look(plugin.Config.ModdedEmotes);
                 plays = GameActions.Bypass;
                 locked.Clear();
                 locked.UnionWith(plugin.Actions.Emotes().Where(e => !GameActions.Unlocked(e)).Select(e => e.Id));
                 emotes = plugin
                     .Actions.Emotes()
                     .Where(e =>
-                        (Has(e.Name) || Has(e.Command) || Has(plugin.ModdedEmotes.Of(e.Name) ?? ""))
+                        (Has(e.Name) || Has(e.Command) || plugin.ModdedEmotes.Of(e.Id).Any(m => Has(m.Mod.Name)))
                         && (plays is not null || !locked.Contains(e.Id))
                     )
                     .ToList();
@@ -396,11 +401,19 @@ public sealed class Picker(Plugin plugin, ChatInput input)
             Head(i);
             var by = locked.Contains(emotes[i].Id) ? plays : null;
             var star = plugin.Config.EmoteKept.Contains(emotes[i].Command);
-            var mod = plugin.ModdedEmotes.Of(emotes[i].Name);
-            var hit = Row(i, emotes[i].Icon, emotes[i].Name, emotes[i].Command, by: by, star: star, modded: mod is not null);
+            var changes = plugin.ModdedEmotes.Of(emotes[i].Id);
+            var mods = changes.Count == 0 ? [] : ModdedEmotes.Mods(changes).Where(m => m.Folder.Length > 0).ToList();
+            var hit = Row(i, emotes[i].Icon, emotes[i].Name, emotes[i].Command, by: by, star: star, modded: changes.Count > 0);
             if (ImGui.IsItemHovered())
-                UI.Draw.Tip((by is null ? "" : $"With {by.Name}\n") + ModTip(mod) + KeepTip(plugin.Config.EmoteKept, emotes[i].Command));
-            Keep(plugin.Config.EmoteKept, emotes[i].Command);
+                UI.Draw.Tip(
+                    (by is null ? "" : $"With {by.Name}\n")
+                        + ModdedEmotes.Tell(changes)
+                        + (mods.Count > 0 ? OptionsTip : KeepTip(plugin.Config.EmoteKept, emotes[i].Command))
+                );
+            if (mods.Count > 0)
+                ModMenu(i, mods, emotes[i].Command);
+            else
+                Keep(plugin.Config.EmoteKept, emotes[i].Command);
             if (!hit)
                 continue;
             if (plugin.Outbox.Send(emotes[i].Command, input.Target) is { } problem)
@@ -412,13 +425,37 @@ public sealed class Picker(Plugin plugin, ChatInput input)
             ImGui.TextDisabled("No emotes match");
     }
 
-    private static string ModTip(string? mod) =>
-        mod switch
-        {
-            null => "",
-            "" => "Modded\n",
-            _ => $"Modded by {mod}\n",
-        };
+    private const string OptionsTip = "Right-click for options";
+
+    // One jump for each mod, the most important one first.
+    private void ModMenu(int i, List<ModdedEmotes.Mod> mods, string command)
+    {
+        ModdedEmotes.Mod? show = null;
+        using (ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, new Vector2(UI.Draw.Px(6), UI.Draw.Px(5))))
+        using (var menu = ImRaii.ContextPopupItem("emote" + i))
+            if (menu)
+            {
+                if (ImGui.Selectable(plugin.Config.EmoteKept.Contains(command) ? "Unfavourite" : "Favourite"))
+                {
+                    Flip(plugin.Config.EmoteKept, command);
+                    plugin.SaveQuietly();
+                    cached = (-1, "");
+                }
+
+                if (mods.Count > 1)
+                    ImGui.TextDisabled("Open in Penumbra");
+                foreach (var mod in mods)
+                    if (ImGui.Selectable(mods.Count == 1 ? "Open in Penumbra" : $"{mod.Name.Replace("##", "# #")}##{mod.Folder}"))
+                        show = mod;
+            }
+
+        if (show is null)
+            return;
+        if (Penumbra.Show(show))
+            ImGui.CloseCurrentPopup();
+        else
+            input.Fail("Penumbra couldn't open that mod");
+    }
 
     private void DrawPhrases()
     {
@@ -501,7 +538,7 @@ public sealed class Picker(Plugin plugin, ChatInput input)
         var kept = plugin.Config.ActionKept;
         var hit = Row(i, 0, "/" + c.Name, c.IsShortcut ? c.Lines()[0] : "", star: kept.Contains(c.Name));
         if (ImGui.IsItemHovered())
-            UI.Draw.Tip("Right-click for options");
+            UI.Draw.Tip(OptionsTip);
         var edit = false;
         using (ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, new Vector2(UI.Draw.Px(6), UI.Draw.Px(5))))
         using (var menu = ImRaii.ContextPopupItem("action" + i))

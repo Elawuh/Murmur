@@ -159,7 +159,7 @@ public sealed partial class Plugin : IDalamudPlugin
 
     public ModdedEmotes ModdedEmotes { get; } = new(() => ReadMods());
 
-    public static Func<ModdedEmotes.Mods?> ReadMods = Penumbra.Emotes;
+    public static Func<Func<Dictionary<uint, ModdedEmotes.Emote>>?> ReadMods = Penumbra.Emotes;
 
     public PartyWatch PartyWatch { get; }
 

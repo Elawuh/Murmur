@@ -13,22 +13,30 @@ public sealed unsafe partial class WindowTests
         }
 
         var emotes = plugin.Actions.Emotes();
-        var (dance, wave, bow) = (Named("/dance"), Named("/wave"), Named("/bow"));
-        string Named(string command) => emotes.First(e => e.Command == command).Name;
-        static ModdedEmotes.Mod Mod(string name, int priority, params string[] emotes) =>
-            new(name, priority, i => emotes.Contains(i[ModdedEmotes.Mark.Length..]));
+        uint Id(string command) => emotes.First(e => e.Command == command).Id;
         var asked = 0;
-        ModdedEmotes.Mods? now = new(
-            [ModdedEmotes.Mark + dance, ModdedEmotes.Mark + wave, "Plain Robe"],
-            [Mod("Slow Waltz", 1, dance, bow), Mod("Lantern Dance", 5, dance)]
-        );
+        var (lantern, chair) = (new ModdedEmotes.Mod("Lantern Dance", "Lantern Dance folder"), new ModdedEmotes.Mod("Cosy Chair", "Cosy"));
+        static ModdedEmotes.Emote All(params ModdedEmotes.Change[] changes) =>
+            new(changes, changes.Select(c => c.Way).Append("chair pose 0").Append("ground pose 0").ToHashSet());
+        Dictionary<uint, ModdedEmotes.Emote>? now = new()
+        {
+            [Id("/dance")] = All(new(lantern, EmotePart.Animation, "standing"), new(lantern, EmotePart.Sound, "standing")),
+            [Id("/lounge")] = All(
+                new(lantern, EmotePart.Animation, "chair pose 2"),
+                new(lantern, EmotePart.Animation, "chair pose 1"),
+                new(chair, EmotePart.Animation, "ground pose 1")
+            ),
+            [Id("/wave")] = All(new ModdedEmotes.Change(new("", ""), EmotePart.Animation, "standing")),
+        };
         var (read, time) = (Murmur.Plugin.ReadMods, DateTime.UtcNow);
         Murmur.Plugin.ReadMods = () =>
         {
             asked++;
-            return now;
+            return now is { } all ? () => all : null;
         };
         plugin.ModdedEmotes.Now = () => time;
+        var (postures, poses) = (Murmur.Game.Postures.Now, new Poses("standing", 2, 1, 0, null));
+        Murmur.Game.Postures.Now = () => poses;
         void Open(string find = "")
         {
             Press(ImGuiKey.Escape);
@@ -38,6 +46,8 @@ public sealed unsafe partial class WindowTests
             var at = LineOf("Emotes");
             ClickOn(at.X + 6, at.Y + 9);
             Frames(3);
+            // It is read beside the game.
+            Thread.Sleep(30);
             foreach (var ch in find)
                 ImGui.GetIO().AddInputCharacter(ch);
             Frames(5);
@@ -55,18 +65,71 @@ public sealed unsafe partial class WindowTests
         var tip = Tip("/dance");
         Shot("62f-modded-emote");
         Ok(
-            "modded emotes: by the mod that wins",
-            tip.Contains("ModdedbyLanternDance") && !tip.Contains("SlowWaltz") && tip.Contains("Right-clicktofavourite"),
+            "modded emotes: says which mod, and what of it",
+            tip.Contains("LanternDance:animation,sound") && tip.Contains("Right-clickforoptions"),
             tip
         );
         Ok("modded emotes: asked once, however much is typed", asked == 1, asked);
+        var row = LineOf("/dance");
+        void Menu(string pick)
+        {
+            ClickOn(row.X, row.Y + 6, 1);
+            Frames(4);
+            if (pick != "Favourite")
+                Shot("62h-modded-menu" + pick);
+            var at = LineOf(pick);
+            ClickOn(at.X + 6, at.Y + 6);
+            Frames(4);
+        }
+        var shown = new List<string>();
+        var works = false;
+        var show = Murmur.Game.Penumbra.Show;
+        Murmur.Game.Penumbra.Show = m =>
+        {
+            shown.Add(m.Folder);
+            return works;
+        };
+        plugin.Config.EmoteKept.Clear();
+        var before = sent.Count;
+        Menu("Favourite");
+        Ok("modded emotes: still a favourite from the menu", plugin.Config.EmoteKept is ["/dance"] && shown.Count == 0);
+        Menu("OpeninPenumbra");
+        Ok("modded emotes: says when Penumbra can't open it", shown.Count == 1 && See().Contains("Penumbracouldn'topenthatmod"), See());
+        works = true;
+        Open("dance");
+        Menu("OpeninPenumbra");
+        Ok(
+            "modded emotes: opens the mod that wins, and sends nothing",
+            shown is [_, "Lantern Dance folder"] && sent.Count == before && !See().Contains("Showinchat"),
+            string.Join(",", shown)
+        );
+        plugin.Config.EmoteKept.Clear();
+        Open("/lounge");
+        tip = Tip("/lounge");
+        Shot("62i-modded-sit");
+        Ok(
+            "modded emotes: a line for each mod",
+            tip.Contains("LanternDance:animation(chairpose2)") && tip.Contains("CosyChair:animation(groundpose1)"),
+            tip
+        );
+        row = LineOf("/lounge");
+        Menu("CosyChair");
+        Ok("modded emotes: and a jump for each", shown is [_, _, "Cosy"], string.Join(",", shown));
+        Murmur.Game.Penumbra.Show = show;
+        Open("/lounge");
+        poses = poses with { Chair = 0, Ground = 0 };
+        Ok("modded emotes: not for a pose you haven't picked", !Tip("/lounge").Contains("animation"), See());
         Open("lantern");
         var found = See();
         Ok("modded emotes: found by the mod's name", found.Contains("/dance") && !found.Contains("/bow"), found);
         Open("wave");
-        Ok("modded emotes: marked without knowing the mod", Tip("/wave") is var w && w.Contains("Modded") && !w.Contains("Moddedby"), w);
+        Ok(
+            "modded emotes: marked without knowing the mod",
+            Tip("/wave") is var w && w.Contains("Modded:animation") && w.Contains("Right-clicktofavourite"),
+            w
+        );
         Open("bow");
-        Ok("modded emotes: not for an option that is off", !Tip("/bow").Contains("Modded"));
+        Ok("modded emotes: not for one that nothing changes", !Tip("/bow").Contains("Modded"));
         Open();
         ImGui.GetIO().AddMousePosEvent(5, 5);
         Shot("62g-modded-list");
@@ -81,6 +144,7 @@ public sealed unsafe partial class WindowTests
         Press(ImGuiKey.Escape);
         Frames(3);
         Murmur.Plugin.ReadMods = read;
+        Murmur.Game.Postures.Now = postures;
         plugin.ModdedEmotes.Now = () => DateTime.UtcNow;
     }
 }

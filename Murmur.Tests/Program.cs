@@ -394,6 +394,7 @@ var sq = Path.Combine(path, "game", "sqpack");
 if (Directory.Exists(sq))
 {
     var game = new GameData(sq, new LuminaOptions { PanicOnSheetChecksumMismatch = false });
+    ModdedEmoteTests.Run((what, good, got) => Ok(what, good, got), game);
     foreach (
         var file in new[] { "chara/human/c0101/obj/body/b0001/model/c0101b0001_top.mdl", "chara/equipment/e0100/model/c0101e0100_top.mdl" }
     )

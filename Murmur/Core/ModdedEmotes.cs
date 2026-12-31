@@ -1,48 +1,185 @@
+using System.Text;
+
 namespace Murmur.Core;
 
-// Which emotes the player's own mods change, and the mod that wins.
-public sealed class ModdedEmotes(Func<ModdedEmotes.Mods?> read)
+public enum EmotePart
 {
-    // How Penumbra calls them in its lists.
-    public const string Mark = "Emote: ";
+    Animation,
+    Sound,
+    Effects,
+}
 
-    // Changed is what really changes, with the options that are on. Each mod's own list is of everything it could.
-    public sealed record Mods(IEnumerable<string> Changed, IReadOnlyList<Mod> On);
+// Which emotes the player's own mods change right now, what of them, and which mods do.
+public sealed class ModdedEmotes(Func<Func<Dictionary<uint, ModdedEmotes.Emote>>?> read)
+{
+    // Both are empty when something changes it but it can't be told what.
+    public sealed record Mod(string Name, string Folder);
 
-    public sealed record Mod(string Name, int Priority, Func<string, bool> Has);
+    public sealed record Change(Mod Mod, EmotePart Part, string Way);
 
+    // Ways has all that the emote has, also those that nothing changes.
+    public sealed record Emote(IReadOnlyList<Change> Changes, IReadOnlySet<string> Ways);
+
+    // One animation of an emote. Events has more of what it starts, when that is a file of its own.
+    public sealed record Play(uint Emote, string Way, string File, string? Events);
+
+    private const int MostLines = 6;
     private static readonly TimeSpan Fresh = TimeSpan.FromSeconds(5);
 
-    private Dictionary<string, string> found = [];
+    private Dictionary<uint, Emote> found = [];
+    private Dictionary<uint, IReadOnlyList<Change>> shown = [];
+    private Poses? shownFor;
+    private Task<Dictionary<uint, Emote>>? reading;
     private DateTime next;
 
     public Func<DateTime> Now = () => DateTime.UtcNow;
 
-    // Empty when it isn't known which, null when nothing changes it.
-    public string? Of(string emote) => found.GetValueOrDefault(emote);
+    // Of what the emote would do right now. Empty when nothing changes that. The most important one is first.
+    public IReadOnlyList<Change> Of(uint emote) => shown.GetValueOrDefault(emote, []);
 
-    // How many there are, when it was time to ask again.
-    public int? Look(bool on)
+    // True when that is something else now.
+    public bool See(Poses now)
+    {
+        if (shownFor == now)
+            return false;
+        shownFor = now;
+        shown = [];
+        foreach (var (id, emote) in found)
+        {
+            var ways = EmoteFiles.Now(id, emote.Ways, now).ToList();
+            var changes = emote.Changes.Where(c => ways.Contains(c.Way)).ToList();
+            if (changes.Count > 0)
+                shown[id] = changes;
+        }
+
+        return true;
+    }
+
+    // Reading goes on beside the game, and until it is done it's as it was before.
+    public void Look(bool on)
     {
         if (!on)
         {
-            (found, next) = ([], default);
-            return null;
+            (found, reading, next, shownFor) = ([], null, default, null);
+            return;
         }
 
-        if (Now() < next)
-            return null;
+        if (reading is not null || Now() < next)
+            return;
         next = Now() + Fresh;
-        found = read() is { } mods ? Sort(mods) : [];
+        if (read() is { } work)
+            reading = Task.Run(work);
+        else
+            (found, shownFor) = ([], null);
+    }
+
+    // How many there are, when it just became known.
+    public int? Take()
+    {
+        if (reading is not { IsCompleted: true } done)
+            return null;
+        reading = null;
+        (found, shownFor) = (done.IsCompletedSuccessfully ? done.Result : [], null);
         return found.Count;
     }
 
-    private static Dictionary<string, string> Sort(Mods mods)
+    // Got says what each file really is, and starts which sounds and effects are in one.
+    public static Dictionary<uint, Emote> Sort(
+        IReadOnlyList<Play> plays,
+        Func<IReadOnlyList<string>, IReadOnlyList<string>> got,
+        Func<string, IReadOnlyList<string>> starts,
+        Func<string, bool> exists,
+        string mods,
+        IReadOnlyDictionary<string, string> names
+    )
     {
-        var all = new Dictionary<string, string>();
-        foreach (var item in mods.Changed)
-            if (item.StartsWith(Mark, StringComparison.Ordinal))
-                all[item[Mark.Length..]] = mods.On.Where(m => m.Has(item)).MaxBy(m => m.Priority)?.Name ?? "";
-        return all;
+        var real = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        void Ask(IEnumerable<string> files)
+        {
+            var some = files.Where(f => !real.ContainsKey(f)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            if (some.Count == 0)
+                return;
+            var are = got(some);
+            for (var i = 0; i < some.Count; i++)
+                real[some[i]] = i < are.Count && EmoteFiles.Folder(mods, some[i], are[i]) is not null ? are[i] : some[i];
+        }
+
+        Mod? From(string file) =>
+            EmoteFiles.Folder(mods, file, real[file]) is not { } folder ? null
+            : names.TryGetValue(folder, out var name) ? new Mod(name, folder)
+            : new Mod("", "");
+        static IEnumerable<string> Both(Play p) => p.Events is { } events ? [p.File, events] : [p.File];
+
+        Ask(plays.SelectMany(Both));
+        Ask(plays.SelectMany(Both).Distinct().SelectMany(f => starts(real[f])));
+        var all = new Dictionary<uint, List<Change>>();
+        foreach (var p in plays)
+        {
+            void Add(Mod mod, EmotePart part)
+            {
+                var changes = all.TryGetValue(p.Emote, out var known) ? known : all[p.Emote] = [];
+                var change = new Change(mod, part, p.Way);
+                if (!changes.Contains(change))
+                    changes.Add(change);
+            }
+
+            if (From(p.File) is { } moves)
+                Add(moves, EmotePart.Animation);
+            foreach (var file in Both(p))
+            {
+                var by = From(file);
+                var before = by is null ? [] : starts(file);
+                foreach (var start in starts(real[file]))
+                    // Either the sound itself is another one, or the animation starts one that it didn't before.
+                    if ((From(start) ?? (by is not null && !before.Contains(start) && exists(start) ? by : null)) is { } mod)
+                        Add(mod, start.EndsWith(".scd", StringComparison.Ordinal) ? EmotePart.Sound : EmotePart.Effects);
+            }
+        }
+
+        var ways = plays.ToLookup(p => p.Emote, p => p.Way);
+        return all.ToDictionary(x => x.Key, x => new Emote(x.Value, ways[x.Key].ToHashSet()));
+    }
+
+    public static IReadOnlyList<Mod> Mods(IReadOnlyList<Change> changes) => [.. changes.Select(c => c.Mod).Distinct()];
+
+    // A line for each mod: its name, and what it changes.
+    public static string Tell(IReadOnlyList<Change> changes)
+    {
+        var text = new StringBuilder();
+        var mods = Mods(changes);
+        foreach (var mod in mods.Take(MostLines))
+        {
+            // Parts that are changed in the same ways go together.
+            var parts = changes
+                .Where(c => c.Mod == mod)
+                .GroupBy(c => c.Part)
+                .OrderBy(g => g.Key)
+                .Select(g => (Part: g.Key.ToString().ToLowerInvariant(), Ways: Ways([.. g.Select(c => c.Way).Distinct()])))
+                .GroupBy(x => x.Ways)
+                .Select(g => string.Join(", ", g.Select(x => x.Part)) + g.Key);
+            text.Append(mod.Name.Length > 0 ? mod.Name : "Modded").Append(": ").AppendJoin(", ", parts).Append('\n');
+        }
+
+        if (mods.Count > MostLines)
+            text.Append("and ").Append(mods.Count - MostLines).Append(" more\n");
+        return text.ToString();
+    }
+
+    // Just standing needs no word. Poses are put together: "pose 1, 2".
+    private static string Ways(IReadOnlyList<string> ways)
+    {
+        if (ways is [EmoteFiles.Standing])
+            return "";
+        var words = new List<string>();
+        var last = "";
+        foreach (var way in ways)
+        {
+            var cut = way.LastIndexOf(' ');
+            var kind = cut < 0 ? "" : way[..cut];
+            words.Add(kind.Length > 0 && kind == last ? way[(cut + 1)..] : way);
+            last = kind;
+        }
+
+        return $" ({string.Join(", ", words)})";
     }
 }
