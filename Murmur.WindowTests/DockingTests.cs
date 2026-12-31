@@ -467,6 +467,9 @@ public sealed unsafe partial class WindowTests
         w.Open(Convs.Home);
         void ScrollCheck(string what, float x, float top, float end)
         {
+            // Their text would count as being in the list.
+            plugin.Config.Previews = false;
+            plugin.Previews.Seen(Convs.Party);
             Shot("c0-scroll-" + what);
             Ok($"scroll bar, {what}: starts at the end", Paint.Letters().Contains("number299"));
             var id = config.Docks.Select(d => d.Root.Size).ToList();
@@ -508,6 +511,7 @@ public sealed unsafe partial class WindowTests
             for (var i = 0; i < 300; i++)
                 Say(XivChatType.Party, i % 2 == 0 ? Sela : Miri, "line number " + i);
             Frames(30);
+            plugin.Config.Previews = true;
         }
 
         void TestQuiet()

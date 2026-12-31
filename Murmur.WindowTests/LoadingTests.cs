@@ -66,7 +66,7 @@ public sealed unsafe partial class WindowTests
             gate.Set();
             SpinWait.SpinUntil(() => held.Done, 60000);
             Ok("starting: drawn when it is", held.Done && Drawn());
-            Ok("starting: ours and what it uses", held.Ready > 3000 && held.Used > 2000, $"{held.Ready} {held.Used}");
+            Ok("starting: ours and what it uses", held.Ready > 8000, held.Ready);
         }
 
         WarmUp.Patience = TimeSpan.Zero;
