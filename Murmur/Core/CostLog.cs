@@ -5,7 +5,6 @@ namespace Murmur.Core;
 // Writes down how long the parts of Murmur take, to look at afterwards or send along. Never with names or messages.
 public sealed class CostLog(FrameCost cost, string file, Func<string> about, Func<string> setup)
 {
-    private const double Slow = 3;
     private const int Seconds = 10,
         MostSlow = 20;
     private const long Longest = 2_000_000;
@@ -27,7 +26,7 @@ public sealed class CostLog(FrameCost cost, string file, Func<string> about, Fun
     {
         if (game.Add(whole, doing) && waits++ < MostSlow)
             lines.Add($"{Now} long {Number(whole)}: Murmur {Number(cost.LastTotal)} | {doing}{(around is null ? "" : ", " + around())}");
-        if (cost.LastTotal > Slow && slow++ < MostSlow)
+        if (cost.LastTotal > FrameCost.SlowFrame && slow++ < MostSlow)
             lines.Add(
                 Line("slow", cost.LastTotal, p => cost.Last(p), _ => "") + $" | cleaning {Number(cost.LastCleaning)} | {cost.LastNotes}"
             );

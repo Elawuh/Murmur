@@ -116,7 +116,39 @@ public sealed unsafe partial class WindowTests
             Frames(1);
         Shot("performance-breakdown");
         page = Paint.Letters();
-        Ok("performance: breakdown for me", page.Contains("Restofthechatwindow") && page.Contains("Behindthescenes"), page);
+        Ok("performance: breakdown for me", page.Contains("Restofthechatwindow") && page.Contains("Average"), page);
+        Ok(
+            "performance: the session",
+            page.Contains("Slowestthissession") && page.Contains("Slowframesthissession") && page.Contains("Session"),
+            page
+        );
+        Ok(
+            "performance: says what the colours are",
+            page.Contains("Popoutsandpills") && page.Contains("Checksandsaving") && page.Contains("Other"),
+            page
+        );
+        var under = LineOf("Resetsession");
+        ImGui.GetIO().AddMousePosEvent(under.X + 440, under.Y + 70);
+        Frames(3);
+        Shot("performance-pointed");
+        for (var i = 0; i < 4; i++)
+        {
+            ImGui.GetIO().AddMousePosEvent(under.X + 520, under.Y + 200);
+            ImGui.GetIO().AddMouseWheelEvent(0, -1);
+            Frames(2);
+        }
+
+        Shot("performance-rest");
+        page = Paint.Letters();
+        Ok("performance: and what isn't drawing", page.Contains("Behindthescenes") && page.Contains("Friends,jobs,hair,party"), page);
+        for (var i = 0; i < 4; i++)
+        {
+            ImGui.GetIO().AddMouseWheelEvent(0, 5);
+            Frames(2);
+        }
+
+        ImGui.GetIO().AddMousePosEvent(5, 5);
+        Frames(2);
         var parts = Enum.GetValues<Part>().Where(p => p != Part.Settings).ToList();
         Ok(
             "performance: the parts are the total",

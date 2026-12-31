@@ -2212,6 +2212,48 @@ Ok(
     cost.Frame();
     Ok("cost: a long wait empties the graph", Enumerable.Range(0, FrameCost.Moments).All(i => cost.At(i).Milliseconds == 0));
 
+    var day = new FrameCost(() => time);
+    void Drew(int milliseconds, double whole)
+    {
+        using (day.Of(Part.Rest))
+        {
+            time += ms;
+            using (day.Of(Part.Messages))
+                time += (milliseconds - 1) * ms;
+        }
+        day.Frame(whole);
+        time += 10 * ms;
+    }
+    Drew(400, 500);
+    for (var i = 0; i < 1000; i++)
+        Drew(2, 20);
+    Ok("cost: starting up isn't the slowest of the session", day.SlowFrames == 0 && near(day.Slowest.Milliseconds, 2), day.Slowest);
+    Drew(9, 60);
+    Drew(4, 90);
+    Ok(
+        "cost: the slowest of the session",
+        near(day.Slowest.Milliseconds, 9)
+            && day.Slowest.Most == Part.Messages
+            && day.SlowFrames == 2
+            && near(day.Session(Part.Messages), 8),
+        (day.Slowest, day.SlowFrames)
+    );
+    Ok("cost: the longest frame of the game, and Murmur's part", near(day.Longest.Whole, 90) && near(day.Longest.Murmur, 4), day.Longest);
+    var peak = Enumerable.Range(0, FrameCost.Moments).MaxBy(i => day.At(i).Milliseconds);
+    Ok(
+        "cost: what the slow one was made of",
+        near(day.At(peak, Part.Messages), 8) && near(day.At(peak, Part.Rest), 1) && near(day.At(peak).Whole, 60),
+        day.At(peak)
+    );
+    for (var i = 0; i < 1100; i++)
+        Drew(2, 20);
+    Ok(
+        "cost: the session goes on for longer than the graph",
+        near(day.Slowest.Milliseconds, 9) && near(day.Longest.Whole, 20) && near(day.Whole, 20)
+    );
+    day.StartOver();
+    Ok("cost: and can start over", day is { SlowFrames: 0, Slowest.Milliseconds: 0 } && day.Session(Part.Messages) == 0);
+
     var slow = new FrameCost(() => time);
     slow.Frame();
     using (slow.Slow("quick one"))

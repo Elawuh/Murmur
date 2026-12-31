@@ -348,7 +348,7 @@ public sealed class Theme
         return new Both(c, s);
     }
 
-    private static uint Hex(string s)
+    public static uint Hex(string s)
     {
         var v = Convert.ToUInt32(s, 16);
         return 0xFF000000 | ((v & 0xFF) << 16) | (v & 0xFF00) | (v >> 16);

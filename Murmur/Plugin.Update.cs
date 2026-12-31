@@ -26,6 +26,7 @@ public sealed partial class Plugin
             (c.OnlineDots, "online"),
             (c.BarInChat, "server bar"),
             (c.JobIcons, "job icons"),
+            (c.HairColours, "hair colours"),
             (c.Spelling, "spelling"),
         }.Where(s => !s.Item1);
         return $"Murmur {GetType().Assembly.GetName().Version}, {c.Layout}, {Environment.ProcessorCount} threads, off: {string.Join(", ", off.Select(s => s.Item2))}";
@@ -51,7 +52,7 @@ public sealed partial class Plugin
         using (Cost.Of(Part.Rest))
             Update();
         Cost.Always = Profiling;
-        var second = Cost.Frame();
+        var second = Cost.Frame(game.UpdateDelta.TotalMilliseconds);
         if (Cost.Always && Cost.On)
             costLog.Frame(second, game.UpdateDelta.TotalMilliseconds, doing, Around);
     }
