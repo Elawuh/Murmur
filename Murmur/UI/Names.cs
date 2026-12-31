@@ -17,6 +17,7 @@ public static class Names
     public static Func<string> CompanyName = GameActions.CompanyName;
 
     public static Func<bool> WithGroups = () => true;
+    public static Func<bool> HintsGroups = () => false;
 
     public static Func<string, string, string> Nickname = (_, _) => "";
 
@@ -34,12 +35,14 @@ public static class Names
 
     public static string Label(Target t) =>
         t.Chan == Chan.Tell ? Short(t.Name, t.World)
-        : Group(t) is { Length: > 0 } name ? name
+        : OnButton(t) is { Length: > 0 } name ? name
         : t.Label;
 
-    // What a linkshell or the free company is called, unless that isn't wanted on buttons.
-    public static string Group(Target t) =>
-        Mask.On || !WithGroups() ? ""
+    public static string OnButton(Target t) => WithGroups() ? Group(t) : "";
+
+    // What a linkshell or the free company is called.
+    private static string Group(Target t) =>
+        Mask.On ? ""
         : t.Chan == Chan.FreeCompany ? CompanyName()
         : t.Chan is Chan.Linkshell or Chan.CrossLinkshell ? LinkshellName(t.Conv)
         : "";
@@ -137,6 +140,11 @@ public static class Names
             Chan.Yell => "Yell to the area",
             Chan.Shout => "Shout to the zone",
             Chan.Tell => "Message " + Short(t.Name, t.World),
-            _ => "Message " + Of(t),
+            _ => "Message "
+                + (
+                    HintsGroups() && Group(t) is { Length: > 0 } name ? name
+                    : Convs.IsLinkshell(t.Conv) ? t.Label
+                    : Of(t)
+                ),
         };
 }

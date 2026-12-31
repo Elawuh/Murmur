@@ -267,7 +267,26 @@ public sealed unsafe partial class WindowTests
             Beside(Chan.FreeCompany) is var off && !off.Contains("CopperKettle") && off.Contains("FC"),
             off
         );
+        plugin.Config.GroupHints = true;
+        Ok(
+            "message text: a name of its own",
+            Beside(Chan.FreeCompany) is var hint && hint.Contains("MessageCopperKettle") && hint.Contains("FC"),
+            hint
+        );
         plugin.Config.GroupNames = true;
+        shell = Beside(Chan.CrossLinkshell);
+        Shot("113g-both-names");
+        Ok("message text: both at once", shell.Contains("MessageMoonlitTeahouse") && !shell.Contains("CW1"), shell);
+        plugin.HideNames(true);
+        Ok("message text: not while names are hidden", !Beside(Chan.CrossLinkshell).Contains("MessageMoonlitTeahouse"));
+        plugin.HideNames(false);
+        plugin.Config.GroupHints = false;
+        plugin.Settings.IsOpen = true;
+        Frames(3);
+        SettingsPage("Typing");
+        Shot("113h-name-switches");
+        plugin.Settings.IsOpen = false;
+        Frames(3);
         plugin.HideNames(true);
         Ok("channel button: not while names are hidden", !Beside(Chan.CrossLinkshell).Contains("MoonlitTeahouse"));
         Ok("channel button: nor the company's", !Beside(Chan.FreeCompany).Contains("CopperKettle"));

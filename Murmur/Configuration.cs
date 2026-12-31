@@ -138,8 +138,9 @@ public sealed class Configuration : IPluginConfiguration
     public bool FriendsFirst = true;
     public AroundSort AroundSort;
 
-    // Linkshells and the free company by name on the button beside the text box.
+    // Linkshells and the free company by name on the button beside the text box, and in the "Message…" inside it.
     public bool GroupNames = true;
+    public bool GroupHints;
     public string SideTab = "";
     public List<string> SideOrder = [];
 

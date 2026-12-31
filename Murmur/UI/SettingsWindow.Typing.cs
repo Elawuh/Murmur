@@ -42,7 +42,8 @@ public sealed partial class SettingsWindow
         PopoutInput(c);
 
         Section("Text box");
-        Check("Linkshell and FC names", ref c.GroupNames, "On the button beside it.");
+        Check("Linkshell and FC names on the button", ref c.GroupNames, "When off, CW1 or FC.");
+        Check("Linkshell and FC names in the text box", ref c.GroupHints, "When off, \"Message CW1\".");
         Label("Message preview");
         foreach (
             var (when, name) in new[]
