@@ -95,6 +95,32 @@ public sealed unsafe partial class WindowTests
         c.HideNative = false;
         Is("unless the game's chat is there", "game", Then("", new(19, 0)));
 
+        // Another plugin that starts a tell only tells the game who it is for.
+        string Elsewhere(string name, string world, int updates)
+        {
+            w.Open(Convs.Party);
+            w.Input.SetTarget(new Target(Chan.Party));
+            ClickOn(W - 3, 3);
+            Frames(4);
+            o.Told(name, world);
+            for (var i = 0; i < updates; i++)
+                o.Update();
+            Frames(4);
+            return (w.Input.Active ? "" : "not typing ") + w.Input.Target.Chan + w.Input.Target.Name;
+        }
+        (c.TakeKeys, c.HideNative) = (true, false);
+        Is("a tell another plugin starts", "TellSela Marsh", Elsewhere("Sela Marsh", plugin.HomeWorld, 3));
+        o.Told("Hale Winter", plugin.HomeWorld);
+        Is("the game's own menu says more", "Linkshell3", Then("", new(21, 0)));
+        o.Update();
+        o.Update();
+        Is("and it is only taken over once", "Party", Elsewhere("", "", 3).Replace("not typing ", ""));
+        (c.TakeKeys, c.HideNative) = (false, true);
+        Is("also with only the game's chat hidden", "TellHale Winter", Elsewhere("Hale Winter", plugin.HomeWorld, 3));
+        (c.TakeKeys, c.HideNative) = (false, false);
+        Is("but not with the game's chat in use", "not typing Party", Elsewhere("Hale Winter", plugin.HomeWorld, 3));
+        Is("nor without a name", "not typing Party", Elsewhere("", "", 3));
+
         List<int> mine = [1, 3, 4];
         int Step(int from, int by) => Murmur.Game.KeyTakeover.Step(mine, from, by);
         Ok(

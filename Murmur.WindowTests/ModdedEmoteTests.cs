@@ -17,7 +17,7 @@ public sealed unsafe partial class WindowTests
         var asked = 0;
         var (lantern, chair) = (new ModdedEmotes.Mod("Lantern Dance", "Lantern Dance folder"), new ModdedEmotes.Mod("Cosy Chair", "Cosy"));
         static ModdedEmotes.Emote All(params ModdedEmotes.Change[] changes) =>
-            new(changes, changes.Select(c => c.Way).Append("chair pose 0").Append("ground pose 0").ToHashSet());
+            new(changes, changes.Select(c => c.Way).Append("default chair pose").Append("default ground pose").ToHashSet());
         Dictionary<uint, ModdedEmotes.Emote>? now = new()
         {
             [Id("/dance")] = All(new(lantern, EmotePart.Animation, "standing"), new(lantern, EmotePart.Sound, "standing")),
@@ -25,6 +25,13 @@ public sealed unsafe partial class WindowTests
                 new(lantern, EmotePart.Animation, "chair pose 2"),
                 new(lantern, EmotePart.Animation, "chair pose 1"),
                 new(chair, EmotePart.Animation, "ground pose 1")
+            ),
+            [Id("/changepose")] = All(
+                new(lantern, EmotePart.Animation, "default pose"),
+                new(lantern, EmotePart.Animation, "pose 1"),
+                new(lantern, EmotePart.Animation, "pose 2"),
+                new(chair, EmotePart.Animation, "pose 4"),
+                new(chair, EmotePart.Animation, "chair pose 1")
             ),
             [Id("/wave")] = All(new ModdedEmotes.Change(new("", ""), EmotePart.Animation, "standing")),
         };
@@ -35,7 +42,7 @@ public sealed unsafe partial class WindowTests
             return now is { } all ? () => all : null;
         };
         plugin.ModdedEmotes.Now = () => time;
-        var (postures, poses) = (Murmur.Game.Postures.Now, new Poses("standing", 2, 1, 0, null));
+        var (postures, poses) = (Murmur.Game.Postures.Now, new Poses("standing", 2, 1, 0, "pose 2"));
         Murmur.Game.Postures.Now = () => poses;
         void Open(string find = "")
         {
@@ -109,7 +116,7 @@ public sealed unsafe partial class WindowTests
         Shot("62i-modded-sit");
         Ok(
             "modded emotes: a line for each mod",
-            tip.Contains("LanternDance:animation(chairpose2)") && tip.Contains("CosyChair:animation(groundpose1)"),
+            tip.Contains("LanternDance:animation(chairpose2,1)") && tip.Contains("CosyChair:animation(groundpose1)"),
             tip
         );
         row = LineOf("/lounge");
@@ -118,7 +125,24 @@ public sealed unsafe partial class WindowTests
         Murmur.Game.Penumbra.Show = show;
         Open("/lounge");
         poses = poses with { Chair = 0, Ground = 0 };
-        Ok("modded emotes: not for a pose you haven't picked", !Tip("/lounge").Contains("animation"), See());
+        tip = Tip("/lounge");
+        Shot("62j-not-now");
+        Ok(
+            "modded emotes: nothing stands out for another pose",
+            tip.Contains("LanternDance:animation(chairpose2,1)") && Paint.InkOf("chairpose2") != plugin.Theme.Accent,
+            tip
+        );
+        Open("/changepose");
+        tip = Tip("/changepose");
+        Shot("62k-poses");
+        Ok(
+            "modded emotes: all poses, and the next one stands out",
+            tip.Contains("LanternDance:animation(defaultpose,1,2)")
+                && tip.Contains("CosyChair:animation(pose4,chairpose1)")
+                && Paint.InkOf("2)") == plugin.Theme.Accent
+                && Paint.InkOf("defaultpose") != plugin.Theme.Accent,
+            $"{tip} {Paint.InkOf("2)"):x} {plugin.Theme.Accent:x}"
+        );
         Open("lantern");
         var found = See();
         Ok("modded emotes: found by the mod's name", found.Contains("/dance") && !found.Contains("/bow"), found);

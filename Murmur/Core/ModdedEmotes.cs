@@ -1,5 +1,3 @@
-using System.Text;
-
 namespace Murmur.Core;
 
 public enum EmotePart
@@ -20,22 +18,28 @@ public sealed class ModdedEmotes(Func<Func<Dictionary<uint, ModdedEmotes.Emote>>
     // Ways has all that the emote has, also those that nothing changes.
     public sealed record Emote(IReadOnlyList<Change> Changes, IReadOnlySet<string> Ways);
 
+    // Now has the ways it would be played in right now.
+    public sealed record Seen(IReadOnlyList<Change> Changes, IReadOnlySet<string> Now)
+    {
+        public bool Applies => Changes.Any(c => Now.Contains(c.Way));
+    }
+
     // One animation of an emote. Events has more of what it starts, when that is a file of its own.
     public sealed record Play(uint Emote, string Way, string File, string? Events);
 
-    private const int MostLines = 6;
+    private const int MostLines = 8;
     private static readonly TimeSpan Fresh = TimeSpan.FromSeconds(5);
 
     private Dictionary<uint, Emote> found = [];
-    private Dictionary<uint, IReadOnlyList<Change>> shown = [];
+    private Dictionary<uint, Seen> shown = [];
     private Poses? shownFor;
     private Task<Dictionary<uint, Emote>>? reading;
     private DateTime next;
 
     public Func<DateTime> Now = () => DateTime.UtcNow;
 
-    // Of what the emote would do right now. Empty when nothing changes that. The most important one is first.
-    public IReadOnlyList<Change> Of(uint emote) => shown.GetValueOrDefault(emote, []);
+    // Null when nothing changes that emote.
+    public Seen? Of(uint emote) => shown.GetValueOrDefault(emote);
 
     // True when that is something else now.
     public bool See(Poses now)
@@ -46,10 +50,7 @@ public sealed class ModdedEmotes(Func<Func<Dictionary<uint, ModdedEmotes.Emote>>
         shown = [];
         foreach (var (id, emote) in found)
         {
-            var ways = EmoteFiles.Now(id, emote.Ways, now).ToList();
-            var changes = emote.Changes.Where(c => ways.Contains(c.Way)).ToList();
-            if (changes.Count > 0)
-                shown[id] = changes;
+            shown[id] = new(emote.Changes, EmoteFiles.Now(id, emote.Ways, now).ToHashSet());
         }
 
         return true;
@@ -142,44 +143,59 @@ public sealed class ModdedEmotes(Func<Func<Dictionary<uint, ModdedEmotes.Emote>>
 
     public static IReadOnlyList<Mod> Mods(IReadOnlyList<Change> changes) => [.. changes.Select(c => c.Mod).Distinct()];
 
+    // A piece of a line. Lit is what the emote would do right now.
+    public readonly record struct Bit(string Text, bool Lit = false);
+
     // A line for each mod: its name, and what it changes.
-    public static string Tell(IReadOnlyList<Change> changes)
+    public static IReadOnlyList<IReadOnlyList<Bit>> Tell(Seen seen)
     {
-        var text = new StringBuilder();
-        var mods = Mods(changes);
+        var lines = new List<IReadOnlyList<Bit>>();
+        var mods = Mods(seen.Changes);
         foreach (var mod in mods.Take(MostLines))
         {
+            var line = new List<Bit> { new((mod.Name.Length > 0 ? mod.Name : "Modded") + ": ") };
             // Parts that are changed in the same ways go together.
-            var parts = changes
-                .Where(c => c.Mod == mod)
+            var parts = seen
+                .Changes.Where(c => c.Mod == mod)
                 .GroupBy(c => c.Part)
                 .OrderBy(g => g.Key)
-                .Select(g => (Part: g.Key.ToString().ToLowerInvariant(), Ways: Ways([.. g.Select(c => c.Way).Distinct()])))
-                .GroupBy(x => x.Ways)
-                .Select(g => string.Join(", ", g.Select(x => x.Part)) + g.Key);
-            text.Append(mod.Name.Length > 0 ? mod.Name : "Modded").Append(": ").AppendJoin(", ", parts).Append('\n');
+                .Select(g => (Part: g.Key.ToString().ToLowerInvariant(), Ways: g.Select(c => c.Way).Distinct().ToList()))
+                .GroupBy(x => string.Join('|', x.Ways));
+            foreach (var same in parts)
+            {
+                if (line.Count > 1)
+                    line.Add(new(", "));
+                line.Add(new(string.Join(", ", same.Select(x => x.Part))));
+                line.AddRange(Ways(same.First().Ways, seen.Now));
+            }
+
+            lines.Add(line);
         }
 
         if (mods.Count > MostLines)
-            text.Append("and ").Append(mods.Count - MostLines).Append(" more\n");
-        return text.ToString();
+            lines.Add([new($"and {mods.Count - MostLines} more")]);
+        return lines;
     }
 
-    // Just standing needs no word. Poses are put together: "pose 1, 2".
-    private static string Ways(IReadOnlyList<string> ways)
+    // Just standing needs no word while you do. Poses are put together: "default pose, 1, 2".
+    private static IEnumerable<Bit> Ways(IReadOnlyList<string> ways, IReadOnlySet<string> now)
     {
-        if (ways is [EmoteFiles.Standing])
-            return "";
-        var words = new List<string>();
+        if (ways is [EmoteFiles.Standing] && now.Contains(EmoteFiles.Standing))
+            yield break;
         var last = "";
-        foreach (var way in ways)
+        for (var i = 0; i < ways.Count; i++)
         {
+            var way = ways[i];
             var cut = way.LastIndexOf(' ');
-            var kind = cut < 0 ? "" : way[..cut];
-            words.Add(kind.Length > 0 && kind == last ? way[(cut + 1)..] : way);
+            var kind =
+                way.StartsWith("default ", StringComparison.Ordinal) ? way[8..]
+                : cut < 0 ? ""
+                : way[..cut];
+            yield return new(i == 0 ? " (" : ", ");
+            yield return new(kind.Length > 0 && kind == last ? way[(cut + 1)..] : way, now.Contains(way));
             last = kind;
         }
 
-        return $" ({string.Join(", ", words)})";
+        yield return new(")");
     }
 }

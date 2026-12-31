@@ -91,8 +91,11 @@ public static partial class EmoteFiles
         (PoseKind.Accessory, "", "ornament_sp/m6016/onm_pose", 1),
     ];
 
-    public static string Pose(PoseKind kind, int number) =>
-        kind == PoseKind.Idle ? $"pose {number}" : $"{kind.ToString().ToLowerInvariant()} pose {number}";
+    public static string Pose(PoseKind kind, int number)
+    {
+        var name = kind == PoseKind.Idle ? "pose" : $"{kind.ToString().ToLowerInvariant()} pose";
+        return number == 0 ? "default " + name : $"{name} {number}";
+    }
 
     // What an emote plays, and when.
     public static IEnumerable<(string Timeline, string Way)> Plays(uint emote, IReadOnlyList<string> timelines)
@@ -200,8 +203,14 @@ public static partial class EmoteFiles
     // What happens while it plays, for all races.
     public static string Events(string timeline) => $"chara/action/{timeline}.tmb";
 
+    // Bypass Emote plays an emote you don't have over one you do. It takes that back once you use the one you have.
+    private const string Borrowed = "_BypassEmote_";
+
     // The folder of the mod a file is from. Empty when it isn't from one that can be told, null when nothing changed it.
-    public static string? Folder(string mods, string asked, string got)
+    public static string? Folder(string mods, string asked, string got) =>
+        In(mods, asked, got) is { } folder && !folder.StartsWith(Borrowed, StringComparison.OrdinalIgnoreCase) ? folder : null;
+
+    private static string? In(string mods, string asked, string got)
     {
         static string Plain(string s) => s.Replace('\\', '/').TrimEnd('/');
         (mods, got) = (Plain(mods), Plain(got));

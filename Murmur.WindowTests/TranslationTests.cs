@@ -87,6 +87,46 @@ public sealed unsafe partial class WindowTests
         Say(XivChatType.Echo, "", $"[Quillwork] [FC] {Sela}@{home}: a page");
         Ok("translations: another plugin's stay in Alerts", In(Convs.Alerts, "a page"));
 
+        // A macro is a line that says so, and then one for each of its lines.
+        void Lines(string who, params string[] lines)
+        {
+            Babel(who + " (macro):");
+            foreach (var l in lines)
+                Say(XivChatType.Echo, "", new SeStringBuilder().AddUiForeground(35).AddText("  " + l).AddUiForegroundOff().Build());
+        }
+        foreach (var l in new[] { "tours au nord", "soigneurs au sud", "bonne chance" })
+            Say(XivChatType.Alliance, Juno, l);
+        var alerts = store.Get(Convs.Alerts).Count;
+        Lines($"[Alliance] {Juno}@{home}", "tanks north", "healers south", "good luck");
+        Frames(4);
+        var macro = store.Get(Convs.Party)[^1];
+        Ok(
+            "translations: a macro is one, under the last line of it",
+            macro is { Said: "tanks north\nhealers south\ngood luck", Of.Text: "bonne chance" } && store.Get(Convs.Alerts).Count == alerts,
+            macro.Said
+        );
+        w.Open(Convs.Party);
+        Frames(6);
+        Shot("m3-macro");
+        var (north, south) = (Paint.Find("tanksnorth") ?? default, Paint.Find("healerssouth") ?? default);
+        Ok("translations: with its lines below each other", south.Y - north.Y > 8 && Math.Abs(south.X - north.X) < 24, $"{north} {south}");
+        Lines($"[Alliance] {Juno}@{home}", "one more", "and another");
+        Say(XivChatType.Alliance, Sela, "d'accord");
+        var after = store.Get(Convs.Party).TakeLast(2).Select(m => m.Said).ToList();
+        Ok(
+            "translations: a macro comes before what is said next",
+            after is ["one more\nand another", "d'accord"],
+            string.Join(" / ", after)
+        );
+        Lines($"[FC] Hale Winter@{home}", "nobody said", "any of this");
+        Frames(4);
+        Ok(
+            "translations: a macro of someone who said nothing",
+            store.Get(Convs.Alerts)[^1].Text.ReplaceLineEndings("\n").EndsWith("nobody said\nany of this")
+        );
+        Say(XivChatType.Echo, "", "  two spaces");
+        Ok("translations: other lines with spaces are left alone", store.Get(Convs.Alerts)[^1].Text.Trim() == "two spaces");
+
         w.Open(Convs.Near);
         Frames(3);
         Say(XivChatType.Party, Sela, "merci");

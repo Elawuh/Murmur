@@ -23,6 +23,16 @@ public sealed partial record Translation(string Channel, string Name, string Wor
         return m.Success ? new(m.Groups["channel"].Value, m.Groups["name"].Value, m.Groups["world"].Value, m.Length) : null;
     }
 
+    // A macro comes as "[Babel] [FC] Juno Farrow@Moogle (macro):", with a line of its own for each of its lines.
+    [GeneratedRegex(@"^(\s*\[babel\].*\S) \(macro\):\s*$", RegexOptions.IgnoreCase)]
+    private static partial Regex Heading();
+
+    // How it starts when it is one message.
+    public static string? Macro(string text) =>
+        Heading().Match(text) is { Success: true } m && m.Groups[1].Value + ": " is var start && Read(start + "x") is not null
+            ? start
+            : null;
+
     // Whether it can be of this message.
     public bool IsOf(ChatMessage m)
     {
@@ -63,6 +73,8 @@ public sealed partial record Translation(string Channel, string Name, string Wor
     private static string Behind(ChatMessage of) => $" ({string.Concat(of.Text.Where(c => c is < '\uE000' or > '\uF8FF')).Trim()})";
 
     // Only the translation.
-    public string Words(string text, ChatMessage? of) =>
+    public string Words(string text, ChatMessage? of) => Only(text, of).ReplaceLineEndings("\n");
+
+    private string Only(string text, ChatMessage? of) =>
         of is not null && Repeats(text, of) && text.Length - Behind(of).Length > At ? text[At..^Behind(of).Length] : text[At..];
 }

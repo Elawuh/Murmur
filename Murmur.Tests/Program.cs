@@ -579,6 +579,36 @@ if (Directory.Exists(sq))
     Ok("help: nothing once the blank is being filled in", Labels("/kiln fire 3") == "" && Labels("/kiln nonsense") == "");
     Ok("help: the rest still works after it", asks.Find("/kiln fire <po", false).Items is [{ Label: "<pos>" }]);
     Ok("help: other commands have none", Labels("/say li") == "");
+    string Told(string text, params string[] names)
+    {
+        var read = new CommandHelp(CommandHelp.Read(text, names));
+        return string.Join(",", read.Find(names[0] + " ").Items.Select(i => i.Detail.Length > 0 ? $"{i.Label}={i.Detail}" : i.Label));
+    }
+    void Says(string what, string wants, string got) => Ok("help in a sentence: " + what, got == wants, got);
+    Says(
+        "a list",
+        "chat,pf,on,off,toggle",
+        Told("Open Kiln. Subcommands: /kiln chat, /kiln pf, /kiln on, /kiln off or /kiln toggle", "/kiln")
+    );
+    Says(
+        "what each does",
+        "on=covers your skin,off=takes it off,log=copies what is needed when something looks wrong",
+        Told(
+            "Opens the window. /kiln on covers your skin, and /kiln off takes it off. /kiln log copies what is needed when something looks wrong.",
+            "/kiln"
+        )
+    );
+    Says("also when it starts with one", "on,off,start,stop", Told("/kiln on, /kiln off, /kiln start|stop", "/kiln"));
+    Says(
+        "nothing that isn't an option",
+        "",
+        Told("Type /kiln to open it. /kiln opens the window, and /kiln will close it. Use /kiln for more. Not /kilns on.", "/kiln")
+    );
+    Says(
+        "another name in brackets",
+        "target=the small window,log=the log file",
+        Told("Opens Kiln.\n/kiln target (or aim): the small window\n/kiln log: the log file", "/kiln")
+    );
     IReadOnlyList<string> Lists(string kind) =>
         kind switch
         {

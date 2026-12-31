@@ -71,6 +71,7 @@ public sealed partial class Plugin
             using (Cost.Of(Part.Browser))
                 Web.Update();
             Openings.Update();
+            Listener.Update();
             using (Cost.Of(Part.Keys))
                 keys.Update();
             TypingSound.Update(IsTyping, Config.TypingSounds, DateTime.UtcNow);

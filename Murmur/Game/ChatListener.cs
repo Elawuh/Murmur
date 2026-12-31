@@ -43,13 +43,63 @@ public sealed partial class ChatListener : IDisposable
             var line = new GameLog.Line(e.LogKind, e.Sender, e.Message, e.SourceKind, e.TargetKind, e.Timestamp);
             if (plugin.Character.Length == 0)
                 heard.Unkept();
-            if (Read(line) is { } m)
+            if (!Gathers(line) && Read(line) is { } m)
                 Put(m);
         }
         catch (Exception ex)
         {
             Svc.Log.Error(ex, "Could not read a chat message of type {Type}", e.LogKind);
         }
+    }
+
+    private (GameLog.Line Line, string Start, List<string> Said, int Frames)? macro;
+
+    // A translated macro is one message, not one for each of its lines.
+    private bool Gathers(GameLog.Line line)
+    {
+        if (macro is null && (line.Type != XivChatType.Echo || !plugin.Config.Translations))
+            return false;
+        var text = line.Type == XivChatType.Echo ? line.Text.TextValue : "";
+        if (macro is { } now && text.StartsWith("  ", StringComparison.Ordinal) && text.Trim().Length > 0)
+        {
+            now.Said.Add(text.Trim());
+            return true;
+        }
+
+        PutMacro();
+        if (Translation.Macro(text) is not { } start)
+            return false;
+        macro = (line, start, [], 0);
+        return true;
+    }
+
+    private void PutMacro()
+    {
+        if (macro is not { } all)
+            return;
+        macro = null;
+        var line = all.Line;
+        if (all.Said.Count > 0)
+        {
+            var text = new Dalamud.Game.Text.SeStringHandling.SeStringBuilder().AddText(all.Start + all.Said[0]);
+            foreach (var more in all.Said.Skip(1))
+                text.Add(NewLinePayload.Payload).AddText(more);
+            line = line with { Text = text.Build() };
+        }
+
+        if (Read(line) is { } m)
+            Put(m);
+    }
+
+    // Its lines all come at once.
+    public void Update()
+    {
+        if (macro is not { } now)
+            return;
+        if (now.Frames < 2)
+            macro = now with { Frames = now.Frames + 1 };
+        else
+            PutMacro();
     }
 
     public void LoggedOut() => heard.Clear();

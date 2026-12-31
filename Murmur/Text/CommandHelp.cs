@@ -63,11 +63,16 @@ public sealed partial class CommandHelp(IReadOnlyList<CommandHelp.Usage> usages)
         var found = new List<Usage>();
         foreach (var raw in help.Replace("\\n", "\n").Split('\n'))
         {
-            var line = Quoted().Replace(raw.Trim(), "$1 - ").TrimStart('"', '\'', '`', '-', '•', ' ');
+            var line = Aside().Replace(Quoted().Replace(raw.Trim(), "$1 - ").TrimStart('"', '\'', '`', '-', '•', ' '), "");
             var space = line.IndexOf(' ');
-            if (space < 0 || !names.Contains(line[..space], StringComparer.OrdinalIgnoreCase))
+            var own = space > 0 && names.Contains(line[..space], StringComparer.OrdinalIgnoreCase);
+            var rest = own ? line[space..] : "";
+            if (!own || names.Any(n => rest.Contains(n + " ", StringComparison.OrdinalIgnoreCase) && !Explains().IsMatch(rest)))
+            {
+                found.AddRange(InSentence(line, names));
                 continue;
-            var rest = line[space..];
+            }
+
             var split = Explains().Match(rest);
             var detail = split.Success ? rest[(split.Index + split.Length)..].Trim() : "";
             var parts = (split.Success ? rest[..split.Index] : rest)
@@ -85,6 +90,31 @@ public sealed partial class CommandHelp(IReadOnlyList<CommandHelp.Usage> usages)
         }
 
         return found;
+    }
+
+    // "Subcommands: /name on, /name off", or "/name on starts it, and /name off stops it."
+    private static IEnumerable<Usage> InSentence(string line, IReadOnlyCollection<string> names)
+    {
+        var all = string.Join('|', names.Select(Regex.Escape));
+        foreach (
+            Match m in Regex.Matches(
+                line,
+                $@"(?<![\w/])(?:{all}) (?<word>[a-z][\w|-]*)(?<rest>(?:(?!\s(?:and|or)\s+/)[^,.;)\n])*)",
+                RegexOptions.IgnoreCase
+            )
+        )
+        {
+            var (word, rest) = (m.Groups["word"].Value, m.Groups["rest"].Value.Trim().Trim('"', '\'', '`'));
+            if (Joins().Match(rest) is { Success: true } next)
+                rest = rest[..next.Index].Trim();
+            // "/name opens the window" has no option in it. "/name log copies it" does.
+            if (rest.Length > 0 && (word.EndsWith('s') || !Does().IsMatch(rest) || NoOption().IsMatch(word)))
+                continue;
+            if (rest.Length == 0 && NoOption().IsMatch(word))
+                continue;
+            foreach (var one in Choices(word))
+                yield return new Usage(new Word(one, one, rest));
+        }
     }
 
     // Something to fill in, unless it lists plain words: [on|off]
@@ -106,6 +136,19 @@ public sealed partial class CommandHelp(IReadOnlyList<CommandHelp.Usage> usages)
     // "/name reset" to start over
     [GeneratedRegex("^[\"'`](/[^\"'`]+)[\"'`]")]
     private static partial Regex Quoted();
+
+    // "(or /nm)"
+    [GeneratedRegex(@"\s*\(or [^)]*\)")]
+    private static partial Regex Aside();
+
+    [GeneratedRegex(@"(^|\s)(and|or)(\s+/|\s*$)")]
+    private static partial Regex Joins();
+
+    [GeneratedRegex(@"^[a-z]+s\b")]
+    private static partial Regex Does();
+
+    [GeneratedRegex("^(to|for|in|and|or|is|if|as|with|will|can|by|from|again|then|also|command|window)$", RegexOptions.IgnoreCase)]
+    private static partial Regex NoOption();
 
     [GeneratedRegex(@"\s*(→|->|=>)\s*|\s+[-–—:]\s+|:\s+")]
     private static partial Regex Explains();

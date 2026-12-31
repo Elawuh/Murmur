@@ -1,7 +1,9 @@
 using System.Text.RegularExpressions;
 using Dalamud.Game.Addon.Lifecycle;
 using Dalamud.Game.Addon.Lifecycle.AddonArgTypes;
+using Dalamud.Hooking;
 using FFXIVClientStructs.FFXIV.Client.System.Input;
+using FFXIVClientStructs.FFXIV.Client.System.String;
 using FFXIVClientStructs.FFXIV.Client.UI;
 using FFXIVClientStructs.FFXIV.Client.UI.Shell;
 using FFXIVClientStructs.FFXIV.Component.GUI;
@@ -26,12 +28,60 @@ public sealed unsafe partial class OpenCatcher : IDisposable
     private (Target? To, string Text)? waiting;
     private (int Kind, ulong Id) before = (-1, 0);
 
+    // Other plugins only tell the game who the next message is for, and leave the chat box closed.
+    private const int Settled = 3;
+    private readonly Hook<RaptureShellModule.Delegates.SetContextTellTarget>? hook;
+    private (Target To, int Left)? told;
+
     public Func<Channel?> Current = ReadChannel;
 
     public OpenCatcher(Plugin plugin)
     {
         this.plugin = plugin;
         Svc.Addons.RegisterListener(AddonEvent.PreRefresh, "ChatLog", OnRefresh);
+        var address = (nint)RaptureShellModule.MemberFunctionPointers.SetContextTellTarget;
+        if (address == 0)
+            return;
+        hook = Svc.Hooks.HookFromAddress<RaptureShellModule.Delegates.SetContextTellTarget>(address, OnTell);
+        hook.Enable();
+    }
+
+    private bool OnTell(
+        RaptureShellModule* shell,
+        Utf8String* name,
+        Utf8String* world,
+        ushort worldId,
+        ulong account,
+        ulong content,
+        ushort reason,
+        bool stay
+    )
+    {
+        var done = hook!.Original(shell, name, world, worldId, account, content, reason, stay);
+        try
+        {
+            // Not while someone types in the game's own box, which does the same for "/tell Name@World".
+            var atk = RaptureAtkModule.Instance();
+            if (done && !stay && name != null && (atk == null || !((AtkModule*)atk)->IsTextInputActive()))
+                Told(
+                    name->ToString(),
+                    Svc.Data.GetExcelSheet<World>().GetRowOrDefault(worldId)?.Name.ExtractText() is { Length: > 0 } known ? known
+                        : world != null ? world->ToString()
+                        : ""
+                );
+        }
+        catch (Exception e)
+        {
+            Svc.Log.Error(e, "Could not take over a tell");
+        }
+
+        return done;
+    }
+
+    public void Told(string name, string world)
+    {
+        if (name.Length > 0 && world.Length > 0 && plugin.TakesMenus)
+            told = (new Target(Chan.Tell, 0, name, world), Settled);
     }
 
     private void OnRefresh(AddonEvent type, AddonArgs args)
@@ -138,6 +188,16 @@ public sealed unsafe partial class OpenCatcher : IDisposable
         var shell = RaptureShellModule.Instance();
         if (shell != null)
             Remember(shell->ChatType, shell->ContentId);
+        // The game's own menus open the box a moment later, which says more.
+        if (waiting is not null)
+            told = null;
+        else if (told is { } t)
+        {
+            told = t with { Left = t.Left - 1 };
+            if (t.Left <= 1)
+                (waiting, told) = ((t.To, ""), null);
+        }
+
         Open();
     }
 
@@ -158,5 +218,9 @@ public sealed unsafe partial class OpenCatcher : IDisposable
         Svc.Log.Information("Took over the game's chat box for {Channel}", now.To?.Chan.ToString() ?? "typing");
     }
 
-    public void Dispose() => Svc.Addons.UnregisterListener(AddonEvent.PreRefresh, "ChatLog", OnRefresh);
+    public void Dispose()
+    {
+        Svc.Addons.UnregisterListener(AddonEvent.PreRefresh, "ChatLog", OnRefresh);
+        hook?.Dispose();
+    }
 }

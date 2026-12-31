@@ -38,6 +38,11 @@ internal static class ModdedEmoteTests
         ok("mod of a file: nothing changed", EmoteFiles.Folder(mods, asked, asked.Replace('/', '\\')) is null, null);
         ok("mod of a file: its folder", EmoteFiles.Folder(mods + "\\", asked, @"d:\some mods\Night Pack\x\a.pap") == "Night Pack", null);
         ok("mod of a file: another file of the game", EmoteFiles.Folder(mods, asked, Body(101, "emote/c")) == "", null);
+        ok(
+            "mod of a file: not what Bypass Emote borrowed the emote for",
+            EmoteFiles.Folder(mods, asked, mods + @"\_BypassEmote_Juno_Farrow_1a2b3c4d\swaps\a.pap") is null,
+            null
+        );
         ok("mod of a file: a folder beside it", EmoteFiles.Folder(mods, asked, @"D:\Some Mods 2\Pack\a.pap") == "", null);
 
         // What each file really is, and what it starts. The big pack has things for others too, which never come up.
@@ -79,8 +84,16 @@ internal static class ModdedEmoteTests
                 ?.Changes
             ?? [];
         static ModdedEmotes.Play Play(string file, string way = EmoteFiles.Standing, string? events = null) => new(1, way, file, events);
-        void Tells(string what, IReadOnlyList<ModdedEmotes.Change> changes, string tells) =>
-            ok("modded emotes: " + what, ModdedEmotes.Tell(changes) == tells, ModdedEmotes.Tell(changes));
+        // What stands out is between stars.
+        static string Lines(ModdedEmotes.Seen? seen) =>
+            seen is null
+                ? ""
+                : string.Concat(ModdedEmotes.Tell(seen).Select(l => string.Concat(l.Select(b => b.Lit ? $"*{b.Text}*" : b.Text)) + "\n"));
+        void Tells(string what, IReadOnlyList<ModdedEmotes.Change> changes, string tells, params string[] now)
+        {
+            var got = Lines(new(changes, new HashSet<string>([EmoteFiles.Standing, .. now])));
+            ok("modded emotes: " + what, got == tells, got);
+        }
         Tells("nothing for one that is left alone", Sorted(Play("quiet"), Play("chara/x")), "");
         Tells("animation, and what it starts anew", Sorted(Play("waltz")), "Slow Waltz: animation, sound, effects\n");
         ok("modded emotes: asked only twice", asked2 == 3, asked2);
@@ -96,13 +109,22 @@ internal static class ModdedEmoteTests
         ModdedEmotes.Change Move(string way, EmotePart part = EmotePart.Animation) => new(slow, part, way);
         Tells(
             "poses together",
-            [Move("pose 0"), Move("pose 1"), Move("pose 2"), Move("chair pose 1"), Move("chair pose 4"), Move("pose 2", EmotePart.Sound)],
-            "Slow Waltz: animation (pose 0, 1, 2, chair pose 1, 4), sound (pose 2)\n"
+            [
+                Move("default pose"),
+                Move("pose 1"),
+                Move("pose 2"),
+                Move("chair pose 1"),
+                Move("chair pose 4"),
+                Move("pose 2", EmotePart.Sound),
+            ],
+            "Slow Waltz: animation (default pose, 1, *2*, chair pose 1, 4), sound (*pose 2*)\n",
+            "pose 2"
         );
+        Tells("standing is said next to others", [Move("standing"), Move("ground")], "Slow Waltz: animation (*standing*, ground)\n");
         Tells(
             "not too many mods",
-            [.. Enumerable.Range(1, 8).Select(n => new ModdedEmotes.Change(new("Mod " + n, "f" + n), EmotePart.Sound, "standing"))],
-            string.Concat(Enumerable.Range(1, 6).Select(n => $"Mod {n}: sound\n")) + "and 2 more\n"
+            [.. Enumerable.Range(1, 10).Select(n => new ModdedEmotes.Change(new("Mod " + n, "f" + n), EmotePart.Sound, "standing"))],
+            string.Concat(Enumerable.Range(1, 8).Select(n => $"Mod {n}: sound\n")) + "and 2 more\n"
         );
 
         // As in the files: the movement first, then what it starts.
@@ -156,21 +178,25 @@ internal static class ModdedEmoteTests
         ok(
             "emote files: all poses",
             Ways("/changepose")
-                == "pose 0|pose 1|pose 2|pose 3|pose 4|pose 5|pose 6|chair pose 0|chair pose 1|chair pose 2|chair pose 3|chair pose 4|ground pose 0|ground pose 1|ground pose 2|ground pose 3|doze pose 0|doze pose 1|doze pose 2|weapon pose 0|weapon pose 1|parasol pose 1|parasol pose 2|parasol pose 3|accessory pose 1",
+                == "default pose|pose 1|pose 2|pose 3|pose 4|pose 5|pose 6|default chair pose|chair pose 1|chair pose 2|chair pose 3|chair pose 4|default ground pose|ground pose 1|ground pose 2|ground pose 3|default doze pose|doze pose 1|doze pose 2|default weapon pose|weapon pose 1|parasol pose 1|parasol pose 2|parasol pose 3|accessory pose 1",
             Ways("/changepose")
         );
         ok(
             "emote files: sitting has its poses",
             Ways("/lounge")
-                == "chair pose 0|chair pose 1|chair pose 2|chair pose 3|chair pose 4|ground pose 0|ground pose 1|ground pose 2|ground pose 3",
+                == "default chair pose|chair pose 1|chair pose 2|chair pose 3|chair pose 4|default ground pose|ground pose 1|ground pose 2|ground pose 3",
             Ways("/lounge")
         );
         ok(
             "emote files: so has the ground",
-            Ways("/groundsit") == "ground pose 0|ground pose 1|ground pose 2|ground pose 3",
+            Ways("/groundsit") == "default ground pose|ground pose 1|ground pose 2|ground pose 3",
             Ways("/groundsit")
         );
-        ok("emote files: and dozing", Ways("/doze") == "standing|ground|chair|mounted|doze pose 0|doze pose 1|doze pose 2", Ways("/doze"));
+        ok(
+            "emote files: and dozing",
+            Ways("/doze") == "standing|ground|chair|mounted|default doze pose|doze pose 1|doze pose 2",
+            Ways("/doze")
+        );
         var bed = game.GetExcelSheet<Emote>()!.GetRow(88).ActionTimeline.Select(t => t.ValueNullable?.Key.ExtractText()).ToList();
         ok("emote files: in a bed it is lying down", bed.Contains("emote/bed_liedown_loop"), string.Join(",", bed));
 
@@ -190,7 +216,7 @@ internal static class ModdedEmoteTests
             Does("/lounge", standing)
         );
         ok("emote now: on the ground", Does("/groundsit", standing) == "ground pose 1", Does("/groundsit", standing));
-        ok("emote now: dozing, or in a bed", Does("/doze", standing) == "standing|doze pose 0", Does("/doze", standing));
+        ok("emote now: dozing, or in a bed", Does("/doze", standing) == "standing|default doze pose", Does("/doze", standing));
         ok("emote now: changes to the next pose", Does("/changepose", onGround) == "ground pose 2", Does("/changepose", onGround));
         ok("emote now: or to none it knows", Does("/changepose", standing with { Next = null }) == "", null);
         ok("emote now: standing", Does("/doubt", standing) == "standing", Does("/doubt", standing));
@@ -203,7 +229,7 @@ internal static class ModdedEmoteTests
                 {
                     [50] = new(
                         [new(slow, EmotePart.Animation, "chair pose 1"), new(slow, EmotePart.Animation, "chair pose 2")],
-                        new HashSet<string> { "chair pose 0", "chair pose 1", "chair pose 2" }
+                        new HashSet<string> { "default chair pose", "chair pose 1", "chair pose 2" }
                     ),
                 }
         );
@@ -211,12 +237,23 @@ internal static class ModdedEmoteTests
         for (var i = 0; i < 400 && all.Take() is null; i++)
             Thread.Sleep(5);
         ok(
-            "modded emotes: only the picked pose",
-            all.See(standing) && ModdedEmotes.Tell(all.Of(50)) == "Slow Waltz: animation (chair pose 2)\n",
-            null
+            "modded emotes: the picked pose stands out",
+            all.See(standing) && Lines(all.Of(50)) == "Slow Waltz: animation (chair pose 1, *2*)\n" && all.Of(50)!.Applies,
+            Lines(all.Of(50))
         );
         ok("modded emotes: the same is no news", !all.See(standing), null);
-        ok("modded emotes: none when that one isn't changed", all.See(standing with { Chair = 0 }) && all.Of(50).Count == 0, null);
+        ok(
+            "modded emotes: none does when that one isn't changed",
+            all.See(standing with { Chair = 0 })
+                && Lines(all.Of(50)) == "Slow Waltz: animation (chair pose 1, 2)\n"
+                && !all.Of(50)!.Applies,
+            Lines(all.Of(50))
+        );
+        ok(
+            "modded emotes: standing is said when you aren't",
+            Lines(new([Move("standing")], new HashSet<string> { "ground" })) == "Slow Waltz: animation (standing)\n",
+            null
+        );
 
         var jobs = game.GetExcelSheet<ClassJob>()!
             .Where(j => j.RowId > 0 && j.DohDolJobIndex < 0 && j.Abbreviation.ExtractText().Length > 0)
@@ -224,15 +261,15 @@ internal static class ModdedEmoteTests
         foreach (var j in jobs)
             ok(
                 $"emote files: {j.Abbreviation.ExtractText()} has its own with a weapon",
-                Whole("/changepose", j.RowId).Count(p => p.Way.StartsWith("weapon pose") && p.File.Contains("/bt_")) >= 3
+                Whole("/changepose", j.RowId).Count(p => p.Way.Contains("weapon pose") && p.File.Contains("/bt_")) >= 3
                     && Whole("Victory", j.RowId) is [{ File: var f }]
                     && f.EndsWith("/emote/battle03.pap"),
-                string.Join(",", Whole("/changepose", j.RowId).Where(p => p.Way.StartsWith("weapon")).Select(p => p.File))
+                string.Join(",", Whole("/changepose", j.RowId).Where(p => p.Way.Contains("weapon pose")).Select(p => p.File))
             );
         ok("emote files: which are all jobs", jobs.Count > 28, jobs.Count);
         ok(
             "emote files: crafters have none",
-            !Whole("/changepose", 8).Any(p => p.Way.StartsWith("weapon") && p.File.Contains("/bt_")),
+            !Whole("/changepose", 8).Any(p => p.Way.Contains("weapon pose") && p.File.Contains("/bt_")),
             null
         );
         ok("emote now: with a weapon drawn", Does("/changepose", standing with { Next = "weapon pose 1" }) == "weapon pose 1", null);
