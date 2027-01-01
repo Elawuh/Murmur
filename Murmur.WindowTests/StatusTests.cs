@@ -9,7 +9,7 @@ using Murmur.UI;
 
 public sealed unsafe partial class WindowTests
 {
-    // Busy, away and in group pose: in the list of who is online, around you, and on names in chat.
+    // Busy, away, in group pose and the rest: in the list of who is online, around you, and on names in chat.
     private void TestStatus()
     {
         var (c, side, here) = (plugin.Config, plugin.Side, plugin.HomeWorld);
@@ -17,15 +17,10 @@ public sealed unsafe partial class WindowTests
         string Name(int row) => rows.GetRow((uint)row).Name.ExtractText();
         Ok(
             "status: the game's own numbers",
-            (Name(Online.BusyRow), Name(Online.AwayRow), Name(Online.PosingRow), Name(Online.OnlineRow))
-                == ("Busy", "Away from Keyboard", "Camera Mode", "Online")
+            (Name(Statuses.Busy), Name(Statuses.Away), Name(Statuses.Posing), Name(Statuses.Online), Name(Statuses.Offline))
+                == ("Busy", "Away from Keyboard", "Camera Mode", "Online", "Offline")
         );
-        var order = new[] { Online.BusyRow, Online.AwayRow, Online.PosingRow, Online.OnlineRow };
-        Ok(
-            "status: in the game's order",
-            order.Select(r => rows.GetRow((uint)r).Priority).SequenceEqual(order.Select(r => rows.GetRow((uint)r).Priority).Order())
-        );
-        const ulong On = 1ul << Online.OnlineRow;
+        const ulong On = 1ul << Statuses.Online;
         Ok(
             "status: each from its bit, the first of several",
             Online.FromState(On | (1ul << 12)) == Presence.Busy
@@ -35,59 +30,63 @@ public sealed unsafe partial class WindowTests
                 && Online.FromState(On | (1ul << 22)) == Presence.Online
         );
         Ok(
+            "status: the one that the game would show",
+            Statuses.First(On) == Statuses.Online
+                && Statuses.First(On | (1ul << 27)) == 27
+                && Statuses.First(On | (1ul << 27) | (1ul << 21)) == 21
+                && Statuses.First(On | (1ul << 27) | (1ul << 17) | (1ul << 18)) == Statuses.Away
+                && Statuses.First(0) == 0
+        );
+        Ok(
             "status: and from what someone shows",
             new uint[] { 12, 17, 18, 47, 0, 22 }
                 .Select(Online.FromRow)
                 .SequenceEqual([Presence.Busy, Presence.Away, Presence.Posing, Presence.Online, Presence.Online, Presence.Online])
         );
+        Ok(
+            "status: each has an icon",
+            Enumerable
+                .Range(0, 48)
+                .Where(s => Statuses.Tells((uint)s) && s is not (45 or 46))
+                .All(s => IconArt.Load(Statuses.Icon((uint)s), 15) is not null)
+        );
 
-        // The list of friends.
         var r = plugin.Roster;
-        var was = (r.Find, r.Ready, r.Ask, r.Read, r.Complete, plugin.Neighbours.Read, plugin.People.ReadAway, c.SideWidth);
-        (string Name, Presence Is)[] people =
+        var was = (r.Find, r.Ready, r.Ask, r.Read, r.Complete, plugin.Neighbours.Read, plugin.People.ReadAway, Roster.Settles);
+        (string Name, Presence Is, uint Status)[] people =
         [
-            ("Hale Winter", Presence.Busy),
-            ("Juno Farrow", Presence.Away),
-            ("Miri Ashdown", Presence.Posing),
-            ("Sela Marsh", Presence.Online),
+            ("Hale Winter", Presence.Busy, 12),
+            ("Juno Farrow", Presence.Away, 17),
+            ("Miri Ashdown", Presence.Posing, 18),
+            ("Nell Ashby", Presence.Online, 27),
+            ("Odile Pemberton", Presence.Online, 21),
+            ("Sela Marsh", Presence.Online, 47),
         ];
         (r.Find, r.Ready, r.Ask, r.Complete) = (() => [], _ => true, _ => true, _ => null);
-        var settles = Roster.Settles;
         Roster.Settles = TimeSpan.FromSeconds(0.1);
-        r.Read = _ => people.Select(p => new RosterList.Entry(p.Name, here, p.Is, "Mist")).ToList();
+        r.Read = _ => people.Select(p => new RosterList.Entry(p.Name, here, p.Is, "Mist", p.Status)).ToList();
+        plugin.Neighbours.Read = () => people.Select((p, i) => new Neighbours.Person(p.Name, here, 3 + i, p.Is, p.Status));
         r.Clear();
         c.OnlineOpen = [Roster.Friends];
         side.Show("");
         plugin.Window.Open(Convs.Home);
-        side.Show(SidePanel.Online);
-        for (var i = 0; i < 60 && r.Of(Roster.Friends) is null; i++)
-        {
-            Frames(2);
-            Thread.Sleep(40);
-        }
-        ImGui.GetIO().AddMousePosEvent(5, 5);
-        Frames(4);
-        Shot("99s-status-friends");
-        Ok("status: all of them count as online", r.Number(Roster.Friends) == "4", r.Number(Roster.Friends));
-        foreach (var (name, now) in people)
-        {
-            Ok($"status: {now} in friends", Marked(name, now, true));
-            Ok($"status: {now} said when pointing", !StatusLook.Has(now) || Tip(name).Contains(StatusLook.Called(now).Replace(" ", "")));
-        }
-
-        // Around you.
-        plugin.Neighbours.Read = () => people.Select((p, i) => new Neighbours.Person(p.Name, here, 3 + i, p.Is));
         Thread.Sleep(1100);
-        side.Show(SidePanel.Zone);
-        ImGui.GetIO().AddMousePosEvent(5, 5);
-        Frames(4);
-        Shot("99s-status-around");
-        foreach (var (name, now) in people)
+        foreach (var all in new[] { false, true })
         {
-            Ok($"status: {now} around you", Marked(name, now, false));
-            Ok($"status: {now} said there too", !StatusLook.Has(now) || Tip(name).Contains(StatusLook.Called(now).Replace(" ", "")));
+            c.AllStatuses = all;
+            side.Show(SidePanel.Online);
+            for (var i = 0; i < 60 && r.Of(Roster.Friends) is null; i++)
+            {
+                Frames(2);
+                Thread.Sleep(40);
+            }
+            Look("friends", all);
+            Ok("status: all of them count as online", r.Number(Roster.Friends) == "6", r.Number(Roster.Friends));
+            side.Show(SidePanel.Zone);
+            Look("around", all);
+            side.Show("");
         }
-        side.Show("");
+        c.AllStatuses = false;
 
         // On names in chat.
         List<(string, string)> away = [("Juno Farrow", here)];
@@ -102,12 +101,19 @@ public sealed unsafe partial class WindowTests
         ImGui.GetIO().AddMousePosEvent(5, 5);
         Frames(8);
         Shot("99s-status-names");
-        Ok("status: zzz on who is away", InChat() > 0 && plugin.People.IsAway("Juno Farrow", here));
+        var chairs = Icons(Statuses.Away);
+        Ok("status: a chair on who is away", chairs.Count == 1 && plugin.People.IsAway("Juno Farrow", here), chairs.Count);
+        var (named, end) = (Paint.Find("Farrow")!.Value, Paint.Find("back")!.Value);
+        Ok(
+            "status: on the top corner of the name",
+            chairs is [var chair] && chair.X > named.X + Draw.Px(30) && chair.X < end.X && chair.Y < named.Y + Draw.Px(6),
+            (named, end, chairs.FirstOrDefault())
+        );
         Ok("status: nothing changes while that stays", !Later());
         c.AwayIcon = false;
         plugin.Restyle();
         Frames(4);
-        Ok("status: not when it's off", InChat() == 0);
+        Ok("status: not when it's off", Icons(Statuses.Away).Count == 0);
         c.AwayIcon = true;
         away = [("Juno Farrow", here), ("Corin Bly", here)];
         Ok("status: nor for someone who said nothing", !Later((n, _) => n != "Corin Bly"));
@@ -115,32 +121,41 @@ public sealed unsafe partial class WindowTests
         Ok("status: gone once they're back", Later() && !plugin.People.IsAway("Juno Farrow", here));
         plugin.Restyle();
         Frames(4);
-        Ok("status: also in chat", InChat() == 0);
+        Ok("status: also in chat", Icons(Statuses.Away).Count == 0);
 
-        (r.Find, r.Ready, r.Ask, r.Read, r.Complete, plugin.Neighbours.Read, plugin.People.ReadAway, c.SideWidth) = was;
-        Roster.Settles = settles;
+        (r.Find, r.Ready, r.Ask, r.Read, r.Complete, plugin.Neighbours.Read, plugin.People.ReadAway, Roster.Settles) = was;
         r.Clear();
         plugin.Store.Clear();
         plugin.People.Clear();
         plugin.Window.Open(Convs.Home);
         Frames(3);
 
+        void Look(string where, bool all)
+        {
+            ImGui.GetIO().AddMousePosEvent(5, 5);
+            Frames(6);
+            Shot($"99s-status-{where}{(all ? "-all" : "")}");
+            foreach (var (name, now, status) in people)
+            {
+                var expected = StatusLook.Of(now, status, all);
+                var y = Paint.Find(name.Split(' ')[0])!.Value.Y;
+                var there = people
+                    .Where(p => p.Status != 47 && Icons(p.Status).Exists(i => Math.Abs(i.Y - y) < Draw.Px(10)))
+                    .Select(p => p.Status);
+                Ok(
+                    $"status: {Statuses.Name(status)} in {where}, all: {all}",
+                    expected == 0 ? !there.Any() : there.SequenceEqual([expected]),
+                    there.ToList()
+                );
+                if (expected != 0)
+                    Ok($"status: {Statuses.Name(status)} in words", Tip(name).Contains(StatusLook.Called(expected).Replace(" ", "")));
+            }
+        }
+
         bool Later(Func<string, string, bool>? matters = null)
         {
             typeof(People).GetField("nextAway", Any)!.SetValue(plugin.People, default(DateTime));
             return plugin.People.Refresh(matters);
-        }
-
-        int InChat() => Drawn(plugin.Theme.Away, new Vector2(0, 0), new Vector2(W, H));
-
-        bool Marked(string name, Presence now, bool before)
-        {
-            var at = Paint.Find(name.Split(' ')[0])!.Value;
-            var (from, to) = before
-                ? (new Vector2(at.X - Draw.Px(24), at.Y - 2), new Vector2(at.X - 1, at.Y + Draw.Px(18)))
-                : (new Vector2(at.X + Draw.Px(30), at.Y - 2), new Vector2(at.X + c.SideWidth, at.Y + Draw.Px(18)));
-            Presence[] all = [Presence.Away, Presence.Busy, Presence.Posing];
-            return all.All(p => Drawn(StatusLook.Colour(p, plugin.Theme), from, to) > 0 == (p == now));
         }
 
         string Tip(string name)
@@ -154,29 +169,135 @@ public sealed unsafe partial class WindowTests
             return said;
         }
 
-        // How many corners of that colour there are in a part of the screen, however see-through.
-        int Drawn(uint colour, Vector2 from, Vector2 to)
+        // The middle of each time this icon is on the screen, in any size.
+        List<Vector2> Icons(uint status)
         {
-            var (data, n) = (ImGui.GetDrawData(), 0);
+            var found = new List<Vector2>();
+            var sizes = Enumerable
+                .Range(8, 20)
+                .Select(px => plugin.EmojiArt.GameIcon(Statuses.Icon(status), px)?.Handle)
+                .OfType<ImTextureID>()
+                .ToHashSet();
+            var data = ImGui.GetDrawData();
             for (var i = 0; i < data.CmdListsCount; i++)
             {
-                var v = new ImDrawListPtr(data.CmdLists[i]).VtxBuffer;
-                for (var k = 0; k < v.Size; k++)
+                var list = new ImDrawListPtr(data.CmdLists[i]);
+                for (var k = 0; k < list.CmdBuffer.Size; k++)
                 {
-                    var p = v[k];
-                    if (
-                        ((p.Col ^ colour) & 0xFFFFFF) == 0
-                        && p.Col >> 24 > 0
-                        && p.Pos.X >= from.X
-                        && p.Pos.X <= to.X
-                        && p.Pos.Y >= from.Y
-                        && p.Pos.Y <= to.Y
-                    )
-                        n++;
+                    var cmd = list.CmdBuffer[k];
+                    if (!sizes.Contains(cmd.TextureId))
+                        continue;
+                    for (var n = 0; n + 5 < cmd.ElemCount; n += 6)
+                    {
+                        var (a, b) = (Corner(n), Corner(n + 2));
+                        found.Add((a + b) / 2);
+                    }
+
+                    Vector2 Corner(int n) => list.VtxBuffer[(int)(cmd.VtxOffset + list.IdxBuffer[(int)cmd.IdxOffset + n])].Pos;
                 }
             }
 
-            return n;
+            return found;
+        }
+    }
+
+    // A line where messages of someone muted would be.
+    private void TestMutedLine()
+    {
+        const string Hale = "Hale Winter",
+            Juno = "Juno Farrow";
+        var (c, here) = (plugin.Config, plugin.HomeWorld);
+        plugin.Store.Clear();
+        plugin.Window.Open(Convs.Near);
+        Say(XivChatType.Say, Juno, "morning all");
+        Say(XivChatType.Say, Hale, "first thing");
+        Say(XivChatType.Say, Hale, "second thing");
+        Say(XivChatType.Say, Juno, "lovely day");
+        Say(XivChatType.Say, Juno, "off to the market");
+        plugin.Mute(Hale, here, TimeSpan.FromHours(1));
+        ImGui.GetIO().AddMousePosEvent(5, 5);
+        var page = See();
+        Shot("99t-muted-line");
+        Ok("muted: a line says how many", page.Contains("2mutedmessages") && !page.Contains("firstthing"), page);
+        Ok("muted: between what was said", Row("morning") < Row("muted") && Row("muted") < Row("lovely"));
+        Click("muted");
+        page = See();
+        Shot("99t-muted-open");
+        Ok(
+            "muted: a click shows them",
+            page.Contains("firstthing") && page.Contains("secondthing") && page.Contains("2mutedmessages"),
+            page
+        );
+        Ok("muted: below the line", Row("muted") < Row("first") && Row("second") < Row("lovely"));
+        Click("muted");
+        page = See();
+        Ok("muted: another hides them", !page.Contains("firstthing") && page.Contains("2mutedmessages"), page);
+        Say(XivChatType.Say, Hale, "third thing");
+        page = See();
+        Shot("99t-muted-last");
+        Ok("muted: also after the last message", page.Contains("1mutedmessage") && !page.Contains("third"), page);
+        Say(XivChatType.Say, Hale, "fourth thing");
+        page = See();
+        Ok("muted: which counts on", Paint.FindAll("2").Count >= 2 && !page.Contains("1mutedmessage"), page);
+        Say(XivChatType.Say, Juno, "anyway");
+        page = See();
+        Ok("muted: until someone else says something", Row("anyway") > Row("muted", true), page);
+        Click("muted", true);
+        Shot("99t-muted-second");
+        Ok("muted: each by itself", See() is var one && one.Contains("fourththing") && !one.Contains("firstthing"), See());
+        Click("muted", true);
+        Say(XivChatType.Say, Hale, "fifth thing");
+        See();
+        Click("muted", true);
+        Say(XivChatType.Say, Hale, "sixth thing");
+        page = See();
+        Ok(
+            "muted: opened ones go on with new messages",
+            page.Contains("fifththing") && page.Contains("sixththing") && page.Contains("2mutedmessages"),
+            page
+        );
+        Ok("muted: none of it counts as unread", plugin.Store.Unread(Convs.Near) == 0);
+
+        // Only people, and not where it was asked for.
+        c.MutedLine = false;
+        plugin.Save();
+        page = See();
+        Ok(
+            "muted: no line when it's off",
+            !page.Contains("mutedmessage") && !page.Contains("fifththing") && !page.Contains("firstthing"),
+            page
+        );
+        c.MutedLine = true;
+        plugin.Save();
+        plugin.Store.Clear();
+        Say(XivChatType.Say, Hale, "all alone");
+        page = See();
+        Shot("99t-muted-only");
+        Ok("muted: also with nothing else there", page.Contains("1mutedmessage") && !page.Contains("alone"), page);
+        Click("muted");
+        Ok("muted: which opens too", See().Contains("allalone"));
+        plugin.Unmute(Hale, here);
+        page = See();
+        Ok("muted: nothing left of it after unmuting", page.Contains("allalone") && !page.Contains("mutedmessage"), page);
+        plugin.Store.Clear();
+        Frames(3);
+
+        string See()
+        {
+            Frames(6);
+            return Paint.Letters().Replace("\n", " ");
+        }
+
+        Vector2 Where(string word, bool last) => last ? Paint.FindAll(word).MaxBy(p => p.Y) : Paint.FindAll(word).MinBy(p => p.Y);
+
+        float Row(string word, bool last = false) => Where(word, last).Y;
+
+        void Click(string word, bool last = false)
+        {
+            var at = Where(word, last);
+            ClickOn(at.X + 4, at.Y + 4);
+            Frames(4);
+            ImGui.GetIO().AddMousePosEvent(5, 5);
         }
     }
 }

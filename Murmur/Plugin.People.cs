@@ -23,7 +23,7 @@ public sealed partial class Plugin
         Save();
     }
 
-    private bool IsMutedPerson(ChatMessage m) =>
+    public bool IsMutedPerson(ChatMessage m) =>
         Mutes.All.Count > 0
         && m.Conv != Convs.Battle
         && (

@@ -160,7 +160,8 @@ public sealed partial class SideList
     private void MemberRow(int i, Roster.Member m, float width)
     {
         var (t, h, away, gone) = (plugin.Theme, LineHeight, m.Is == Presence.Away, m.Is == Presence.Offline);
-        var note = string.Join("\n", new[] { StatusLook.Has(m.Is) ? StatusLook.Called(m.Is) : "", m.Where }.Where(s => s.Length > 0));
+        var status = StatusLook.Of(m.Is, m.Status, plugin.Config.AllStatuses);
+        var note = string.Join("\n", new[] { StatusLook.Called(status), m.Where }.Where(s => s.Length > 0));
         if (!Row(i, m.Name, m.World, width, h, note, out var from))
             return;
         var (start, faded) = (UI.Draw.Px(21), away || gone ? 0.6f : 1);
@@ -171,8 +172,8 @@ public sealed partial class SideList
         var (dl, dot) = (ImGui.GetWindowDrawList(), UI.Draw.Round(from + new Vector2(UI.Draw.Px(11), h / 2)));
         if (gone)
             dl.AddCircle(dot, UI.Draw.Px(2), C(t.Dim), 0, UI.Draw.Px(1));
-        else if (StatusLook.Has(m.Is))
-            StatusLook.Draw(m.Is, from + new Vector2(UI.Draw.Px(11), h / 2), UI.Draw.Px(9), C(StatusLook.Colour(m.Is, t)));
+        else if (status != 0)
+            StatusLook.Draw(plugin.EmojiArt, status, from + new Vector2(UI.Draw.Px(10), h / 2), UI.Draw.Px(14), fade);
         else
             dl.AddCircleFilled(dot, UI.Draw.Px(2.5f), Theme.Alpha(ChatWindow.OnlineDot, fade));
         NameArt.Text(

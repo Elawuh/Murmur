@@ -25,6 +25,8 @@ public sealed partial class SettingsWindow
             Check("Friends and pairs first", ref c.FriendsFirst);
         }
 
+        if (c.OnlineTab || c.ZoneTab)
+            Check("All status icons", ref c.AllStatuses, "Mentor, looking to meld and so on.");
         Check("Who's targeting me", ref c.Watchers, "Not in PvP.");
         if (c.Watchers)
         {

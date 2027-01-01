@@ -11,7 +11,8 @@ public sealed class GameIcons
     // All of them are there twice, the second time twice as large and further down.
     private const int LargeFrom = 341;
 
-    private readonly ConcurrentDictionary<uint, byte[]?> made = [];
+    private readonly ConcurrentDictionary<uint, byte[]?> made = [],
+        statuses = [];
     private readonly Lazy<(TexFile Sheet, byte[] List)?> files = new(() =>
         Svc.Data.GetFile<TexFile>("common/font/fonticon_ps5.tex") is { } sheet && Svc.Data.GetFile("common/font/gfdata.gfd") is { } list
             ? (sheet, list.Data)
@@ -19,6 +20,16 @@ public sealed class GameIcons
     );
 
     public byte[]? Of(uint id) => id is 0 or > 1000 ? null : made.GetOrAdd(id, Make);
+
+    // A whole icon, by the number of what it stands for in the list of online states.
+    public byte[]? OfStatus(uint status) =>
+        status is 0 or > 63
+            ? null
+            : statuses.GetOrAdd(status, s =>
+                UI.IconArt.File(Game.Statuses.Icon(s)) is { } f
+                    ? Png(f.ImageData, f.Header.Width, 0, 0, f.Header.Width, f.Header.Height)
+                    : null
+            );
 
     private byte[]? Make(uint id)
     {

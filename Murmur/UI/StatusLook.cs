@@ -1,60 +1,49 @@
 using System.Numerics;
-using Dalamud.Interface;
 using Murmur.Game;
 
 namespace Murmur.UI;
 
-// What someone is doing who is online: away, busy or in group pose.
+// What someone is doing who is online, with the game's own icons.
 public static class StatusLook
 {
-    public static bool Has(Presence now) => now is Presence.Away or Presence.Busy or Presence.Posing;
-
-    public static string Called(Presence now) =>
-        now switch
-        {
-            Presence.Posing => "In group pose",
-            _ => now.ToString(),
-        };
+    public static string Called(Presence now) => now == Presence.Posing ? "In group pose" : now.ToString();
 
     public static uint Colour(Presence now, Theme t) =>
         now switch
         {
             Presence.Away => t.Away,
             Presence.Busy => t.Busy,
-            _ => t.Posing,
+            Presence.Posing => t.Posing,
+            _ => ChatWindow.OnlineDot,
         };
 
-    public static void Draw(Presence now, Vector2 centre, float px, uint colour)
-    {
-        if (now == Presence.Away)
-            Asleep(centre, px, colour);
-        else if (Has(now))
-            UI.Draw.Icon(now == Presence.Busy ? FontAwesomeIcon.MinusCircle : FontAwesomeIcon.Camera, centre, colour, px);
-    }
+    // Away, busy and in group pose always, and the rest only when wanted. 0 is for nothing to show.
+    public static uint Of(Presence now, uint status, bool rest) =>
+        rest && now != Presence.Offline && Statuses.Tells(status)
+            ? status
+            : now switch
+            {
+                Presence.Away => Statuses.Away,
+                Presence.Busy => Statuses.Busy,
+                Presence.Posing => Statuses.Posing,
+                _ => 0,
+            };
 
-    // Letters z, each bigger and higher than the one before: two where it is small, or they would run together. Drawn as
-    // lines on whole pixels, as a font is not sharp at this size.
-    public static void Asleep(Vector2 centre, float px, uint colour)
-    {
-        Span<float> sizes = px < UI.Draw.Px(11) ? [0.4f, 0.6f] : [0.3f, 0.4f, 0.5f];
-        var (dl, gap, wide) = (UI.Draw.List, Math.Max(1, MathF.Round(px * 0.08f)), 0f);
-        foreach (ref var size in sizes)
+    public static string Called(uint status) =>
+        status switch
         {
-            size = MathF.Round(size * px);
-            wide += size + gap;
-        }
+            0 => "",
+            Statuses.Away => Called(Presence.Away),
+            Statuses.Busy => Called(Presence.Busy),
+            Statuses.Posing => Called(Presence.Posing),
+            _ => Statuses.Name(status),
+        };
 
-        var at = UI.Draw.Round(centre + new Vector2((gap - wide) / 2, px / 2)) + new Vector2(0.5f);
-        for (var i = 0; i < sizes.Length; i++)
-        {
-            var size = sizes[i];
-            var low = at.Y - MathF.Round((px - size) * i / (sizes.Length - 1));
-            dl.PathLineTo(new Vector2(at.X, low - size));
-            dl.PathLineTo(new Vector2(at.X + size - 1, low - size));
-            dl.PathLineTo(new Vector2(at.X, low - 1));
-            dl.PathLineTo(new Vector2(at.X + size - 1, low - 1));
-            dl.PathStroke(colour, Dalamud.Bindings.ImGui.ImDrawFlags.None, Math.Max(1, px * 0.1f));
-            at.X += size + gap;
-        }
+    public static void Draw(EmojiRenderer art, uint status, Vector2 centre, float size, float alpha)
+    {
+        if (art.GameIcon(Statuses.Icon(status), size) is not { } tex)
+            return;
+        var from = UI.Draw.Round(centre - new Vector2(size / 2));
+        UI.Draw.List.AddImage(tex.Handle, from, from + new Vector2(size), Vector2.Zero, Vector2.One, Theme.Alpha(0xFFFFFFFF, alpha));
     }
 }

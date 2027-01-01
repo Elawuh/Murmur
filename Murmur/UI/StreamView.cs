@@ -124,7 +124,7 @@ public sealed partial class StreamView(Plugin plugin, string id, bool written = 
         StartDrawing();
         Measure(width - timeSpace, inner);
 
-        if (blocks.Count == 0)
+        if (blocks.Count == 0 && waiting is null)
         {
             (atEnd, behind, pull) = (true, 0, -1);
             UI.Draw.Text(ImGui.GetCursorScreenPos() + new Vector2(pad, UI.Draw.Px(4)), plugin.Theme.Dim, empty);
@@ -197,6 +197,7 @@ public sealed partial class StreamView(Plugin plugin, string id, bool written = 
                 toBottom = conv != Convs.Pinned;
                 behind = 0;
                 opened.Clear();
+                unmuted.Clear();
             }
 
             if (NewFrom != key.New || conv != key.Conv)
@@ -208,6 +209,7 @@ public sealed partial class StreamView(Plugin plugin, string id, bool written = 
             version = -1;
             last = null;
             blocks.Clear();
+            waiting = null;
             skipped = 0;
             glide = 0;
         }
@@ -252,6 +254,9 @@ public sealed partial class StreamView(Plugin plugin, string id, bool written = 
                 y += NewLine;
             }
 
+            if (b.Above is { } run)
+                y = DrawMuted(run, y, gap, y >= top && y <= bottom);
+
             if (b.New && i > 0)
             {
                 newAt = y;
@@ -278,7 +283,7 @@ public sealed partial class StreamView(Plugin plugin, string id, bool written = 
             y += b.Size.Y + gap;
         }
 
-        return y;
+        return waiting is { } last ? DrawMuted(last, y, gap, y >= top && y <= bottom) : y;
     }
 
     private void KeepPlace(float y, float end, float before)
@@ -1034,6 +1039,10 @@ public sealed partial class StreamView(Plugin plugin, string id, bool written = 
         public Vector2 Size;
         public bool New,
             Day;
+
+        // What is said above it about muted messages, and the opened ones it is part of.
+        public Run? Above,
+            Of;
         public int Messages;
     }
 }

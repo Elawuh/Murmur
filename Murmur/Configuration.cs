@@ -103,6 +103,8 @@ public sealed class Configuration : IPluginConfiguration
     public bool FriendIcon = true;
     public bool CompanyIcon = true;
     public bool AwayIcon = true;
+    public bool AllStatuses;
+    public bool MutedLine = true;
     public bool SyncIcon = true;
     public bool JobIcons = true;
     public bool JobIconsAll;

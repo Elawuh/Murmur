@@ -392,7 +392,7 @@ public sealed partial class ChatWindow
         if (dot.Is == Presence.Offline)
             dl.AddCircle(spot, UI.Draw.Px(3), Theme.Alpha(t.Dim, a), 0, Math.Max(1, UI.Draw.Px(1.5f)));
         else
-            dl.AddCircleFilled(spot, UI.Draw.Px(3.5f), Theme.Alpha(StatusLook.Has(dot.Is) ? StatusLook.Colour(dot.Is, t) : OnlineDot, a));
+            dl.AddCircleFilled(spot, UI.Draw.Px(3.5f), Theme.Alpha(StatusLook.Colour(dot.Is, t), a));
     }
 
     public static void ReplyMark(Plugin plugin, Vector2 at, float side, float alpha)

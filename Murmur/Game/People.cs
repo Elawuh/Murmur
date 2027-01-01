@@ -182,7 +182,7 @@ public sealed unsafe class People
         Svc.ClientState.IsPvP
             ? []
             : Players
-                .Here.Where(p => p.OnlineStatus.RowId == Online.AwayRow)
+                .Here.Where(p => p.OnlineStatus.RowId == Statuses.Away)
                 .Select(p => (p.Name.TextValue, p.HomeWorld.ValueNullable?.Name.ExtractText() ?? ""));
 
     private static List<nint>? Ask(string plugin, string call)

@@ -290,6 +290,7 @@ public sealed partial class WebChat(Plugin plugin) : IDisposable
                 ("GET", "/api/emoji") => Pictures.AllEmoji,
                 ("GET", "/api/picture") when r.Query.TryGetValue("emoji", out var file) => pictures.Emoji(file),
                 ("GET", "/api/picture") when r.Query.TryGetValue("icon", out var id) => pictures.Icon(id),
+                ("GET", "/api/picture") when r.Query.TryGetValue("status", out var status) => pictures.Status(status),
                 ("GET", "/api/picture") when r.Query.TryGetValue("plugin", out var which) => Pictures.Plugin(
                     await Ask(() => IconOf(which))
                 ),

@@ -22,9 +22,12 @@ public sealed partial class WebChat
         Paint Paint,
         string? Far,
         List<string>? Marks,
+        Doing? Doing,
         string? Online,
         string? Place
     );
+
+    private sealed record Doing(uint Id, string Name);
 
     // Members of one that is folded are left out.
     private sealed record Crowd(string Id, string Name, string? Count, string? Note, bool? Busy, IEnumerable<Someone>? People);
@@ -179,10 +182,15 @@ public sealed partial class WebChat
 
         var around = plugin
             .Neighbours.Sorted(plugin.Config.AroundSort)
-            .Select(p => Of(p.Name, p.World) with { Far = $"{p.Distance:0} y", Marks = Marks(p.Name, p.World, p.Is) })
-            .OrderByDescending(p =>
-                plugin.Config.FriendsFirst && p.Marks?.Exists(m => m is not ("company" or "asleep" or "occupied" or "posing")) == true
-            );
+            .Select(p =>
+                Of(p.Name, p.World) with
+                {
+                    Far = $"{p.Distance:0} y",
+                    Marks = Marks(p.Name, p.World),
+                    Doing = DoingOf(p.Is, p.Status),
+                }
+            )
+            .OrderByDescending(p => plugin.Config.FriendsFirst && p.Marks?.Exists(m => m != "company") == true);
         var groups = r.Groups().Select(g => Group(g, open.Contains(g))).ToList();
         return JsonSerializer.Serialize(new { around, groups }, Style);
 
@@ -204,7 +212,7 @@ public sealed partial class WebChat
                             {
                                 World = null,
                                 Online = m.Is.ToString().ToLowerInvariant(),
-                                Marks = StatusOf(m.Is) is { } status ? [status] : null,
+                                Doing = DoingOf(m.Is, m.Status),
                                 Place = m.Where.Length > 0 ? m.Where : null,
                             }
                         )
@@ -221,20 +229,15 @@ public sealed partial class WebChat
                 null,
                 null,
                 null,
+                null,
                 null
             );
     }
 
-    private static string? StatusOf(Presence now) =>
-        now switch
-        {
-            Presence.Away => "asleep",
-            Presence.Busy => "occupied",
-            Presence.Posing => "posing",
-            _ => null,
-        };
+    private Doing? DoingOf(Presence now, uint status) =>
+        UI.StatusLook.Of(now, status, plugin.Config.AllStatuses) is > 0 and var id ? new Doing(id, UI.StatusLook.Called(id)) : null;
 
-    private List<string>? Marks(string name, string world, Presence now)
+    private List<string>? Marks(string name, string world)
     {
         var (c, marks) = (plugin.Config, new List<string>());
         if (c.FriendIcon && plugin.People.IsFriend(name, world))
@@ -247,8 +250,6 @@ public sealed partial class WebChat
                 : by.Contains(SyncInside.PlayerSync) ? "both"
                 : "lightless"
             );
-        if (StatusOf(now) is { } status)
-            marks.Add(status);
         return marks.Count > 0 ? marks : null;
     }
 }

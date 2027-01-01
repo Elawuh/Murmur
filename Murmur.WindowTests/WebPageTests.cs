@@ -480,8 +480,9 @@ public sealed partial class WindowTests
         );
         Ok(
             "web: and who of them is away",
-            !around[0].TryGetProperty("marks", out var none)
-                || !none.ToString().Contains("asleep") && around[1].GetProperty("marks").ToString().Contains("asleep"),
+            !around[0].TryGetProperty("doing", out _)
+                && around[1].GetProperty("doing").GetProperty("name").GetString() == "Away"
+                && around[1].GetProperty("doing").GetProperty("id").GetInt32() == 17,
             people
         );
         List<JsonElement> Groups(JsonElement from) => from.GetProperty("groups").EnumerateArray().ToList();

@@ -16,6 +16,9 @@ public sealed partial class Pictures(string emoji, string assets)
     public WebServer.Reply Icon(string id) =>
         uint.TryParse(id, out var n) && icons.Of(n) is { } png ? new WebServer.Reply(200, "image/png", png) { Keep = true } : None;
 
+    public WebServer.Reply Status(string id) =>
+        uint.TryParse(id, out var n) && icons.OfStatus(n) is { } png ? new WebServer.Reply(200, "image/png", png) { Keep = true } : None;
+
     // Plugins ship all kinds of files as their icon. Only what is really a PNG goes out.
     public static WebServer.Reply Plugin(string file)
     {

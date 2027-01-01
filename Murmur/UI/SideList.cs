@@ -386,7 +386,8 @@ public sealed partial class SideList(Plugin plugin)
     private void Person(int i, Neighbours.Person p, float width)
     {
         var (t, c, h) = (plugin.Theme, plugin.Config, LineHeight);
-        if (!Row(i, p.Name, p.World, width, h, StatusLook.Has(p.Is) ? StatusLook.Called(p.Is) : "", out var from))
+        var status = StatusLook.Of(p.Is, p.Status, c.AllStatuses);
+        if (!Row(i, p.Name, p.World, width, h, StatusLook.Called(status), out var from))
             return;
         var far = $"{p.Distance:0} y";
         var size = UI.Draw.Size(far, true);
@@ -399,10 +400,10 @@ public sealed partial class SideList(Plugin plugin)
         }
         if (c.Watchers && plugin.Watchers.IsLooking(p.Name, p.World))
             Mark(FontAwesomeIcon.Eye, t.Accent);
-        if (StatusLook.Has(p.Is))
+        if (status != 0)
         {
             x -= UI.Draw.Px(18);
-            StatusLook.Draw(p.Is, from + new Vector2(x + UI.Draw.Px(6), h / 2), UI.Draw.Px(10), C(StatusLook.Colour(p.Is, t)));
+            StatusLook.Draw(plugin.EmojiArt, status, from + new Vector2(x + UI.Draw.Px(6), h / 2), UI.Draw.Px(15), fade);
         }
         if (c.SyncIcon && plugin.People.SyncedBy(p.Name, p.World) is { Length: > 0 } by)
         {

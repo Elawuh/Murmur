@@ -26,6 +26,7 @@ public sealed partial class StreamView
             else
             {
                 blocks.Clear();
+                waiting = null;
                 skipped = 0;
                 fresh = false;
             }
@@ -67,24 +68,26 @@ public sealed partial class StreamView
 
     private void Add(ChatMessage m, bool mixed)
     {
-        if (Hidden(m))
-        {
+        var (hidden, run) = Muted(m);
+        // A translation of something that was opened goes with it.
+        if (hidden && !(m.Translation is not null && unmuted.Count > 0 && PutUnder(m)))
             skipped++;
+        if (hidden)
             return;
-        }
         if (m.Translation is not null && PutUnder(m))
             return;
         var c = plugin.Config;
         var first = ReferenceEquals(m, NewFrom);
         var rows = InRows;
-        if (c.CollapseRepeats && m.Type == XivChatType.StandardEmote && !first && Fold(m))
+        if (c.CollapseRepeats && m.Type == XivChatType.StandardEmote && !first && run is null && Fold(m))
             return;
-        if (c.TidyLog && tidy && !first && Gather(m))
+        if (c.TidyLog && tidy && !first && waiting is null && run is null && Gather(m))
             return;
         var prev = blocks.Count > 0 ? blocks[^1] : null;
         if (
             prev is not null
             && !first
+            && prev.Of == run
             && c.CollapseRepeats
             && prev.Lines[^1] is { Haul: null }
             && prev.Lines[^1] is { } l
@@ -108,6 +111,8 @@ public sealed partial class StreamView
         var join =
             prev is not null
             && !first
+            && waiting is null
+            && prev.Of == run
             && !rows
             && m.HasSender
             && prev.First.HasSender
@@ -136,8 +141,11 @@ public sealed partial class StreamView
                     Tag = TagOf(m, mixed && !(key.Conv == Convs.Pinned && Convs.IsEvents(m.Conv))),
                     New = first,
                     Day = day,
+                    Above = waiting ?? (prev?.Of == run ? null : run),
+                    Of = run,
                 }
             );
+            waiting = null;
             prev.Back = prev.Right ? plugin.Theme.Mine(m.Conv, m.Type) : plugin.Theme.Bubble(m.Conv);
             if (sketched is not null)
                 prev.Back = Theme.Mix(plugin.Theme.Bg | 0xFF000000, prev.Back, 0.22f);
@@ -524,6 +532,9 @@ public sealed partial class StreamView
                 sb.PopColor();
             }
 
+            // On the corner of the name.
+            if (c.AwayIcon && !m.Mine && plugin.People.IsAway(m.Name, m.World))
+                sb.Append(EmojiRenderer.AwayMark);
             if (
                 c.AltNames
                 && !mask.On
@@ -537,8 +548,7 @@ public sealed partial class StreamView
             if (away && c.ShowWorlds && !mask.On)
                 sb.Append(c.WorldIcon ? m.World : $" ({m.World})");
             var marks =
-                (c.AwayIcon && !m.Mine && plugin.People.IsAway(m.Name, m.World) ? EmojiRenderer.AwayMark : "")
-                + (c.FriendIcon && plugin.People.IsFriend(m.Name, m.World) ? EmojiRenderer.FriendMark : "")
+                (c.FriendIcon && plugin.People.IsFriend(m.Name, m.World) ? EmojiRenderer.FriendMark : "")
                 + (
                     c.CompanyIcon && !m.Mine && m.Conv != Convs.Company && plugin.People.IsCompany(m.Name, m.World)
                         ? EmojiRenderer.CompanyMark

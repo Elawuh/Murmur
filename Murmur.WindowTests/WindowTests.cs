@@ -198,7 +198,10 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             TestLogBar();
             TestTwoSides();
             TestOnlineList();
-            TestStatus();
+            {
+                TestStatus();
+                TestMutedLine();
+            }
             TestLinedUp();
             TestClickThrough();
             TestSidePopouts();
@@ -258,7 +261,10 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
         if (part is "online")
             TestOnlineList();
         if (part is "status")
+        {
             TestStatus();
+            TestMutedLine();
+        }
         if (part is "sidesize")
             TestSideSize();
         if (part is "nicknames")

@@ -28,7 +28,6 @@ public sealed class EmojiRenderer : IDisposable
 
     public uint FriendColour,
         CompanyColour,
-        AwayColour,
         SyncColour,
         LightlessColour;
     public Func<PluginIcon, Vector2, float, float, bool> DrawPlugin = (_, _, _, _) => true;
@@ -155,7 +154,7 @@ public sealed class EmojiRenderer : IDisposable
             if (rest.StartsWith("\uF8F7"u8))
                 return Inked(state, FontAwesomeIcon.EyeSlash);
             if (rest.StartsWith("\uF8F8"u8))
-                return Mark(state, (centre, px, alpha) => StatusLook.Asleep(centre, px, Theme.Alpha(AwayColour, alpha)), 1.5f);
+                return Away(state);
             if (rest.Length > 2)
             {
                 var c = (char)(((rest[0] & 0xF) << 12) | ((rest[1] & 0x3F) << 6) | (rest[2] & 0x3F));
@@ -231,6 +230,51 @@ public sealed class EmojiRenderer : IDisposable
                 if (s.DrawList.IsNull)
                     return;
                 draw(s.ScreenOffset + offset + new Vector2(width / 2, LetterMiddle(s)), px, Math.Clamp(s.Opacity, 0, 1));
+            }
+        );
+    }
+
+    // One of the game's icons, without the empty room around it.
+    public IDalamudTextureWrap? GameIcon(uint icon, float size)
+    {
+        var px = Math.Clamp((int)size, 8, 72);
+        if (cache.TryGetValue(("game" + icon, px), out var t))
+            return t;
+        if (ImGui.GetFrameCount() is var f && f != frame)
+            (frame, made) = (f, 0);
+        if (++made > PerFrame)
+            return null;
+        try
+        {
+            if (IconArt.Load(icon, px) is { } bytes)
+                t = MakeTexture(px, bytes);
+        }
+        catch (Exception e)
+        {
+            Svc.Log.Warning(e, "Could not load the game's icon {Icon}", icon);
+        }
+        if (t is not null)
+            own.Add(t.Handle);
+        return cache[("game" + icon, px)] = t;
+    }
+
+    // Small, on the corner of the name.
+    private SeStringReplacementEntity Away(scoped in SeStringDrawState state)
+    {
+        var size = MathF.Round(state.FontSize * 0.7f);
+        return new SeStringReplacementEntity(
+            3,
+            new Vector2(size, state.LineHeight),
+            (scoped in SeStringDrawState s, int _, Vector2 offset) =>
+            {
+                if (GameIcon(Game.Statuses.Icon(Game.Statuses.Away), size) is not { } tex)
+                {
+                    Misses++;
+                    return;
+                }
+                var top = MathF.Round(LetterMiddle(s) - (s.FontSize * 0.34f) - (size * 0.3f));
+                var alpha = (uint)(Math.Clamp(s.Opacity, 0, 1) * 255) << 24;
+                s.Draw(tex.Handle, offset + new Vector2(0, top), new Vector2(size), Vector2.Zero, Vector2.One, alpha | 0xFFFFFF);
             }
         );
     }

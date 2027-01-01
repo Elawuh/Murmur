@@ -61,6 +61,8 @@ public sealed partial class SettingsWindow
         Check("Combine repeated messages", ref c.CollapseRepeats);
         Check("Combine loot, gil and EXP", ref c.TidyLog, "Click to expand.");
 
+        Check("Muted message line", ref c.MutedLine, "Click it to show them.");
+
         Section("Plugin messages");
         Check("Plugin icons", ref c.PluginTags, "Instead of [Plugin].");
         PluginColours(c);
