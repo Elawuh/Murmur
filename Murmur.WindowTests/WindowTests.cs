@@ -97,6 +97,7 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
         plugin = new Plugin(TakeServices());
         // Not for real: a test can say that a sync plugin is on.
         (plugin.PairStats.ReadPaused, plugin.PairStats.ReadAllShells) = (_ => [], _ => []);
+        (plugin.Roster.Find, plugin.Roster.Ready, plugin.Roster.Ask, plugin.Roster.Read) = (() => [], _ => false, _ => false, _ => []);
         At("plugin started");
         plugin.EmojiArt.Sheet = () => GameIcons.Sheet;
         (firstStart, plugin.Config.Welcome, plugin.Start.IsOpen) = (plugin.Start.IsOpen, false, false);
@@ -198,6 +199,7 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             TestSideSize();
             TestLogBar();
             TestTwoSides();
+            TestOnlineList();
             TestLinedUp();
             TestClickThrough();
             TestSidePopouts();
@@ -253,6 +255,8 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             TestTwoSides();
         if (part is "logbar")
             TestLogBar();
+        if (part is "online")
+            TestOnlineList();
         if (part is "sidesize")
             TestSideSize();
         if (part is "nicknames")

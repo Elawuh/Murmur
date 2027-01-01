@@ -83,10 +83,12 @@ public sealed unsafe class People
                 nextCompany = DateTime.UtcNow.AddSeconds(5);
                 var members = ReadCompany().ToHashSet();
                 // The game drops its list now and then. Nobody left because of that.
-                if (members.Count > 0 && !members.SetEquals(company))
+                // And what it has can be only who is online.
+                var more = members.Except(company).ToList();
+                if (more.Count > 0)
                 {
-                    changed |= members.Except(company).Concat(company.Except(members)).Any(m => matters(m.Name, m.World));
-                    company = members;
+                    changed |= more.Exists(m => matters(m.Name, m.World));
+                    company = [.. company, .. more];
                 }
             }
 

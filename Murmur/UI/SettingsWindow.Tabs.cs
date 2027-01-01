@@ -116,6 +116,7 @@ public sealed partial class SettingsWindow
         Check("Free company's own name", ref c.CompanyOnTab, "When off, Free Company.");
 
         Section("Side tabs");
+        Check("Who's online", ref c.OnlineTab, "Friends, free company and linkshells.");
         Check("Nearby players", ref c.ZoneTab, "Not in PvP.");
         Check("Who's targeting me", ref c.Watchers, "Not in PvP.");
         if (People.SyncOn)

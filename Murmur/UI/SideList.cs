@@ -31,6 +31,7 @@ public sealed partial class SideList(Plugin plugin)
         {
             Convs.Looking => "Looking at you",
             Convs.Pairs => "Pairs",
+            Convs.Online => "Online",
             _ => "Around you",
         };
 
@@ -39,6 +40,7 @@ public sealed partial class SideList(Plugin plugin)
         {
             Convs.Looking => FontAwesomeIcon.Eye,
             Convs.Pairs => FontAwesomeIcon.Link,
+            Convs.Online => FontAwesomeIcon.AddressBook,
             _ => FontAwesomeIcon.Users,
         };
 
@@ -47,6 +49,7 @@ public sealed partial class SideList(Plugin plugin)
         {
             Convs.Looking => plugin.Watchers.Count,
             Convs.Pairs => plugin.PairStats.Count,
+            Convs.Online => 0,
             _ => plugin.Neighbours.Count,
         };
 
@@ -55,6 +58,7 @@ public sealed partial class SideList(Plugin plugin)
         {
             (Convs.Looking, 0) => "Nobody is looking at you",
             (Convs.Looking, var n) => $"{n} looking at you",
+            (Convs.Online, _) => "Who's online",
             (Convs.Pairs, 1) => "1 sync pair nearby",
             (Convs.Pairs, var n) => $"{n} sync pairs nearby",
             (_, 1) => "1 player around you",
@@ -76,6 +80,8 @@ public sealed partial class SideList(Plugin plugin)
             return (Math.Max(1, close.Count + others.Count) * LineHeight) + (close.Count > 0 && others.Count > 0 ? Divider : 0);
         if (id == Convs.Pairs)
             return PairListHeight();
+        if (id == Convs.Online)
+            return OnlineHeight();
         var (all, now) = (plugin.Watchers.All.Count, plugin.Watchers.Count);
         return ((all + (now == 0 ? 1 : 0)) * LineHeight) + (all > now ? Divider : 0);
     }
@@ -101,12 +107,14 @@ public sealed partial class SideList(Plugin plugin)
             UI.Draw.Text(
                 line,
                 C(t.Dim),
-                UI.Draw.Fit(CountText(plugin, id), panel - (side * (id == Convs.Around ? 2 : 1)) - UI.Draw.Px(26))
+                UI.Draw.Fit(CountText(plugin, id), panel - (side * (id == Convs.Looking ? 1 : 2)) - UI.Draw.Px(26))
             );
         if (id == Convs.Around)
             Finder(origin, head, "Find someone", AroundMenu);
         if (id == Convs.Pairs)
             Finder(origin, head, "Find a pair", PairTotal);
+        if (id == Convs.Online)
+            Finder(origin, head, "Find someone", OnlineHead);
         if (id == Convs.Looking && plugin.Watchers.All.Count > plugin.Watchers.Count)
         {
             ImGui.SetCursorPos(origin + new Vector2(panel - side - UI.Draw.Px(7), (head - side) / 2));
@@ -127,6 +135,8 @@ public sealed partial class SideList(Plugin plugin)
             Watching();
         else if (id == Convs.Pairs)
             PairList();
+        else if (id == Convs.Online)
+            WhoIsOnline();
         else
             Around();
     }

@@ -19,6 +19,7 @@ public sealed partial class SettingsWindow
         FollowNames(c);
 
         Section("Side tabs");
+        Check("Who's online", ref c.OnlineTab, "Friends, free company and linkshells.");
         Check("Nearby players", ref c.ZoneTab, "Not in PvP.");
         if (c.ZoneTab)
         {

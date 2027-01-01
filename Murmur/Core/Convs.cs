@@ -24,7 +24,8 @@ public static class Convs
     public const string Side = "side:",
         Looking = Side + "looking",
         Around = Side + "zone",
-        Pairs = Side + "pairs";
+        Pairs = Side + "pairs",
+        Online = Side + "online";
 
     public static bool IsSide(string id) => id.StartsWith(Side, StringComparison.Ordinal);
 

@@ -716,40 +716,70 @@ let looking = 0;
 function sheet(id) {
   clearTimeout(looking);
   for (const s of ["people", "own"]) $(s).hidden = s !== id;
-  if (id === "people") { $("crowd").replaceChildren(); crowd(true); }
+  if (id === "people") { $("crowd").replaceChildren(); crowd("ask=1"); }
   if (id && narrow()) names(false);
 }
 
-async function crowd(first) {
+// Why is "ask=" with 1 for all or the one that was unfolded, and "now=1" for the button.
+const unfolded = () => own.open || ["friends"];
+async function crowd(why) {
+  clearTimeout(looking);
+  const mine = ++asking;
   try {
-    const got = await api("people" + (first ? "?ask=1" : ""));
-    if ($("people").hidden) return;
+    const got = await api("people?open=" + unfolded().join(",") + (why ? "&" + why : ""));
+    if ($("people").hidden || mine !== asking) return;
     // Not under a finger that is about to press one.
     if ($("menu").hidden) keep($("crowd"), [
       ...group("Around you", got.around, "Nobody around"),
-      ...group("Friends online", got.friends, "Nobody online"),
+      make("h3", "", "Online"),
+      ...got.groups.flatMap(fold),
+      ...(got.note ? [make("p", "quiet", got.note)] : []),
     ], ".one");
+    waits = got.groups.some(g => g.count === undefined);
   } catch { }
-  if (!$("people").hidden) looking = setTimeout(() => document.hidden ? again() : crowd(), first ? 3500 : 5000);
+  if (!$("people").hidden && mine === asking) looking = setTimeout(() => document.hidden ? again() : crowd(), why || waits ? 1000 : 5000);
 }
+let asking = 0, waits = false;
 const again = () => { looking = setTimeout(() => document.hidden ? again() : crowd(), 1000); };
 
+function fold(g) {
+  const open = unfolded().includes(g.id), b = make("button", "one fold");
+  b.type = "button";
+  b.dataset.id = "fold:" + g.id;
+  b.setAttribute("aria-expanded", open);
+  b.append(make("i", "fa", open ? "\uf078" : "\uf054"), make("span", "who", g.name));
+  if (g.count !== undefined) b.append(make("span", "many", g.count));
+  b.onclick = () => {
+    own.open = open ? unfolded().filter(id => id !== g.id) : [...unfolded(), g.id];
+    keepOwn();
+    crowd(open ? "" : "ask=" + g.id);
+  };
+  return [b,
+    ...(g.note ? [make("p", "quiet inset", g.note)] : []),
+    ...(g.people || []).map(p => person(p, g.id)),
+    ...(g.away ? [make("p", "quiet inset", g.away)] : [])];
+}
+
 function group(title, list, none) {
-  return [make("h3", "", list.length ? `${title} · ${list.length}` : title), ...(list.length ? list.map(p => {
-    const b = make("button", "one"), name = make("span", "who", p.name);
-    b.type = "button";
-    b.dataset.who = p.who;
-    b.dataset.id = title + p.who;
-    if (p.online) b.append(make("span", `dot ${p.online}${p.old ? " old" : ""}`));
-    name.style.color = p.paint.to ? "" : p.paint.ink;
-    paint(name, p.paint, "art");
-    if (!p.paint.to && p.paint.glow) name.classList.add("text-glow");
-    b.append(name);
-    for (const k of p.marks || []) { const i = make("i", "fa mark " + k, MARKS[k]); i.dataset.icon = MARKS[k]; b.append(i); }
-    const last = [p.world, p.far].filter(Boolean).join(" · ");
-    if (last) b.append(make("span", "end", last));
-    return b;
-  }) : [make("p", "quiet", none)])];
+  return [make("h3", "", list.length ? `${title} · ${list.length}` : title),
+    ...(list.length ? list.map(p => person(p, title)) : [make("p", "quiet", none)])];
+}
+
+function person(p, title) {
+  const b = make("button", "one"), name = make("span", "who", p.name);
+  b.type = "button";
+  b.dataset.who = p.who;
+  b.dataset.id = title + p.who;
+  if (p.online) { b.classList.add("member", p.online); b.append(make("span", "dot " + p.online)); }
+  name.style.color = p.paint.to ? "" : p.paint.ink;
+  paint(name, p.paint, "art");
+  if (!p.paint.to && p.paint.glow) name.classList.add("text-glow");
+  b.append(name);
+  for (const k of p.marks || []) { const i = make("i", "fa mark " + k, MARKS[k]); i.dataset.icon = MARKS[k]; b.append(i); }
+  const last = [p.world, p.far].filter(Boolean).join(" · ");
+  if (last) b.append(make("span", "end", last));
+  if (p.place) { const at = make("span", "end place", p.place); at.title = p.place; b.append(at); }
+  return b;
 }
 
 function setUp() {
@@ -805,6 +835,7 @@ $("hunt").onsubmit = e => { e.preventDefault(); search(); if (narrow()) $("words
 $("words").oninput = () => { clearTimeout(huntSoon); huntSoon = setTimeout(() => hunt && search(), 350); };
 $("who").onclick = () => sheet($("people").hidden ? "people" : "");
 $("set").onclick = () => sheet($("own").hidden ? "own" : "");
+$("again").onclick = () => crowd("now=1");
 document.querySelectorAll(".shut").forEach(b => b.onclick = () => sheet(""));
 $("to").onchange = () => { chosen.set(chat, $("to").value); if (!here()?.to) chosen.set("", $("to").value); sent = 0; ways(); };
 $("older").onclick = older;

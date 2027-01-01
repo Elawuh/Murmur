@@ -173,6 +173,8 @@ public sealed partial class Plugin : IDalamudPlugin
 
     public Online Online { get; }
 
+    public Roster Roster { get; }
+
     public Fonts Fonts { get; private set; }
 
     public string Character { get; private set; } = "";
@@ -304,6 +306,7 @@ public sealed partial class Plugin : IDalamudPlugin
 
         Store.Skips = IsMuted;
         Online = new Online(this);
+        Roster = new Roster(this);
         PairStats = new PairStats(this);
         PreferredSync = new PreferredSync(this);
         EmojiArt = new EmojiRenderer(Path.Combine(pi.AssemblyLocation.DirectoryName!, "Emoji"));

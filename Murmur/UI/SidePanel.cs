@@ -11,8 +11,9 @@ public sealed class SidePanel : Window
 {
     public const string Looking = "looking",
         Zone = "zone",
-        Pairs = "pairs";
-    private static readonly string[] All = [Looking, Zone, Pairs];
+        Pairs = "pairs",
+        Online = "online";
+    private static readonly string[] All = [Looking, Zone, Pairs, Online];
     private const float MinWidth = 130,
         MaxWidth = 420;
 
@@ -86,6 +87,7 @@ public sealed class SidePanel : Window
             Looking => plugin.Config.Watchers,
             Zone => plugin.Config.ZoneTab,
             Pairs => HasPairs,
+            Online => plugin.Config.OnlineTab && !Svc.ClientState.IsPvP,
             _ => false,
         };
 

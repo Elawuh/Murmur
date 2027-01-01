@@ -449,12 +449,23 @@ public sealed partial class WindowTests
         Ok("web: nothing found", Texts(Found("xyzzyplugh")).Count == 0 && Found("xyzzyplugh").GetProperty("saves").GetBoolean());
         c.SaveHistory = saves;
 
-        var (readNear, readOnline, readFriends) = (plugin.Neighbours.Read, plugin.Online.Read, plugin.People.ReadFriends);
+        var (readNear, roster) = (plugin.Neighbours.Read, plugin.Roster);
+        var (find, ready, askFor, readOne) = (roster.Find, roster.Ready, roster.Ask, roster.Read);
         plugin.Neighbours.Read = () => [new("Hale Winter", here, 3), new("Nell Ashby", "Kujata", 21)];
-        plugin.People.ReadFriends = () => [("Miri Ashdown", here), ("Tam Reed", here)];
-        plugin.People.Refresh();
-        plugin.Online.Read = () => [("Miri Ashdown", here, Murmur.Game.Presence.Online), ("Tam Reed", here, Murmur.Game.Presence.Offline)];
-        plugin.Online.Update();
+        List<string> wanted = [];
+        (roster.Find, roster.Ready) = (() => [Convs.Company, "ls1"], _ => true);
+        roster.Ask = id =>
+        {
+            wanted.Add(id);
+            return id != "ls1";
+        };
+        roster.Read = _ =>
+            [
+                new("Miri Ashdown", here, Murmur.Game.Presence.Online, "Old Gridania", false),
+                new("Tam Reed", here, Murmur.Game.Presence.Offline, "", false),
+                new("Nell Ashby", "", Murmur.Game.Presence.Offline, "", true),
+            ];
+        roster.Clear();
         Wait(Task.Delay(1100).ContinueWith(_ => 0));
         var people = get("/api/people");
         var around = people.GetProperty("around").EnumerateArray().ToList();
@@ -467,11 +478,41 @@ public sealed partial class WindowTests
                 && around[1].GetProperty("world").GetString() == "Kujata",
             people
         );
-        var friends = people.GetProperty("friends").EnumerateArray().Select(f => f.GetProperty("name").GetString()).ToList();
-        Ok("web: and which friends are online", friends is ["Miri Ashdown"], people);
-        (plugin.Neighbours.Read, plugin.Online.Read, plugin.People.ReadFriends) = (readNear, readOnline, readFriends);
-        plugin.Online.Clear();
-        plugin.People.Refresh();
+        List<JsonElement> Groups(JsonElement from) => from.GetProperty("groups").EnumerateArray().ToList();
+        Ok(
+            "web: nobody is listed while it's folded",
+            Groups(people).Count == 3 && !Groups(people)[0].TryGetProperty("people", out _),
+            people
+        );
+        roster.Clear();
+        wanted.Clear();
+        people = get("/api/people?open=friends,ls1&ask=1");
+        Ok("web: one that is open says it's looking", Groups(people)[0].GetProperty("note").GetString() == "Looking…", people);
+        for (
+            var until = DateTime.Now.AddSeconds(7);
+            DateTime.Now < until && new[] { "friends", "ls1", "fc" }.Any(roster.Waits);
+            Thread.Sleep(20)
+        )
+            Frames(1);
+        people = get("/api/people?open=friends,ls1");
+        var friends = Groups(people)[0];
+        Ok(
+            "web: then which friends are online and where",
+            friends.GetProperty("people").EnumerateArray().Select(f => f.GetProperty("name").GetString()).ToList() is ["Miri Ashdown"]
+                && friends.GetProperty("people")[0].GetProperty("place").GetString() == "Old Gridania"
+                && friends.GetProperty("away").GetString() == "1 on another data center",
+            people
+        );
+        Ok("web: or that it can't be told", Groups(people)[2].GetProperty("note").GetString() == "Unable to retrieve", people);
+        Ok(
+            "web: what is folded only has its number",
+            Groups(people)[1].GetProperty("count").GetString() == "1" && !Groups(people)[1].TryGetProperty("people", out _),
+            people
+        );
+        Ok("web: each was asked for once", wanted.Order().ToList() is ["fc", "friends", "ls1"], string.Join(",", wanted));
+        plugin.Neighbours.Read = readNear;
+        (roster.Find, roster.Ready, roster.Ask, roster.Read) = (find, ready, askFor, readOne);
+        roster.Clear();
 
         var rowed = get("/api/messages?chat=party&rows=1").GetProperty("messages").EnumerateArray().Last();
         var blocked = get("/api/messages?chat=party&rows=0").GetProperty("messages").EnumerateArray().Last();
@@ -648,6 +689,19 @@ public sealed partial class WindowTests
         Say(XivChatType.Say, "Sela Marsh", "I found it");
         Say(XivChatType.Say, "Hale Winter", ":pizza: :heart:");
         Say(XivChatType.TellIncoming, "Sela Marsh", "are you around later?");
+        var here = plugin.HomeWorld;
+        var roster = plugin.Roster;
+        (roster.Find, roster.Ready, roster.Ask) = (() => [Convs.Company, "ls1", "cw1"], _ => true, id => id != "ls1");
+        roster.Read = id =>
+            id == Convs.Company
+                ? [new("Hazel Frost", here, Murmur.Game.Presence.Online, "Mist", false)]
+                :
+                [
+                    new("Sela Marsh", here, Murmur.Game.Presence.Online, "Old Gridania", false),
+                    new("Juno Farrow", "Kujata", Murmur.Game.Presence.Away, "Limsa Lominsa Lower Decks, Kujata", false),
+                    new("Odile Pemberton", here, Murmur.Game.Presence.Online, "The Lavender Beds", false),
+                    new("Nell Ashby", "", Murmur.Game.Presence.Offline, "", true),
+                ];
         plugin.Window.Open(Convs.Home);
         Shot("web-game");
         var end = DateTime.Now.AddMinutes(double.Parse(Environment.GetEnvironmentVariable("MURMUR_WEB") ?? "5"));

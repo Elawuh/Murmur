@@ -122,6 +122,8 @@ public sealed class Configuration : IPluginConfiguration
     public bool EyeIcon = true;
     public bool WatchPopup = true;
     public bool ZoneTab = true;
+    public bool OnlineTab = true;
+    public List<string> OnlineOpen = ["friends"];
     public bool PairTab = true;
 
     // Unless chosen, only for whoever works on Murmur.

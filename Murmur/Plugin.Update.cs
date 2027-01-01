@@ -89,6 +89,7 @@ public sealed partial class Plugin
                     Side.HasPairs && (sides || Panels.Showing(Convs.Pairs)),
                     Side.Shows(SidePanel.Pairs)
                 );
+            Roster.Update();
             Standing.Update();
             Unsent.Update();
             CatchUp.Update(Config.CatchUp && Standing.Now.Away, Absence.Seen);
@@ -249,6 +250,7 @@ public sealed partial class Plugin
         Moodles.Clear();
         PairStats.Clear();
         Online.Clear();
+        Roster.Clear();
         Unsent.Clear();
         CatchUp.Clear();
         Jobs.Clear();

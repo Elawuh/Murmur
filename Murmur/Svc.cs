@@ -16,6 +16,9 @@ public sealed class Svc
     public static IAddonLifecycle Addons { get; private set; } = null!;
 
     [PluginService]
+    public static ISigScanner Scanner { get; private set; } = null!;
+
+    [PluginService]
     public static IPluginLog Log { get; private set; } = null!;
 
     [PluginService]

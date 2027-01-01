@@ -23,8 +23,11 @@ public sealed partial class WebChat
         string? Far,
         List<string>? Marks,
         string? Online,
-        bool? Old
+        string? Place
     );
+
+    // Members of one that is folded are left out.
+    private sealed record Crowd(string Id, string Name, string? Count, string? Note, string? Away, IEnumerable<Someone>? People);
 
     private sealed record Wanted(string Words, string Who, string Character, int Epoch);
 
@@ -161,25 +164,56 @@ public sealed partial class WebChat
         );
     }
 
-    private string PeopleNow(bool ask)
+    // Asks for all of them when the list is opened, and for one that gets unfolded.
+    private string PeopleNow(IReadOnlyDictionary<string, string> wants)
     {
-        var (t, people) = (plugin.Theme, plugin.People);
+        var (t, r) = (plugin.Theme, plugin.Roster);
         if (plugin.Character.Length == 0)
-            return """{"around":[],"friends":[]}""";
-        // As when the friend list is opened in the game, and not more than once a minute.
-        if (ask && people.FriendList.FirstOrDefault() is { Name.Length: > 0 } any)
-            plugin.Online.Look(any.Name, any.World);
+            return """{"around":[],"groups":[]}""";
+        var open = wants.GetValueOrDefault("open", "").Split(',');
+        var (ask, now) = (wants.GetValueOrDefault("ask", ""), wants.ContainsKey("now"));
+        if (ask == "1" || now)
+            r.Want(r.Groups().OrderByDescending(open.Contains), now);
+        else if (r.Groups().Contains(ask))
+            r.First(ask);
 
         var around = plugin
             .Neighbours.Sorted(plugin.Config.AroundSort)
             .Select(p => Of(p.Name, p.World) with { Far = $"{p.Distance:0} y", Marks = Marks(p.Name, p.World) })
             .OrderByDescending(p => plugin.Config.FriendsFirst && p.Marks?.Exists(m => m != "company") == true);
-        var friends = people
-            .FriendList.Select(f => (f.Name, f.World, On: plugin.Online.Of(f.Name, f.World)))
-            .Where(f => f.On.Is is Presence.Online or Presence.Away)
-            .OrderBy(f => f.Name, StringComparer.OrdinalIgnoreCase)
-            .Select(f => Of(f.Name, f.World) with { Online = f.On.Is.ToString().ToLowerInvariant(), Old = f.On.Fresh ? null : true });
-        return JsonSerializer.Serialize(new { around, friends }, Style);
+        var groups = r.Groups().Select(g => Group(g, open.Contains(g))).ToList();
+        return JsonSerializer.Serialize(
+            new
+            {
+                around,
+                groups,
+                note = r.LeftAtHome ? Roster.HomeNote : null,
+            },
+            Style
+        );
+
+        Crowd Group(string id, bool unfolded)
+        {
+            r.Need(id);
+            var all = r.Of(id);
+            return new Crowd(
+                id,
+                Roster.Called(id),
+                r.Number(id) is { Length: > 0 } number ? number : null,
+                unfolded && r.Note(id) is { Length: > 0 } note ? note : null,
+                unfolded && all is { Away: > 0 } ? Roster.AwayNote(all.Away) : null,
+                unfolded
+                    ? all?.Online.Select(m =>
+                        Of(m.Name, m.World) with
+                        {
+                            World = null,
+                            Online = m.Is.ToString().ToLowerInvariant(),
+                            Place = m.Where.Length > 0 ? m.Where : null,
+                        }
+                    )
+                    : null
+            );
+        }
 
         Someone Of(string name, string world) =>
             new(

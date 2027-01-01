@@ -220,6 +220,7 @@ public sealed unsafe partial class WindowTests
             false,
             false
         );
+        c.OnlineTab = false;
         Ran(1.3);
         ran = Ran(4.5);
         Ok("switches: none of it does once it's off", ran == "", ran);
@@ -228,6 +229,7 @@ public sealed unsafe partial class WindowTests
             plugin.Cost.Average(Part.ServerBar) == 0 && plugin.Cost.Average(Part.SideTabs) == 0,
             $"{plugin.Cost.Average(Part.ServerBar)} {plugin.Cost.Average(Part.SideTabs)}"
         );
+        c.OnlineTab = true;
     }
 
     private static int Count(string text, string what) => text.Split(what).Length - 1;

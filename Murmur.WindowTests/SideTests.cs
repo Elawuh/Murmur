@@ -64,7 +64,11 @@ public sealed unsafe partial class WindowTests
         Ok("side popout: no text box", !panels.All[Convs.Around].Typing);
         w.TogglePop(Convs.Looking);
         Frames(4);
-        Ok("side popout: with both out nothing is left at the side", !side.DrawConditions());
+        Ok("side popout: with both out only the online list is left", side.DrawConditions());
+        c.OnlineTab = false;
+        Frames(2);
+        Ok("side popout: without that, nothing is left at the side", !side.DrawConditions());
+        c.OnlineTab = true;
         looking = [(Juno, here)];
         time = time.AddSeconds(1);
         Frames(3);

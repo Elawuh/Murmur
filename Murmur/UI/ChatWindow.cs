@@ -14,7 +14,7 @@ namespace Murmur.UI;
 
 public sealed partial class ChatWindow : Window
 {
-    private const uint OnlineDot = 0xFF7AD16E,
+    public const uint OnlineDot = 0xFF7AD16E,
         AwayDot = 0xFF4FB4F0;
 
     private readonly Plugin plugin;

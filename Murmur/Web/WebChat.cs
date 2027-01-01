@@ -280,7 +280,7 @@ public sealed partial class WebChat(Plugin plugin) : IDisposable
                         )
                     )
                 ),
-                ("GET", "/api/people") => WebServer.Json(await Ask(() => Whole(() => PeopleNow(r.Query.ContainsKey("ask"))))),
+                ("GET", "/api/people") => WebServer.Json(await Ask(() => Whole(() => PeopleNow(r.Query)))),
                 ("POST", "/api/suggest") => WebServer.Json(
                     await Ask(() => Whole(() => Suggest(Text(r.Body, "head"), Flag(r.Body, "asked"))))
                 ),
