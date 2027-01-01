@@ -184,7 +184,7 @@ public sealed partial class Plugin
         if (Config.OnlineDots)
             using (Cost.Slow("online"))
                 Online.Update();
-        People.ReadsSync = Config.PairTab || Config.SyncIcon || Config.ListSync || PreferredSync.Works;
+        People.ReadsSync = Config.PairTab || Config.SyncIcon || (Config.ListSync && Config.ZoneTab) || PreferredSync.Works;
         People.Show(Config.ChatStatusIcons);
         using (Cost.Slow("friends"))
             if (People.Refresh(Store.HasFrom))

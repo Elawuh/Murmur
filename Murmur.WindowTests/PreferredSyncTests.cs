@@ -241,14 +241,14 @@ public sealed unsafe partial class WindowTests
         After(60);
         Ok("prefer: and then no pair is read any more", read == 0 && Sent() == "" && stats.Count == 0, read);
         // Once a second by itself, and the pause between is only for this test.
-        config.SyncIcon = false;
+        (config.SyncIcon, config.ListSync) = (false, false);
         Thread.Sleep(1100);
         Frames(3);
         asked = 0;
         Thread.Sleep(1100);
         Frames(3);
         Ok("prefer: without the icons the sync plugins aren't asked at all", asked == 0 && !plugin.People.HasSync, asked);
-        config.SyncIcon = true;
+        (config.SyncIcon, config.ListSync) = (true, true);
         config.PairTab = true;
         (plugin.People.AskSync, stats.ReadSyncs) = (askSync, readSyncs);
         Thread.Sleep(1100);
