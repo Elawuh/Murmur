@@ -138,6 +138,22 @@ public sealed unsafe partial class WindowTests
         ClickOn(icons.Pos.X + (icons.Size.X / 2), icons.Pos.Y + (ImGui.GetFrameHeight() * 1.5f) + Draw.Px(2));
         Frames(4);
         Ok("settings list: which work as well", Child("pageChat", false) is not null);
+
+        // Pointing at them opens the list over the page.
+        var still = Child("pageChat")!.Value.Pos;
+        Frames(30);
+        Shot("98u-narrow-open");
+        Ok("settings list: opens under the mouse", Child("side")!.Value.Size.X > Draw.Px(120) && Paint.Letters().Contains("Popouts"));
+        Ok("settings list: and the page stays where it is", Child("pageChat")!.Value.Pos == still);
+        var tells = Paint.FindAll("Tells").OrderBy(p => p.X).FirstOrDefault();
+        ClickOn(tells.X + 6, tells.Y + 8);
+        Frames(6);
+        Ok("settings list: a section can be picked there", plugin.Settings.GetType().GetField("part", Any)!.GetValue(s) is "Tells");
+        var checks = plugin.Config.KeepPopped;
+        ImGui.GetIO().AddMousePosEvent(still.X + Draw.Px(250), still.Y + Draw.Px(120));
+        Frames(30);
+        Ok("settings list: and closes again", Child("side")!.Value.Size.X < Draw.Px(40) && plugin.Config.KeepPopped == checks);
+        Shot("98u-narrow-closed");
         ImGui.SetWindowSize("x###MurmurSettings", new Vector2(Draw.Px(740), Draw.Px(560)));
         s.IsOpen = false;
         H = before;
