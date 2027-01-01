@@ -26,7 +26,8 @@ public sealed partial class Plugin : IDalamudPlugin
     private readonly HashSet<Window> astray = [];
     private readonly List<Window> moved = [];
     private bool resetPlaces;
-    private DateTime loadingUntil;
+    private DateTime awayUntil;
+    private DateTime? sceneSince;
     private readonly LinkCatcher links;
     private DateTime nextCheck;
     private int updateErrors,
@@ -225,20 +226,39 @@ public sealed partial class Plugin : IDalamudPlugin
         (!Config.ShowInGpose && Svc.ClientState.IsGPosing)
         || (Config.HideInFights && Svc.Condition[ConditionFlag.InCombat] && !Settings.IsOpen);
 
-    // Group pose has a condition of its own that sounds like a cutscene. The game's chat and keys are left alone in here.
+    // Group pose has a condition of its own that sounds like a cutscene. The game's keys are left alone in here.
     private bool InCutscene =>
         Config.HideInCutscenes
         && !Svc.ClientState.IsGPosing
-        && (Svc.Condition[ConditionFlag.OccupiedInCutSceneEvent] || Svc.Condition[ConditionFlag.WatchingCutscene78]);
+        && (Svc.Condition[ConditionFlag.OccupiedInCutSceneEvent] || Svc.Condition[ConditionFlag.WatchingCutscene78])
+        && !GameUi.Up();
 
     private bool WaitsForEnter => Hides && !summoned && ImGui.GetFrameCount() - lastAsked <= 2;
 
-    // The game's chat comes back whenever ours can't show, except while loading and until we have drawn again.
-    private bool HidesNative =>
-        Config is { HideNative: true, Shown: true }
-        && !OtherChatActive
-        && Svc.ClientState.IsLoggedIn
-        && (Window.Ready || WaitsForEnter || DateTime.UtcNow < loadingUntil);
+    // The game's chat comes back when ours should be there and isn't. In a cutscene it does where the game leaves it up, as in
+    // some duties: there is no other way to talk in there.
+    private bool HidesNative
+    {
+        get
+        {
+            if (Config is not { HideNative: true, Shown: true } || OtherChatActive)
+                return false;
+            if (InCutscene)
+                return !GameUi.HasChat() || sceneSince is not { } since || DateTime.UtcNow < since + Settling;
+            return Window.Ready || WaitsForEnter || DateTime.UtcNow < awayUntil;
+        }
+    }
+
+    private static readonly TimeSpan Settling = TimeSpan.FromSeconds(1);
+
+    // Times when ours is away for a good reason, and until it has been drawn again after them.
+    private void CheckAway()
+    {
+        var scene = InCutscene;
+        sceneSince = scene ? sceneSince ?? DateTime.UtcNow : null;
+        if (scene || !ChatWindow.GameReady || Svc.GameGui.GameUiHidden)
+            awayUntil = DateTime.UtcNow + Settling;
+    }
 
     public bool HidesTells => Config.HideNames && Config.HideTells;
 
@@ -441,6 +461,7 @@ public sealed partial class Plugin : IDalamudPlugin
         pi.UiBuilder.DisableUserUiHide = !Config.HideWithGame;
         History.Prune(Config.HistoryDays, TellDays);
         warmUp = new WarmUp(Actions.Prepare);
+        native.Hides = () => HidesNative;
         // Last of all: this runs beside the game, which may draw right away.
         Svc.Framework.Update += OnUpdate;
         pi.UiBuilder.Draw += Draw;

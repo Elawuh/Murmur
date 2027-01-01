@@ -97,12 +97,11 @@ public sealed partial class Plugin
             CatchUp.Update(Config.CatchUp && Standing.Now.Away, Absence.Seen);
             EmoteBack.Update();
             Calls.Update();
-            if (!ChatWindow.GameReady)
-                loadingUntil = DateTime.UtcNow.AddSeconds(1);
+            CheckAway();
             using (Cost.Of(Part.GameChat))
             {
                 GameActions.PlaceGameMenu();
-                native.Update(HidesNative);
+                native.Update();
             }
         }
         catch (Exception e)

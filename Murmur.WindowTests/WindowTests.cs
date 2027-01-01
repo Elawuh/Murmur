@@ -681,7 +681,8 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             )
         );
         Set(Fake.Of<IGameConfig>());
-        Set(Fake.Of<IGameGui>());
+        Set(Fake.Of<IGameGui>(("get_GameUiHidden", _ => gameHidden)));
+        (Murmur.Game.GameUi.Up, Murmur.Game.GameUi.HasChat) = (() => hudUp, () => gameChat);
         Set(Fake.Of<IAddonLifecycle>());
         Set(Fake.Of<IKeyState>());
         Set(
