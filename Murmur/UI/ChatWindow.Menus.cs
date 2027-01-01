@@ -294,7 +294,7 @@ public sealed partial class ChatWindow
             && p.World.Length > 0
             && !linked.Contains(Alts.Key(p.Name, p.World))
             && p.Name.Contains(alt.Split('@')[0].Trim(), StringComparison.OrdinalIgnoreCase);
-        var alike = Alts.Alike(
+        var alike = Alts.Namesakes(
                 who,
                 plugin
                     .Store.People.Concat(plugin.People.FriendList)
@@ -307,7 +307,7 @@ public sealed partial class ChatWindow
             .ToList();
         var rest = plugin.Store.People.Where(Fits).Except(alike).Take(12).ToList();
         if (alike.Count > 0)
-            ImGui.TextDisabled("Similar names");
+            ImGui.TextDisabled("Same name");
         foreach (var p in alike)
             Pick(p, Names.Mask.On || p.World == who.World ? Names.Mask.Name(p.Name) : $"{p.Name}, {p.World}");
         if (alike.Count > 0 && rest.Count > 0)
