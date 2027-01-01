@@ -160,7 +160,7 @@ public sealed partial class SideList
     private void MemberRow(int i, Roster.Member m, float width)
     {
         var (t, h, away, gone) = (plugin.Theme, LineHeight, m.Is == Presence.Away, m.Is == Presence.Offline);
-        var status = StatusLook.Of(m.Is, m.Status, plugin.Config.AllStatuses);
+        var status = StatusLook.Of(m.Is, m.States, plugin.Config.StatusIcons);
         var note = string.Join("\n", new[] { StatusLook.Called(status), m.Where }.Where(s => s.Length > 0));
         if (!Row(i, m.Name, m.World, width, h, note, out var from))
             return;

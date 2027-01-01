@@ -52,9 +52,9 @@ public sealed class Neighbours
                 p.HomeWorld.ValueNullable?.Name.ExtractText() ?? "",
                 System.Numerics.Vector3.Distance(p.Position, me.Position),
                 Online.FromRow(p.OnlineStatus.RowId),
-                p.OnlineStatus.RowId
+                Statuses.Bit(p.OnlineStatus.RowId)
             ));
     }
 
-    public readonly record struct Person(string Name, string World, float Distance, Presence Is = Presence.Online, uint Status = 0);
+    public readonly record struct Person(string Name, string World, float Distance, Presence Is = Presence.Online, ulong States = 0);
 }

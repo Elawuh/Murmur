@@ -23,7 +23,8 @@ public sealed partial class ChatWindow : Window
     private ChatSearch choosing;
     private string popup = "";
     private (string Name, string World) who;
-    private bool hasId;
+    private bool hasId,
+        recruits;
     private bool? elsewhere;
     private float height;
     private bool docked;
@@ -548,6 +549,7 @@ public sealed partial class ChatWindow : Window
     {
         who = (name, world);
         hasId = GameActions.CharacterId(name, world) > 0;
+        recruits = plugin.Config.ListingMenu && GameActions.Recruits(name, world);
         elsewhere = GameActions.Elsewhere(name, world);
         popup = "player";
     }

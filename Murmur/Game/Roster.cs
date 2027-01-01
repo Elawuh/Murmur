@@ -16,7 +16,7 @@ public sealed class Roster(Plugin plugin)
     private static readonly TimeSpan Looks = TimeSpan.FromSeconds(0.1),
         Glances = TimeSpan.FromSeconds(1);
 
-    public sealed record Member(string Name, string World, Presence Is, string Where, uint Status = 0);
+    public sealed record Member(string Name, string World, Presence Is, string Where, ulong States = 0);
 
     // Everyone has those who are online first.
     public sealed record Members(IReadOnlyList<Member> Online, IReadOnlyList<Member> Everyone)
@@ -235,7 +235,7 @@ public sealed class Roster(Plugin plugin)
         var everyone = all.Where(e => e.Name.Length > 0 && (e.Name, e.World) != (plugin.PlayerName, plugin.HomeWorld))
             .OrderBy(e => !IsOn(e.Is))
             .ThenBy(e => e.Name, StringComparer.CurrentCultureIgnoreCase)
-            .Select(e => new Member(e.Name, e.World, e.Is, e.Where, e.Status))
+            .Select(e => new Member(e.Name, e.World, e.Is, e.Where, e.States))
             .ToList();
         known[id] = (new Members([.. everyone.Where(m => IsOn(m.Is))], everyone), DateTime.UtcNow);
 

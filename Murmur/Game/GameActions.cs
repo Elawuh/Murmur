@@ -466,7 +466,7 @@ public sealed unsafe class GameActions(Plugin plugin)
         return here > 0 && Safe(() => Friend(name, world).World, (ushort)0) is > 0 and var there ? there != here : null;
     }
 
-    private static (ulong Id, ushort World) Friend(string name, string world)
+    private static (ulong Id, ushort World, ulong State) Friend(string name, string world)
     {
         var list = InfoProxyFriendList.Instance();
         var home = WorldId(world);
@@ -474,9 +474,23 @@ public sealed unsafe class GameActions(Plugin plugin)
             return default;
         foreach (ref readonly var f in list->CharDataSpan)
             if (f.HomeWorld == home && f.NameString == name)
-                return (f.ContentId, f.CurrentWorld);
+                return (f.ContentId, f.CurrentWorld, (ulong)f.State);
         return default;
     }
+
+    // Whether someone has a party listed in the Party Finder, as far as their status says.
+    public static Func<string, string, bool> Recruits = (name, world) =>
+        Nearby(name, world) is { } p
+            ? p.OnlineStatus.RowId == Statuses.Recruiting
+            : Safe(() => (Friend(name, world).State & (1ul << Statuses.Recruiting)) != 0, false);
+
+    public static void OpenListing(string name, string world) =>
+        Svc.Framework.RunOnTick(() =>
+        {
+            var finder = AgentLookingForGroup.Instance();
+            if (finder != null && CharacterId(name, world) is > 0 and var id)
+                finder->OpenListingByContentId(id);
+        });
 
     public static void OpenPage(LinkMacroPayloadType kind, uint id) =>
         Svc.Framework.RunOnTick(() =>

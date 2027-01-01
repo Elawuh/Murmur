@@ -187,7 +187,7 @@ public sealed partial class WebChat
                 {
                     Far = $"{p.Distance:0} y",
                     Marks = Marks(p.Name, p.World),
-                    Doing = DoingOf(p.Is, p.Status),
+                    Doing = DoingOf(p.Is, p.States),
                 }
             )
             .OrderByDescending(p => plugin.Config.FriendsFirst && p.Marks?.Exists(m => m != "company") == true);
@@ -212,7 +212,7 @@ public sealed partial class WebChat
                             {
                                 World = null,
                                 Online = m.Is.ToString().ToLowerInvariant(),
-                                Doing = DoingOf(m.Is, m.Status),
+                                Doing = DoingOf(m.Is, m.States),
                                 Place = m.Where.Length > 0 ? m.Where : null,
                             }
                         )
@@ -234,8 +234,8 @@ public sealed partial class WebChat
             );
     }
 
-    private Doing? DoingOf(Presence now, uint status) =>
-        UI.StatusLook.Of(now, status, plugin.Config.AllStatuses) is > 0 and var id ? new Doing(id, UI.StatusLook.Called(id)) : null;
+    private Doing? DoingOf(Presence now, ulong states) =>
+        UI.StatusLook.Of(now, states, plugin.Config.StatusIcons) is > 0 and var id ? new Doing(id, UI.StatusLook.Called(id)) : null;
 
     private List<string>? Marks(string name, string world)
     {

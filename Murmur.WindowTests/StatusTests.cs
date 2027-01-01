@@ -30,13 +30,17 @@ public sealed unsafe partial class WindowTests
                 && Online.FromState(On | (1ul << 22)) == Presence.Online
         );
         Ok(
-            "status: the one that the game would show",
-            Statuses.First(On) == Statuses.Online
-                && Statuses.First(On | (1ul << 27)) == 27
-                && Statuses.First(On | (1ul << 27) | (1ul << 21)) == 21
-                && Statuses.First(On | (1ul << 27) | (1ul << 17) | (1ul << 18)) == Statuses.Away
-                && Statuses.First(0) == 0
+            "status: of several the one that the game would show, if it's wanted",
+            First(On) == 0
+                && First(On | (1ul << 27)) == 27
+                && First(On | (1ul << 27) | (1ul << 21)) == 21
+                && First(On | (1ul << 27) | (1ul << 17) | (1ul << 18)) == Statuses.Away
+                && First(0) == 0
+                && First(On | (1ul << 38)) == 38
+                && Statuses.First(On | (1ul << 12) | (1ul << 27), [27]) == 27
+                && Statuses.First(On | (1ul << 39), [36]) == 0
         );
+        uint First(ulong bits) => Statuses.First(bits, [.. Statuses.All]);
         Ok(
             "status: and from what someone shows",
             new uint[] { 12, 17, 18, 47, 0, 22 }
@@ -45,10 +49,8 @@ public sealed unsafe partial class WindowTests
         );
         Ok(
             "status: each has an icon",
-            Enumerable
-                .Range(0, 48)
-                .Where(s => Statuses.Tells((uint)s) && s is not (45 or 46))
-                .All(s => IconArt.Load(Statuses.Icon((uint)s), 15) is not null)
+            Statuses.All is { Count: > 20 } every
+                && every.All(s => IconArt.Load(Statuses.Icon(s), 15) is not null && Statuses.Name(s).Length > 0)
         );
 
         var r = plugin.Roster;
@@ -64,8 +66,8 @@ public sealed unsafe partial class WindowTests
         ];
         (r.Find, r.Ready, r.Ask, r.Complete) = (() => [], _ => true, _ => true, _ => null);
         Roster.Settles = TimeSpan.FromSeconds(0.1);
-        r.Read = _ => people.Select(p => new RosterList.Entry(p.Name, here, p.Is, "Mist", p.Status)).ToList();
-        plugin.Neighbours.Read = () => people.Select((p, i) => new Neighbours.Person(p.Name, here, 3 + i, p.Is, p.Status));
+        r.Read = _ => people.Select(p => new RosterList.Entry(p.Name, here, p.Is, "Mist", On | Statuses.Bit(p.Status))).ToList();
+        plugin.Neighbours.Read = () => people.Select((p, i) => new Neighbours.Person(p.Name, here, 3 + i, p.Is, Statuses.Bit(p.Status)));
         r.Clear();
         c.OnlineOpen = [Roster.Friends];
         side.Show("");
@@ -73,7 +75,7 @@ public sealed unsafe partial class WindowTests
         Thread.Sleep(1100);
         foreach (var all in new[] { false, true })
         {
-            c.AllStatuses = all;
+            c.StatusIcons = all ? [.. Statuses.All] : [Statuses.Busy, Statuses.Away, Statuses.Posing];
             side.Show(SidePanel.Online);
             for (var i = 0; i < 60 && r.Of(Roster.Friends) is null; i++)
             {
@@ -86,7 +88,63 @@ public sealed unsafe partial class WindowTests
             Look("around", all);
             side.Show("");
         }
-        c.AllStatuses = false;
+        // Each by itself.
+        side.Show(SidePanel.Zone);
+        foreach (var p in people.Where(p => p.Status != Statuses.Online))
+        {
+            c.StatusIcons = [p.Status];
+            Frames(3);
+            var shown = people.Where(o => Icons(o.Status).Count > 0).Select(o => o.Status).ToList();
+            Ok($"status: only {Statuses.Name(p.Status)}", shown.SequenceEqual([p.Status]), shown);
+        }
+
+        c.StatusIcons = [];
+        Frames(3);
+        Ok("status: none at all", people.All(o => Icons(o.Status).Count == 0));
+        side.Show("");
+        c.StatusIcons = [Statuses.Busy, Statuses.Away, Statuses.Posing];
+
+        // The settings have a switch for each.
+        SettingsPage("Side tabs", true);
+        var (label, said) = (Paint.Find("Statusicons")!, Paint.Letters());
+        Ok("status: three to begin with", said.Contains($"3of{Statuses.All.Count}"), said);
+        ClickOn(label.Value.X + Draw.Px(180), label.Value.Y + 6);
+        Frames(8);
+        Shot("99s-status-settings");
+        ClickOn(Paint.Find("Busy")!.Value.X + 4, Paint.Find("Busy")!.Value.Y + 6);
+        Frames(4);
+        Ok("status: busy can be off", c.StatusIcons.Order().SequenceEqual([17u, 18u]), c.StatusIcons);
+        ClickOn(Paint.Find("All")!.Value.X + 4, Paint.Find("All")!.Value.Y + 6);
+        Frames(4);
+        Ok(
+            "status: or all on",
+            c.StatusIcons.Count == Statuses.All.Count && c.StatusIcons.Distinct().Count() == c.StatusIcons.Count,
+            c.StatusIcons
+        );
+        Press(ImGuiKey.Escape);
+        plugin.Settings.IsOpen = false;
+        c.StatusIcons = [Statuses.Busy, Statuses.Away, Statuses.Posing];
+        Frames(4);
+
+        // The listing of someone who is recruiting.
+        var recruits = GameActions.Recruits;
+        foreach (var (now, on) in new[] { (true, true), (true, false), (false, true) })
+        {
+            (GameActions.Recruits, c.ListingMenu) = ((_, _) => now, on);
+            plugin.Window.OpenPlayer("Juno Farrow", here);
+            Frames(4);
+            if (now && on)
+                Shot("99s-status-listing");
+            Ok(
+                $"status: party listing in the menu, {now} {on}",
+                Paint.Letters().Contains("Viewpartylisting") == (now && on),
+                Paint.Letters()
+            );
+            ClickOn(W - 3, 3);
+            Frames(4);
+        }
+
+        (GameActions.Recruits, c.ListingMenu) = (recruits, true);
 
         // On names in chat.
         List<(string, string)> away = [("Juno Farrow", here)];
@@ -137,7 +195,7 @@ public sealed unsafe partial class WindowTests
             Shot($"99s-status-{where}{(all ? "-all" : "")}");
             foreach (var (name, now, status) in people)
             {
-                var expected = StatusLook.Of(now, status, all);
+                var expected = StatusLook.Of(now, Statuses.Bit(status), c.StatusIcons);
                 var y = Paint.Find(name.Split(' ')[0])!.Value.Y;
                 var there = people
                     .Where(p => p.Status != 47 && Icons(p.Status).Exists(i => Math.Abs(i.Y - y) < Draw.Px(10)))

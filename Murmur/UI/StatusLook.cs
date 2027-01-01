@@ -17,17 +17,16 @@ public static class StatusLook
             _ => ChatWindow.OnlineDot,
         };
 
-    // Away, busy and in group pose always, and the rest only when wanted. 0 is for nothing to show.
-    public static uint Of(Presence now, uint status, bool rest) =>
-        rest && now != Presence.Offline && Statuses.Tells(status)
-            ? status
-            : now switch
-            {
-                Presence.Away => Statuses.Away,
-                Presence.Busy => Statuses.Busy,
-                Presence.Posing => Statuses.Posing,
-                _ => 0,
-            };
+    // Of those picked in the settings. 0 is for nothing to show.
+    public static uint Of(Presence now, ulong states, List<uint> shown) =>
+        now switch
+        {
+            Presence.Unknown or Presence.Offline => 0,
+            Presence.Away => Statuses.First(states | Statuses.Bit(Statuses.Away), shown),
+            Presence.Busy => Statuses.First(states | Statuses.Bit(Statuses.Busy), shown),
+            Presence.Posing => Statuses.First(states | Statuses.Bit(Statuses.Posing), shown),
+            _ => Statuses.First(states, shown),
+        };
 
     public static string Called(uint status) =>
         status switch

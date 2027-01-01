@@ -103,7 +103,8 @@ public sealed class Configuration : IPluginConfiguration
     public bool FriendIcon = true;
     public bool CompanyIcon = true;
     public bool AwayIcon = true;
-    public bool AllStatuses;
+    public List<uint> StatusIcons = [Game.Statuses.Busy, Game.Statuses.Away, Game.Statuses.Posing];
+    public bool ListingMenu = true;
     public bool MutedLine = true;
     public bool SyncIcon = true;
     public bool JobIcons = true;

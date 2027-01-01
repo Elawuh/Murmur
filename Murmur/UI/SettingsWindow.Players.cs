@@ -11,6 +11,7 @@ public sealed partial class SettingsWindow
     {
         Check("Focus target on name hover", ref c.HoverFocus, "Not in combat.");
         Check("Friends' online status", ref c.OnlineDots, "A dot on their tell tabs.");
+        Check("Party listing in menus", ref c.ListingMenu, "On friends and people near you who are recruiting.");
         Check("Show Moodles", ref c.Moodles, "Needs the Moodles plugin.");
         FollowNames(c);
     }
@@ -26,7 +27,7 @@ public sealed partial class SettingsWindow
         }
 
         if (c.OnlineTab || c.ZoneTab)
-            Check("All status icons", ref c.AllStatuses, "Mentor, looking to meld and so on.");
+            StatusIcons(c);
         Check("Who's targeting me", ref c.Watchers, "Not in PvP.");
         if (c.Watchers)
         {
@@ -45,6 +46,40 @@ public sealed partial class SettingsWindow
             Check("Your syncshells", ref c.PairShells, "Ones with someone nearby, or paused.");
             PairParts(c);
             Preferred(c);
+        }
+    }
+
+    private void StatusIcons(Configuration c)
+    {
+        Label("Status icons");
+        ImGui.SetNextItemWidth(UI.Draw.Px(180));
+        using var combo = ImRaii.Combo(
+            "##statuses",
+            c.StatusIcons.Count == 0 ? "None" : $"{c.StatusIcons.Count} of {Statuses.All.Count}",
+            ImGuiComboFlags.HeightLarge
+        );
+        if (!combo)
+            return;
+        if (ImGui.SmallButton("All"))
+            Set([.. Statuses.All]);
+        ImGui.SameLine();
+        if (ImGui.SmallButton("None"))
+            Set([]);
+        var room = new string(' ', (int)MathF.Ceiling(UI.Draw.Px(20) / ImGui.CalcTextSize(" ").X));
+        foreach (var s in Statuses.All)
+        {
+            var on = c.StatusIcons.Contains(s);
+            if (ImGui.Checkbox($"{room}{StatusLook.Called(s)}##{s}", ref on))
+                Set(on ? [.. c.StatusIcons, s] : c.StatusIcons.Where(o => o != s).ToList());
+            var (from, tall) = (ImGui.GetItemRectMin(), ImGui.GetItemRectSize().Y);
+            var x = tall + ImGui.GetStyle().ItemInnerSpacing.X + UI.Draw.Px(8);
+            StatusLook.Draw(plugin.EmojiArt, s, from + new System.Numerics.Vector2(x, tall / 2), UI.Draw.Px(15), 1);
+        }
+
+        void Set(List<uint> to)
+        {
+            c.StatusIcons = to;
+            plugin.Save();
         }
     }
 

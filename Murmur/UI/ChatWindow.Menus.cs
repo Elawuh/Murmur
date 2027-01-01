@@ -66,6 +66,8 @@ public sealed partial class ChatWindow
         }
 
         InviteMenu();
+        if (recruits && ImGui.Selectable("View party listing"))
+            GameActions.OpenListing(who.Name, who.World);
         if (GameActions.Nearby(who.Name, who.World) is { } near)
         {
             if (ImGui.Selectable("Target"))

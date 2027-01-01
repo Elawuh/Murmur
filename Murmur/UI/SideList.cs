@@ -386,7 +386,7 @@ public sealed partial class SideList(Plugin plugin)
     private void Person(int i, Neighbours.Person p, float width)
     {
         var (t, c, h) = (plugin.Theme, plugin.Config, LineHeight);
-        var status = StatusLook.Of(p.Is, p.Status, c.AllStatuses);
+        var status = StatusLook.Of(p.Is, p.States, c.StatusIcons);
         if (!Row(i, p.Name, p.World, width, h, StatusLook.Called(status), out var from))
             return;
         var far = $"{p.Distance:0} y";
