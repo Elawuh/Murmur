@@ -27,20 +27,8 @@ public sealed partial class StreamView
     private (Line Line, bool Head, Letters Letters, Vector2 At, float Away)? closest;
     private readonly Dictionary<Line, (End? From, End? To)> selected = [];
 
-    private static int selectedFrame = -10;
-    private static DateTime heldBack;
-
-    public static Func<bool> CopyKeys = () =>
-        (ImGui.GetIO().KeyCtrl && ImGui.IsKeyDown(ImGuiKey.C)) || DateTime.UtcNow - heldBack < TimeSpan.FromSeconds(0.1);
-
-    // The game has the keyboard unless something is being typed, and would open a window of its own for the C.
-    public static void HoldCopy()
-    {
-        if (ImGui.GetFrameCount() - selectedFrame > 2 || !Svc.Keys[VirtualKey.CONTROL] || !Svc.Keys[VirtualKey.C])
-            return;
-        heldBack = DateTime.UtcNow;
-        Svc.Keys[VirtualKey.C] = false;
-    }
+    // While something is being typed. SelectKeys has them for the rest of the time.
+    public static Func<bool> CopyKeys = () => ImGui.GetIO().KeyCtrl && ImGui.IsKeyDown(ImGuiKey.C);
 
     private bool Selecting => selected.Count > 0;
 
@@ -69,15 +57,33 @@ public sealed partial class StreamView
         if (dragging || Selecting)
             Mark();
 
-        // Away from the chat, Ctrl+C is the game's even with something still highlighted.
+        // Away from the chat, the keys are the game's even with something still highlighted.
         var ours = Selecting && ImGui.IsWindowFocused(ImGuiFocusedFlags.RootAndChildWindows);
-        if (ours)
-            selectedFrame = ImGui.GetFrameCount();
-        var keys = ours && CopyKeys();
-        if (keys && !copyHeld)
+        var typed = ours && CopyKeys();
+        var copies = typed && !copyHeld;
+        copyHeld = typed;
+        if (!ours)
+            return;
+        Game.SelectKeys.Want();
+        var key = Game.SelectKeys.Take();
+        if (key == VirtualKey.ESCAPE)
+            Deselect();
+        else if (key == VirtualKey.A)
+            SelectAll();
+        else if (copies || key == VirtualKey.C)
             Take(SelectedText());
+    }
 
-        copyHeld = keys;
+    private void SelectAll()
+    {
+        var (first, last) = (blocks[0], blocks[^1]);
+        (from, to, dragging, taken) = (
+            new End(first.First, first.Head is not null, 0, 0),
+            new End(last.Lines[^1].Message, false, int.MaxValue, 0),
+            false,
+            false
+        );
+        Mark();
     }
 
     private void Take(string text)

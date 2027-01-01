@@ -69,7 +69,7 @@ public sealed unsafe class KeyTakeover(Plugin plugin)
 
     public void Update()
     {
-        UI.StreamView.HoldCopy();
+        SelectKeys.Update();
         var ui = UIInputData.Instance();
         var atk = RaptureAtkModule.Instance();
         if (ui == null || atk == null)
