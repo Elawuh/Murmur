@@ -684,7 +684,12 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
         Set(Fake.Of<IGameGui>());
         Set(Fake.Of<IAddonLifecycle>());
         Set(Fake.Of<IKeyState>());
-        Set(Fake.Of<IObjectTable>(("GetEnumerator", _ => new List<Dalamud.Game.ClientState.Objects.Types.IGameObject>().GetEnumerator())));
+        Set(
+            Fake.Of<IObjectTable>(
+                ("GetEnumerator", _ => new List<Dalamud.Game.ClientState.Objects.Types.IGameObject>().GetEnumerator()),
+                ("get_PlayerObjects", _ => Array.Empty<Dalamud.Game.ClientState.Objects.Types.IBattleChara>())
+            )
+        );
         Set(Fake.Of<IPartyList>(("GetEnumerator", _ => new List<Dalamud.Game.ClientState.Party.IPartyMember>().GetEnumerator())));
         Set(Fake.Of<ITargetManager>());
         Set<IDtrBar>(bar);

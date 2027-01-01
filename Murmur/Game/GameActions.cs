@@ -251,9 +251,9 @@ public sealed unsafe class GameActions(Plugin plugin)
         };
 
     public static IPlayerCharacter? Nearby(string name, string world) =>
-        Svc
-            .Objects.OfType<IPlayerCharacter>()
-            .FirstOrDefault(p => p.Name.TextValue == name && (world.Length == 0 || p.HomeWorld.ValueNullable?.Name.ExtractText() == world));
+        Players.Here.FirstOrDefault(p =>
+            p.Name.TextValue == name && (world.Length == 0 || p.HomeWorld.ValueNullable?.Name.ExtractText() == world)
+        );
 
     // Who a placeholder like <t> stands for right now.
     public static unsafe string NameFor(string sign)

@@ -1,4 +1,3 @@
-using Dalamud.Game.ClientState.Objects.SubKinds;
 using Dalamud.Plugin.Ipc.Exceptions;
 using Murmur.Core;
 using Info = (
@@ -110,9 +109,8 @@ public sealed class Moodles
     {
         if (Svc.ClientState.IsPvP || Svc.Objects.LocalPlayer is not { } me)
             return [];
-        return Svc
-            .Objects.OfType<IPlayerCharacter>()
-            .Where(p => p.GameObjectId != me.GameObjectId && p.Name.TextValue.Length > 0)
+        return Players
+            .Here.Where(p => p.GameObjectId != me.GameObjectId && p.Name.TextValue.Length > 0)
             .Select(p => (p.Address, p.Name.TextValue, p.HomeWorld.ValueNullable?.Name.ExtractText() ?? ""))
             .ToList();
     }

@@ -1,5 +1,4 @@
 using Dalamud.Game.ClientState.Objects.Enums;
-using Dalamud.Game.ClientState.Objects.SubKinds;
 
 namespace Murmur.Game;
 
@@ -92,9 +91,10 @@ public sealed class Watchers(Func<bool> enabled, Func<bool> party)
         if (Svc.ClientState.IsPvP || Svc.Objects.LocalPlayer is not { } me)
             return [];
         var id = me.GameObjectId;
-        return Svc
-            .Objects.OfType<IPlayerCharacter>()
-            .Where(p => p.TargetObjectId == id && p.GameObjectId != id && (withParty || !p.StatusFlags.HasFlag(StatusFlags.PartyMember)))
+        return Players
+            .Here.Where(p =>
+                p.TargetObjectId == id && p.GameObjectId != id && (withParty || !p.StatusFlags.HasFlag(StatusFlags.PartyMember))
+            )
             .Select(p => (p.Name.TextValue, p.HomeWorld.ValueNullable?.Name.ExtractText() ?? ""))
             .ToList();
     }

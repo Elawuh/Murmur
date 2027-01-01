@@ -1,4 +1,3 @@
-using Dalamud.Game.ClientState.Objects.SubKinds;
 using FFXIVClientStructs.FFXIV.Client.Game.Group;
 using FFXIVClientStructs.FFXIV.Client.Game.UI;
 using FFXIVClientStructs.FFXIV.Client.UI.Info;
@@ -72,7 +71,7 @@ public sealed unsafe class Jobs
                 found.Add((name, w.Name.ExtractText(), job));
         }
 
-        foreach (var p in Svc.Objects.OfType<IPlayerCharacter>())
+        foreach (var p in Players.Here)
             Add(p.Name.TextValue, p.HomeWorld.RowId, (byte)p.ClassJob.RowId);
 
         var cross = InfoProxyCrossRealm.Instance();

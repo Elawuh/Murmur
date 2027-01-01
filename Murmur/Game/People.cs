@@ -1,4 +1,3 @@
-using Dalamud.Game.ClientState.Objects.SubKinds;
 using FFXIVClientStructs.FFXIV.Client.UI.Info;
 using Lumina.Excel.Sheets;
 
@@ -160,10 +159,7 @@ public sealed unsafe class People
     private static string GameTag(string name, string world) => GameActions.Nearby(name, world)?.CompanyTag.TextValue ?? "";
 
     private static IEnumerable<(nint, string, string)> GameNearby() =>
-        Svc
-            .Objects.OfType<IPlayerCharacter>()
-            .Select(p => (p.Address, p.Name.TextValue, p.HomeWorld.ValueNullable?.Name.ExtractText() ?? ""))
-            .ToList();
+        Players.Here.Select(p => (p.Address, p.Name.TextValue, p.HomeWorld.ValueNullable?.Name.ExtractText() ?? "")).ToList();
 
     private static List<nint>? Ask(string plugin, string call)
     {

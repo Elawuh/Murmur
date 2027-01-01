@@ -543,6 +543,7 @@ public sealed unsafe partial class WindowTests
             Frames(1);
         Shot("5k-side-full");
         Ok("a long one stops at the chat's height", plugin.Side.Full);
+        TestCopies();
         plugin.Neighbours.Read = () => [];
         for (var until = DateTime.Now.AddSeconds(0.6); DateTime.Now < until; )
             Frames(1);

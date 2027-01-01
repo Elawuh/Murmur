@@ -1,5 +1,4 @@
 using System.Numerics;
-using Dalamud.Game.ClientState.Objects.SubKinds;
 using FFXIVClientStructs.FFXIV.Client.Game.Object;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
 using FFXIVClientStructs.FFXIV.Shader;
@@ -60,7 +59,7 @@ public sealed unsafe class Hair(Dictionary<string, HairLook> known)
         var found = new List<(string, string, HairLook)>();
         if (Svc.ClientState.IsPvP)
             return found;
-        foreach (var p in Svc.Objects.OfType<IPlayerCharacter>())
+        foreach (var p in Players.Here)
             if (LookOf((GameObject*)p.Address) is { } look && p.Name.TextValue is { Length: > 0 } name)
                 found.Add((name, p.HomeWorld.ValueNullable?.Name.ExtractText() ?? "", look));
         return found;

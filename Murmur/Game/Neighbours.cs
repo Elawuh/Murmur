@@ -1,5 +1,3 @@
-using Dalamud.Game.ClientState.Objects.SubKinds;
-
 namespace Murmur.Game;
 
 public sealed class Neighbours
@@ -28,7 +26,7 @@ public sealed class Neighbours
         at = DateTime.UtcNow;
         try
         {
-            all = Read().OrderBy(p => p.Distance).ToList();
+            all = Read().OrderBy(p => p.Distance).DistinctBy(p => (p.Name, p.World)).ToList();
             var before = since;
             since = [];
             foreach (var p in all)
@@ -47,9 +45,8 @@ public sealed class Neighbours
     {
         if (Svc.ClientState.IsPvP || Svc.Objects.LocalPlayer is not { } me)
             return [];
-        return Svc
-            .Objects.OfType<IPlayerCharacter>()
-            .Where(p => p.GameObjectId != me.GameObjectId && p.Name.TextValue.Length > 0)
+        return Players
+            .Here.Where(p => p.GameObjectId != me.GameObjectId && p.Name.TextValue.Length > 0)
             .Select(p => new Person(
                 p.Name.TextValue,
                 p.HomeWorld.ValueNullable?.Name.ExtractText() ?? "",
