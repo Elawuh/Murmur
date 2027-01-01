@@ -24,6 +24,7 @@ public sealed partial class Plugin
             (c.ZoneTab, "nearby"),
             (c.Moodles, "moodles"),
             (c.OnlineDots, "online"),
+            (c.OnlineTab, "online tab"),
             (c.BarInChat, "server bar"),
             (c.JobIcons, "job icons"),
             (c.HairColours, "hair colours"),
@@ -89,7 +90,8 @@ public sealed partial class Plugin
                     Side.HasPairs && (sides || Panels.Showing(Convs.Pairs)),
                     Side.Shows(SidePanel.Pairs)
                 );
-            Roster.Update();
+            using (Cost.Of(Part.WhoIsOnline))
+                Roster.Update();
             Standing.Update();
             Unsent.Update();
             CatchUp.Update(Config.CatchUp && Standing.Now.Away, Absence.Seen);

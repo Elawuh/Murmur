@@ -29,6 +29,7 @@ public sealed partial class SettingsWindow
         (Part.Watchers, "Who's targeting me"),
         (Part.Moodles, "Moodles"),
         (Part.People, "Friends, jobs, hair, party"),
+        (Part.WhoIsOnline, "Who is online"),
         (Part.Checks, "Checks once a second"),
         (Part.Keys, "Keys"),
         (Part.GameChat, "The game's chat"),
@@ -46,7 +47,7 @@ public sealed partial class SettingsWindow
         ("Popouts and pills", Theme.Hex("00a888"), Theme.Hex("00b894"), [Part.Popouts, Part.Pills]),
         ("Side tabs", Theme.Hex("d28e05"), Theme.Hex("f2a600"), [Part.SideTabs]),
         ("New messages", Theme.Hex("e24d8b"), Theme.Hex("ee7fac"), [Part.NewMessages]),
-        ("Players", Theme.Hex("0aac23"), Theme.Hex("008a17"), [Part.Pairs, Part.Watchers, Part.Moodles, Part.People]),
+        ("Players", Theme.Hex("0aac23"), Theme.Hex("008a17"), [Part.Pairs, Part.Watchers, Part.Moodles, Part.People, Part.WhoIsOnline]),
         ("Checks and saving", Theme.Hex("9887ef"), Theme.Hex("6a4ce2"), [Part.Checks, Part.Keys, Part.GameChat, Part.Browser, Part.Saving]),
     ];
 

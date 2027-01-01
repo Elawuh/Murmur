@@ -18,6 +18,7 @@ public enum Part
     Watchers,
     Moodles,
     People,
+    WhoIsOnline,
     Checks,
     Keys,
     Browser,

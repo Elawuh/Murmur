@@ -148,6 +148,7 @@ public sealed unsafe partial class WindowTests
         Shot("performance-rest");
         page = Paint.Letters();
         Ok("performance: and what isn't drawing", page.Contains("Behindthescenes") && page.Contains("Friends,jobs,hair,party"), page);
+        Ok("performance: who is online has its own line", page.Contains("Whoisonline") && plugin.Cost.Average(Part.WhoIsOnline) > 0, page);
         for (var i = 0; i < 4; i++)
         {
             ImGui.GetIO().AddMouseWheelEvent(0, 5);
