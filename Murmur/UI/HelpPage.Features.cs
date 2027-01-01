@@ -62,6 +62,7 @@ public sealed partial class HelpPage
                 new("Favourites", "Their messages stand out", "Favourites", "Favourites"),
                 new("Linked characters", "One person, several characters", "Names", "Main's name on alts"),
                 new("Side tabs", "Who's nearby, online or targeting you", "Side tabs", "Side tabs"),
+                new("Status icons", "Busy, AFK, mentor and more", "Status and targeting", "Icons in lists"),
                 new("Hidden names", "For screenshots and streams", "Names", "Hide player names"),
             ]
         ),
