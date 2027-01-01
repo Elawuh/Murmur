@@ -760,8 +760,8 @@ public sealed partial class StreamView
             // No outline unless the text asks for one: Dalamud can carry one over from a text of another plugin.
             EdgeColor = 0,
             LinkUnderlineThickness = 0,
-            LinkHoverBackColor = Theme.Alpha(b.Right ? b.Ink : plugin.Theme.Ink, 0.16f),
-            LinkActiveBackColor = Theme.Alpha(b.Right ? b.Ink : plugin.Theme.Ink, 0.28f),
+            LinkHoverBackColor = l == pointed ? Theme.Alpha(b.Right ? b.Ink : plugin.Theme.Ink, 0.16f) : 0,
+            LinkActiveBackColor = l == pointed ? Theme.Alpha(b.Right ? b.Ink : plugin.Theme.Ink, 0.28f) : 0,
             // The game keeps a set of text colours for dark windows and one for light. Pick by our background, not the game's.
             ThemeIndex = (b.Right ? Theme.Bright(b.Back) > 0.45f : plugin.Theme.Light) ? 1 : 0,
             GetEntity =

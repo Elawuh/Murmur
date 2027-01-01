@@ -712,12 +712,20 @@ public sealed partial class StreamView(Plugin plugin, string id, bool written = 
 
     public static Action<LinkMacroPayloadType, uint> OpenPage = Game.GameActions.OpenPage;
 
+    // The one whose link the mouse is on. Only that lights up: the marks that just say something aren't to look like buttons.
+    private Line? pointed;
+
     private void Interact(Line l, SeStringDrawResult r)
     {
         var right = r.Clicked && ImGui.GetIO().MouseReleased[1];
         var (link, arg) = LinkOf(r);
-        if (link is not null)
+        if (link is not (null or MessageText.TranslatedLink or MessageText.SilentLink))
+        {
+            pointed = l;
             ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
+        }
+        else if (pointed == l)
+            pointed = null;
         if (link == MessageText.TranslatedLink)
             UI.Draw.Tip("Translated by Babel");
         else if (link == MessageText.SilentLink)

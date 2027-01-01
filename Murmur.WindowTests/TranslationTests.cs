@@ -162,6 +162,12 @@ public sealed unsafe partial class WindowTests
         Frames(4);
         Shot("m3b-translated-tip");
         Ok("translations: the icon says who did it", Paint.Letters().Contains("TranslatedbyBabel"), $"{below} {icon}");
+        Ok("translations: and doesn't look like a button", ImGui.GetMouseCursor() != ImGuiMouseCursor.Hand, ImGui.GetMouseCursor());
+        var sender = Paint.Find("SelaMarsh")!.Value;
+        ImGui.GetIO().AddMousePosEvent(sender.X + 9, sender.Y + 7);
+        Frames(4);
+        Shot("m3b2-name-hover");
+        Ok("translations: a name still does", ImGui.GetMouseCursor() == ImGuiMouseCursor.Hand, ImGui.GetMouseCursor());
         ImGui.GetIO().AddMousePosEvent(860, 20);
         Frames(3);
 
