@@ -27,7 +27,7 @@ public sealed partial class WebChat
     );
 
     // Members of one that is folded are left out.
-    private sealed record Crowd(string Id, string Name, string? Count, string? Note, string? Away, IEnumerable<Someone>? People);
+    private sealed record Crowd(string Id, string Name, string? Count, string? Note, IEnumerable<Someone>? People);
 
     private sealed record Wanted(string Words, string Who, string Character, int Epoch);
 
@@ -182,15 +182,7 @@ public sealed partial class WebChat
             .Select(p => Of(p.Name, p.World) with { Far = $"{p.Distance:0} y", Marks = Marks(p.Name, p.World) })
             .OrderByDescending(p => plugin.Config.FriendsFirst && p.Marks?.Exists(m => m != "company") == true);
         var groups = r.Groups().Select(g => Group(g, open.Contains(g))).ToList();
-        return JsonSerializer.Serialize(
-            new
-            {
-                around,
-                groups,
-                note = r.LeftAtHome ? Roster.HomeNote : null,
-            },
-            Style
-        );
+        return JsonSerializer.Serialize(new { around, groups }, Style);
 
         Crowd Group(string id, bool unfolded)
         {
@@ -201,9 +193,8 @@ public sealed partial class WebChat
                 Roster.Called(id),
                 r.Number(id) is { Length: > 0 } number ? number : null,
                 unfolded && r.Note(id) is { Length: > 0 } note ? note : null,
-                unfolded && all is { Away: > 0 } ? Roster.AwayNote(all.Away) : null,
                 unfolded
-                    ? all?.Online.Select(m =>
+                    ? all?.Select(m =>
                         Of(m.Name, m.World) with
                         {
                             World = null,

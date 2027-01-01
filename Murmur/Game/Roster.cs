@@ -17,10 +17,7 @@ public sealed class Roster(Plugin plugin)
 
     public sealed record Member(string Name, string World, Presence Is, string Where);
 
-    // Of whoever is on another data center, the game can only say that they exist.
-    public sealed record Members(IReadOnlyList<Member> Online, int Away);
-
-    private readonly Dictionary<string, (Members Who, DateTime At)> known = [];
+    private readonly Dictionary<string, (IReadOnlyList<Member> Who, DateTime At)> known = [];
     private readonly HashSet<string> failed = [];
     private readonly List<string> todo = [];
     private (string Id, int Count, DateTime Since) now = ("", 0, default);
@@ -57,22 +54,16 @@ public sealed class Roster(Plugin plugin)
 
     private bool Travels => plugin.HomeWorld.Length > 0 && Travel.Here() is { Length: > 0 } here && here != plugin.HomeWorld;
 
-    public bool LeftAtHome => Travels && !Groups().Any(g => g == Convs.Company || g[0] == 'l');
-
     public static string Called(string id) => id == Friends ? "Friends" : UI.Names.Of(id);
 
     // What to say in place of names, or above those from before.
     public string Note(string id) =>
         Failed(id) ? "Unable to retrieve"
         : Of(id) is not { } all ? "Looking…"
-        : all.Online.Count == 0 ? "Nobody online"
+        : all.Count == 0 ? "Nobody online"
         : "";
 
-    public static string AwayNote(int away) => $"{away} on another data center";
-
-    public const string HomeNote = "No FC or linkshells here";
-
-    public Members? Of(string id) => known.TryGetValue(id, out var k) ? k.Who : null;
+    public IReadOnlyList<Member>? Of(string id) => known.TryGetValue(id, out var k) ? k.Who : null;
 
     public bool Waits(string id) => now.Id == id || todo.Contains(id);
 
@@ -107,7 +98,7 @@ public sealed class Roster(Plugin plugin)
     }
 
     public string Number(string id) =>
-        Of(id) is { } all ? all.Online.Count.ToString()
+        Of(id) is { } all ? all.Count.ToString()
         : Failed(id) ? "–"
         : "";
 
@@ -180,7 +171,7 @@ public sealed class Roster(Plugin plugin)
             .OrderBy(e => e.Name, StringComparer.CurrentCultureIgnoreCase)
             .Select(e => new Member(e.Name, e.World, e.Is, e.Where))
             .ToList();
-        known[id] = (new Members(online, all.Count(e => e.Elsewhere && e.Is == Presence.Offline)), DateTime.UtcNow);
+        known[id] = (online, DateTime.UtcNow);
     }
 
     public void Clear()

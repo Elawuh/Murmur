@@ -9,7 +9,7 @@ namespace Murmur.Game;
 // The game's own lists of friends and members.
 public static unsafe class RosterList
 {
-    public readonly record struct Entry(string Name, string World, Presence Is, string Where, bool Elsewhere);
+    public readonly record struct Entry(string Name, string World, Presence Is, string Where);
 
     // Asks for the members of a cross-world linkshell by its number. Nothing in the game's known functions does.
     private const string AskCrossWorld =
@@ -131,7 +131,7 @@ public static unsafe class RosterList
                 if (p.CurrentWorld != p.HomeWorld && worlds.GetRowOrDefault(p.CurrentWorld)?.Name.ExtractText() is { Length: > 0 } world)
                     where = where.Length > 0 ? $"{where}, {world}" : world;
             }
-            all.Add(new Entry(p.NameString, worlds.GetRowOrDefault(p.HomeWorld)?.Name.ExtractText() ?? "", now, where, p.IsOtherServer));
+            all.Add(new Entry(p.NameString, worlds.GetRowOrDefault(p.HomeWorld)?.Name.ExtractText() ?? "", now, where));
         }
 
         return all;

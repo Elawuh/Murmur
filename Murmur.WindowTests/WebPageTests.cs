@@ -461,9 +461,9 @@ public sealed partial class WindowTests
         };
         roster.Read = _ =>
             [
-                new("Miri Ashdown", here, Murmur.Game.Presence.Online, "Old Gridania", false),
-                new("Tam Reed", here, Murmur.Game.Presence.Offline, "", false),
-                new("Nell Ashby", "", Murmur.Game.Presence.Offline, "", true),
+                new("Miri Ashdown", here, Murmur.Game.Presence.Online, "Old Gridania"),
+                new("Tam Reed", here, Murmur.Game.Presence.Offline, ""),
+                new("Nell Ashby", "", Murmur.Game.Presence.Offline, ""),
             ];
         roster.Clear();
         Wait(Task.Delay(1100).ContinueWith(_ => 0));
@@ -499,8 +499,7 @@ public sealed partial class WindowTests
         Ok(
             "web: then which friends are online and where",
             friends.GetProperty("people").EnumerateArray().Select(f => f.GetProperty("name").GetString()).ToList() is ["Miri Ashdown"]
-                && friends.GetProperty("people")[0].GetProperty("place").GetString() == "Old Gridania"
-                && friends.GetProperty("away").GetString() == "1 on another data center",
+                && friends.GetProperty("people")[0].GetProperty("place").GetString() == "Old Gridania",
             people
         );
         Ok("web: or that it can't be told", Groups(people)[2].GetProperty("note").GetString() == "Unable to retrieve", people);
@@ -694,13 +693,13 @@ public sealed partial class WindowTests
         (roster.Find, roster.Ready, roster.Ask) = (() => [Convs.Company, "ls1", "cw1"], _ => true, id => id != "ls1");
         roster.Read = id =>
             id == Convs.Company
-                ? [new("Hazel Frost", here, Murmur.Game.Presence.Online, "Mist", false)]
+                ? [new("Hazel Frost", here, Murmur.Game.Presence.Online, "Mist")]
                 :
                 [
-                    new("Sela Marsh", here, Murmur.Game.Presence.Online, "Old Gridania", false),
-                    new("Juno Farrow", "Kujata", Murmur.Game.Presence.Away, "Limsa Lominsa Lower Decks, Kujata", false),
-                    new("Odile Pemberton", here, Murmur.Game.Presence.Online, "The Lavender Beds", false),
-                    new("Nell Ashby", "", Murmur.Game.Presence.Offline, "", true),
+                    new("Sela Marsh", here, Murmur.Game.Presence.Online, "Old Gridania"),
+                    new("Juno Farrow", "Kujata", Murmur.Game.Presence.Away, "Limsa Lominsa Lower Decks, Kujata"),
+                    new("Odile Pemberton", here, Murmur.Game.Presence.Online, "The Lavender Beds"),
+                    new("Nell Ashby", "", Murmur.Game.Presence.Offline, ""),
                 ];
         plugin.Window.Open(Convs.Home);
         Shot("web-game");

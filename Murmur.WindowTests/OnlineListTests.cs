@@ -19,19 +19,15 @@ public sealed unsafe partial class WindowTests
         {
             [Roster.Friends] =
             [
-                new("Sela Marsh", here, Presence.Online, "Old Gridania", false),
-                new("Juno Farrow", "Kujata", Presence.Away, "Limsa Lominsa Lower Decks, Kujata", false),
-                new("Tam Reed", here, Presence.Offline, "", false),
-                new("Nell Ashby", "", Presence.Offline, "", true),
-                new("", "", Presence.Offline, "", true),
+                new("Sela Marsh", here, Presence.Online, "Old Gridania"),
+                new("Juno Farrow", "Kujata", Presence.Away, "Limsa Lominsa Lower Decks, Kujata"),
+                new("Tam Reed", here, Presence.Offline, ""),
+                new("Nell Ashby", "", Presence.Offline, ""),
+                new("", "", Presence.Offline, ""),
             ],
-            [Convs.Company] =
-            [
-                new("Hazel Frost", here, Presence.Online, "Mist", false),
-                new(plugin.PlayerName, here, Presence.Online, "Mist", false),
-            ],
-            ["ls1"] = [new("Corin Bly", here, Presence.Offline, "", false)],
-            ["cw1"] = [new("Miri Ashdown", "Kujata", Presence.Online, "The Goblet", false)],
+            [Convs.Company] = [new("Hazel Frost", here, Presence.Online, "Mist"), new(plugin.PlayerName, here, Presence.Online, "Mist")],
+            ["ls1"] = [new("Corin Bly", here, Presence.Offline, "")],
+            ["cw1"] = [new("Miri Ashdown", "Kujata", Presence.Online, "The Goblet")],
         };
         r.Find = () => groups;
         r.Ready = _ => ready;
@@ -96,14 +92,14 @@ public sealed unsafe partial class WindowTests
         );
         Ok(
             "online: friends who are on, by name",
-            r.Of(Roster.Friends)!.Online.Select(m => m.Name).SequenceEqual(["Juno Farrow", "Sela Marsh"])
+            r.Of(Roster.Friends)!.Select(m => m.Name).SequenceEqual(["Juno Farrow", "Sela Marsh"])
                 && page.Contains("SelaMarsh")
                 && page.Contains("JunoFarrow")
                 && !page.Contains("TamReed"),
             page
         );
         Ok("online: and where they are", page.Contains("OldGridania"), page);
-        Ok("online: others are on another data center", page.Contains("2onanotherdatacenter") && !page.Contains("NellAshby"), page);
+        Ok("online: nothing about those on another data center", !page.Contains("datacenter") && !page.Contains("NellAshby"), page);
         Ok("online: the rest is listed", Names.Of("ls1").Length > 0 && page.Contains(Names.Of("ls1").Replace(" ", "")), page);
 
         Press("FreeCompany");
@@ -111,7 +107,7 @@ public sealed unsafe partial class WindowTests
         page = See();
         Shot("99m-online-company");
         Ok("online: opening another shows who it was", Asked() == "" && page.Contains("HazelFrost"), page);
-        Ok("online: without yourself", r.Of(Convs.Company)!.Online.Count == 1 && !page.Contains(plugin.PlayerName.Replace(" ", "")));
+        Ok("online: without yourself", r.Of(Convs.Company)!.Count == 1 && !page.Contains(plugin.PlayerName.Replace(" ", "")));
         Press("Friends");
         page = See();
         Ok("online: folded again", !page.Contains("SelaMarsh") && page.Contains("HazelFrost") && c.OnlineOpen is [Convs.Company], page);
@@ -177,7 +173,7 @@ public sealed unsafe partial class WindowTests
         Pass(0.3);
         page = See();
         Shot("99p-online-away");
-        Ok("online: or it says that they aren't there", page.Contains("NoFCorlinkshellshere") && !page.Contains("FreeCompany"), page);
+        Ok("online: or only what works there", r.Groups() is [Roster.Friends, "cw1"] && !page.Contains("FreeCompany"), page);
         Travel.Here = () => here;
 
         // The game's own window is open.
@@ -202,8 +198,7 @@ public sealed unsafe partial class WindowTests
                     $"Extra {(char)('A' + (i / 26))}{(char)('a' + (i % 26))}",
                     here,
                     Presence.Online,
-                    "Mist",
-                    false
+                    "Mist"
                 )),
         ];
         double Frame()
@@ -218,14 +213,14 @@ public sealed unsafe partial class WindowTests
             return all.Order().ElementAt(60);
         }
         Again();
-        Until(() => r.Of("cw1") is { Online.Count: 200 });
+        Until(() => r.Of("cw1") is { Count: 200 });
         Shot("99q-online-many");
         var full = Frame();
         c.OnlineOpen = [];
         var folded = Frame();
         Console.WriteLine($"window checks: 200 online take {full - folded:0.000} ms a frame");
         Ok("online: 200 people don't slow it down", full - folded < 1, (full, folded));
-        lists["cw1"] = [new("Miri Ashdown", "Kujata", Presence.Online, "The Goblet", false)];
+        lists["cw1"] = [new("Miri Ashdown", "Kujata", Presence.Online, "The Goblet")];
 
         lists["ls2"] = lists["ls3"] = lists["ls1"];
         groups = ["ls1", "ls2", "ls3", "cw1"];

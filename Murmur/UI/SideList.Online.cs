@@ -17,8 +17,8 @@ public sealed partial class SideList
 
     private IReadOnlyList<Roster.Member> Members(string id) =>
         plugin.Roster.Of(id) is not { } all ? []
-        : Word.Length == 0 ? all.Online
-        : [.. all.Online.Where(m => Found(m.Name, Names.Person(m.Name, m.World), m.Where))];
+        : Word.Length == 0 ? all
+        : [.. all.Where(m => Found(m.Name, Names.Person(m.Name, m.World), m.Where))];
 
     private void OnlineHead(Vector2 origin, float head)
     {
@@ -37,14 +37,14 @@ public sealed partial class SideList
 
     private float OnlineHeight()
     {
-        var lines = plugin.Roster.LeftAtHome ? 1 : 0;
+        var lines = 0;
         foreach (var id in plugin.Roster.Groups())
         {
             lines++;
             if (!IsUnfolded(id))
                 continue;
             var n = Members(id).Count;
-            lines += n + (OnlineNote(id, n).Length > 0 ? 1 : 0) + (plugin.Roster.Of(id) is { Away: > 0 } ? 1 : 0);
+            lines += n + (OnlineNote(id, n).Length > 0 ? 1 : 0);
         }
 
         return lines * LineHeight;
@@ -69,17 +69,12 @@ public sealed partial class SideList
                 Inset(note);
             foreach (var m in members)
                 MemberRow(i++, m, width);
-            if (plugin.Roster.Of(id) is { Away: > 0 and var away })
-                Inset(Roster.AwayNote(away));
         }
-
-        if (plugin.Roster.LeftAtHome)
-            Inset(Roster.HomeNote, 6);
     }
 
-    private void Inset(string text, float by = 21)
+    private void Inset(string text)
     {
-        UI.Draw.Text(ImGui.GetCursorScreenPos() + new Vector2(UI.Draw.Px(by), UI.Draw.Px(2)), C(plugin.Theme.Dim), text);
+        UI.Draw.Text(ImGui.GetCursorScreenPos() + new Vector2(UI.Draw.Px(21), UI.Draw.Px(2)), C(plugin.Theme.Dim), text);
         ImGui.Dummy(new Vector2(1, LineHeight));
     }
 

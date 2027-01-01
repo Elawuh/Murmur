@@ -733,7 +733,6 @@ async function crowd(why) {
       ...group("Around you", got.around, "Nobody around"),
       make("h3", "", "Online"),
       ...got.groups.flatMap(fold),
-      ...(got.note ? [make("p", "quiet", got.note)] : []),
     ], ".one");
     waits = got.groups.some(g => g.count === undefined);
   } catch { }
@@ -756,8 +755,7 @@ function fold(g) {
   };
   return [b,
     ...(g.note ? [make("p", "quiet inset", g.note)] : []),
-    ...(g.people || []).map(p => person(p, g.id)),
-    ...(g.away ? [make("p", "quiet inset", g.away)] : [])];
+    ...(g.people || []).map(p => person(p, g.id))];
 }
 
 function group(title, list, none) {
