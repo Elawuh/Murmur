@@ -17,16 +17,26 @@ public static class StatusLook
             _ => ChatWindow.OnlineDot,
         };
 
-    // Of those picked in the settings. 0 is for nothing to show.
-    public static uint Of(Presence now, ulong states, List<uint> shown) =>
-        now switch
-        {
-            Presence.Unknown or Presence.Offline => 0,
-            Presence.Away => Statuses.First(states | Statuses.Bit(Statuses.Away), shown),
-            Presence.Busy => Statuses.First(states | Statuses.Bit(Statuses.Busy), shown),
-            Presence.Posing => Statuses.First(states | Statuses.Bit(Statuses.Posing), shown),
-            _ => Statuses.First(states, shown),
-        };
+    // Of those picked in the settings.
+    public static List<uint> Of(Presence now, ulong states, Configuration c)
+    {
+        if (now is Presence.Unknown or Presence.Offline)
+            return [];
+        var all = Statuses.In(
+            states
+                | now switch
+                {
+                    Presence.Away => Statuses.Bit(Statuses.Away),
+                    Presence.Busy => Statuses.Bit(Statuses.Busy),
+                    Presence.Posing => Statuses.Bit(Statuses.Posing),
+                    _ => 0,
+                },
+            c.StatusIcons
+        );
+        return (c.ManyStatuses ? all : all.Take(1)).ToList();
+    }
+
+    public static string Called(List<uint> all) => string.Join("\n", all.Select(Called));
 
     public static string Called(uint status) =>
         status switch

@@ -484,6 +484,18 @@ public sealed unsafe class GameActions(Plugin plugin)
             ? p.OnlineStatus.RowId == Statuses.Recruiting
             : Safe(() => (Friend(name, world).State & (1ul << Statuses.Recruiting)) != 0, false);
 
+    // Friends who are a mentor or so. Someone near you only shows one thing at a time, and this is known from the friend list.
+    public static Dictionary<(string Name, ushort Home), ulong> LastingOfFriends()
+    {
+        var found = new Dictionary<(string, ushort), ulong>();
+        var list = InfoProxyFriendList.Instance();
+        if (list != null)
+            foreach (ref readonly var f in list->CharDataSpan)
+                if (((ulong)f.State & Statuses.Lasting) is > 0 and var lasting)
+                    found[(f.NameString, f.HomeWorld)] = lasting;
+        return found;
+    }
+
     public static void OpenListing(string name, string world) =>
         Svc.Framework.RunOnTick(() =>
         {

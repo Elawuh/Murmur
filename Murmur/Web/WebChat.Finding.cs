@@ -22,7 +22,7 @@ public sealed partial class WebChat
         Paint Paint,
         string? Far,
         List<string>? Marks,
-        Doing? Doing,
+        List<Doing>? Doing,
         string? Online,
         string? Place
     );
@@ -234,8 +234,10 @@ public sealed partial class WebChat
             );
     }
 
-    private Doing? DoingOf(Presence now, ulong states) =>
-        UI.StatusLook.Of(now, states, plugin.Config.StatusIcons) is > 0 and var id ? new Doing(id, UI.StatusLook.Called(id)) : null;
+    private List<Doing>? DoingOf(Presence now, ulong states) =>
+        UI.StatusLook.Of(now, states, plugin.Config) is { Count: > 0 } all
+            ? all.Select(s => new Doing(s, UI.StatusLook.Called(s))).ToList()
+            : null;
 
     private List<string>? Marks(string name, string world)
     {

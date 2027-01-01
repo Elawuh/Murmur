@@ -17,9 +17,9 @@ public sealed unsafe class People
     private readonly Dictionary<(string Name, string World), string> pairs = [];
     private HashSet<(string Name, string World)> company = [];
     private readonly HashSet<(string Name, string World)> spoke = [];
-    private HashSet<(string Name, string World)> away = [];
+    private Dictionary<(string Name, string World), ulong> states = [];
     private DateTime nextCompany,
-        nextAway;
+        nextStates;
     private bool warned;
     private DateTime? shrunk;
     public TimeSpan Settle = TimeSpan.FromSeconds(8);
@@ -27,7 +27,7 @@ public sealed unsafe class People
     public Func<IEnumerable<(string Name, string World)>> ReadFriends = GameFriends;
     public Func<IEnumerable<(nint Address, string Name, string World)>> ReadNearby = GameNearby;
     public Func<IEnumerable<(string Name, string World)>> ReadCompany = GameCompany;
-    public Func<IEnumerable<(string Name, string World)>> ReadAway = GameAway;
+    public Func<IEnumerable<(string Name, string World, ulong States)>> ReadStates = GameStates;
     public Func<string, string, string> ReadTag = GameTag;
     public Func<string, string, List<nint>?> AskSync = Ask;
 
@@ -38,7 +38,8 @@ public sealed unsafe class People
     // Whether anything shows them.
     public bool ReadsSync { get; set; } = true;
 
-    public bool ReadsAway { get; set; } = true;
+    private List<uint>? shown;
+    private ulong wanted;
 
     public IEnumerable<string> Friends => friends.Select(f => f.Name);
 
@@ -51,8 +52,15 @@ public sealed unsafe class People
 
     public bool IsCompany(string name) => company.Any(c => c.Name == name) || spoke.Any(c => c.Name == name);
 
-    // Near, and away from keyboard.
-    public bool IsAway(string name, string world) => away.Contains((name, world));
+    // What someone near is doing, of what is shown on names.
+    public ulong StatesOf(string name, string world) => states.GetValueOrDefault((name, world));
+
+    public void Show(List<uint> statuses)
+    {
+        if (ReferenceEquals(shown, statuses))
+            return;
+        (shown, wanted, nextStates) = (statuses, Statuses.Bits(statuses), default);
+    }
 
     // Said something in the chat of the free company just now.
     public void Heard(string name, string world) => spoke.Add((name, world));
@@ -100,12 +108,16 @@ public sealed unsafe class People
             }
 
             // Chats are laid out again after a change, so those of a few seconds go together.
-            if (DateTime.UtcNow >= nextAway)
+            if (DateTime.UtcNow >= nextStates)
             {
-                nextAway = DateTime.UtcNow.AddSeconds(3);
-                var asleep = ReadsAway ? ReadAway().ToHashSet() : [];
-                changed |= asleep.Except(away).Concat(away.Except(asleep)).Any(p => matters(p.Name, p.World));
-                away = asleep;
+                nextStates = DateTime.UtcNow.AddSeconds(3);
+                var doing = new Dictionary<(string Name, string World), ulong>();
+                if (wanted != 0)
+                    foreach (var p in ReadStates())
+                        if ((p.States & wanted) is > 0 and var some)
+                            doing[(p.Name, p.World)] = some;
+                changed |= doing.Except(states).Concat(states.Except(doing)).Any(p => matters(p.Key.Name, p.Key.World));
+                states = doing;
             }
 
             var lists = SyncPlugins
@@ -146,7 +158,7 @@ public sealed unsafe class People
 
     public void Clear()
     {
-        (friends, company, away, nextCompany, nextAway) = ([], [], [], default, default);
+        (friends, company, states, nextCompany, nextStates) = ([], [], [], default, default);
         spoke.Clear();
         pairs.Clear();
     }
@@ -178,12 +190,23 @@ public sealed unsafe class People
     private static IEnumerable<(nint, string, string)> GameNearby() =>
         Players.Here.Select(p => (p.Address, p.Name.TextValue, p.HomeWorld.ValueNullable?.Name.ExtractText() ?? "")).ToList();
 
-    private static IEnumerable<(string, string)> GameAway() =>
-        Svc.ClientState.IsPvP
-            ? []
-            : Players
-                .Here.Where(p => p.OnlineStatus.RowId == Statuses.Away)
-                .Select(p => (p.Name.TextValue, p.HomeWorld.ValueNullable?.Name.ExtractText() ?? ""));
+    // Friends are also known to be a mentor or so when they're far away.
+    private static List<(string, string, ulong)> GameStates()
+    {
+        if (Svc.ClientState.IsPvP)
+            return [];
+        var friends = GameActions.LastingOfFriends();
+        var all = new List<(string, string, ulong)>();
+        foreach (var p in Players.Here)
+        {
+            friends.Remove((p.Name.TextValue, (ushort)p.HomeWorld.RowId), out var lasting);
+            all.Add((p.Name.TextValue, p.HomeWorld.ValueNullable?.Name.ExtractText() ?? "", Statuses.Bit(p.OnlineStatus.RowId) | lasting));
+        }
+
+        var worlds = Svc.Data.GetExcelSheet<World>();
+        all.AddRange(friends.Select(f => (f.Key.Name, worlds.GetRowOrDefault(f.Key.Home)?.Name.ExtractText() ?? "", f.Value)));
+        return all;
+    }
 
     private static List<nint>? Ask(string plugin, string call)
     {

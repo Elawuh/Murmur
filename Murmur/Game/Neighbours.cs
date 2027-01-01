@@ -45,6 +45,8 @@ public sealed class Neighbours
     {
         if (Svc.ClientState.IsPvP || Svc.Objects.LocalPlayer is not { } me)
             return [];
+        if (DateTime.Now > friendsUntil)
+            (friends, friendsUntil) = (GameActions.LastingOfFriends(), DateTime.Now.AddSeconds(10));
         return Players
             .Here.Where(p => p.GameObjectId != me.GameObjectId && p.Name.TextValue.Length > 0)
             .Select(p => new Person(
@@ -52,9 +54,12 @@ public sealed class Neighbours
                 p.HomeWorld.ValueNullable?.Name.ExtractText() ?? "",
                 System.Numerics.Vector3.Distance(p.Position, me.Position),
                 Online.FromRow(p.OnlineStatus.RowId),
-                Statuses.Bit(p.OnlineStatus.RowId)
+                Statuses.Bit(p.OnlineStatus.RowId) | friends.GetValueOrDefault((p.Name.TextValue, (ushort)p.HomeWorld.RowId))
             ));
     }
+
+    private static Dictionary<(string Name, ushort Home), ulong> friends = [];
+    private static DateTime friendsUntil;
 
     public readonly record struct Person(string Name, string World, float Distance, Presence Is = Presence.Online, ulong States = 0);
 }

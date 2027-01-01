@@ -99,13 +99,13 @@ public sealed partial class SettingsWindow
             Cell("Friend icons", ref c.FriendIcon);
             Cell("Free Company icons", ref c.CompanyIcon, "On your members, outside FC chat.");
             Cell("Sync icons", ref c.SyncIcon, "On your pairs.");
-            Cell("AFK icons", ref c.AwayIcon, "On people near you.");
             Cell("World icons", ref c.WorldIcon, "From other worlds.");
             Cell("World names", ref c.ShowWorlds, "From other worlds.");
             Cell("Main's name on alts", ref c.AltNames, "For linked characters.");
             ImGui.EndTable();
         }
 
+        ChatIcons(c);
         NameLength(c);
         Check("Names after nicknames", ref c.NameWithNickname, "When off, point at a nickname to see it.", plugin.Restyle);
         TextNicknames(c);

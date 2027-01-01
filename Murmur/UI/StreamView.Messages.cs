@@ -533,8 +533,9 @@ public sealed partial class StreamView
             }
 
             // On the corner of the name.
-            if (c.AwayIcon && !m.Mine && plugin.People.IsAway(m.Name, m.World))
-                sb.Append(EmojiRenderer.AwayMark);
+            if (!m.Mine && plugin.People.StatesOf(m.Name, m.World) is > 0 and var states)
+                foreach (var s in Statuses.In(states, c.ChatStatusIcons).Take(c.ManyChatStatuses ? int.MaxValue : 1))
+                    sb.Append(((char)(EmojiRenderer.FirstStatus + s)).ToString());
             if (
                 c.AltNames
                 && !mask.On

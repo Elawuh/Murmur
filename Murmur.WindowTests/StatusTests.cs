@@ -37,10 +37,10 @@ public sealed unsafe partial class WindowTests
                 && First(On | (1ul << 27) | (1ul << 17) | (1ul << 18)) == Statuses.Away
                 && First(0) == 0
                 && First(On | (1ul << 38)) == 38
-                && Statuses.First(On | (1ul << 12) | (1ul << 27), [27]) == 27
-                && Statuses.First(On | (1ul << 39), [36]) == 0
+                && Statuses.In(On | (1ul << 12) | (1ul << 27), [27]).SequenceEqual([27u])
+                && !Statuses.In(On | (1ul << 39), [36]).Any()
         );
-        uint First(ulong bits) => Statuses.First(bits, [.. Statuses.All]);
+        uint First(ulong bits) => Statuses.In(bits, [.. Statuses.All]).FirstOrDefault();
         Ok(
             "status: and from what someone shows",
             new uint[] { 12, 17, 18, 47, 0, 22 }
@@ -54,7 +54,7 @@ public sealed unsafe partial class WindowTests
         );
 
         var r = plugin.Roster;
-        var was = (r.Find, r.Ready, r.Ask, r.Read, r.Complete, plugin.Neighbours.Read, plugin.People.ReadAway, Roster.Settles);
+        var was = (r.Find, r.Ready, r.Ask, r.Read, r.Complete, plugin.Neighbours.Read, plugin.People.ReadStates, Roster.Settles);
         (string Name, Presence Is, uint Status)[] people =
         [
             ("Hale Winter", Presence.Busy, 12),
@@ -88,6 +88,48 @@ public sealed unsafe partial class WindowTests
             Look("around", all);
             side.Show("");
         }
+        // Several for one person, as far as there is room.
+        var usual = r.Read;
+        r.Read = _ =>
+            people
+                .Select(p => new RosterList.Entry(
+                    p.Name,
+                    here,
+                    p.Is,
+                    "Mist, Ward 12",
+                    On | Statuses.Bit(p.Status) | Statuses.Bit(27) | Statuses.Bit(36)
+                ))
+                .ToList();
+        r.Clear();
+        c.StatusIcons = [.. Statuses.All];
+        side.Show(SidePanel.Online);
+        for (var i = 0; i < 60 && r.Of(Roster.Friends) is null; i++)
+        {
+            Frames(2);
+            Thread.Sleep(40);
+        }
+
+        ImGui.GetIO().AddMousePosEvent(5, 5);
+        Frames(6);
+        Shot("99s-status-several");
+        var line = Paint.Find("Hale")!.Value.Y;
+        List<uint> InLine() =>
+            new uint[] { 12, 27, 36 }
+                .Where(s => Icons(s).Exists(i => Math.Abs(i.Y - line) < Draw.Px(10)))
+                .ToList();
+        Ok("status: several for one person", InLine().SequenceEqual([12u, 27u, 36u]), InLine());
+        Ok(
+            "status: all of them in words",
+            Tip("Hale Winter") is var both && both.Contains("Busy") && both.Contains("Mentor") && both.Contains("PartyLeader")
+        );
+        c.ManyStatuses = false;
+        Frames(4);
+        Ok("status: or only the first", InLine().SequenceEqual([12u]), InLine());
+        c.ManyStatuses = true;
+        side.Show("");
+        r.Read = usual;
+        r.Clear();
+
         // Each by itself.
         side.Show(SidePanel.Zone);
         foreach (var p in people.Where(p => p.Status != Statuses.Online))
@@ -106,7 +148,7 @@ public sealed unsafe partial class WindowTests
 
         // The settings have a switch for each.
         SettingsPage("Side tabs", true);
-        var (label, said) = (Paint.Find("Statusicons")!, Paint.Letters());
+        var (label, said) = (Paint.Find("Iconsinlists")!, Paint.Letters());
         Ok("status: three to begin with", said.Contains($"3of{Statuses.All.Count}"), said);
         ClickOn(label.Value.X + Draw.Px(180), label.Value.Y + 6);
         Frames(8);
@@ -147,10 +189,12 @@ public sealed unsafe partial class WindowTests
         (GameActions.Recruits, c.ListingMenu) = (recruits, true);
 
         // On names in chat.
-        List<(string, string)> away = [("Juno Farrow", here)];
+        const ulong Gone = 1ul << Statuses.Away;
+        List<(string, string, ulong)> away = [("Juno Farrow", here, Gone | (1ul << 27)), ("Sela Marsh", here, 1ul << 22)];
         plugin.Store.Clear();
         plugin.People.Clear();
-        plugin.People.ReadAway = () => away;
+        plugin.People.ReadStates = () => away;
+        plugin.People.Show(c.ChatStatusIcons);
         Say(XivChatType.Say, "Juno Farrow", "back in five");
         Say(XivChatType.Say, "Sela Marsh", "take your time");
         plugin.Window.Open(Convs.Near);
@@ -160,7 +204,7 @@ public sealed unsafe partial class WindowTests
         Frames(8);
         Shot("99s-status-names");
         var chairs = Icons(Statuses.Away);
-        Ok("status: a chair on who is away", chairs.Count == 1 && plugin.People.IsAway("Juno Farrow", here), chairs.Count);
+        Ok("status: a chair on who is away", chairs.Count == 1 && plugin.People.StatesOf("Juno Farrow", here) == Gone, chairs.Count);
         var (named, end) = (Paint.Find("Farrow")!.Value, Paint.Find("back")!.Value);
         Ok(
             "status: on the top corner of the name",
@@ -168,20 +212,26 @@ public sealed unsafe partial class WindowTests
             (named, end, chairs.FirstOrDefault())
         );
         Ok("status: nothing changes while that stays", !Later());
-        c.AwayIcon = false;
-        plugin.Restyle();
-        Frames(4);
-        Ok("status: not when it's off", Icons(Statuses.Away).Count == 0);
-        c.AwayIcon = true;
-        away = [("Juno Farrow", here), ("Corin Bly", here)];
+        Ok("status: others only when they're picked for chat", Icons(27).Count == 0 && Icons(22).Count == 0);
+        Pick(Statuses.Away, 27, 22);
+        Shot("99s-status-names-more");
+        Ok("status: also several on a name", (Icons(Statuses.Away).Count, Icons(27).Count, Icons(22).Count) == (1, 1, 1));
+        c.ManyChatStatuses = false;
+        Pick(Statuses.Away, 27, 22);
+        Ok("status: or one on each", (Icons(Statuses.Away).Count, Icons(27).Count, Icons(22).Count) == (1, 0, 1));
+        c.ManyChatStatuses = true;
+        Pick();
+        Ok("status: none in chat, and the lists keep theirs", Icons(Statuses.Away).Count == 0 && c.StatusIcons.Count == 3);
+        Pick(Statuses.Away);
+        away = [("Juno Farrow", here, Gone), ("Corin Bly", here, Gone)];
         Ok("status: nor for someone who said nothing", !Later((n, _) => n != "Corin Bly"));
         away = [];
-        Ok("status: gone once they're back", Later() && !plugin.People.IsAway("Juno Farrow", here));
+        Ok("status: gone once they're back", Later() && plugin.People.StatesOf("Juno Farrow", here) == 0);
         plugin.Restyle();
         Frames(4);
         Ok("status: also in chat", Icons(Statuses.Away).Count == 0);
 
-        (r.Find, r.Ready, r.Ask, r.Read, r.Complete, plugin.Neighbours.Read, plugin.People.ReadAway, Roster.Settles) = was;
+        (r.Find, r.Ready, r.Ask, r.Read, r.Complete, plugin.Neighbours.Read, plugin.People.ReadStates, Roster.Settles) = was;
         r.Clear();
         plugin.Store.Clear();
         plugin.People.Clear();
@@ -195,7 +245,7 @@ public sealed unsafe partial class WindowTests
             Shot($"99s-status-{where}{(all ? "-all" : "")}");
             foreach (var (name, now, status) in people)
             {
-                var expected = StatusLook.Of(now, Statuses.Bit(status), c.StatusIcons);
+                var expected = StatusLook.Of(now, Statuses.Bit(status), c).FirstOrDefault();
                 var y = Paint.Find(name.Split(' ')[0])!.Value.Y;
                 var there = people
                     .Where(p => p.Status != 47 && Icons(p.Status).Exists(i => Math.Abs(i.Y - y) < Draw.Px(10)))
@@ -210,9 +260,18 @@ public sealed unsafe partial class WindowTests
             }
         }
 
+        void Pick(params uint[] those)
+        {
+            c.ChatStatusIcons = [.. those];
+            plugin.People.Show(c.ChatStatusIcons);
+            plugin.People.Refresh();
+            plugin.Restyle();
+            Frames(6);
+        }
+
         bool Later(Func<string, string, bool>? matters = null)
         {
-            typeof(People).GetField("nextAway", Any)!.SetValue(plugin.People, default(DateTime));
+            typeof(People).GetField("nextStates", Any)!.SetValue(plugin.People, default(DateTime));
             return plugin.People.Refresh(matters);
         }
 

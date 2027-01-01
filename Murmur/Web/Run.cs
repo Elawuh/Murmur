@@ -134,7 +134,7 @@ public sealed record Run(
         : c == EmojiRenderer.BothSyncsMark[0] ? "both"
         : c == EmojiRenderer.TranslatedMark[0] ? "translated"
         : c == EmojiRenderer.SilentMark[0] ? "silent"
-        : c == EmojiRenderer.AwayMark[0] ? "asleep"
+        : c is >= EmojiRenderer.FirstStatus and <= EmojiRenderer.LastStatus ? $"status{c - EmojiRenderer.FirstStatus}"
         : null;
 
     // The game's own symbols are only in the game's font.

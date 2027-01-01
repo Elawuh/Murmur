@@ -20,10 +20,13 @@ public sealed class EmojiRenderer : IDisposable
         BothSyncsMark = "\uF8F4",
         CompanyMark = "\uF8F5",
         TranslatedMark = "\uF8F6",
-        SilentMark = "\uF8F7",
-        AwayMark = "\uF8F8";
+        SilentMark = "\uF8F7";
+
+    // One for each of the game's online states.
+    public const char FirstStatus = '\uF7C0',
+        LastStatus = '\uF7FF';
     public const char FirstPlugin = '\uF700',
-        LastPlugin = '\uF7FF';
+        LastPlugin = '\uF7BF';
     public const float BigLine = 2.4f;
 
     public uint FriendColour,
@@ -153,11 +156,11 @@ public sealed class EmojiRenderer : IDisposable
                 return Inked(state, FontAwesomeIcon.Language);
             if (rest.StartsWith("\uF8F7"u8))
                 return Inked(state, FontAwesomeIcon.EyeSlash);
-            if (rest.StartsWith("\uF8F8"u8))
-                return Away(state);
             if (rest.Length > 2)
             {
                 var c = (char)(((rest[0] & 0xF) << 12) | ((rest[1] & 0x3F) << 6) | (rest[2] & 0x3F));
+                if (c is >= FirstStatus and <= LastStatus)
+                    return Status(state, (uint)(c - FirstStatus));
                 if (Names.Mask.IsBar(c))
                     return Name(state, c, on);
                 if (Columns.IsGap(c))
@@ -259,7 +262,7 @@ public sealed class EmojiRenderer : IDisposable
     }
 
     // Small, on the corner of the name.
-    private SeStringReplacementEntity Away(scoped in SeStringDrawState state)
+    private SeStringReplacementEntity Status(scoped in SeStringDrawState state, uint status)
     {
         var size = MathF.Round(state.FontSize * 0.7f);
         return new SeStringReplacementEntity(
@@ -267,7 +270,7 @@ public sealed class EmojiRenderer : IDisposable
             new Vector2(size, state.LineHeight),
             (scoped in SeStringDrawState s, int _, Vector2 offset) =>
             {
-                if (GameIcon(Game.Statuses.Icon(Game.Statuses.Away), size) is not { } tex)
+                if (GameIcon(Game.Statuses.Icon(status), size) is not { } tex)
                 {
                     Misses++;
                     return;

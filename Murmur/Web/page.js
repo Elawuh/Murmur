@@ -419,7 +419,7 @@ function runs(to, list, art, who) {
     if (r.emoji) to.append(picture("emoji", r.emoji, "emoji", letters(r.emoji)));
     else if (r.icon) { const p = picture("icon", r.icon, "icon", ""); p.onerror = () => p.remove(); to.append(p); }
     else if (r.mark === "world") { const p = picture("icon", 88, "icon", ""); p.onerror = () => p.remove(); to.append(p); }
-    else if (r.mark === "asleep") to.append(picture("status", 17, "doing corner", "Away"));
+    else if (r.mark?.startsWith("status")) to.append(picture("status", r.mark.slice(6), "doing corner", ""));
     else if (r.mark) { const k = make("i", "fa mark " + r.mark, MARKS[r.mark]); k.dataset.icon = MARKS[r.mark]; if (r.mark === "translated") k.title = "Translated by Babel"; if (r.mark === "silent") k.title = "Hidden emote"; to.append(k); }
     else if (r.plugin !== undefined) {
       const p = picture("plugin", r.plugin, "face", ""), name = list.slice(i + 1).find(n => n.text?.trim());
@@ -776,7 +776,7 @@ function person(p, title) {
   if (!p.paint.to && p.paint.glow) name.classList.add("text-glow");
   b.append(name);
   for (const k of p.marks || []) { const i = make("i", "fa mark " + k, MARKS[k]); i.dataset.icon = MARKS[k]; b.append(i); }
-  if (p.doing) { const d = picture("status", p.doing.id, "doing", p.doing.name); d.title = p.doing.name; b.append(d); }
+  for (const s of p.doing || []) { const d = picture("status", s.id, "doing", s.name); d.title = s.name; b.append(d); }
   const last = [p.world, p.far].filter(Boolean).join(" · ");
   if (last) b.append(make("span", "end", last));
   if (p.place) { const at = make("span", "end place", p.place); at.title = p.place; b.append(at); }

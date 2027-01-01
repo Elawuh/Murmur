@@ -14,7 +14,13 @@ public sealed partial class SettingsWindow
         Check("Party listing in menus", ref c.ListingMenu, "On friends and people near you who are recruiting.");
         Check("Show Moodles", ref c.Moodles, "Needs the Moodles plugin.");
         FollowNames(c);
+        ListIcons(c);
+        ChatIcons(c);
     }
+
+    private void ListIcons(Configuration c) => StatusIcons("Icons in lists", ref c.StatusIcons, ref c.ManyStatuses);
+
+    private void ChatIcons(Configuration c) => StatusIcons("Icons in chat", ref c.ChatStatusIcons, ref c.ManyChatStatuses);
 
     private void SideTabs(Configuration c)
     {
@@ -27,7 +33,8 @@ public sealed partial class SettingsWindow
         }
 
         if (c.OnlineTab || c.ZoneTab)
-            StatusIcons(c);
+            ListIcons(c);
+
         Check("Who's targeting me", ref c.Watchers, "Not in PvP.");
         if (c.Watchers)
         {
@@ -49,36 +56,39 @@ public sealed partial class SettingsWindow
         }
     }
 
-    private void StatusIcons(Configuration c)
+    private void StatusIcons(string label, ref List<uint> now, ref bool many)
     {
-        Label("Status icons");
+        Label(label);
         ImGui.SetNextItemWidth(UI.Draw.Px(180));
         using var combo = ImRaii.Combo(
-            "##statuses",
-            c.StatusIcons.Count == 0 ? "None" : $"{c.StatusIcons.Count} of {Statuses.All.Count}",
+            "##" + label,
+            now.Count == 0 ? "None" : $"{now.Count} of {Statuses.All.Count}",
             ImGuiComboFlags.HeightLarge
         );
         if (!combo)
             return;
         if (ImGui.SmallButton("All"))
-            Set([.. Statuses.All]);
+            Set(ref now, [.. Statuses.All]);
         ImGui.SameLine();
         if (ImGui.SmallButton("None"))
-            Set([]);
+            Set(ref now, []);
+        if (ImGui.Checkbox("Several per person", ref many))
+            plugin.Save();
+        ImGui.Separator();
         var room = new string(' ', (int)MathF.Ceiling(UI.Draw.Px(20) / ImGui.CalcTextSize(" ").X));
         foreach (var s in Statuses.All)
         {
-            var on = c.StatusIcons.Contains(s);
+            var on = now.Contains(s);
             if (ImGui.Checkbox($"{room}{StatusLook.Called(s)}##{s}", ref on))
-                Set(on ? [.. c.StatusIcons, s] : c.StatusIcons.Where(o => o != s).ToList());
+                Set(ref now, on ? [.. now, s] : now.FindAll(o => o != s));
             var (from, tall) = (ImGui.GetItemRectMin(), ImGui.GetItemRectSize().Y);
             var x = tall + ImGui.GetStyle().ItemInnerSpacing.X + UI.Draw.Px(8);
             StatusLook.Draw(plugin.EmojiArt, s, from + new System.Numerics.Vector2(x, tall / 2), UI.Draw.Px(15), 1);
         }
 
-        void Set(List<uint> to)
+        void Set(ref List<uint> all, List<uint> to)
         {
-            c.StatusIcons = to;
+            all = to;
             plugin.Save();
         }
     }

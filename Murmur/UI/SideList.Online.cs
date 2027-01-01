@@ -160,7 +160,7 @@ public sealed partial class SideList
     private void MemberRow(int i, Roster.Member m, float width)
     {
         var (t, h, away, gone) = (plugin.Theme, LineHeight, m.Is == Presence.Away, m.Is == Presence.Offline);
-        var status = StatusLook.Of(m.Is, m.States, plugin.Config.StatusIcons);
+        var status = StatusLook.Of(m.Is, m.States, plugin.Config);
         var note = string.Join("\n", new[] { StatusLook.Called(status), m.Where }.Where(s => s.Length > 0));
         if (!Row(i, m.Name, m.World, width, h, note, out var from))
             return;
@@ -172,8 +172,8 @@ public sealed partial class SideList
         var (dl, dot) = (ImGui.GetWindowDrawList(), UI.Draw.Round(from + new Vector2(UI.Draw.Px(11), h / 2)));
         if (gone)
             dl.AddCircle(dot, UI.Draw.Px(2), C(t.Dim), 0, UI.Draw.Px(1));
-        else if (status != 0)
-            StatusLook.Draw(plugin.EmojiArt, status, from + new Vector2(UI.Draw.Px(10), h / 2), UI.Draw.Px(14), fade);
+        else if (status.Count > 0)
+            StatusLook.Draw(plugin.EmojiArt, status[0], from + new Vector2(UI.Draw.Px(10), h / 2), UI.Draw.Px(14), fade);
         else
             dl.AddCircleFilled(dot, UI.Draw.Px(2.5f), Theme.Alpha(ChatWindow.OnlineDot, fade));
         NameArt.Text(
@@ -182,6 +182,16 @@ public sealed partial class SideList
             UI.Draw.Fit(name, wide + 1),
             faded * fade
         );
+        // The others come after the name.
+        var x = start + wide + UI.Draw.Px(4);
+        foreach (var other in status.Skip(1))
+        {
+            if (x + UI.Draw.Px(18) > width)
+                break;
+            StatusLook.Draw(plugin.EmojiArt, other, from + new Vector2(x + UI.Draw.Px(7), h / 2), UI.Draw.Px(14), fade);
+            (x, room) = (x + UI.Draw.Px(16), room - UI.Draw.Px(16));
+        }
+
         if (m.Where.Length == 0 || room < UI.Draw.Px(28))
             return;
         var where = UI.Draw.Fit(m.Where, room, true);
