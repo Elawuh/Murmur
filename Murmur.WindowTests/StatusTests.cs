@@ -311,6 +311,15 @@ public sealed unsafe partial class WindowTests
                 && StatusLook.Of(Presence.Busy, 1ul << 27, c).SequenceEqual([(uint)Statuses.Busy])
         );
         c.NoviceOnly = false;
+        Ok(
+            "novice: nor the older kind of mentor, which is listed once",
+            (Statuses.Lasting & (1ul << 11)) != 0 && Statuses.All.Contains(28u) && !Statuses.All.Contains(11u)
+        );
+        Ok(
+            "novice: each mark has its own",
+            new[] { 77, 78, 79, 80, 95 }.Select(i => Statuses.Standing((BitmapFontIcon)i)).SequenceEqual([32u, 27u, 28u, 29u, 31u]),
+            string.Join("|", new[] { 77, 78, 79, 80, 95 }.Select(i => $"{(BitmapFontIcon)i}"))
+        );
         Ok("novice: unless it's off", StatusLook.Of(Presence.Online, 1ul << 27, c).SequenceEqual([27u]));
         c.ListIcons = [Statuses.Busy, Statuses.Away, Statuses.Posing];
         Pick(Statuses.Away);

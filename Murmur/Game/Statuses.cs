@@ -17,6 +17,10 @@ public static class Statuses
         InDuty = 43,
         Online = 47;
 
+    // Two with the same icon.
+    private const uint OldMentor = 11,
+        PveMentor = 28;
+
     private static readonly Lazy<List<uint>> order = new(() =>
         Svc.Data.GetExcelSheet<OnlineStatus>().Where(s => s.Icon > 0 && s.RowId is > 0 and < 64).OrderBy(Rank).Select(s => s.RowId).ToList()
     );
@@ -43,7 +47,7 @@ public static class Statuses
     public static ulong Bit(uint status) => status < 64 ? 1ul << (int)status : 0;
 
     // Mentors, returners and new adventurers, who stay that while they do something else.
-    private static readonly uint[] lasting = [27, 28, 29, 30, 31, 32];
+    private static readonly uint[] lasting = [OldMentor, 27, PveMentor, 29, 30, 31, 32];
     public static readonly ulong Lasting = lasting.Aggregate(0ul, (all, s) => all | Bit(s));
 
     // The same ones, as the game puts them in front of names in the Novice Network.
@@ -73,6 +77,7 @@ public static class Statuses
         status switch
         {
             1 or 3 => 2,
+            OldMentor => PveMentor,
             38 => 36,
             39 => 37,
             InDuty => Pvp,
