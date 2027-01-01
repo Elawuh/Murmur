@@ -418,7 +418,13 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
 
     private string character = "Wren Halloway";
 
-    private void Say(XivChatType type, string name, SeString text, uint world = 63)
+    private void Say(
+        XivChatType type,
+        string name,
+        SeString text,
+        uint world = 63,
+        Dalamud.Game.Text.SeStringHandling.BitmapFontIcon mark = default
+    )
     {
         // As in game: other players carry a link with their name, your own name is plain text.
         var sender =
@@ -429,6 +435,8 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
                 new Dalamud.Game.Text.SeStringHandling.Payloads.TextPayload(name),
                 Dalamud.Game.Text.SeStringHandling.Payloads.RawPayload.LinkTerminator
             );
+        if (mark != default)
+            sender.Payloads.Insert(0, new Dalamud.Game.Text.SeStringHandling.Payloads.IconPayload(mark));
         var m = Fake.Of<IChatMessage>(
             ("get_LogKind", _ => type),
             ("get_Sender", _ => sender),

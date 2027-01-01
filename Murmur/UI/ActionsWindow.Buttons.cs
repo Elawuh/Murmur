@@ -95,6 +95,8 @@ public sealed partial class ActionsWindow
                 }
 
                 Where(b);
+                if (b.Tool.Length == 0)
+                    Whose(b);
             }
 
         ImGui.SetCursorPosY(ImGui.GetWindowHeight() - UI.Draw.Px(28));
@@ -291,6 +293,56 @@ public sealed partial class ActionsWindow
                 button = Bar.FirstOrDefault();
             plugin.SaveQuietly();
         }
+    }
+
+    // Those Murmur has seen, and those it was told about.
+    private List<string> Mine()
+    {
+        var (c, (name, world)) = (plugin.Config, Alts.Split(plugin.Character));
+        return
+        [
+            .. c
+                .TellPopouts.Keys.Concat(c.ShellCharacters)
+                .Select(k => Alts.Split(k).Name)
+                .Concat(plugin.Alts.Others(name, world).Select(o => o.Name))
+                .Concat(BarButtons.All(Bar).SelectMany(o => o.For))
+                .Prepend(name)
+                .Where(n => n.Length > 0)
+                .Distinct(),
+        ];
+    }
+
+    private void Whose(BarButton b)
+    {
+        var mine = Mine();
+        if (mine.Count == 0)
+            return;
+        Title("Characters");
+        Flow(PillWidth("All"));
+        if (Pill("All", FontAwesomeIcon.Users, b.For.Count == 0) && b.For.Count > 0)
+        {
+            b.For.Clear();
+            plugin.SaveQuietly();
+        }
+
+        foreach (var name in mine)
+        {
+            using var id = ImRaii.PushId(name);
+            var (shown, has) = (Names.Person(name, ""), b.For.Contains(name));
+            Flow(PillWidth(shown));
+            if (!Pill(shown, FontAwesomeIcon.User, has))
+                continue;
+            if (!b.For.Remove(name))
+                b.For.Add(name);
+            plugin.SaveQuietly();
+        }
+
+        if (!BarButtons.All(Bar).Any(o => o.For.Count > 0))
+            return;
+        if (ImGui.Checkbox("Hide other characters", ref plugin.Config.HideOthersButtons))
+            plugin.SaveQuietly();
+        if (ImGui.IsItemHovered())
+            UI.Draw.Tip("When off, they're in a folder of their own");
     }
 
     private void Looks(BarButton b)

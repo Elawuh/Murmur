@@ -51,8 +51,12 @@ public sealed partial class OwnButtons(Plugin plugin)
             : "Nothing yet";
     }
 
+    public IReadOnlyList<BarButton> Showing(List<BarButton> items) =>
+        BarButtons.Showing(items, Alts.Split(plugin.Character).Name, plugin.Config.HideOthersButtons);
+
     public static FontAwesomeIcon Icon(BarButton b) =>
         b.Icon != 0 ? (FontAwesomeIcon)b.Icon
+        : b.Id == BarButtons.Others ? FontAwesomeIcon.UserFriends
         : BarButtons.OnlyOpens(b) ? FontAwesomeIcon.Folder
         : b.Tool.Length > 0 ? ToolRow.Buttons.FirstOrDefault(t => t.Id == b.Tool, (Id: "", Name: "", Icon: FontAwesomeIcon.Bolt)).Icon
         : OurOwn(b.Line).Icon is not FontAwesomeIcon.None and var our ? our
@@ -142,7 +146,7 @@ public sealed partial class OwnButtons(Plugin plugin)
     public void List(BarButton folder, IReadOnlyList<Tool> tools, ChatInput input)
     {
         var any = false;
-        foreach (var b in folder.Items.ToList())
+        foreach (var b in Showing(folder.Items).ToList())
         {
             using var id = ImRaii.PushId(b.Id);
             if (BarButtons.OnlyOpens(b))
@@ -185,7 +189,7 @@ public sealed partial class OwnButtons(Plugin plugin)
         }
 
         if (!any)
-            ImGui.TextDisabled("Nothing in here yet");
+            ImGui.TextDisabled(folder.Items.Count > 0 ? "Nothing for this character" : "Nothing in here yet");
     }
 
     private void Edits(BarButton b)

@@ -168,6 +168,7 @@ public sealed unsafe partial class WindowTests
 
         TestBar(Sent);
         TestArrowButtons();
+        TestWhoseButtons();
         TestMacroBuilder();
         TestSteps();
 

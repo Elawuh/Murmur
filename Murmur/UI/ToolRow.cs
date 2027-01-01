@@ -127,7 +127,7 @@ public sealed class ToolRow(Plugin plugin)
             Px = 11,
         };
         this.input = input;
-        foreach (var b in plugin.Config.Bar)
+        foreach (var b in plugin.Buttons.Showing(plugin.Config.Bar))
             yield return plugin.Buttons.Tool(b, input, Open);
         if (conv == Convs.Party && plugin.Standing.Now.InParty)
             yield return new("party", FontAwesomeIcon.SignOutAlt, "Leave the party…", () => plugin.Window.Ask("leaveparty"));
@@ -303,7 +303,8 @@ public sealed class ToolRow(Plugin plugin)
         var own = BarButtons.All(bar).FirstOrDefault(b => b.Id == chosen);
         if (own is not null && ImGui.Selectable("Edit…"))
             plugin.ActionEditor.Open(own);
-        MoveMenu(own);
+        if (chosen != BarButtons.Others)
+            MoveMenu(own);
         if (own is not null)
         {
             if (ImGui.Selectable(own.Folder ? "Remove with what's in it" : "Remove"))

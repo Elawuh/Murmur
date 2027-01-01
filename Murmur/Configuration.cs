@@ -120,6 +120,9 @@ public sealed class Configuration : IPluginConfiguration
     [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
     public List<uint> ChatStatusIcons = [Game.Statuses.Away];
     public bool SeveralInChat;
+
+    // Mentors, returners and new adventurers.
+    public bool NoviceOnly;
     public bool ListingMenu = true;
     public bool MutedLine = true;
     public bool SyncIcon = true;
@@ -343,6 +346,7 @@ public sealed class Configuration : IPluginConfiguration
     public List<CustomCommand> Commands = [];
     public List<ActionFolder> ActionFolders = [];
     public List<BarButton> Bar = [];
+    public bool HideOthersButtons;
     public bool ActionsAsText;
 
     // What the plugins in those tabs are called, by their internal name.

@@ -1,3 +1,4 @@
+using Dalamud.Game.Text.SeStringHandling;
 using Lumina.Excel.Sheets;
 
 namespace Murmur.Game;
@@ -42,7 +43,30 @@ public static class Statuses
     public static ulong Bit(uint status) => status < 64 ? 1ul << (int)status : 0;
 
     // Mentors, returners and new adventurers, who stay that while they do something else.
-    public static readonly ulong Lasting = new uint[] { 27, 28, 29, 30, 31, 32 }.Aggregate(0ul, (all, s) => all | Bit(s));
+    private static readonly uint[] lasting = [27, 28, 29, 30, 31, 32];
+    public static readonly ulong Lasting = lasting.Aggregate(0ul, (all, s) => all | Bit(s));
+
+    // The same ones, as the game puts them in front of names in the Novice Network.
+    public static uint Standing(BitmapFontIcon icon) =>
+        icon switch
+        {
+            BitmapFontIcon.Mentor => 27,
+            BitmapFontIcon.MentorPvE => 28,
+            BitmapFontIcon.MentorCrafting => 29,
+            BitmapFontIcon.MentorPvP => 30,
+            BitmapFontIcon.Returner => 31,
+            BitmapFontIcon.NewAdventurer => 32,
+            _ => 0,
+        };
+
+    // On a name in chat.
+    public static IEnumerable<uint> InChat(ulong near, byte standing, bool novice, Configuration c)
+    {
+        var all = near | Bit(standing);
+        if (!c.NoviceOnly)
+            return In(all, c.ChatStatusIcons);
+        return novice ? In(all, [.. c.ChatStatusIcons, .. lasting]) : In(all & ~Lasting, c.ChatStatusIcons);
+    }
 
     // A duty only counts for PvP, with the same icon. Parties with people from other worlds have their own, and so do some Game Masters. They look nearly the same.
     private static uint Kind(uint status) =>

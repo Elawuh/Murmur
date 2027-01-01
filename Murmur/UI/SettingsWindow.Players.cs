@@ -20,7 +20,11 @@ public sealed partial class SettingsWindow
 
     private void ListIcons(Configuration c) => StatusIcons("Icons in lists", ref c.ListIcons, ref c.SeveralInLists);
 
-    private void ChatIcons(Configuration c) => StatusIcons("Icons in chat", ref c.ChatStatusIcons, ref c.SeveralInChat);
+    private void ChatIcons(Configuration c)
+    {
+        StatusIcons("Icons in chat", ref c.ChatStatusIcons, ref c.SeveralInChat);
+        Check("Mentors and sprouts only in Novice Network", ref c.NoviceOnly, "Returners too.");
+    }
 
     private void SideTabs(Configuration c)
     {

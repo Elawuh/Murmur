@@ -23,7 +23,7 @@ public static class StatusLook
         if (now is Presence.Unknown or Presence.Offline)
             return [];
         var all = Statuses.In(
-            states
+            (c.NoviceOnly ? states & ~Statuses.Lasting : states)
                 | now switch
                 {
                     Presence.Away => Statuses.Bit(Statuses.Away),

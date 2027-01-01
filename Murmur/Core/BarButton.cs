@@ -30,6 +30,9 @@ public sealed class BarButton
     public string Letters = "";
     public string Face = "";
 
+    // The player's own characters it is for, by name: a world can change. Nobody means all of them.
+    public List<string> For = [];
+
     // In the list where buttons are made, what is in it is hidden.
     public bool Closed;
 }
@@ -39,6 +42,33 @@ public static class BarButtons
     public static bool OnlyOpens(BarButton b) => b.Folder && b.Line.Trim().Length == 0;
 
     public const string Own = "own";
+    public const string Others = "others";
+
+    public static bool IsFor(BarButton b, string name) => b.For.Count == 0 || b.For.Contains(name);
+
+    // Those of other characters go into a folder at the end, unless that is all there is.
+    public static IReadOnlyList<BarButton> Showing(List<BarButton> items, string name, bool hide)
+    {
+        if (name.Length == 0 || items.TrueForAll(b => IsFor(b, name)))
+            return items;
+        var mine = items.FindAll(b => IsFor(b, name));
+        if (hide)
+            return mine;
+        var rest = items.FindAll(b => !IsFor(b, name));
+        return mine.Count == 0
+            ? rest
+            :
+            [
+                .. mine,
+                new BarButton
+                {
+                    Id = Others,
+                    Name = "Other characters",
+                    Folder = true,
+                    Items = rest,
+                },
+            ];
+    }
 
     public static IEnumerable<BarButton> All(List<BarButton> bar) => bar.SelectMany(b => All(b.Items).Prepend(b));
 

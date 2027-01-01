@@ -17,6 +17,9 @@ public sealed class ChatMessage
     public int[]? Rolls { get; init; }
     public bool Mention { get; init; }
     public byte Job { get; init; }
+
+    // In the Novice Network, what the game put in front of the name: mentor, returner or new adventurer.
+    public byte Standing { get; init; }
     public List<(string Text, byte Job)>? Fighters { get; init; }
     public bool Old { get; init; }
 

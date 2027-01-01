@@ -2,6 +2,7 @@ using System.Buffers;
 using System.Buffers.Text;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Dalamud.Game.Text;
 using Murmur.Text;
 
@@ -20,7 +21,8 @@ public sealed class SavedLine
     private int bodyLength;
     private long time;
     private int[]? rolls;
-    private byte job;
+    private byte job,
+        standing;
     private string? plain;
 
     public SavedLine() => known = strings.GetAlternateLookup<ReadOnlySpan<char>>();
@@ -45,7 +47,8 @@ public sealed class SavedLine
                 Convert.ToBase64String(m.Body),
                 m.Rolls,
                 m.Mention,
-                m.Job
+                m.Job,
+                m.Standing
             )
         );
 
@@ -54,6 +57,7 @@ public sealed class SavedLine
     {
         (time, Type, Conv, Name, World, Mine, Mention) = (0, 0, "", "", "", false, false);
         (bodyLength, rolls, job, plain) = (-1, null, 0, null);
+        standing = 0;
         try
         {
             var r = new Utf8JsonReader(line);
@@ -88,6 +92,9 @@ public sealed class SavedLine
                         break;
                     case (byte)'J':
                         job = r.GetByte();
+                        break;
+                    case (byte)'S':
+                        standing = r.GetByte();
                         break;
                     case (byte)'R':
                         rolls = JsonSerializer.Deserialize<int[]>(ref r);
@@ -160,9 +167,22 @@ public sealed class SavedLine
             Rolls = rolls,
             Mention = Mention,
             Job = job,
+            Standing = standing,
             Old = true,
         };
     }
 
-    private sealed record Line(long T, int K, string C, string N, string W, bool M, string B, int[]? R, bool H, byte J = 0);
+    private sealed record Line(
+        long T,
+        int K,
+        string C,
+        string N,
+        string W,
+        bool M,
+        string B,
+        int[]? R,
+        bool H,
+        byte J = 0,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] byte S = 0
+    );
 }

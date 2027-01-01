@@ -247,6 +247,10 @@ public sealed partial class ChatListener : IDisposable
             Of = translates,
             Job = talk && (IsGroup(type) || !Svc.ClientState.IsPvP) ? plugin.Jobs.Names.Of(name, world) : (byte)0,
             Fighters = conv == Convs.Battle ? Fighters(text, e.Source) : null,
+            Standing =
+                conv == Convs.Novice && e.Sender.Payloads.OfType<IconPayload>().FirstOrDefault() is { } mark
+                    ? (byte)Statuses.Standing(mark.Icon)
+                    : (byte)0,
             Mention = !mine && talk && !Convs.IsEmote(type) && MessageText.Find(text, plugin.HighlightWords).At >= 0,
         };
     }

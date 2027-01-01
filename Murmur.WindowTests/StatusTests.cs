@@ -1,6 +1,7 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.Text;
+using Dalamud.Game.Text.SeStringHandling;
 using Lumina.Excel.Sheets;
 using Murmur;
 using Murmur.Core;
@@ -264,6 +265,56 @@ public sealed unsafe partial class WindowTests
         plugin.Restyle();
         Frames(4);
         Ok("status: also in chat", Icons(Statuses.Away).Count == 0);
+
+        // The game marks everyone in the Novice Network, also those who are far away.
+        Ok(
+            "novice: the same marks as the game's",
+            (Name(27), Name(28), Name(29), Name(30), Name(31), Name(32))
+                == ("Mentor", "PvE Mentor", "Trade Mentor", "PvP Mentor", "Returner", "New Adventurer"),
+            string.Join("|", Enumerable.Range(27, 6).Select(Name))
+        );
+        plugin.Store.Clear();
+        away = [("Tam Reed", here, 1ul << 27)];
+        Say(XivChatType.NoviceNetwork, "Ivy Lockhart", "how do I get there", 63, BitmapFontIcon.NewAdventurer);
+        Say(XivChatType.NoviceNetwork, "Corin Bly", "take the ferry", 63, BitmapFontIcon.MentorPvE);
+        Say(XivChatType.Say, "Tam Reed", "the ferry is nice");
+        Ok(
+            "novice: read from the message",
+            plugin.Store.Get(Convs.Novice).Select(m => (uint)m.Standing).SequenceEqual([32u, 28u]),
+            string.Join("|", plugin.Store.Get(Convs.Novice).Select(m => m.Standing))
+        );
+        var saved = new Murmur.Store.SavedLine();
+        bool Kept(Murmur.Store.ChatMessage m) =>
+            saved.Read(System.Text.Encoding.UTF8.GetBytes(Murmur.Store.SavedLine.Write(m))) && saved.Message().Standing == m.Standing;
+        Ok("novice: and saved with it", plugin.Store.Get(Convs.Novice).Concat(plugin.Store.Get(Convs.Near)).All(Kept));
+        (int Sprout, int Battle, int Near) Marks(string conv)
+        {
+            plugin.Window.Open(conv);
+            Later();
+            plugin.Restyle();
+            Frames(6);
+            return (Icons(32).Count, Icons(28).Count, Icons(27).Count);
+        }
+
+        Pick(Statuses.Away);
+        Ok("novice: not without picking them", Marks(Convs.Novice) == (0, 0, 0), Marks(Convs.Novice));
+        Pick(Statuses.Away, 27, 32);
+        Ok("novice: those that are picked", Marks(Convs.Novice) == (1, 0, 0) && Marks(Convs.Near) == (0, 0, 1), Marks(Convs.Near));
+        c.NoviceOnly = true;
+        Ok("novice: with the option all of them there", Marks(Convs.Novice) == (1, 1, 0), Marks(Convs.Novice));
+        Shot("99s-status-novice");
+        Ok("novice: and nowhere else", Marks(Convs.Near) == (0, 0, 0), Marks(Convs.Near));
+        c.ListIcons = [27, Statuses.Busy];
+        Ok(
+            "novice: also not in lists",
+            StatusLook.Of(Presence.Online, 1ul << 27, c).Count == 0
+                && StatusLook.Of(Presence.Busy, 1ul << 27, c).SequenceEqual([(uint)Statuses.Busy])
+        );
+        c.NoviceOnly = false;
+        Ok("novice: unless it's off", StatusLook.Of(Presence.Online, 1ul << 27, c).SequenceEqual([27u]));
+        c.ListIcons = [Statuses.Busy, Statuses.Away, Statuses.Posing];
+        Pick(Statuses.Away);
+        away = [];
 
         (r.Find, r.Ready, r.Ask, r.Read, r.Complete, plugin.Neighbours.Read, plugin.People.ReadStates, Roster.Settles) = was;
         r.Clear();
