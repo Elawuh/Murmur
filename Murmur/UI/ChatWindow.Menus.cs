@@ -106,7 +106,7 @@ public sealed partial class ChatWindow
                 UI.Draw.Tip("Or right-click a name.");
         }
         else
-            ImGui.TextDisabled("The game's menu works when they're nearby");
+            ImGui.TextDisabled("The game's menu, when nearby");
     }
 
     private void InviteMenu()

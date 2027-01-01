@@ -864,6 +864,13 @@ public sealed unsafe partial class WindowTests
                 Say(i % 40 == 0 ? XivChatType.Say : XivChatType.FreeCompany, i % 60 == 0 ? Hale : Sela, "message number " + i);
         }
 
+        // ImGui spreads them over more frames than they were given in.
+        for (var i = 0; i < 5000 && ImGui.GetCurrentContext().InputEventsQueue.Size > 0; i++)
+        {
+            Frames(1);
+            plugin.Config.Web = false;
+        }
+
         Ok("700 random clicks survived", true);
         Console.WriteLine($"links caught instead of opened: {links.Count}, copies caught: {copied.Count}");
 
