@@ -158,13 +158,15 @@ public sealed unsafe partial class WindowTests
         ImGui.GetIO().AddMousePosEvent(5, 5);
         Shot("62g-modded-list");
 
+        poses = poses with { Chair = 2 };
+        TestModdedTyped(() => time += TimeSpan.FromSeconds(31), () => asked);
         plugin.Config.ModdedEmotes = false;
         Open("dance");
         Ok("modded emotes: can be switched off", !Tip("/dance").Contains("Modded"));
         plugin.Config.ModdedEmotes = true;
         now = null;
         Open("dance");
-        Ok("modded emotes: nothing without Penumbra", !Tip("/dance").Contains("Modded") && asked == 2, asked);
+        Ok("modded emotes: nothing without Penumbra", !Tip("/dance").Contains("Modded") && asked == 3, asked);
         Press(ImGuiKey.Escape);
         Frames(3);
         Murmur.Plugin.ReadMods = read;

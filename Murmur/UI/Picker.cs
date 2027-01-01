@@ -381,12 +381,7 @@ public sealed class Picker(Plugin plugin, ChatInput input)
         var end = x + UI.Draw.Size(name).X + after;
         var middle = MathF.Round(y) + UI.Draw.Halfway("H");
         if (modded is { } now)
-            UI.Draw.Icon(
-                FontAwesomeIcon.PuzzlePiece,
-                new Vector2(end - UI.Draw.Px(6), middle),
-                now ? plugin.Theme.Accent : plugin.Theme.Dim,
-                UI.Draw.Px(10)
-            );
+            Modded(plugin, new Vector2(end - UI.Draw.Px(6), middle), now);
         if (star)
             Star(plugin, new Vector2(end + UI.Draw.Px(12), middle));
 
@@ -394,6 +389,9 @@ public sealed class Picker(Plugin plugin, ChatInput input)
             UI.Draw.Text(new Vector2(at.X + w - dw + UI.Draw.Px(6), y + UI.Draw.Px(1)), plugin.Theme.Dim, detail, true);
         return hit;
     }
+
+    public static void Modded(Plugin plugin, Vector2 at, bool now) =>
+        UI.Draw.Icon(FontAwesomeIcon.PuzzlePiece, at, now ? plugin.Theme.Accent : plugin.Theme.Dim, UI.Draw.Px(10));
 
     private void DrawEmotes()
     {
@@ -413,7 +411,7 @@ public sealed class Picker(Plugin plugin, ChatInput input)
                 UI.Draw.Tip(by is null ? "" : $"With {by.Name}", () =>
                 {
                     if (changes is not null)
-                        Tell(changes);
+                        Tell(plugin, changes);
                     ImGui.TextUnformatted(mods.Count > 0 ? OptionsTip : KeepTip(plugin.Config.EmoteKept, emotes[i].Command));
                 });
             if (mods.Count > 0)
@@ -432,7 +430,7 @@ public sealed class Picker(Plugin plugin, ChatInput input)
     }
 
     // What it would do right now stands out.
-    private void Tell(ModdedEmotes.Seen changes)
+    public static void Tell(Plugin plugin, ModdedEmotes.Seen changes)
     {
         foreach (var line in ModdedEmotes.Tell(changes))
         {

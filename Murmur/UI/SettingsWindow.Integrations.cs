@@ -34,7 +34,7 @@ public sealed partial class SettingsWindow
         if (OtherPlugins.IsOn(Translation.Babel))
             Check("Babel translations under messages", ref c.Translations, "When off, they're in Alerts.");
         if (OtherPlugins.IsOn(Penumbra.Name))
-            Check("Mark modded emotes", ref c.ModdedEmotes, "In the emote picker.");
+            Check("Mark modded emotes", ref c.ModdedEmotes, "In the emote picker and while typing.");
         if (OtherPlugins.IsOn("Moodles"))
             Check("Show Moodles", ref c.Moodles);
         FollowNames(c);

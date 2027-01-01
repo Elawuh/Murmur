@@ -129,9 +129,10 @@ public sealed unsafe partial class WindowTests
             sent.Count == 2 && input.Asking && input.Text == "love you" && See().Contains("ThisgoestoFreeCompany"),
             See()
         );
-        Shot("61-asks");
         Enter();
         Ok("a doubled press is not an answer", sent.Count == 2 && input.Asking);
+        // Not before the doubled press: a picture takes too long for that on a busy PC.
+        Shot("61-asks");
         Settle(0.5);
         Enter();
         Ok("a second Enter sends it", sent.Count == 3 && sent[^1].Contains("love you") && !input.Asking, string.Join("|", sent));

@@ -28,13 +28,14 @@ public sealed class ModdedEmotes(Func<Func<Dictionary<uint, ModdedEmotes.Emote>>
     public sealed record Play(uint Emote, string Way, string File, string? Events);
 
     private const int MostLines = 8;
-    private static readonly TimeSpan Fresh = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan Fresh = TimeSpan.FromSeconds(5),
+        Typing = TimeSpan.FromSeconds(30);
 
     private Dictionary<uint, Emote> found = [];
     private Dictionary<uint, Seen> shown = [];
     private Poses? shownFor;
     private Task<Dictionary<uint, Emote>>? reading;
-    private DateTime next;
+    private DateTime last;
 
     public Func<DateTime> Now = () => DateTime.UtcNow;
 
@@ -56,18 +57,18 @@ public sealed class ModdedEmotes(Func<Func<Dictionary<uint, ModdedEmotes.Emote>>
         return true;
     }
 
-    // Reading goes on beside the game, and until it is done it's as it was before.
-    public void Look(bool on)
+    // Reading goes on beside the game, and until it is done it's as it was before. While typing it can be a little older.
+    public void Look(bool on, bool typing = false)
     {
         if (!on)
         {
-            (found, reading, next, shownFor) = ([], null, default, null);
+            (found, reading, last, shownFor) = ([], null, default, null);
             return;
         }
 
-        if (reading is not null || Now() < next)
+        if (reading is not null || Now() - last < (typing ? Typing : Fresh))
             return;
-        next = Now() + Fresh;
+        last = Now();
         if (read() is { } work)
             reading = Task.Run(work);
         else

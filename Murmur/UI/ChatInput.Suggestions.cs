@@ -194,8 +194,39 @@ public sealed partial class ChatInput
         CloseList();
     }
 
+    private void LookForMods()
+    {
+        if (list.Items.All(s => s.Kind != SuggestKind.Emote))
+            return;
+        var mods = plugin.ModdedEmotes;
+        mods.Take();
+        using (plugin.Cost.Slow("modded emotes"))
+            mods.Look(plugin.Config.ModdedEmotes, true);
+        mods.See(Postures.Now());
+    }
+
+    // Which emote each command is, so that it isn't looked up every frame.
+    private readonly Dictionary<string, uint> emoteIds = [];
+
+    private ModdedEmotes.Seen? ModsOf(Suggestion s)
+    {
+        if (s.Kind != SuggestKind.Emote || !plugin.Config.ModdedEmotes)
+            return null;
+        if (!emoteIds.TryGetValue(s.Label, out var id) && plugin.Actions.EmoteOf(s.Label) is { } e)
+            emoteIds[s.Label] = id = e.Id;
+        return plugin.ModdedEmotes.Of(id);
+    }
+
+    private void RowTip(int i, ModdedEmotes.Seen? mods)
+    {
+        var key = i < 10 ? (plugin.Config.CtrlNumbers ? "Ctrl+" : "Press ") + ((i + 1) % 10) : "";
+        if (key.Length > 0 || mods is not null)
+            UI.Draw.Tip(key, mods is null ? null : () => Picker.Tell(plugin, mods));
+    }
+
     private void DrawList(float width)
     {
+        LookForMods();
         var t = plugin.Theme;
         var rh = RowHeight;
         var shown = Math.Min(Rows, list.Items.Count);
@@ -228,8 +259,9 @@ public sealed partial class ChatInput
                         break;
                     }
 
-                    if (hover && i < 10)
-                        UI.Draw.Tip((plugin.Config.CtrlNumbers ? "Ctrl+" : "Press ") + ((i + 1) % 10));
+                    var mods = ModsOf(s);
+                    if (hover)
+                        RowTip(i, mods);
                     var y = at.Y + ((rh - ImGui.GetTextLineHeight()) / 2);
                     if (i < 10)
                         UI.Draw.Text(
@@ -267,6 +299,12 @@ public sealed partial class ChatInput
                     label = UI.Draw.Fit(label, room);
                     UI.Draw.Text(new Vector2(x, y), t.Ink, label);
                     var used = UI.Draw.Size(label).X + UI.Draw.Px(8);
+                    if (mods is not null && room - used > UI.Draw.Px(12))
+                    {
+                        Picker.Modded(plugin, new Vector2(x + used + UI.Draw.Px(4), MathF.Round(y) + UI.Draw.Halfway("H")), mods.Applies);
+                        used += UI.Draw.Px(18);
+                    }
+
                     if (s.Kept && room - used > UI.Draw.Px(12))
                     {
                         Picker.Star(plugin, new Vector2(x + used + UI.Draw.Px(4), MathF.Round(y) + UI.Draw.Halfway("H")));
