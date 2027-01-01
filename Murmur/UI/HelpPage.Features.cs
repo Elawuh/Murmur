@@ -18,7 +18,7 @@ public sealed partial class HelpPage
                 new("Folders", "Right-click a tab to put it in one"),
                 new("Popouts", "Drag a tab out, and dock it where you like", "Popouts", "Popouts"),
                 new("Popout layouts", "Save them, and switch between them", "Popouts", "Popout layouts"),
-                new("Pins", "Right-click a message to keep it in sight"),
+                new("Pins", "Right-click a message, then Keep"),
                 new("Notes", "Write one and pin it", Run: "note"),
                 new("Chat logs", "Search everything that was saved", Run: "logs"),
             ]
@@ -27,7 +27,7 @@ public sealed partial class HelpPage
             "Tells and alerts",
             [
                 new("Tell windows", "Tabs, one popout, or one for each", "Tells", "Open tells in"),
-                new("Reminders", "Right-click a tell to answer it later"),
+                new("Reminders", "Right-click a tell, then Remind me"),
                 new("Unanswered tells", "Marked until you answer", "Missed messages", "Mark unanswered tells"),
                 new("While you were away", "What you missed while AFK", "Missed messages", "Show what you missed while AFK"),
                 new("Previews", "New messages pop up for a moment", "Previews", "Previews"),
@@ -49,7 +49,7 @@ public sealed partial class HelpPage
         (
             "Actions",
             [
-                new("Actions and macros", "Your own commands and buttons", Run: "actions"),
+                new("Actions and macros", "Your own commands and buttons, in folders", Run: "actions"),
                 new("Buttons along the top", "Choose which ones you see", "Window", "Buttons along the top"),
                 new("Death roll", "With your target", Run: "roll"),
             ]
@@ -72,6 +72,7 @@ public sealed partial class HelpPage
                 new("Hiding", "In fights, cutscenes and group pose", "Hiding and duties", "Hiding and duties"),
                 new("Duty chat", "A smaller window in duties", "Hiding and duties", "Smaller chat in duties"),
                 new("Click-through", "Clicks go to the game behind it", "Window", "Click through all windows"),
+                new("Locked windows", "Hold Ctrl to move or dock one", "Window", "Hold Ctrl to unlock"),
                 new("Server info bar", "Below the text box", "Window", "Server info bar"),
                 new("Other plugins", "What Murmur works with", "Integrations", "Integrations"),
                 new("Browser chat", "Read and write on your phone", "Browser", "Chat in a browser"),

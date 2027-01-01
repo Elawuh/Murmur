@@ -27,10 +27,15 @@ public sealed unsafe class CustomCommands(Plugin plugin) : IDisposable
     private RaptureMacroModule.Macro* macro;
     private (string Name, bool Taken) looked = ("", false);
 
+    private static string Detail(CustomCommand c) =>
+        c.About.Trim() is { Length: > 0 } about ? about
+        : c.Label.Trim() is { Length: > 0 } label ? label
+        : c.IsShortcut ? c.Lines()[0]
+        : "Your action";
+
     public IEnumerable<CustomCommand> Actions => plugin.Config.Commands.Where(c => !c.Macro && c.Name.Length > 0);
 
-    public IEnumerable<CommandEntry> Entries =>
-        Actions.Select(c => new CommandEntry("/" + c.Name, c.IsShortcut ? c.Lines()[0] : "Your action", false));
+    public IEnumerable<CommandEntry> Entries => Actions.Select(c => new CommandEntry("/" + c.Name, Detail(c), false));
 
     public CustomCommand? Find(string typed) => Find(typed, out _);
 

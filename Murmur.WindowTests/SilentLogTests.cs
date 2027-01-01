@@ -51,7 +51,7 @@ public sealed unsafe partial class WindowTests
         }
         Choose("ShowinHome(Systemmessages)");
         Ok("home menu: there now", home() && Kind.Has(plugin.Config.HomeFrom!, "log:system"), string.Join(",", plugin.Config.HomeFrom!));
-        Choose("KeepoutofHome(Systemmessages)");
+        Choose("LeaveoutofHome(Systemmessages)");
         Ok("home menu: and out again", !home());
         plugin.Config.HomeFrom = was;
         plugin.ShowInHome("log:system", Kind.Has(was, "log:system"));

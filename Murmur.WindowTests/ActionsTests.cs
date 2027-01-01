@@ -150,7 +150,7 @@ public sealed unsafe partial class WindowTests
         };
         w.OpenPlayer("Juno Farrow", "Gilgamesh");
         Frames(4);
-        Ok("actions: not in the name menu unasked", Paint.Letters().Contains("Copyname") && !Paint.Letters().Contains("Actions"));
+        Ok("actions: not in the name menu unasked", Paint.Letters().Contains("Addtofavourites") && !Paint.Letters().Contains("Actions"));
         ClickOn(W - 3, 3);
         hug.OnNames = true;
         w.OpenPlayer("Juno Farrow", "Gilgamesh");
@@ -163,7 +163,7 @@ public sealed unsafe partial class WindowTests
         ClickOn(W - 3, 3);
         w.OpenPlayer("Sela Marsh", "Gilgamesh");
         Frames(4);
-        Ok("actions: only for people nearby", Paint.Letters().Contains("Copyname") && !Paint.Letters().Contains("Actions"));
+        Ok("actions: only for people nearby", Paint.Letters().Contains("Addtofavourites") && !Paint.Letters().Contains("Actions"));
         ClickOn(W - 3, 3);
 
         TestBar(Sent);
@@ -409,7 +409,8 @@ public sealed unsafe partial class WindowTests
         plugin.ActionEditor.Open(social);
         Frames(4);
         Shot("bar3d-folder-edit");
-        ClickOn(385, 118);
+        var edit = plugin.ActionEditor.Room.At;
+        ClickOn(edit.X + 250, edit.Y + 34);
         Frames(4);
         Shot("bar3f-look");
         Choose("Letters");
@@ -461,12 +462,12 @@ public sealed unsafe partial class WindowTests
             io.AddMouseButtonEvent(0, false);
             Frames(3);
         }
-        Vector2 Row(int i) => new(240, 151 + (42 * i));
+        Vector2 Row(int i) => plugin.ActionEditor.Room.At + new Vector2(142, 67 + (42 * i));
         Carry(Row(3), Row(0), "bar3j-carry");
         Ok("bar: dragged onto a folder, it goes in", social.Items.Contains(evening) && !greet.Items.Contains(evening));
         Carry(Row(5), Row(2) - new Vector2(0, 13), "bar3j-carry-between");
         Ok("bar: dragged between others, it goes there", greet.Items is [var first, _] && first == evening, greet.Items.Count);
-        Carry(Row(2), new Vector2(240, 425));
+        Carry(Row(2), Row(0) + new Vector2(0, 256));
         Ok("bar: dragged below all, it is on the bar", config.Bar[^1] == evening);
         Carry(Row(0), Row(1));
         Ok("bar: a folder doesn't go into its own", config.Bar.Contains(social) && social.Items.Contains(greet));
@@ -480,6 +481,98 @@ public sealed unsafe partial class WindowTests
             string.Join("|", config.Commands.Select(o => o.Name))
         );
         BarButtons.Place(config.Bar, evening, greet, 1);
+
+        // Out of a folder: to where the buttons below the list are, or the lower edge of the last one in it.
+        Vector2 Out() => plugin.ActionEditor.Room is var all ? all.At + new Vector2(100, all.Size.Y - 40) : default;
+        plugin.ActionEditor.OpenButtons();
+        Frames(4);
+        var row = LineOf("Evening");
+        Carry(row + new Vector2(10, 8), Out(), "bar3j-way-out");
+        Ok(
+            "bar: dragged out of its folder, it goes after that",
+            social.Items.IndexOf(evening) == social.Items.IndexOf(greet) + 1 && !greet.Items.Contains(evening),
+            string.Join("|", BarButtons.All(config.Bar).Select(b => b.Name + b.Line))
+        );
+        BarButtons.Place(config.Bar, evening, null, config.Bar.Count);
+        BarButtons.Put(config.Bar, evening, social);
+        Frames(3);
+        var child = greet.Items[0];
+        Carry(Row(2), Row(5) + new Vector2(0, 15), "bar3j-lower-edge");
+        Ok(
+            "bar: the lower edge of the last one is next to the folder",
+            config.Bar.IndexOf(child) == config.Bar.IndexOf(social) + 1,
+            string.Join("|", BarButtons.All(config.Bar).Select(b => b.Name + b.Line))
+        );
+        BarButtons.Place(config.Bar, child, greet, 0);
+        BarButtons.Place(config.Bar, evening, greet, 1);
+
+        // A name for menus, and a word about it.
+        var named = config.Commands.First(o => !o.Macro && o.Name.Length > 0);
+        plugin.ActionEditor.Open(named);
+        Frames(4);
+        Choose("Nameinmenus");
+        Type("Cosy look");
+        Frames(2);
+        Choose("Description");
+        Type("For evenings at home");
+        Frames(3);
+        Shot("bar3k-named");
+        Ok("actions: a name for menus and a description", named is { Label: "Cosy look", About: "For evenings at home" }, named.Label);
+        Ok(
+            "actions: the list shows both",
+            Paint.Letters() is var said && said.Contains("Cosylook") && said.Contains("Foreveningsathome"),
+            said
+        );
+        Ok("actions: buttons have that name", plugin.Buttons.Title(new BarButton { Line = "/" + named.Name }) == "Cosy look");
+        Ok(
+            "actions: and it is there while typing",
+            w.Input.Offer("/" + named.Name).Items.Any(i => i.Label == "/" + named.Name && i.Detail == "For evenings at home")
+        );
+        Ok(
+            "actions: shared along with it",
+            Shared.Read(new Shared { Actions = [named] }.Write())
+                is { Actions: [{ Label: "Cosy look", About: "For evenings at home", Folder: "" }] }
+        );
+        (named.Label, named.About) = ("", "");
+
+        // Folders for the actions themselves.
+        plugin.ActionEditor.Open();
+        Frames(4);
+        Choose("Newfolder");
+        Type("Looks");
+        Frames(3);
+        Shot("bar3k-new-folder");
+        var looks = config.ActionFolders.FirstOrDefault();
+        Ok("action folders: a new one", looks is { Name: "Looks", Macro: false }, config.ActionFolders.Count);
+        var mine0 = config.Commands.First(o => !o.Macro && o.Folder.Length == 0);
+        Carry(Row(1), Row(0), "bar3k-into");
+        Ok("action folders: dragged in", mine0.Folder == looks?.Id, mine0.Folder);
+        Shot("bar3k-in-it");
+        Carry(Row(1), Out(), "bar3k-out");
+        Ok("action folders: and out again", mine0.Folder.Length == 0 && config.Commands[^1] == mine0, mine0.Folder);
+        var box = LineOf("Whatsinit");
+        ClickOn(Row(0).X, Row(0).Y);
+        Frames(3);
+        var tick = (Paint.Find("What'sinit") ?? box) + new Vector2(8, 30);
+        ClickOn(tick.X, tick.Y);
+        Ok("action folders: or ticked", config.Commands.Count(o => o.Folder == looks!.Id) == 1, Paint.Letters());
+        Shot("bar3k-ticked");
+        ClickOn(Row(1).X, Row(1).Y, 1);
+        Frames(3);
+        Shot("bar3k-menu");
+        Choose("None");
+        Ok("action folders: moved from the menu", config.Commands.All(o => o.Folder.Length == 0));
+        ClickOn(W - 3, 3);
+        ActionFolders.Put(config.Commands, mine0, looks);
+        plugin.ActionEditor.Open();
+        Frames(3);
+        ClickOn(Row(0).X, Row(0).Y);
+        Choose("Delete");
+        Choose("Delete,andkeep");
+        Ok(
+            "action folders: gone, and what was in it is not",
+            config.ActionFolders.Count == 0 && config.Commands.Contains(mine0) && mine0.Folder.Length == 0
+        );
 
         // What can go after a command, behind an arrow next to it.
         plugin.ActionEditor.IsOpen = false;

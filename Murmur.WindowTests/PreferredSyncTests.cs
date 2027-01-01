@@ -334,13 +334,15 @@ public sealed unsafe partial class WindowTests
             asked.Add(sync + (player == juno ? "" : " to someone else"));
             return works;
         };
-        void Menu(string name)
+        void Menu(string name, bool more = true)
         {
             ClickOn(5, 5);
             w.OpenPlayer(name, here);
             Frames(3);
             Thread.Sleep(550);
             Frames(4);
+            if (more)
+                Inside("More");
         }
         void Click(string word, int down = 0)
         {
@@ -364,7 +366,7 @@ public sealed unsafe partial class WindowTests
         Ok("pair request: sent once, to them", asked is [SyncInside.Lightless or SyncInside.PlayerSync], string.Join(",", asked));
         Ok("pair request: and says so", plugin.Store.Get(Convs.Near)[^1].Text.EndsWith("pair request sent to Juno Farrow."));
         works = false;
-        Menu("Sela Marsh");
+        Menu("Sela Marsh", false);
         Inside("PlayerSync");
         Shot("sync-menu-one");
         Ok("cycle pause: for someone in one", Paint.Letters().Contains("Cyclepause"), Paint.Letters());
@@ -381,7 +383,7 @@ public sealed unsafe partial class WindowTests
         Menu("Nell Ashby");
         Ok(
             "pair request: not for someone who isn't here",
-            Paint.Letters().Contains("Sendatell") && !Paint.Letters().Contains("Sendpairrequest"),
+            Paint.Letters().Contains("Deathroll") && !Paint.Letters().Contains("Sendpairrequest"),
             Paint.Letters()
         );
         ClickOn(5, 5);

@@ -278,7 +278,7 @@ public sealed partial class PanelWindow : Window
             | ImGuiWindowFlags.NoScrollWithMouse
             | ImGuiWindowFlags.NoCollapse
             | ImGuiWindowFlags.NoFocusOnAppearing;
-        if (Dock.Locked)
+        if (plugin.Config.IsLocked(Dock))
             Flags |= ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoResize;
         if (Folded || Dock.Small)
             Flags |= ImGuiWindowFlags.NoResize;
@@ -428,6 +428,31 @@ public sealed partial class PanelWindow : Window
                 Mark(plugin, At, DrawnSize, o.Side);
             else
                 Mark(plugin, o.Leaf.At, o.Leaf.Size, o.Side);
+        if (panels.Barred == Dock.Id)
+            MarkLocked();
+    }
+
+    // Nothing can be dropped here, which would be a riddle otherwise.
+    private void MarkLocked()
+    {
+        var t = plugin.Theme;
+        var dl = ImGui.GetForegroundDrawList(ImGui.GetWindowViewport());
+        var in3 = new Vector2(UI.Draw.Px(3));
+        dl.AddRect(At + in3, At + DrawnSize - in3, t.Dim, UI.Draw.Px(9), ImDrawFlags.None, Math.Max(1, UI.Draw.Px(1.5f)));
+        Say(dl, At + (DrawnSize / 2), FontAwesomeIcon.Lock, plugin.Config.CtrlUnlocks ? "Hold Ctrl to dock" : "Locked", t.Raise, t.Ink);
+    }
+
+    private static void Say(ImDrawListPtr dl, Vector2 mid, FontAwesomeIcon icon, string words, uint back, uint ink)
+    {
+        dl.AddCircleFilled(mid, UI.Draw.Px(15), back);
+        UI.Draw.Icon(icon, mid, ink, UI.Draw.Px(14), dl);
+        if (words.Length == 0)
+            return;
+        var wide = UI.Draw.Size(words);
+        var pad = new Vector2(UI.Draw.Px(8), UI.Draw.Px(3));
+        var label = UI.Draw.Round(mid + new Vector2(-wide.X / 2, UI.Draw.Px(22)));
+        dl.AddRectFilled(label - pad, label + wide + pad, back, UI.Draw.Px(8));
+        dl.AddText(label, ink, words);
     }
 
     // One with the chat: the corners between them are straight, and the edge on the far side changes the size.
@@ -453,7 +478,7 @@ public sealed partial class PanelWindow : Window
             dl.AddRectFilled(new Vector2(from.X + inset, y), new Vector2(to.X - inset, y + 1), line);
         }
 
-        if (Dock.Locked || Folded)
+        if (plugin.Config.IsLocked(Dock) || Folded)
             return;
         var flat = side is DockSide.Left or DockSide.Right;
         var gap = Panels.Gap;
@@ -556,7 +581,7 @@ public sealed partial class PanelWindow : Window
             )
         )
             Svc.Framework.RunOnTick(Restore);
-        if (ImGui.IsItemActive() && ImGui.IsMouseDragging(ImGuiMouseButton.Left) && !Dock.Locked)
+        if (ImGui.IsItemActive() && ImGui.IsMouseDragging(ImGuiMouseButton.Left) && !plugin.Config.IsLocked(Dock))
             panels.Pick = (Dock.Id, null);
         Menu(open);
     }
@@ -766,7 +791,7 @@ public sealed partial class PanelWindow : Window
         var at = s.At + (s.Down ? new Vector2(0, first) : new Vector2(first, 0));
         var size = s.Down ? new Vector2(s.Size.X, gap) : new Vector2(gap, s.Size.Y);
         var lit = false;
-        if (!Dock.Locked)
+        if (!plugin.Config.IsLocked(Dock))
         {
             ImGui.SetCursorScreenPos(at);
             ImGui.InvisibleButton("divider" + n, Vector2.Max(size, Vector2.One));
@@ -881,7 +906,7 @@ public sealed partial class PanelWindow : Window
     {
         var t = plugin.Theme;
         var dl = ImGui.GetForegroundDrawList(ImGui.GetWindowViewport());
-        var part = size * 0.42f;
+        var part = size * (words.Length == 0 ? 0.5f : 0.42f);
         var (from, to) = (at, at + size);
         if (side == DockSide.Left)
             to.X = from.X + part.X;
@@ -902,15 +927,6 @@ public sealed partial class PanelWindow : Window
             DockSide.Below => FontAwesomeIcon.ArrowDown,
             _ => FontAwesomeIcon.Clone,
         };
-        var mid = (from + to) / 2;
-        dl.AddCircleFilled(mid, UI.Draw.Px(15), t.Accent);
-        UI.Draw.Icon(icon, mid, t.On, UI.Draw.Px(14), dl);
-        if (words.Length == 0)
-            return;
-        var wide = UI.Draw.Size(words);
-        var pad = new Vector2(UI.Draw.Px(8), UI.Draw.Px(3));
-        var label = UI.Draw.Round(mid + new Vector2(-wide.X / 2, UI.Draw.Px(22)));
-        dl.AddRectFilled(label - pad, label + wide + pad, t.Accent, UI.Draw.Px(8));
-        dl.AddText(label, t.On, words);
+        Say(dl, (from + to) / 2, icon, words, t.Accent, t.On);
     }
 }

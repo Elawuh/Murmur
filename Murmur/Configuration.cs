@@ -87,6 +87,9 @@ public sealed class Configuration : IPluginConfiguration
     public bool ClickThrough;
     public bool LocksApart;
 
+    // Locked windows aren't while Ctrl is held.
+    public bool CtrlUnlocks = true;
+
     // Where the bubble was dragged to. Until then it stays at the corner of the chat.
     public System.Numerics.Vector2? BubbleAt;
     public bool Clock24;
@@ -316,6 +319,7 @@ public sealed class Configuration : IPluginConfiguration
     public OwnTheme MyTheme = new();
     public List<CustomTab> Tabs = [];
     public List<CustomCommand> Commands = [];
+    public List<ActionFolder> ActionFolders = [];
     public List<BarButton> Bar = [];
     public bool ActionsAsText;
 
@@ -409,6 +413,8 @@ public sealed class Configuration : IPluginConfiguration
     public bool FlashTaskbar;
 
     public int Version { get; set; } = 1;
+
+    public bool IsLocked(Dock? popout) => (popout?.Locked ?? Locked) && !(CtrlUnlocks && Dalamud.Bindings.ImGui.ImGui.GetIO().KeyCtrl);
 
     public void LockAll(bool on)
     {

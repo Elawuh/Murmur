@@ -47,7 +47,7 @@ public sealed partial class SettingsWindow
             ImGui.NewLine();
         }
 
-        Check("Wait out fights and cutscenes", ref c.CalmFlash, "Numbers still show.");
+        Check("Wait out fights and cutscenes", ref c.CalmFlash, "The numbers still count up.");
         Check("Flash taskbar on tell", ref c.FlashTaskbar, "When tabbed out.");
     }
 

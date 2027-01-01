@@ -139,8 +139,8 @@ public sealed unsafe partial class WindowTests
     {
         var (w, c, io) = (plugin.Window, plugin.Config, ImGui.GetIO());
         var colours = c.NameColours;
-        float Bottom() => LineOf("Copyname").Y;
-        c.NameColours = false;
+        float Bottom() => LineOf("Mute").Y;
+        plugin.Commands.Near = (_, _) => false;
         io.AddMousePosEvent(500, H - 30);
         Frames(3);
         w.OpenPlayer("Hale Winter", plugin.HomeWorld);
@@ -149,7 +149,7 @@ public sealed unsafe partial class WindowTests
         c.NameColours = true;
         Frames(5);
         Shot("106-menu-bottom");
-        Ok("menu: a longer one moves up", Paint.Letters().Contains("Namecolour") && Math.Abs(Bottom() - before) < 8, (before, Bottom()));
+        Ok("menu: a longer one moves up", Paint.Letters().Contains("Nickname") && Math.Abs(Bottom() - before) < 8, (before, Bottom()));
         c.NameColours = colours;
         ClickOn(W - 3, 3);
         Frames(3);

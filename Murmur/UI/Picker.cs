@@ -158,7 +158,7 @@ public sealed class Picker(Plugin plugin, ChatInput input)
                 break;
             case 3:
                 macros = plugin.Actions.Macros(false).Concat(plugin.Actions.Macros(true)).Where(m => Has(m.Name)).ToList();
-                custom = plugin.Commands.Actions.Where(c => Has(c.Name)).ToList();
+                custom = plugin.Commands.Actions.Where(c => Has(c.Name) || Has(c.Label) || Has(c.About)).ToList();
                 break;
             default:
                 commands = GameActions
@@ -555,7 +555,12 @@ public sealed class Picker(Plugin plugin, ChatInput input)
     private void ActionRow(int i, CustomCommand c)
     {
         var kept = plugin.Config.ActionKept;
-        var hit = Row(i, 0, "/" + c.Name, c.IsShortcut ? c.Lines()[0] : "", star: kept.Contains(c.Name));
+        var about =
+            c.About.Trim().Length > 0 ? c.About
+            : c.Label.Trim().Length > 0 ? "/" + c.Name
+            : c.IsShortcut ? c.Lines()[0]
+            : "";
+        var hit = Row(i, 0, c.Title, about, star: kept.Contains(c.Name));
         if (ImGui.IsItemHovered())
             UI.Draw.Tip(OptionsTip);
         var edit = false;

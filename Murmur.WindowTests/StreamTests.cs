@@ -419,7 +419,8 @@ public sealed unsafe partial class WindowTests
             var line = LineOf(what);
             ClickOn(line.X + 10, line.Y + 8, 1);
             Frames(3);
-            var menu = LineOf("Copyasapicture");
+            Inside("Copy");
+            var menu = LineOf("Asapicture");
             ClickOn(menu.X + 10, menu.Y + 8);
             Frames(3);
         }

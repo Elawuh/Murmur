@@ -12,8 +12,11 @@ public sealed partial class HelpPage(Plugin plugin)
 
     private static readonly string[] Tips =
     [
-        "Right-click a name, a message or a tab for more.",
-        "Drag a tab out of the window to pop it out.",
+        "Click a name, or right-click a message or a tab, for more.",
+        "Drag a tab to move it, or out of the window to pop it out.",
+        "Drop a popout on a window's edge to dock it. Hold Shift not to.",
+        "Right-click a popout's name to make it fade when quiet.",
+        "Right-click Home to switch between popout layouts.",
         "Right-click the buttons at the top to move or hide them.",
         "Tab picks the first suggestion, a number any other.",
         "The up arrow brings back what you last sent.",

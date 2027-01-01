@@ -83,6 +83,8 @@ public sealed partial class Shared
                         Name = a.Macro ? Cut(a.Name, 20) : CustomCommand.Clean(Cut(a.Name, 24)),
                         Text = string.Join('\n', (a.Text ?? "").ReplaceLineEndings("\n").Split('\n').Take(60).Select(l => Cut(l, 400))),
                         Macro = a.Macro,
+                        Label = Cut(a.Label, 30),
+                        About = Cut(a.About, 80),
                         OnNames = a.OnNames,
                     })
                     .Where(a => a.Name.Length > 0 || a.Text.Length > 0),

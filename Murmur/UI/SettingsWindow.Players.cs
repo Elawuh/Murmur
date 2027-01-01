@@ -7,10 +7,10 @@ namespace Murmur.UI;
 
 public sealed partial class SettingsWindow
 {
-    private void AboutThem(Configuration c)
+    private void Status(Configuration c)
     {
         Check("Focus target on name hover", ref c.HoverFocus, "Not in combat.");
-        Check("Friends' online status", ref c.OnlineDots, "On their tells.");
+        Check("Friends' online status", ref c.OnlineDots, "A dot on their tell tabs.");
         Check("Show Moodles", ref c.Moodles, "Needs the Moodles plugin.");
         FollowNames(c);
     }
@@ -49,7 +49,7 @@ public sealed partial class SettingsWindow
     private void NicknamePart(Configuration c)
     {
         if (plugin.Nicknames.All.Count == 0)
-            ImGui.TextDisabled("Right-click a name to give someone one.");
+            ImGui.TextDisabled("Nobody has one yet. Click a name in chat to give them one.");
         LongList("nicknames", NicknameList);
     }
 
@@ -57,7 +57,7 @@ public sealed partial class SettingsWindow
     {
         ImGui.TextDisabled(
             plugin.Favourites.All.Count == 0
-                ? "They flash in any chat. Right-click a name to add someone."
+                ? "Nobody yet. Click a name in chat to add them. What they say then flashes in any chat."
                 : "What they say flashes in any chat."
         );
         LongList("favourites", Favourites);

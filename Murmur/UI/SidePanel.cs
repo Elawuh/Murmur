@@ -283,7 +283,7 @@ public sealed class SidePanel : Window
         if (panel <= 0 || !open.SequenceEqual(Opened()) || plugin.Window.Fade <= 0.01f)
             return;
         var origin = new Vector2(OnLeft ? 0 : tabs, 0);
-        if (!plugin.Config.Locked)
+        if (!plugin.Config.IsLocked(null))
             Grips(at + origin, tall);
         var edge = (OnLeft ? Drawn.At.X : Drawn.At.X + Drawn.Size.X, OnLeft);
         var top = 0f;

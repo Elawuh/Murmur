@@ -53,7 +53,7 @@ public sealed partial class SettingsWindow
                 FontAwesomeIcon.Users,
                 [
                     new("Names", NamePart),
-                    new("About them", AboutThem),
+                    new("Status and targeting", Status),
                     new("Side tabs", SideTabs),
                     new("Nicknames", NicknamePart),
                     new("Favourites", FavouritePart),

@@ -65,21 +65,7 @@ public sealed partial class ChatWindow
                 Answer(Convs.Tell(who.Name, who.World));
         }
 
-        if (ImGui.Selectable("Invite to party"))
-            GameActions.Invite(who.Name, who.World, elsewhere == true);
-        if (hasId && elsewhere is null)
-        {
-            if (ImGui.Selectable("Invite from another world"))
-                GameActions.Invite(who.Name, who.World, true);
-            if (ImGui.IsItemHovered())
-                UI.Draw.Tip("For players on another world.");
-        }
-
-        if (ImGui.Selectable("Death roll"))
-            plugin.Duel.Open(who);
-        PairRequests();
-
-        UI.Draw.MenuLine(ref part);
+        InviteMenu();
         if (GameActions.Nearby(who.Name, who.World) is { } near)
         {
             if (ImGui.Selectable("Target"))
@@ -90,6 +76,8 @@ public sealed partial class ChatWindow
 
         if (hasId && ImGui.Selectable("View adventurer plate"))
             GameActions.OpenPlate(who.Name, who.World);
+
+        UI.Draw.MenuLine(ref part);
         if (who.Name != plugin.PlayerName && plugin.Commands.Actions.Any(c => c.OnNames) && plugin.Commands.Near(who.Name, who.World))
             ActionsWith();
         if (pair is { Syncs.Count: > 0 })
@@ -106,27 +94,59 @@ public sealed partial class ChatWindow
             NicknameMenu();
         }
 
-        if (plugin.Config is { NameColours: true, UsePeopleColours: true })
-            ColourMenu();
-        AltMenu();
+        MoreMenu();
 
         UI.Draw.MenuLine(ref part);
-        if (ImGui.Selectable("Show only this player"))
-            ShowOnly(who.Name, who.World);
         MuteMenu();
-        if (ImGui.Selectable("Copy name"))
-            UI.Draw.Copy(who.World.Length > 0 ? $"{who.Name}@{who.World}" : who.Name);
-
-        UI.Draw.MenuLine(ref part);
         if (GameActions.HasGameMenu(who.Name, who.World))
         {
-            if (ImGui.Selectable("All options…"))
+            if (ImGui.Selectable("The game's menu…"))
                 OpenGameMenu(who.Name, who.World);
             if (ImGui.IsItemHovered())
                 UI.Draw.Tip("Or right-click a name.");
         }
         else
-            ImGui.TextDisabled("More options when they're nearby");
+            ImGui.TextDisabled("The game's menu works when they're nearby");
+    }
+
+    private void InviteMenu()
+    {
+        // The game needs to be asked differently for someone on another world, and doesn't always know where they are.
+        if (!hasId || elsewhere is not null)
+        {
+            if (ImGui.Selectable("Invite to party"))
+                GameActions.Invite(who.Name, who.World, elsewhere == true);
+            return;
+        }
+
+        using var menu = ImRaii.Menu("Invite to party");
+        if (!menu)
+            return;
+        if (ImGui.Selectable("Same world"))
+            GameActions.Invite(who.Name, who.World, false);
+        if (ImGui.Selectable("Cross-world"))
+            GameActions.Invite(who.Name, who.World, true);
+    }
+
+    private void MoreMenu()
+    {
+        using var menu = ImRaii.Menu("More");
+        if (!menu)
+        {
+            (alt, altWrong) = ("", false);
+            return;
+        }
+
+        if (plugin.Config is { NameColours: true, UsePeopleColours: true })
+            ColourMenu();
+        AltMenu();
+        PairRequests();
+        if (ImGui.Selectable("Death roll"))
+            plugin.Duel.Open(who);
+        if (ImGui.Selectable("Show only this player"))
+            ShowOnly(who.Name, who.World);
+        if (ImGui.Selectable("Copy name"))
+            UI.Draw.Copy(who.World.Length > 0 ? $"{who.Name}@{who.World}" : who.Name);
     }
 
     private void MuteMenu()
@@ -166,8 +186,12 @@ public sealed partial class ChatWindow
         if (!menu)
             return;
         foreach (var c in plugin.Commands.Actions.Where(c => c.OnNames).ToList())
-            if (ImGui.Selectable("/" + c.Name))
+        {
+            if (ImGui.Selectable($"{c.Title}###act{c.Name}"))
                 plugin.Commands.RunOn(c, who.Name, who.World, Input.Target, Input.Fail);
+            if (c.About.Trim().Length > 0 && ImGui.IsItemHovered())
+                UI.Draw.Tip(c.About);
+        }
     }
 
     private void NicknameMenu()
@@ -532,28 +556,48 @@ public sealed partial class ChatWindow
             copySelected();
         if (ImGui.Selectable("Copy message"))
             UI.Draw.Copy(m.IsOwnEmote ? $"{m.Name} {m.Text}" : m.Said);
-        if (m.HasSender && ImGui.Selectable("Copy with name"))
-            UI.Draw.Copy($"{m.Name}: {m.Text}");
-        if (toPicture is not null && ImGui.Selectable("Copy as a picture…"))
-            toPicture();
+        CopyMenu(m);
 
-        UI.Draw.MenuLine(ref part);
         if (m.IsNote)
         {
+            UI.Draw.MenuLine(ref part);
             NoteMenu(m);
             return;
         }
 
-        PinMenu();
+        KeepMenu(m);
+
+        UI.Draw.MenuLine(ref part);
+        HomeMenu(m);
+        if (plugin.PluginTags.Of(m) is { } from)
+            PluginMenu(m, from);
+    }
+
+    private void CopyMenu(ChatMessage m)
+    {
+        if (!m.HasSender && toPicture is null)
+            return;
+        using var menu = ImRaii.Menu("Copy");
+        if (!menu)
+            return;
+        if (m.HasSender && ImGui.Selectable("With name"))
+            UI.Draw.Copy($"{m.Name}: {m.Text}");
+        if (toPicture is not null && ImGui.Selectable("As a picture…"))
+            toPicture();
+    }
+
+    private void KeepMenu(ChatMessage m)
+    {
+        using var menu = ImRaii.Menu("Keep");
+        if (!menu)
+            return;
+        PinItems();
         var starred = behind.TrueForAll(plugin.Stars.Has);
         if (ImGui.Selectable(starred ? "Remove the star" : "Star it"))
             plugin.Stars.Set(behind, !starred);
         if (!starred && ImGui.IsItemHovered())
-            UI.Draw.Tip("Keeps it. Find it in the chat logs");
+            UI.Draw.Tip("Starred messages are in the chat logs.");
         RemindMenu(m.Conv);
-        HomeMenu(m);
-        if (plugin.PluginTags.Of(m) is { } from)
-            PluginMenu(m, from);
     }
 
     private void PluginMenu(ChatMessage m, Murmur.Text.PluginIcon from)
@@ -590,42 +634,32 @@ public sealed partial class ChatWindow
         if (Array.Find(Kind.All, k => k.Id == m.Kind) is not { } kind)
             return;
         var there = Kind.Has(plugin.Config.HomeFrom!, kind.Id);
-        if (ImGui.Selectable($"{(there ? "Keep out of" : "Show in")} Home ({kind.Name})###inhome"))
+        if (ImGui.Selectable($"{(there ? "Leave out of" : "Show in")} Home ({kind.Name})###inhome"))
             Svc.Framework.RunOnTick(() => plugin.ShowInHome(kind.Id, !there));
     }
 
-    private void PinMenu()
+    private void PinItems()
     {
         var pinned = plugin.Store.Get(Convs.Pinned);
         var several = pinned.Count > 1;
         var there = behind.TrueForAll(pinned.Contains);
-        if (there)
+        if (there && ImGui.Selectable("Unpin"))
         {
-            if (ImGui.Selectable("Unpin"))
-            {
-                plugin.Store.Unpin(behind);
-                if (plugin.Store.Get(Convs.Pinned).Count == 0)
-                    UnpinAll();
-            }
-
-            if (several && ImGui.Selectable("Unpin everything"))
+            plugin.Store.Unpin(behind);
+            if (plugin.Store.Get(Convs.Pinned).Count == 0)
                 UnpinAll();
         }
 
-        if (there && toPins is null)
-            return;
-        using var menu = ImRaii.Menu("Pin");
-        if (!menu)
-            return;
         var together = plugin.Store.Together(behind[^1]);
-        if (!there && ImGui.Selectable(behind.Count > 1 ? $"These {behind.Count} messages" : "This message"))
+        if (!there && ImGui.Selectable(behind.Count > 1 ? $"Pin these {behind.Count} messages" : "Pin it"))
             Pin(behind);
-        if (together.Count > behind.Count && !together.TrueForAll(pinned.Contains) && ImGui.Selectable($"All {together.Count} lines"))
+        if (together.Count > behind.Count && !together.TrueForAll(pinned.Contains) && ImGui.Selectable($"Pin all {together.Count} lines"))
             Pin(together);
-        if (toPins is not null && ImGui.Selectable("Choose lines…"))
+        if (toPins is not null && ImGui.Selectable("Choose lines to pin…"))
             toPins();
-        if (!there && pinned.Count > 0 && ImGui.Selectable("Unpin everything"))
-            UnpinAll();
+        if (there ? several : pinned.Count > 0)
+            if (ImGui.Selectable("Unpin everything"))
+                UnpinAll();
     }
 
     public void Pin(List<ChatMessage> which)

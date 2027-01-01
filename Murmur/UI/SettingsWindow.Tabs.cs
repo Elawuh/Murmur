@@ -63,11 +63,10 @@ public sealed partial class SettingsWindow
             EditOne(c, tab);
         }
 
-        ImGui.TextDisabled("Drag tabs to reorder them. Right-click one for folders.");
         EnterOpens(c, "", "Enter opens");
         Section("Home");
         SourceBoxes("home", c.HomeFrom!, plugin.ShowInHome);
-        ImGui.TextDisabled("Channels left out don't show previews.");
+        ImGui.TextDisabled("Channels you leave out show no previews either.");
 
         Section("Built-in tabs");
         BuiltInPart(c);
@@ -78,7 +77,6 @@ public sealed partial class SettingsWindow
         Check("Who's targeting me", ref c.Watchers, "Not in PvP.");
         if (People.SyncOn)
             SyncPairs(c);
-        ImGui.TextDisabled("More under Players.");
     }
 
     private void TellPart(Configuration c)
@@ -138,9 +136,8 @@ public sealed partial class SettingsWindow
         Check("Keep popouts in main window", ref c.KeepPopped);
         PopoutInput(c);
         Slider("Fade after", ref c.PopoutFade, 3, 60, "%d seconds");
-        ImGui.TextDisabled("Right-click a popout's name to make it fade.");
-        ImGui.TextDisabled("Drag a tab out to pop it out.");
-        ImGui.TextDisabled("Drop it on a window's edge to dock. Hold Shift not to.");
+        if (ImGui.IsItemHovered())
+            UI.Draw.Tip("For popouts you've set to fade.");
         Layouts(c);
     }
 
@@ -210,14 +207,13 @@ public sealed partial class SettingsWindow
         var name = layout.Trim();
         using (ImRaii.Disabled(name.Length == 0))
             enter |= Button("Save current layout");
+        if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
+            UI.Draw.Tip("Which popouts are open, and where.");
         if (enter && name.Length > 0)
         {
             plugin.SaveLayout(name);
             layout = "";
         }
-
-        ImGui.TextDisabled("Saves which popouts are open, and where.");
-        ImGui.TextDisabled("Right-click Home to switch.");
     }
 
     private void PluginsIn(CustomTab tab)
@@ -236,7 +232,7 @@ public sealed partial class SettingsWindow
                     .OrderBy(p => p.Name)
                     .ToList();
                 if (all.Count == 0)
-                    ImGui.TextDisabled("None has written anything yet");
+                    ImGui.TextDisabled("No plugin has written anything yet");
                 foreach (var (from, name) in all)
                 {
                     var has = on.Contains(from);
@@ -251,7 +247,7 @@ public sealed partial class SettingsWindow
                 }
             }
 
-        ImGui.TextDisabled("Moves here from Alerts and Home.");
+        ImGui.TextDisabled("Their messages move here from Alerts and Home.");
     }
 
     private void BuiltIn(Configuration c)

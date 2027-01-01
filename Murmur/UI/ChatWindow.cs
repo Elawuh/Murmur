@@ -208,7 +208,7 @@ public sealed partial class ChatWindow : Window
             | ImGuiWindowFlags.NoScrollWithMouse
             | ImGuiWindowFlags.NoCollapse
             | ImGuiWindowFlags.NoFocusOnAppearing;
-        if (plugin.Config.Locked)
+        if (plugin.Config.IsLocked(null))
             Flags |= ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoResize;
         // Other plugins dock with it the ImGui way. Popouts have a class of their own, and leave that to us.
         var mine = own;

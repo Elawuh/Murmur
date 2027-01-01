@@ -858,6 +858,8 @@ public sealed unsafe partial class WindowTests
             Frames(1);
             io.AddMouseButtonEvent(button, false);
             Frames(1);
+            // That would open a port.
+            plugin.Config.Web = false;
             if (i % 20 == 0)
                 Say(i % 40 == 0 ? XivChatType.Say : XivChatType.FreeCompany, i % 60 == 0 ? Hale : Sela, "message number " + i);
         }

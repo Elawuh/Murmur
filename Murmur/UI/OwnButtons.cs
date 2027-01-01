@@ -44,6 +44,8 @@ public sealed partial class OwnButtons(Plugin plugin)
             return "Folder";
         if (OurOwn(b.Line).Name is { Length: > 0 } our)
             return our;
+        if (b.Line.StartsWith('/') && plugin.Commands.Find(b.Line) is { } c && c.Label.Trim().Length > 0)
+            return c.Label;
         return faces.Of(b.Line).Name is { Length: > 0 } name ? name
             : b.Line.Length > 0 ? b.Line
             : "Nothing yet";

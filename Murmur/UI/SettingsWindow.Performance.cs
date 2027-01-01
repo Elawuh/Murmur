@@ -25,7 +25,7 @@ public sealed partial class SettingsWindow
             Breakdown();
         }
 
-        ImGui.TextDisabled("Anything switched off here stops running.");
+        ImGui.TextDisabled("These cost the most. Switched off, they don't run at all.");
 
         if (People.SyncOn)
         {

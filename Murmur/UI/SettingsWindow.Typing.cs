@@ -51,7 +51,7 @@ public sealed partial class SettingsWindow
         }
 
         ImGui.NewLine();
-        Check("Confirm Shout, Yell and FC", ref c.AskFirst, "When you last talked elsewhere.");
+        Check("Confirm Shout, Yell and FC", ref c.AskFirst, "When your last message went somewhere else.");
         Check("Keep messages sent too fast", ref c.TakeBack, "They follow in order.");
         StayHome(c);
         PopoutInput(c);

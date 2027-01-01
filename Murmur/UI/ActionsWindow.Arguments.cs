@@ -141,35 +141,31 @@ public sealed partial class ActionsWindow
         );
 
     // Hides what is in a folder in the list. On the right, before the line itself, so that it gets the click.
-    private void Folds(BarButton b)
+    private void Folds(string id, Action turn)
     {
-        if (b.Items.Count == 0)
-            return;
         var (from, side) = (ImGui.GetCursorPos(), UI.Draw.Px(22));
         ImGui.SetCursorPos(from + new Vector2(ImGui.GetContentRegionAvail().X - side - UI.Draw.Px(3), UI.Draw.Px(9)));
-        if (ImGui.InvisibleButton("fold" + b.Id, new Vector2(side)))
+        if (ImGui.InvisibleButton("fold" + id, new Vector2(side)))
         {
-            b.Closed = !b.Closed;
+            turn();
             plugin.SaveQuietly();
         }
 
         onFold =
-            ImGui.IsItemHovered() ? b
-            : onFold == b ? null
+            ImGui.IsItemHovered() ? id
+            : onFold == id ? null
             : onFold;
         ImGui.SetCursorPos(from);
     }
 
-    private BarButton? onFold;
+    private string? onFold;
 
-    private void FoldMark(BarButton b, Vector2 corner)
+    private void FoldMark(string id, bool closed, Vector2 corner)
     {
-        if (b.Items.Count == 0)
-            return;
         var middle = new Vector2(ImGui.GetWindowPos().X + ImGui.GetWindowContentRegionMax().X - UI.Draw.Px(14), corner.Y + UI.Draw.Px(20));
-        var icon = b.Closed ? FontAwesomeIcon.ChevronRight : FontAwesomeIcon.ChevronDown;
-        UI.Draw.Icon(icon, middle, onFold == b ? plugin.Theme.Ink : plugin.Theme.Dim, UI.Draw.Px(9));
-        if (onFold == b)
-            UI.Draw.Tip(b.Closed ? "Show what's in it" : "Hide what's in it");
+        var icon = closed ? FontAwesomeIcon.ChevronRight : FontAwesomeIcon.ChevronDown;
+        UI.Draw.Icon(icon, middle, onFold == id ? plugin.Theme.Ink : plugin.Theme.Dim, UI.Draw.Px(9));
+        if (onFold == id)
+            UI.Draw.Tip(closed ? "Show what's in it" : "Hide what's in it");
     }
 }

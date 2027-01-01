@@ -125,7 +125,7 @@ public static class Docks
             At = onto.At,
             Size = onto.Size,
         };
-        (onto.Tabs, onto.Open, onto.Down) = ([], "", side is DockSide.Above or DockSide.Below);
+        (onto.Tabs, onto.Open, onto.Down, onto.Share) = ([], "", side is DockSide.Above or DockSide.Below, 0.5f);
         (onto.A, onto.B) = side is DockSide.Left or DockSide.Above ? (from.Root, old) : (old, from.Root);
     }
 
@@ -234,20 +234,40 @@ public static class Docks
         return p.Down ? new Vector2(Math.Max(a.X, b.X), a.Y + b.Y + gap) : new Vector2(a.X + b.X + gap, Math.Max(a.Y, b.Y));
     }
 
-    public static DockSide SideAt(Vector2 at, Vector2 size, float head, Vector2 mouse)
+    // On the names it becomes a tab. Below them, a wide one is mostly for left and right, and a tall one for above and below.
+    public static DockSide SideAt(Vector2 at, Vector2 size, float head, Vector2 mouse, (Vector2 At, Vector2 Size)? moved = null)
     {
-        var r = (mouse - at) / Vector2.Max(size, Vector2.One);
         if (mouse.Y - at.Y < head)
             return DockSide.Middle;
+        var body = Vector2.Max(size - new Vector2(0, head), Vector2.One);
+        Vector2 In(Vector2 spot) => (spot - at - new Vector2(0, head)) / body;
+        var r = In(mouse);
         var (x, y) = (Math.Min(r.X, 1 - r.X), Math.Min(r.Y, 1 - r.Y));
-        if (x > 0.28f && y > 0.28f)
-            return DockSide.Middle;
-        return x < y
-            ? r.X < 0.5f
-                ? DockSide.Left
-                : DockSide.Right
-            : r.Y < 0.5f
-                ? DockSide.Above
-                : DockSide.Below;
+        var (across, down) = (r.X < 0.5f ? DockSide.Left : DockSide.Right, r.Y < 0.5f ? DockSide.Above : DockSide.Below);
+        var (wide, tall) = (size.X >= size.Y * 1.5f, size.Y >= size.X * 1.5f);
+        if (!wide && !tall)
+            return x > 0.28f && y > 0.28f ? DockSide.Middle
+                : x < y ? across
+                : down;
+
+        var (along, over) = wide ? (x, y) : (y, x);
+        if (over < 0.12f)
+            return wide ? down : across;
+        if (along < 0.38f)
+            return wide ? across : down;
+        // It is held by its name, so most of a smaller one can be over a half the mouse isn't in.
+        if (moved is { } m && (wide ? m.Size.X < size.X * 0.75f : m.Size.Y < size.Y * 0.75f))
+        {
+            var mid = In(m.At + (m.Size / 2));
+            var part = wide ? mid.X : mid.Y;
+            if (part is < 0.35f or > 0.65f)
+                return wide ? (part < 0.5f ? DockSide.Left : DockSide.Right)
+                    : part < 0.5f ? DockSide.Above
+                    : DockSide.Below;
+        }
+
+        return over > 0.28f ? DockSide.Middle
+            : wide ? down
+            : across;
     }
 }

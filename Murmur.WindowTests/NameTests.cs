@@ -122,6 +122,7 @@ public sealed unsafe partial class WindowTests
         ImGui.GetIO().AddMousePosEvent(800, 20);
         w.OpenPlayer(Hale, here);
         Frames(5);
+        Inside("More");
         var at = LineOf("Namecolour");
         ClickOn(at.X + 6, at.Y + 9);
         Frames(20);
@@ -284,6 +285,7 @@ public sealed unsafe partial class WindowTests
         Frames(2);
         w.OpenPlayer(Juno, here);
         Frames(5);
+        Inside("More");
         at = LineOf("Samepersonas");
         ClickOn(at.X + 6, at.Y + 9);
         Frames(20);

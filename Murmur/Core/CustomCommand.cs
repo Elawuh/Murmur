@@ -18,6 +18,20 @@ public sealed partial class CustomCommand
     public string Name = "";
     public string Text = "";
 
+    // What menus and lists call it, and a word about it. It still runs by its name.
+    public string Label = "";
+    public string About = "";
+
+    [JsonIgnore]
+    public string Title =>
+        Label.Trim() is { Length: > 0 } label ? label
+        : Name.Length == 0 ? "No name yet"
+        : Macro ? Name
+        : "/" + Name;
+
+    // Only in the list where they are made.
+    public string Folder = "";
+
     // To be copied into the game, not run from here.
     public bool Macro;
 

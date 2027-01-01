@@ -112,7 +112,7 @@ public sealed class Bubble : Window
     {
         if (ImGui.IsItemActivated())
             grabbed = At;
-        if (!ImGui.IsItemActive() || !ImGui.IsMouseDragging(ImGuiMouseButton.Left) || plugin.Config.Locked)
+        if (!ImGui.IsItemActive() || !ImGui.IsMouseDragging(ImGuiMouseButton.Left) || plugin.Config.IsLocked(null))
             return;
         dragged = true;
         plugin.Config.BubbleAt = grabbed + ImGui.GetMouseDragDelta();

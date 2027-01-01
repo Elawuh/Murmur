@@ -408,6 +408,7 @@ public sealed unsafe partial class WindowTests
 
         TestTabDragging();
         TestSides();
+        TestHalves();
         TestTabOrder();
         TestQuiet();
 
@@ -752,6 +753,180 @@ public sealed unsafe partial class WindowTests
             config.TabOrder.Clear();
             Ok("tab order: and reset", Rail().Where(c => !Convs.IsTell(c)).SequenceEqual(usual.Where(c => !Convs.IsTell(c))), All());
             w.Open(Convs.Home);
+            Frames(3);
+        }
+
+        // Every side of the chat, and every spot on what is docked there.
+        void TestHalves()
+        {
+            var (start, wide, tall) = (w.At, w.Width, w.Height);
+            ImGuiWindowPtr Pop(string conv) => ImGuiP.FindWindowByName(Name(Of(conv).Id));
+            DockPart Leaf(string conv) => Of(conv).Find(conv)!;
+            void Float(string conv, Vector2 at, Vector2 size)
+            {
+                config.Popouts.Add(conv);
+                plugin.SyncPopouts();
+                Frames(4);
+                Put(Of(conv).Id, at.X, at.Y, size.X, size.Y);
+            }
+            void Clear()
+            {
+                config.Popouts.Clear();
+                plugin.SyncPopouts();
+                Frames(3);
+                ImGui.SetWindowPos("x###MurmurMain", new Vector2(250, 180));
+                ImGui.SetWindowSize("x###MurmurMain", new Vector2(360, 220));
+                Frames(2);
+            }
+            void Beside(DockSide side, float thick = 150)
+            {
+                Clear();
+                Float(Convs.Company, new(20, 20), new(200, 140));
+                (Of(Convs.Company).Beside, Of(Convs.Company).Thick) = (side, thick);
+                Frames(3);
+                Float(Convs.Near, new(690, 10), new(190, 120));
+            }
+            Vector2 In(DockPart p, float x, float y) => p.At + new Vector2(p.Size.X * x, 26 + ((p.Size.Y - 26) * y));
+            Vector2 Held(string conv) => Leaf(conv).At + new Vector2(20, 13);
+
+            foreach (var side in new[] { DockSide.Above, DockSide.Below, DockSide.Left, DockSide.Right })
+            foreach (var drop in new[] { DockSide.Left, DockSide.Right, DockSide.Above, DockSide.Below, DockSide.Middle })
+            {
+                Beside(side);
+                var (was, at) = (Leaf(Convs.Company).Size, Leaf(Convs.Company).At);
+                var to = drop switch
+                {
+                    DockSide.Left => In(Leaf(Convs.Company), 0.05f, 0.5f),
+                    DockSide.Right => In(Leaf(Convs.Company), 0.95f, 0.5f),
+                    DockSide.Above => In(Leaf(Convs.Company), 0.5f, 0.05f),
+                    DockSide.Below => In(Leaf(Convs.Company), 0.5f, 0.95f),
+                    _ => Leaf(Convs.Company).At + new Vector2(50, 12),
+                };
+                Drag(Held(Convs.Near), to, side == DockSide.Above && drop == DockSide.Right ? "e9-half" : null);
+                var shape = drop switch
+                {
+                    DockSide.Left => "(near|fc)",
+                    DockSide.Right => "(fc|near)",
+                    DockSide.Above => "(near/fc)",
+                    DockSide.Below => "(fc/near)",
+                    _ => "fc+[near]",
+                };
+                var what = $"halves: dropped {drop} on one {side}";
+                Ok(what, Of(Convs.Near) == Of(Convs.Company) && Tree(Of(Convs.Near).Root) == shape, Look());
+                if (drop == DockSide.Middle || Of(Convs.Near) != Of(Convs.Company))
+                    continue;
+                var (a, b, all) = (Leaf(Convs.Company).Size, Leaf(Convs.Near).Size, Pop(Convs.Near).Size);
+                var flat = side is DockSide.Above or DockSide.Below;
+                var along = flat == drop is DockSide.Left or DockSide.Right;
+                // Along the chat they share its length. The other way it grows, and both keep their size.
+                Ok(
+                    what + ", and both fit",
+                    along
+                        ? Math.Abs(flat ? a.X - b.X : a.Y - b.Y) < 3
+                            && Vector2.Distance(all, Pop(Convs.Company).Size) < 1
+                            && Math.Abs(flat ? a.Y - was.Y : a.X - was.X) < 3
+                        : Math.Abs(flat ? a.Y - was.Y : a.X - was.X) < 4
+                            && Math.Abs(flat ? b.Y - 120 : b.X - 190) < 8
+                            && Math.Abs(flat ? a.X - was.X : a.Y - was.Y) < 3,
+                    $"{was} {at} -> {a} {b} {all}"
+                );
+                if (side == DockSide.Above && drop == DockSide.Right)
+                    Shot("e9-half-done");
+            }
+
+            // Held by its name, with most of it over the right half, as people do.
+            Beside(DockSide.Above);
+            Drag(Held(Convs.Near), In(Leaf(Convs.Company), 0.55f, 0.3f));
+            Ok("halves: where most of it is counts too", Tree(Of(Convs.Near).Root) == "(fc|near)", Look());
+            Float(Convs.Party, new(690, 10), new(190, 120));
+            Drag(Held(Convs.Party), In(Leaf(Convs.Near), 0.95f, 0.5f));
+            Ok(
+                "halves: a half can be halved, and the other stays",
+                Tree(Of(Convs.Party).Root) == "(fc|(near|party))"
+                    && Math.Abs(Leaf(Convs.Company).Size.X - 178) < 4
+                    && Math.Abs(Leaf(Convs.Near).Size.X - Leaf(Convs.Party).Size.X) < 3,
+                $"{Look()} {Leaf(Convs.Company).Size} {Leaf(Convs.Near).Size} {Leaf(Convs.Party).Size}"
+            );
+            Shot("e9-three");
+
+            // Locked ones, with and without Ctrl.
+            void Ctrl(bool down)
+            {
+                io.AddKeyEvent(ImGuiKey.ModCtrl, down);
+                io.AddKeyEvent(ImGuiKey.LeftCtrl, down);
+                Frames(2);
+            }
+            Beside(DockSide.Above);
+            Of(Convs.Company).Locked = true;
+            Drag(Held(Convs.Near), In(Leaf(Convs.Company), 0.9f, 0.5f), "e9-locked", false);
+            Ok(
+                "locked: says so",
+                plugin.Panels.Barred == Of(Convs.Company).Id && Paint.Letters().Contains("HoldCtrltodock"),
+                Paint.Letters()
+            );
+            config.CtrlUnlocks = false;
+            Ctrl(true);
+            Ok("locked: Ctrl does nothing when that is off", plugin.Panels.Barred.Length > 0 && plugin.Panels.Over is null);
+            config.CtrlUnlocks = true;
+            Frames(2);
+            Ok("locked: with Ctrl it takes things", plugin.Panels.Barred == "" && plugin.Panels.Over is { Side: DockSide.Right });
+            io.AddMouseButtonEvent(0, false);
+            Frames(5);
+            Ctrl(false);
+            Ok("locked: and stays locked", Tree(Of(Convs.Near).Root) == "(fc|near)" && Of(Convs.Near).Locked, Look());
+            Drag(Held(Convs.Near), new(700, 60));
+            Ok("locked: nothing comes out of it", Of(Convs.Near) == Of(Convs.Company), Look());
+            Ctrl(true);
+            Drag(Held(Convs.Near), new(700, 60));
+            Ctrl(false);
+            Ok(
+                "locked: with Ctrl it does, and the rest stays locked",
+                Of(Convs.Near) != Of(Convs.Company)
+                    && Of(Convs.Company) is { Locked: true, Beside: DockSide.Above }
+                    && !Of(Convs.Near).Locked,
+                Look()
+            );
+            Put(Of(Convs.Near).Id, 690, 10, 190, 120);
+            Of(Convs.Near).Locked = true;
+            Frames(2);
+            Ctrl(true);
+            Drag(Held(Convs.Near), Held(Convs.Near) + new Vector2(0, 250));
+            Ok("locked: with Ctrl one moves", Of(Convs.Near).Locked && Pop(Convs.Near).Pos.Y > 200, Pop(Convs.Near).Pos);
+            Drag(
+                Pop(Convs.Near).Pos + Pop(Convs.Near).Size - new Vector2(3),
+                Pop(Convs.Near).Pos + Pop(Convs.Near).Size + new Vector2(10, 30)
+            );
+            Ok("locked: and changes size", Pop(Convs.Near).Size.Y > 140, Pop(Convs.Near).Size);
+            Ctrl(false);
+
+            // On their own, wide and tall ones.
+            foreach (
+                var (size, x, y, shape) in new[]
+                {
+                    (new Vector2(460, 150), 0.8f, 0.5f, "(fc|near)"),
+                    (new Vector2(460, 150), 0.1f, 0.5f, "(near|fc)"),
+                    (new Vector2(460, 150), 0.42f, 0.95f, "(fc/near)"),
+                    (new Vector2(180, 400), 0.5f, 0.8f, "(fc/near)"),
+                    (new Vector2(180, 400), 0.5f, 0.1f, "(near/fc)"),
+                    (new Vector2(180, 400), 0.95f, 0.45f, "(fc|near)"),
+                }
+            )
+            {
+                Clear();
+                Float(Convs.Company, new(20, 20), size);
+                Float(Convs.Near, new(690, 10), new(190, 120));
+                Drag(Held(Convs.Near), In(Leaf(Convs.Company), x, y));
+                var (a, b) = (Leaf(Convs.Company).Size, Leaf(Convs.Near).Size);
+                Ok(
+                    $"halves: apart, {size.X}x{size.Y} at {x:0.00} {y:0.00}",
+                    Tree(Of(Convs.Near).Root) == shape && a.X > 100 && b.X > 100 && a.Y > 80 && b.Y > 80,
+                    $"{Look()} {a} {b}"
+                );
+            }
+
+            Clear();
+            ImGui.SetWindowPos("x###MurmurMain", start);
+            ImGui.SetWindowSize("x###MurmurMain", new Vector2(wide, tall));
             Frames(3);
         }
 

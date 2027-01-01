@@ -30,7 +30,6 @@ public sealed partial class SettingsWindow
             ImGui.EndTable();
         }
 
-        ImGui.TextDisabled("All optional.");
         if (OtherPlugins.IsOn(Translation.Babel))
             Check("Babel translations under messages", ref c.Translations, "When off, they're in Alerts.");
         if (OtherPlugins.IsOn(Penumbra.Name))

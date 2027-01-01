@@ -355,6 +355,7 @@ public sealed unsafe partial class WindowTests
         plugin.Save();
         w.OpenPlayer("Hale Winter", here);
         Frames(5);
+        Inside("More");
         var colours = LineOf("Namecolour");
         ClickOn(colours.X + 6, colours.Y + 9);
         Frames(30);

@@ -23,6 +23,9 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
 
     public (string Dock, DockPart Leaf, DockSide Side)? Over { get; private set; }
 
+    // A locked one that something is held over.
+    public string Barred { get; private set; } = "";
+
     // Over the main window. Letting go in the middle puts it back there, on a side docks it to that side.
     public DockSide? OverMain { get; private set; }
 
@@ -266,7 +269,7 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
 
     public void Down(Dock dock, string conv)
     {
-        if (!dock.Locked)
+        if (!plugin.Config.IsLocked(dock))
             press = new Press(dock.Id, conv, ImGui.GetMousePos(), null, InFolders());
     }
 
@@ -314,7 +317,7 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
                 }
             }
 
-            (press, Pick, Moving, Over, OverMain, Into) = (null, null, "", null, null, null);
+            (press, Pick, Moving, Over, OverMain, Into, Barred) = (null, null, "", null, null, null, "");
             Unpush();
             return;
         }
@@ -368,7 +371,7 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
             ? null
             : windows.Values.FirstOrDefault(w => !w.Fixed && !w.Dock.Small && w.Key == g.MovingWindow.RootWindow.ID);
         Moving = moving?.Dock.Id ?? "";
-        (Over, OverMain) = (null, null);
+        (Over, OverMain, Barred) = (null, null, "");
         if (moving is not null)
             plugin.Window.Wake();
         if (moving is null || ImGui.GetIO().KeyShift)
@@ -380,8 +383,14 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
                 under != 0 && under == plugin.Side.Key && moving.Dock.Tabs().All(Convs.IsSide)
                     ? DockSide.Middle
                     : plugin.Window.SideAt(mouse);
-        if (windows.Values.FirstOrDefault(w => w.Key == under && w != moving && w.Dock is { Small: false, Locked: false }) is not { } onto)
+        if (windows.Values.FirstOrDefault(w => w.Key == under && w != moving && w.Dock is { Small: false }) is not { } onto)
             return;
+        if (c.IsLocked(onto.Dock))
+        {
+            Barred = onto.Dock.Id;
+            return;
+        }
+
         foreach (var l in onto.Dock.Root.Leaves().Where(l => l.Tabs.Exists(Visible)))
             if (mouse.X >= l.At.X && mouse.Y >= l.At.Y && mouse.X < l.At.X + l.Size.X && mouse.Y < l.At.Y + l.Size.Y)
                 Over = (
@@ -389,7 +398,7 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
                     l,
                     onto is { Glued: true, Dock.Folded: true } ? DockSide.Middle
                     : mouse.X < l.At.X + l.List ? DockSide.Middle
-                    : Docks.SideAt(l.At, l.Size, Math.Max(Head, l.Head), mouse)
+                    : Docks.SideAt(l.At, l.Size, Math.Max(Head, l.Head), mouse, (moving.At, moving.DrawnSize))
                 );
     }
 
@@ -625,7 +634,7 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
             plugin.SavePlaces();
         }
 
-        if (c.Docks.Find(d => d.Find(conv) is not null) is not { Locked: false } dock)
+        if (c.Docks.Find(d => d.Find(conv) is not null) is not { } dock || c.IsLocked(dock))
             return;
         if (!dock.Alone())
             dock = TakeOut(dock, conv);
@@ -733,10 +742,21 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
 
         if (Over is not { } o || plugin.Config.Docks.Find(d => d.Id == o.Dock) is not { } onto || !windows.TryGetValue(onto.Id, out var w))
             return;
+        // Next to the chat its length is given, so the two share the place of the one. The other way it gets thicker.
+        var flat = onto.Beside is DockSide.Above or DockSide.Below;
+        var thicker = w.Glued && o.Side != DockSide.Middle && flat == (o.Side is DockSide.Above or DockSide.Below);
+        if (thicker && windows.TryGetValue(moved.Id, out var from))
+            Docks.Layout(
+                moved.Root,
+                o.Leaf.At,
+                flat ? from.DrawnSize with { X = o.Leaf.Size.X } : from.DrawnSize with { Y = o.Leaf.Size.Y },
+                Gap,
+                Visible
+            );
         Docks.Drop(plugin.Config.Docks, moved, o.Leaf, o.Side);
-        if (o.Side != DockSide.Middle && w.Glued)
+        if (thicker)
             Thicken(onto, Docks.Measure(onto.Root, Gap));
-        else if (o.Side != DockSide.Middle && !w.Joined)
+        else if (o.Side != DockSide.Middle && !w.Joined && !w.Glued)
         {
             w.Fold(false);
             var size = Docks.Measure(onto.Root, Gap);

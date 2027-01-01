@@ -35,8 +35,7 @@ public sealed unsafe partial class WindowTests
         {
             w.OpenMessage(store.Get(Convs.Alerts)[line]);
             Frames(3);
-            if (!what.StartsWith("Unpin"))
-                Inside("Pin");
+            Inside("Keep");
             var at = LineOf(what);
             ClickOn(at.X + 6, at.Y + 8);
             Frames(8);
@@ -44,11 +43,11 @@ public sealed unsafe partial class WindowTests
 
         w.OpenMessage(store.Get(Convs.Alerts)[5]);
         Frames(3);
-        Inside("Pin");
+        Inside("Keep");
         Shot("89-pin-menu");
-        Ok("pins: a whole macro is offered", Paint.Letters().Contains("All15lines"), Paint.Letters());
+        Ok("pins: a whole macro is offered", Paint.Letters().Contains("Pinall15lines"), Paint.Letters());
         Press(ImGuiKey.Escape);
-        Choose(5, "All15lines");
+        Choose(5, "Pinall15lines");
         var pins = store.Get(Convs.Pinned);
         Ok(
             "pins: all its lines, in order, and nothing else",
@@ -72,13 +71,13 @@ public sealed unsafe partial class WindowTests
 
         Choose(5, "Unpin");
         Ok("pins: one can go", store.Get(Convs.Pinned).Count == 14);
-        Choose(0, "Thismessage");
+        Choose(0, "Pinit");
         Ok("pins: and one be added where it belongs", store.Get(Convs.Pinned) is { Count: 15 } p && p[0].Text == "from before");
 
         Choose(6, "Unpineverything");
         Ok("pins: gone", store.Get(Convs.Pinned).Count == 0 && plugin.Panels.For(Convs.Pinned) is null);
         Ok("pins: nothing left on the screen", !Paint.Letters().Replace("Pinned.Its", "").Contains("Pinned"), Paint.Letters());
-        Choose(16, "Thismessage");
+        Choose(16, "Pinit");
         there = ImGuiP.FindWindowByName(name);
         Ok("pins: back in the same place", there.Pos == at && dock.ClickThrough && !there.Hidden, there.Pos + " " + at);
         Shot("91-pinned-again");
@@ -92,8 +91,8 @@ public sealed unsafe partial class WindowTests
         var line = LineOf("macroline14");
         ClickOn(line.X + 10, line.Y + 8, 1);
         Frames(3);
-        Inside("Pin");
-        var entry = LineOf("Chooselines");
+        Inside("Keep");
+        var entry = LineOf("Chooselinestopin");
         ClickOn(entry.X + 10, entry.Y + 8);
         Frames(3);
         foreach (var what in new[] { "somethingnew", "twice2" })
@@ -112,7 +111,7 @@ public sealed unsafe partial class WindowTests
             string.Join("|", store.Get(Convs.Pinned).Select(p => p.Text))
         );
         w.UnpinAll();
-        Choose(16, "Thismessage");
+        Choose(16, "Pinit");
         dock.ClickThrough = false;
         Frames(3);
         ImGui.GetIO().AddMousePosEvent(at.X + 25, at.Y + 12);
@@ -143,7 +142,7 @@ public sealed unsafe partial class WindowTests
         w.ClosePop(Convs.Pinned);
         Frames(3);
         Ok("pins: closing it unpins", store.Get(Convs.Pinned).Count == 0 && config.Popouts.Contains(Convs.Pinned));
-        Choose(16, "Thismessage");
+        Choose(16, "Pinit");
         w.TogglePop(Convs.Pinned);
         Frames(4);
         w.Open(Convs.Pinned);

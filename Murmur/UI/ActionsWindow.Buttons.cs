@@ -17,14 +17,16 @@ public sealed partial class ActionsWindow
         foreach (var b in of.ToList())
         {
             var corner = ImGui.GetCursorScreenPos() + new Vector2(UI.Draw.Px(14 * depth), 0);
-            Folds(b);
+            if (b.Items.Count > 0)
+                Folds(b.Id, () => b.Closed = !b.Closed);
             if (
                 Entry(b.Id, plugin.Buttons.Title(b), About(b), b == button, UI.Draw.Px(14 * depth), (at, size) => Look(b, at, size), b.Line)
                 && moving is null
             )
                 (button, sure, said) = (b, false, "");
             Drag(b, of, corner);
-            FoldMark(b, corner);
+            if (b.Items.Count > 0)
+                FoldMark(b.Id, b.Closed, corner);
             if (!b.Closed)
                 Branch(b.Items, depth + 1);
         }
@@ -57,7 +59,7 @@ public sealed partial class ActionsWindow
                 1 => "1 button",
                 var n => $"{n} buttons",
             };
-        if (plugin.Buttons.Title(b) == b.Line && plugin.Commands.Find(b.Line) is { } c)
+        if (plugin.Commands.Find(b.Line) is { } c && (c.About.Trim().Length > 0 || plugin.Buttons.Title(b) == b.Line))
             return Does(c);
         return b.Line.Length == 0 ? "Pick what it does"
             : plugin.Buttons.Title(b) != b.Line ? b.Line
@@ -149,7 +151,7 @@ public sealed partial class ActionsWindow
         Drop("Action", FontAwesomeIcon.Bolt, 0, () =>
         {
             foreach (var c in plugin.Commands.Actions.ToList())
-                if (ImGui.Selectable("/" + c.Name, false, ImGuiSelectableFlags.None, new Vector2(UI.Draw.Px(160), 0)))
+                if (ImGui.Selectable($"{c.Title}###do{c.Name}", false, ImGuiSelectableFlags.None, new Vector2(UI.Draw.Px(160), 0)))
                     Set("/" + c.Name);
             if (ImGui.Selectable("New action…"))
                 New();

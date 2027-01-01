@@ -79,9 +79,10 @@ public sealed partial class SettingsWindow
         Percent("Opacity", ref c.Opacity);
         if (c.Layout == Layout.Blocks)
             Percent("Block opacity", ref c.BlockOpacity);
-        Check("Fade when idle", ref c.FadeWhenIdle, "Background only.");
+        Check("Fade when idle", ref c.FadeWhenIdle, "Only the background.");
         var locked = c.Locked && c.Docks.TrueForAll(d => d.Locked);
         Check("Lock all windows", ref locked, "", () => c.LockAll(locked));
+        Check("Hold Ctrl to unlock", ref c.CtrlUnlocks, "To move, resize or dock locked windows.");
         var through = c.ClickThrough && c.Docks.TrueForAll(d => d.ClickThrough);
         Check("Click through all windows", ref through, "Turn it off with the button on top.", () => c.ClickThroughAll(through));
         Check("Small animations", ref c.Animate);
@@ -103,7 +104,7 @@ public sealed partial class SettingsWindow
         Check("Hide game chat", ref c.HideNative);
         NeedsChat2Off();
         if (c is { HideNative: true, TakeKeys: false })
-            ImGui.TextDisabled("Enter opens the hidden chat. Turn on chat keys under Writing.");
+            ImGui.TextDisabled("Enter still opens the game's chat. Change that under Writing.");
         ImGui.TextUnformatted("Hide Murmur");
         using (ImRaii.PushIndent())
             Hiding(c);
@@ -288,7 +289,7 @@ public sealed partial class SettingsWindow
 
     private void DutyPart(Configuration c)
     {
-        Check("Smaller chat in duties", ref c.DutyMode, "Own size and position.");
+        Check("Smaller chat in duties", ref c.DutyMode, "With its own size and place.");
         if (!c.DutyMode)
             return;
         Label("Open on");
@@ -342,7 +343,7 @@ public sealed partial class SettingsWindow
         {
             Strength("Name colours", ref c.NameStrength);
             Check("Colour names by job", ref c.JobColours, "When the job is known. Colours you've picked stay.");
-            Check("Colour names by hair (experimental)", ref c.HairColours, "When they've been near you. Goes before the job.");
+            Check("Colour names by hair (experimental)", ref c.HairColours, "For people who've been near you. Comes before job colours.");
             if (c.HairColours)
             {
                 using var indent = ImRaii.PushIndent();
@@ -408,7 +409,7 @@ public sealed partial class SettingsWindow
         }
         Section("Players");
         if (c.PeopleColours.Count == 0 && c.PeopleLooks.Count == 0)
-            ImGui.TextDisabled("Click a name in chat to set its colour.");
+            ImGui.TextDisabled("Nobody yet. Click a name in chat, then More, to pick a colour.");
         else
             Check("Use picked colours", ref c.UsePeopleColours, changed: plugin.Restyle);
         var people = PeopleWithColours(c);

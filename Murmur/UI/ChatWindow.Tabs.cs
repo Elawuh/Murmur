@@ -363,7 +363,7 @@ public sealed partial class ChatWindow
             return;
         if (plugin.Reminders.For(conv) is { } there)
         {
-            if (UI.Draw.Option("Drop the reminder", "unremind"))
+            if (UI.Draw.Option("Remove the reminder", "unremind"))
                 plugin.Reminders.Forget(conv);
             if (ImGui.IsItemHovered())
                 UI.Draw.Tip(When(there));

@@ -62,6 +62,8 @@ public sealed partial class ActionsWindow
     {
         page = c?.Macro == true ? Page.Macros : Page.Actions;
         Pick(c ?? Listed.FirstOrDefault());
+        if (c is not null && Of(c) is { } f)
+            f.Closed = false;
         Show();
     }
 
@@ -95,11 +97,12 @@ public sealed partial class ActionsWindow
 
     private void Show() => plugin.Settings.OpenActions();
 
-    public void New(bool macro = false)
+    public void New(bool macro = false, ActionFolder? into = null)
     {
         var c = All.Find(c => c.Macro == macro && c.Name.Length == 0 && c.Text.Length == 0);
         if (c is null)
             All.Add(c = new CustomCommand { Macro = macro });
+        c.Folder = into?.Id ?? "";
         Open(c);
         nameIt = true;
     }
@@ -113,14 +116,23 @@ public sealed partial class ActionsWindow
     private static bool Empty(BarButton b) => b is { Folder: false, Tool: "", Line: "", Name: "" };
 
     private void Pick(CustomCommand? c) =>
-        (insist, open, caret, sure, said, was) = (false, c, c?.Text.Length ?? 0, false, "", c is { Macro: false } ? c.Name : "");
+        (insist, open, folder, caret, sure, said, was) = (
+            false,
+            c,
+            null,
+            c?.Text.Length ?? 0,
+            false,
+            "",
+            c is { Macro: false } ? c.Name : ""
+        );
 
     public void Leave()
     {
         All.RemoveAll(c => c.Name.Length == 0 && c.Text.Length == 0);
+        AllFolders.RemoveAll(f => f.Name.Trim().Length == 0 && !All.Exists(c => Of(c) == f));
         foreach (var b in BarButtons.All(Bar).Where(Unfinished).ToList())
             BarButtons.Remove(Bar, b);
-        Pick(null);
+        Pick((CustomCommand?)null);
         button = null;
         plugin.SaveQuietly();
     }
@@ -163,24 +175,29 @@ public sealed partial class ActionsWindow
     {
         Pages();
         var foot = UI.Draw.Px(28);
-        var low = page == Page.Actions ? foot : (foot * 2) + UI.Draw.Px(5);
+        var low = page == Page.Macros ? (foot * 3) + UI.Draw.Px(10) : (foot * 2) + UI.Draw.Px(5);
+        way = (ImGui.GetWindowPos() + new Vector2(0, ImGui.GetWindowHeight() - low), ImGui.GetWindowPos() + ImGui.GetWindowSize());
         ImGui.SetCursorPosY(ImGui.GetCursorPosY() + UI.Draw.Px(6));
         using (var list = ImRaii.Child("all", new Vector2(0, -low - UI.Draw.Px(8)), false, ImGuiWindowFlags.NoBackground))
             if (list)
                 using (ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, new Vector2(0, UI.Draw.Px(2))))
                     List();
+        if (WayOut())
+            return;
         ImGui.SetCursorPosY(ImGui.GetWindowHeight() - low);
         var (wide, side) = (ImGui.GetContentRegionAvail().X, UI.Draw.Px(28));
         switch (page)
         {
             case Page.Actions:
+                FolderPill(wide);
                 if (Pill("New action", FontAwesomeIcon.Plus, wide: wide - side - UI.Draw.Px(5)))
-                    New();
+                    New(into: Here);
                 break;
             case Page.Macros:
                 FromGame(wide);
+                FolderPill(wide);
                 if (Pill("New macro", FontAwesomeIcon.Plus, wide: wide - side - UI.Draw.Px(5)))
-                    New(true);
+                    New(true, Here);
                 break;
             default:
                 if (Pill("New folder", FontAwesomeIcon.FolderPlus, wide: wide))
@@ -234,33 +251,13 @@ public sealed partial class ActionsWindow
             return;
         }
 
-        foreach (var (c, i) in Listed.Select((c, i) => (c, i)).ToList())
-        {
-            var name =
-                c.Name.Length == 0 ? "No name yet"
-                : c.Macro ? c.Name
-                : "/" + c.Name;
-            var corner = ImGui.GetCursorScreenPos();
-            if (
-                Entry(
-                    i.ToString(),
-                    name,
-                    Does(c),
-                    c == open,
-                    0,
-                    (at, size) => Face(c, at, size),
-                    c.Lines().Find(plugin.Commands.Missing) ?? ""
-                ) && shifting is null
-            )
-                Pick(c);
-            Shift(c, corner);
-        }
-
-        Shifted();
+        Foldered();
     }
 
     private static string Does(CustomCommand c) =>
-        c.Lines().Count switch
+        c.About.Trim() is { Length: > 0 } about ? about
+        : c.Label.Trim().Length > 0 && !c.Macro ? "/" + c.Name
+        : c.Lines().Count switch
         {
             0 => "Empty",
             1 => c.Lines()[0],
@@ -292,6 +289,8 @@ public sealed partial class ActionsWindow
         ImGui.SetCursorPos(Vector2.Zero);
         if (page == Page.Buttons && button is { } b)
             Edit(b);
+        else if (page != Page.Buttons && folder is { } f)
+            Edit(f);
         else if (page != Page.Buttons && open is { } c)
             Edit(c);
         else
@@ -358,6 +357,7 @@ public sealed partial class ActionsWindow
             n > most
         );
 
+        Words(c);
         ImGui.SetCursorPosY(ImGui.GetCursorPosY() + UI.Draw.Px(4));
         AddRow(c);
         ImGui.SetCursorPosY(ImGui.GetCursorPosY() + UI.Draw.Px(4));
@@ -414,6 +414,24 @@ public sealed partial class ActionsWindow
         All.Remove(c);
         Pick(Listed.FirstOrDefault());
         plugin.SaveQuietly();
+    }
+
+    // What it is called in menus, and what it is for.
+    private void Words(CustomCommand c)
+    {
+        var (wide, gap) = (ImGui.GetContentRegionAvail().X, UI.Draw.Px(6));
+        var first = c.Macro ? 0 : MathF.Floor(wide * 0.38f);
+        if (!c.Macro)
+        {
+            ImGui.SetNextItemWidth(first);
+            ImGui.InputTextWithHint("##label", "Name in menus", ref c.Label, 30);
+            Saved();
+            ImGui.SameLine(0, gap);
+        }
+
+        ImGui.SetNextItemWidth(wide - first - (c.Macro ? 0 : gap));
+        ImGui.InputTextWithHint("##about", "Description", ref c.About, 80);
+        Saved();
     }
 
     private void Whole(CustomCommand c, float foot)

@@ -325,6 +325,7 @@ public sealed unsafe partial class WindowTests
         Frames(4);
         var at = LineOf("meetatthefountain");
         ClickOn(at.X + 8, at.Y + 8, 1);
+        Inside("Keep");
         var item = LineOf("Starit");
         Shot("92-star-menu");
         ClickOn(item.X + 8, item.Y + 8);

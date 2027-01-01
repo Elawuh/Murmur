@@ -13,6 +13,8 @@ public sealed unsafe partial class WindowTests
         Ok("features: help opens with them", Seen() is var page && page.Contains("Yourowntabs") && page.Contains("Popoutlayouts"), Seen());
 
         // What they point to has to be there, also after a setting got another name.
+        s.OpenPages();
+        Frames(4);
         typeof(SettingsWindow).GetField("find", Any)!.SetValue(s, "a");
         Frames(3);
         s.OpenHelp();

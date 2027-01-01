@@ -2177,6 +2177,45 @@ Ok(
             && Docks.SideAt(P0, Sz, 26, new(195, 110)) == DockSide.Right
             && Docks.SideAt(P0, Sz, 26, new(100, 195)) == DockSide.Below
     );
+    Vector2 Wide = new(530, 190);
+    Ok(
+        "which side: a wide one is mostly left and right",
+        Docks.SideAt(P0, Wide, 26, new(340, 54)) == DockSide.Right
+            && Docks.SideAt(P0, Wide, 26, new(190, 120)) == DockSide.Left
+            && Docks.SideAt(P0, Wide, 26, new(265, 100)) == DockSide.Middle
+            && Docks.SideAt(P0, Wide, 26, new(265, 186)) == DockSide.Below
+            && Docks.SideAt(P0, Wide, 26, new(265, 30)) == DockSide.Above
+            && Docks.SideAt(P0, Wide, 26, new(500, 10)) == DockSide.Middle
+    );
+    Ok(
+        "which side: where most of a smaller one is",
+        Docks.SideAt(P0, Wide, 26, new(290, 100), (new(270, 90), new(250, 200))) == DockSide.Right
+            && Docks.SideAt(P0, Wide, 26, new(290, 100), (new(10, 90), new(520, 200))) == DockSide.Middle
+    );
+    Ok(
+        "which side: a tall one is mostly above and below",
+        Docks.SideAt(P0, new(200, 500), 26, new(100, 120)) == DockSide.Above
+            && Docks.SideAt(P0, new(200, 500), 26, new(100, 400)) == DockSide.Below
+            && Docks.SideAt(P0, new(200, 500), 26, new(195, 260)) == DockSide.Right
+    );
+    List<ActionFolder> folders = [];
+    var (looks, macros) = (ActionFolders.Add(folders, false), ActionFolders.Add(folders, true));
+    List<CustomCommand> made = [new() { Name = "a" }, new() { Name = "b" }, new() { Name = "c" }];
+    var (one, two, three) = (made[0], made[1], made[2]);
+    ActionFolders.Put(made, one, looks);
+    ActionFolders.Put(made, two, looks, one);
+    Ok(
+        "action folders: in, and next to another",
+        made.SequenceEqual([three, two, one]) && made.Count(m => ActionFolders.Of(folders, m) == looks) == 2
+    );
+    ActionFolders.Put(made, two, looks, two);
+    Ok("action folders: onto itself is nothing", made.SequenceEqual([three, two, one]));
+    one.Macro = true;
+    Ok("action folders: macros aren't in one for actions", ActionFolders.Of(folders, one) is null);
+    ActionFolders.Place(folders, looks, macros, true);
+    Ok("action folders: in another order", folders.SequenceEqual([macros, looks]) && looks.Id != macros.Id);
+    ActionFolders.Remove(folders, made, looks);
+    Ok("action folders: without it nothing is lost", made.Count == 3 && made.TrueForAll(m => m.Folder == ""));
     d = [];
     Docks.Join(d, "tell:a");
     Docks.Join(d, "tell:b");
