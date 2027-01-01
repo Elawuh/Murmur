@@ -110,7 +110,7 @@ public sealed partial class SettingsWindow
 
     private void Hiding(Configuration c)
     {
-        Check("In cutscenes", ref c.HideInCutscenes);
+        Check("In cutscenes", ref c.HideInCutscenes, "Enter still opens it where there's chat.");
         var pose = !c.ShowInGpose;
         Check("In group pose", ref pose, "Enter still opens it.", () => c.ShowInGpose = !pose);
         Check("In fights", ref c.HideInFights, "Enter still opens it.");

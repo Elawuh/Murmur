@@ -78,13 +78,13 @@ public sealed unsafe partial class WindowTests
 
         (during, hudUp) = (Scene, false);
         Frames(6);
-        Ok("scene: nor on the way into one with chat", !shown.Contains(true));
         Thread.Sleep(1100);
         Frames(6);
-        Ok("scene: it is there to talk in once that goes on", shown[^1] && !plugin.Window.CanFocus);
-        hudUp = true;
-        Frames(1);
-        Ok("scene: and goes the moment the interface is back", !shown[^1]);
+        Ok("scene: nor in one with chat, where Enter opens ours", !shown.Contains(true) && !plugin.Window.CanFocus && plugin.TakesMenus);
+        plugin.Window.Focus(null, "");
+        Frames(6);
+        Ok("scene: which it does", !shown.Contains(true) && plugin.Window.CanFocus && plugin.Window.Input.Active);
+        Press(ImGuiKey.Escape);
         during = null;
         Frames(6);
 

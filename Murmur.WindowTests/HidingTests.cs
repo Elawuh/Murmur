@@ -33,7 +33,7 @@ public sealed unsafe partial class WindowTests
         bool Seen() => Paint.Letters().Trim().Length > 0;
         Ok("hiding: it is there", Seen());
 
-        during = ConditionFlag.OccupiedInCutSceneEvent;
+        (during, gameChat) = (ConditionFlag.OccupiedInCutSceneEvent, false);
         Frames(4);
         Ok("hiding: away in a cutscene", !Seen());
         Ok("hiding: where the keys stay the game's", !plugin.TakesInput);
@@ -41,6 +41,26 @@ public sealed unsafe partial class WindowTests
         Frames(4);
         Ok("hiding: or not", Seen() && plugin.TakesInput);
         config.HideInCutscenes = true;
+        gameChat = true;
+        Frames(4);
+        Ok("hiding: in one with chat it is away too", !Seen());
+        Ok("hiding: where Enter is ours", plugin.TakesInput);
+        w.Focus(null, "");
+        Frames(4);
+        Ok("hiding: and brings it up there", w.Input.Active && Seen());
+        Type("said in a cutscene");
+        gameChat = false;
+        Frames(4);
+        Ok("hiding: gone again when the chat is", !Seen() && !plugin.TakesInput);
+        gameChat = true;
+        Frames(4);
+        during = null;
+        Frames(4);
+        Ok("hiding: what was typed is still there after", Seen() && Text() == "said in a cutscene", Text());
+        w.Input.SetText("", 0);
+        Press(ImGuiKey.Escape);
+        ImGui.GetIO().AddMousePosEvent(-1, -1);
+        Frames(4);
 
         during = ConditionFlag.InCombat;
         Frames(4);
