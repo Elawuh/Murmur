@@ -18,7 +18,7 @@ public sealed partial class SettingsWindow
         ChatIcons(c);
     }
 
-    private void ListIcons(Configuration c) => StatusIcons("Icons in lists", ref c.StatusIcons, ref c.SeveralInLists);
+    private void ListIcons(Configuration c) => StatusIcons("Icons in lists", ref c.ListIcons, ref c.SeveralInLists);
 
     private void ChatIcons(Configuration c) => StatusIcons("Icons in chat", ref c.ChatStatusIcons, ref c.SeveralInChat);
 

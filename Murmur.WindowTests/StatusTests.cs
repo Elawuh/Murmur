@@ -75,7 +75,7 @@ public sealed unsafe partial class WindowTests
         Thread.Sleep(1100);
         foreach (var all in new[] { false, true })
         {
-            c.StatusIcons = all ? [.. Statuses.All] : [Statuses.Busy, Statuses.Away, Statuses.Posing];
+            c.ListIcons = all ? [.. Statuses.All] : [Statuses.Busy, Statuses.Away, Statuses.Posing];
             side.Show(SidePanel.Online);
             for (var i = 0; i < 60 && r.Of(Roster.Friends) is null; i++)
             {
@@ -103,7 +103,7 @@ public sealed unsafe partial class WindowTests
                 ))
                 .ToList();
         r.Clear();
-        c.StatusIcons = [.. Statuses.All];
+        c.ListIcons = [.. Statuses.All];
         side.Show(SidePanel.Online);
         for (var i = 0; i < 60 && r.Of(Roster.Friends) is null; i++)
         {
@@ -131,21 +131,54 @@ public sealed unsafe partial class WindowTests
         r.Read = usual;
         r.Clear();
 
+        // What keeps tells from arriving is there from the start, and what is picked stays that way.
+        Ok(
+            "status: those who can't get tells to begin with",
+            new uint[] { Statuses.Busy, Statuses.OtherWorld, Statuses.Pvp, Statuses.Disconnected }.All(
+                new Configuration().ListIcons.Contains
+            )
+                && (Name(Statuses.OtherWorld), Name(Statuses.Pvp), Name(Statuses.Disconnected)) == ("Another World", "PvP", "Disconnected")
+                && !Statuses.All.Contains((uint)Statuses.InDuty)
+                && !Statuses.All.Any(s => Statuses.Name(s) is "Sword for Hire" or "Trial Adventurer")
+                && Statuses.In(Statuses.Bit(Statuses.InDuty), [Statuses.Pvp]).Count() == 1
+                && StatusLook.Called(Statuses.InDuty) == "PvP"
+        );
+        var lists = typeof(Configuration)
+            .GetFields()
+            .Where(f => f.GetValue(new Configuration()) is System.Collections.IList { Count: > 0 })
+            .ToList();
+        foreach (var f in lists)
+        {
+            var without = new Configuration();
+            ((System.Collections.IList)f.GetValue(without)!).Clear();
+            var (again, whole) = (Again(without), Again(Again(new Configuration())));
+            int Count(Configuration of) => ((System.Collections.IList)f.GetValue(of)!).Count;
+            Ok(
+                $"settings: {f.Name} stays as it was after a start",
+                Count(again) == 0 && Count(whole) == Count(new Configuration()),
+                (Count(again), Count(whole))
+            );
+        }
+
+        Ok("settings: found lists to look at", lists.Count >= 3, lists.Count);
+        static Configuration Again(Configuration from) =>
+            Newtonsoft.Json.JsonConvert.DeserializeObject<Configuration>(Newtonsoft.Json.JsonConvert.SerializeObject(from))!;
+
         // Each by itself.
         side.Show(SidePanel.Zone);
         foreach (var p in people.Where(p => p.Status != Statuses.Online))
         {
-            c.StatusIcons = [p.Status];
+            c.ListIcons = [p.Status];
             Frames(3);
             var shown = people.Where(o => Icons(o.Status).Count > 0).Select(o => o.Status).ToList();
             Ok($"status: only {Statuses.Name(p.Status)}", shown.SequenceEqual([p.Status]), shown);
         }
 
-        c.StatusIcons = [];
+        c.ListIcons = [];
         Frames(3);
         Ok("status: none at all", people.All(o => Icons(o.Status).Count == 0));
         side.Show("");
-        c.StatusIcons = [Statuses.Busy, Statuses.Away, Statuses.Posing];
+        c.ListIcons = [Statuses.Busy, Statuses.Away, Statuses.Posing];
 
         // The settings have a switch for each.
         SettingsPage("Side tabs", true);
@@ -156,17 +189,17 @@ public sealed unsafe partial class WindowTests
         Shot("99s-status-settings");
         ClickOn(Paint.Find("Busy")!.Value.X + 4, Paint.Find("Busy")!.Value.Y + 6);
         Frames(4);
-        Ok("status: busy can be off", c.StatusIcons.Order().SequenceEqual([17u, 18u]), c.StatusIcons);
+        Ok("status: busy can be off", c.ListIcons.Order().SequenceEqual([17u, 18u]), c.ListIcons);
         ClickOn(Paint.Find("All")!.Value.X + 4, Paint.Find("All")!.Value.Y + 6);
         Frames(4);
         Ok(
             "status: or all on",
-            c.StatusIcons.Count == Statuses.All.Count && c.StatusIcons.Distinct().Count() == c.StatusIcons.Count,
-            c.StatusIcons
+            c.ListIcons.Count == Statuses.All.Count && c.ListIcons.Distinct().Count() == c.ListIcons.Count,
+            c.ListIcons
         );
         Press(ImGuiKey.Escape);
         plugin.Settings.IsOpen = false;
-        c.StatusIcons = [Statuses.Busy, Statuses.Away, Statuses.Posing];
+        c.ListIcons = [Statuses.Busy, Statuses.Away, Statuses.Posing];
         Frames(4);
 
         // The listing of someone who is recruiting.
@@ -222,7 +255,7 @@ public sealed unsafe partial class WindowTests
         Pick(Statuses.Away, 27, 22);
         Ok("status: or one on each", (Icons(Statuses.Away).Count, Icons(27).Count, Icons(22).Count) == (1, 0, 1));
         Pick();
-        Ok("status: none in chat, and the lists keep theirs", Icons(Statuses.Away).Count == 0 && c.StatusIcons.Count == 3);
+        Ok("status: none in chat, and the lists keep theirs", Icons(Statuses.Away).Count == 0 && c.ListIcons.Count == 3);
         Pick(Statuses.Away);
         away = [("Juno Farrow", here, Gone), ("Corin Bly", here, Gone)];
         Ok("status: nor for someone who said nothing", !Later((n, _) => n != "Corin Bly"));

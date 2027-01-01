@@ -5,11 +5,15 @@ namespace Murmur.Game;
 // The game's list of online states: away, busy, mentor and so on.
 public static class Statuses
 {
-    public const int Offline = 10,
+    public const int Disconnected = 5,
+        Offline = 10,
         Busy = 12,
+        Pvp = 13,
         Away = 17,
         Posing = 18,
         Recruiting = 26,
+        OtherWorld = 40,
+        InDuty = 43,
         Online = 47;
 
     private static readonly Lazy<List<uint>> order = new(() =>
@@ -40,18 +44,20 @@ public static class Statuses
     // Mentors, returners and new adventurers, who stay that while they do something else.
     public static readonly ulong Lasting = new uint[] { 27, 28, 29, 30, 31, 32 }.Aggregate(0ul, (all, s) => all | Bit(s));
 
-    // Parties with people from other worlds have their own, and so do some Game Masters. They look nearly the same.
+    // A duty only counts for PvP, with the same icon. Parties with people from other worlds have their own, and so do some Game Masters. They look nearly the same.
     private static uint Kind(uint status) =>
         status switch
         {
             1 or 3 => 2,
             38 => 36,
             39 => 37,
+            InDuty => Pvp,
             _ => status,
         };
 
     // Whether it is about what someone does, and not an invite, someone who can't be found or just online.
-    private static bool Tells(uint status) => status is not (0 or (>= 6 and <= Offline) or Online);
+    // The game no longer uses the last two: sword for hire and trial adventurer.
+    private static bool Tells(uint status) => status is not (0 or (>= 6 and <= Offline) or Online or 24 or 44);
 
     public static uint Icon(uint status) => Svc.Data.GetExcelSheet<OnlineStatus>().GetRowOrDefault(status)?.Icon ?? 0;
 

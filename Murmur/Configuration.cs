@@ -1,5 +1,6 @@
 using Dalamud.Configuration;
 using Murmur.Core;
+using Newtonsoft.Json;
 
 namespace Murmur;
 
@@ -102,8 +103,21 @@ public sealed class Configuration : IPluginConfiguration
     public bool WorldIcon = true;
     public bool FriendIcon = true;
     public bool CompanyIcon = true;
-    public List<uint> StatusIcons = [Game.Statuses.Busy, Game.Statuses.Away, Game.Statuses.Posing];
+
+    // Away, in group pose and what keeps tells from arriving.
+    [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
+    public List<uint> ListIcons =
+    [
+        Game.Statuses.Busy,
+        Game.Statuses.Away,
+        Game.Statuses.Posing,
+        Game.Statuses.Pvp,
+        Game.Statuses.OtherWorld,
+        Game.Statuses.Disconnected,
+    ];
     public bool SeveralInLists;
+
+    [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
     public List<uint> ChatStatusIcons = [Game.Statuses.Away];
     public bool SeveralInChat;
     public bool ListingMenu = true;
@@ -136,6 +150,8 @@ public sealed class Configuration : IPluginConfiguration
     public bool ZoneTab = true;
     public bool OnlineTab = true,
         ShowOffline;
+
+    [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
     public List<string> OnlineOpen = ["friends"];
     public bool PairTab = true;
 

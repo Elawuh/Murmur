@@ -31,7 +31,7 @@ public static class StatusLook
                     Presence.Posing => Statuses.Bit(Statuses.Posing),
                     _ => 0,
                 },
-            c.StatusIcons
+            c.ListIcons
         );
         return (c.SeveralInLists ? all : all.Take(1)).ToList();
     }
@@ -45,6 +45,7 @@ public static class StatusLook
             Statuses.Away => Called(Presence.Away),
             Statuses.Busy => Called(Presence.Busy),
             Statuses.Posing => Called(Presence.Posing),
+            Statuses.InDuty => Statuses.Name(Statuses.Pvp),
             _ => Statuses.Name(status),
         };
 

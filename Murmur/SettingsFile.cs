@@ -19,6 +19,8 @@ public sealed class SettingsFile(Func<Configuration?> read, Action<Configuration
     {
         stamp = written();
         var c = Read() ?? new Configuration { Welcome = true };
+        // Up to 0.5.0 each start added one more.
+        c.OnlineOpen = c.OnlineOpen.Distinct().ToList();
         last = JsonConvert.SerializeObject(c, Json);
         return c;
     }

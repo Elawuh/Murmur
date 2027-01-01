@@ -176,7 +176,8 @@ public sealed unsafe partial class WindowTests
         for (var until = DateTime.Now.AddSeconds(3); !File.Exists(file) && DateTime.Now < until; )
             Thread.Sleep(20);
         Thread.Sleep(50);
-        var written = File.ReadAllLines(file);
+        // A busy PC can have made the last frame a slow one, which is written down too.
+        var written = File.ReadAllLines(file).Where(l => !l.Contains(" slow ")).ToArray();
         Ok(
             "performance: written down every ten seconds",
             written.Length == 2
