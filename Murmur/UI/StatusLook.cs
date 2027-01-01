@@ -33,7 +33,7 @@ public static class StatusLook
                 },
             c.StatusIcons
         );
-        return (c.ManyStatuses ? all : all.Take(1)).ToList();
+        return (c.SeveralInLists ? all : all.Take(1)).ToList();
     }
 
     public static string Called(List<uint> all) => string.Join("\n", all.Select(Called));

@@ -88,7 +88,9 @@ public sealed unsafe partial class WindowTests
             Look("around", all);
             side.Show("");
         }
-        // Several for one person, as far as there is room.
+        // One each to begin with. Several for one person when wanted, as far as there is room.
+        Ok("status: one each to begin with", new Configuration() is { SeveralInLists: false, SeveralInChat: false });
+        c.SeveralInLists = true;
         var usual = r.Read;
         r.Read = _ =>
             people
@@ -122,10 +124,9 @@ public sealed unsafe partial class WindowTests
             "status: all of them in words",
             Tip("Hale Winter") is var both && both.Contains("Busy") && both.Contains("Mentor") && both.Contains("PartyLeader")
         );
-        c.ManyStatuses = false;
+        c.SeveralInLists = false;
         Frames(4);
         Ok("status: or only the first", InLine().SequenceEqual([12u]), InLine());
-        c.ManyStatuses = true;
         side.Show("");
         r.Read = usual;
         r.Clear();
@@ -213,13 +214,13 @@ public sealed unsafe partial class WindowTests
         );
         Ok("status: nothing changes while that stays", !Later());
         Ok("status: others only when they're picked for chat", Icons(27).Count == 0 && Icons(22).Count == 0);
+        c.SeveralInChat = true;
         Pick(Statuses.Away, 27, 22);
         Shot("99s-status-names-more");
         Ok("status: also several on a name", (Icons(Statuses.Away).Count, Icons(27).Count, Icons(22).Count) == (1, 1, 1));
-        c.ManyChatStatuses = false;
+        c.SeveralInChat = false;
         Pick(Statuses.Away, 27, 22);
         Ok("status: or one on each", (Icons(Statuses.Away).Count, Icons(27).Count, Icons(22).Count) == (1, 0, 1));
-        c.ManyChatStatuses = true;
         Pick();
         Ok("status: none in chat, and the lists keep theirs", Icons(Statuses.Away).Count == 0 && c.StatusIcons.Count == 3);
         Pick(Statuses.Away);

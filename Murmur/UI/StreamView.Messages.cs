@@ -534,7 +534,7 @@ public sealed partial class StreamView
 
             // On the corner of the name.
             if (!m.Mine && plugin.People.StatesOf(m.Name, m.World) is > 0 and var states)
-                foreach (var s in Statuses.In(states, c.ChatStatusIcons).Take(c.ManyChatStatuses ? int.MaxValue : 1))
+                foreach (var s in Statuses.In(states, c.ChatStatusIcons).Take(c.SeveralInChat ? int.MaxValue : 1))
                     sb.Append(((char)(EmojiRenderer.FirstStatus + s)).ToString());
             if (
                 c.AltNames
