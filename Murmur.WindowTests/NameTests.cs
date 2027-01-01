@@ -327,6 +327,50 @@ public sealed unsafe partial class WindowTests
         Shot("88-alts-pick");
         string Menu() => Paint.Letters().Split('\n').Last(s => s.Contains("orpick") || s.Contains("Needsboth"));
         Ok("alts: people to pick from, but not themselves", Menu().Contains("HaleWinter") && !Menu().Contains("JunoFarrow"), Menu());
+
+        // Those who share a name come first.
+        Ok("alts: nobody is alike", !Menu().Contains("Similarnames"), Menu());
+        var friendsBefore = plugin.People.ReadFriends;
+        plugin.People.ReadFriends = () => [.. friendsBefore(), ("Juno Marsh", here), ("Ivy Farrow", here), ("Juno Farrow", "Siren")];
+        plugin.People.Refresh();
+        Frames(4);
+        Shot("88c-alts-alike");
+        int Place(string name) => Menu().IndexOf(name, StringComparison.Ordinal);
+        Ok(
+            "alts: similar names first",
+            Place("Similarnames") is >= 0 and var similar
+                && Place("JunoFarrow,Siren") > similar
+                && Place("IvyFarrow") > Place("JunoFarrow,Siren")
+                && Place("JunoMarsh") > Place("IvyFarrow")
+                && Place("Recent") > Place("JunoMarsh")
+                && Place("HaleWinter") > Place("Recent"),
+            Menu()
+        );
+        at = LineOf("NameSurname@World");
+        ClickOn(at.X + 40, at.Y + 9);
+        Frames(3);
+        Type("ivy");
+        Frames(4);
+        Ok(
+            "alts: typing narrows them down",
+            Menu().Contains("IvyFarrow") && !Menu().Contains("JunoMarsh") && !Menu().Contains("HaleWinter"),
+            Menu()
+        );
+        at = Paint.Find("IvyFarrow")!.Value;
+        ClickOn(at.X + 6, at.Y + 9);
+        Frames(4);
+        Ok(
+            "alts: picking a similar one links them",
+            config.Alts is [{ Who.Count: 2 }],
+            string.Join("|", config.Alts.SelectMany(a => a.Who))
+        );
+        config.Alts.Clear();
+        plugin.Alts.Unlink("");
+        plugin.People.ReadFriends = friendsBefore;
+        plugin.People.Clear();
+        plugin.People.Refresh();
+        plugin.Restyle();
+        Frames(3);
         plugin.Alts.Link((Juno, here), (Hale, here));
         plugin.Alts.Link((Juno, here), (Corin, here));
         plugin.Restyle();

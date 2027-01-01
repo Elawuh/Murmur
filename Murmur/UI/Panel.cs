@@ -11,7 +11,7 @@ public sealed class Panel
     private readonly Plugin plugin;
     private readonly StreamView stream;
     private readonly SideList? list;
-    private long drawn = -10000;
+    private int drawn = -10;
 
     public string Conv { get; }
     public ChatInput Input { get; }
@@ -25,7 +25,8 @@ public sealed class Panel
     public float Beyond => stream.Beyond;
     public bool TakesMouse => stream.TakesMouse;
 
-    public bool Showing => Environment.TickCount64 - drawn < 500;
+    // By frames and not by time, as what comes right after going to another tab wasn't seen.
+    public bool Showing => ImGui.GetFrameCount() - drawn <= 2;
 
     public Panel(Plugin plugin, string conv)
     {
@@ -66,7 +67,7 @@ public sealed class Panel
 
     public void Draw(Vector2 size, float head, float fade)
     {
-        drawn = Environment.TickCount64;
+        drawn = ImGui.GetFrameCount();
         if (list is not null)
         {
             var at = ImGui.GetWindowPos();

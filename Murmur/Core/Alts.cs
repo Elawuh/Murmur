@@ -75,6 +75,25 @@ public sealed class Alts(List<AltGroup> all, Renames? renames = null)
         mains = null;
     }
 
+    // People with the same surname as someone, who are often the same player, and then those with the same first name.
+    public static List<(string Name, string World)> Alike((string Name, string World) who, IEnumerable<(string Name, string World)> known)
+    {
+        var (first, last) = Parts(who.Name);
+        return known
+            .Where(p => p != who && p.World.Length > 0)
+            .Distinct()
+            .Select(p => (Who: p, Name: Parts(p.Name)))
+            .Where(p => p.Name.Last.Length > 0 && (Same(p.Name.Last, last) || Same(p.Name.First, first)))
+            .OrderBy(p => !Same(p.Name.Last, last))
+            .ThenBy(p => !Same(p.Name.First, first))
+            .ThenBy(p => p.Who.Name, StringComparer.OrdinalIgnoreCase)
+            .Select(p => p.Who)
+            .ToList();
+
+        static bool Same(string a, string b) => a.Equals(b, StringComparison.OrdinalIgnoreCase);
+        static (string First, string Last) Parts(string name) => name.Split(' ') is [var a, var b] ? (a, b) : (name, "");
+    }
+
     public void Unlink(string key)
     {
         foreach (var g in all)

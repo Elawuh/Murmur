@@ -288,16 +288,37 @@ public sealed partial class ChatWindow
         }
 
         ImGui.TextDisabled(altWrong ? "Needs both names, and a world that exists" : "Type a name and press Enter, or pick");
-        var rest = plugin
-            .Store.People.Where(p =>
-                p != who && p.World.Length > 0 && alts.Of(who.Name, who.World)?.Who.Contains(Alts.Key(p.Name, p.World)) != true
+        var linked = alts.Of(who.Name, who.World)?.Who ?? [];
+        bool Fits((string Name, string World) p) =>
+            p != who
+            && p.World.Length > 0
+            && !linked.Contains(Alts.Key(p.Name, p.World))
+            && p.Name.Contains(alt.Split('@')[0].Trim(), StringComparison.OrdinalIgnoreCase);
+        var alike = Alts.Alike(
+                who,
+                plugin
+                    .Store.People.Concat(plugin.People.FriendList)
+                    .Concat(plugin.People.CompanyList)
+                    .Concat(plugin.Neighbours.All.Select(p => (p.Name, p.World)))
+                    .Concat(plugin.Favourites.All.Concat(plugin.Nicknames.All.Keys).Select(Alts.Split))
             )
-            .Take(12)
+            .Where(Fits)
+            .Take(8)
             .ToList();
+        var rest = plugin.Store.People.Where(Fits).Except(alike).Take(12).ToList();
+        if (alike.Count > 0)
+            ImGui.TextDisabled("Similar names");
+        foreach (var p in alike)
+            Pick(p, Names.Mask.On || p.World == who.World ? Names.Mask.Name(p.Name) : $"{p.Name}, {p.World}");
+        if (alike.Count > 0 && rest.Count > 0)
+            ImGui.TextDisabled("Recent");
         foreach (var p in rest)
+            Pick(p, Names.Mask.Name(p.Name));
+
+        void Pick((string Name, string World) p, string shown)
         {
             using var c = ImRaii.PushColor(ImGuiCol.Text, plugin.Theme.NameColour(p.Name));
-            if (UI.Draw.Option(Names.Mask.Name(p.Name), "alt" + p.Name + p.World, false, ImGuiSelectableFlags.DontClosePopups))
+            if (UI.Draw.Option(shown, "alt" + p.Name + p.World, false, ImGuiSelectableFlags.DontClosePopups))
                 Add(p);
         }
 

@@ -45,6 +45,8 @@ public sealed unsafe class People
 
     public IReadOnlyCollection<(string Name, string World)> FriendList => friends;
 
+    public IReadOnlyCollection<(string Name, string World)> CompanyList => company;
+
     public bool IsFriend(string name, string world) => friends.Contains((name, world));
 
     // In the player's own free company, as far as the game has said so.

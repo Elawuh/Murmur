@@ -226,6 +226,7 @@ public sealed unsafe partial class WindowTests
         Drag(new(700, 33), new(560, 120), "a1-over-middle");
         Ok("docking: dropping on the middle makes tabs", config.Docks.Count == 2 && Look().StartsWith("fc=fc+[near]"), Look());
         Shot("a2-tabs");
+        Ok("docking: the one behind doesn't count as seen", !plugin.Panels.All[Convs.Company].Showing);
         Say(XivChatType.FreeCompany, Juno, "still nobody?");
         Say(XivChatType.FreeCompany, Juno, "hello?");
         Frames(4);
