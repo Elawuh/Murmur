@@ -10,6 +10,7 @@ namespace Murmur.UI;
 public sealed partial class SideList
 {
     private DateTime onlineSeen;
+    private bool pointedAt;
 
     private static FontAwesomeIcon GroupIcon(string id) => id == Roster.Friends ? FontAwesomeIcon.UserFriends : Names.Icon(id);
 
@@ -77,6 +78,11 @@ public sealed partial class SideList
         if (now - onlineSeen > TimeSpan.FromSeconds(2))
             plugin.Roster.Want(OpenFirst());
         onlineSeen = now;
+        // Coming back to it is like opening it again.
+        var pointing = ImGui.IsWindowHovered(ImGuiHoveredFlags.ChildWindows | ImGuiHoveredFlags.AllowWhenBlockedByActiveItem);
+        if (pointing && !pointedAt)
+            plugin.Roster.Want(all.Where(IsUnfolded));
+        pointedAt = pointing;
         var i = 0;
         foreach (var id in all)
         {

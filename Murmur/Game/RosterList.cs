@@ -43,12 +43,14 @@ public static unsafe class RosterList
         if (id[0] == 'c' && !crossWorld.Value.IsCompleted)
             return false;
         return !(
-            id == Roster.Friends ? AgentFriendlist.Instance()->IsAgentActive()
+            id == Roster.Friends ? FriendsOpen()
             : id == Convs.Company ? AgentFreeCompany.Instance()->IsAgentActive()
             : id[0] == 'c' ? AgentCrossWorldLinkshell.Instance()->IsAgentActive()
             : AgentLinkshell.Instance()->IsAgentActive()
         );
     }
+
+    public static bool FriendsOpen() => AgentFriendlist.Instance()->IsAgentActive();
 
     public static bool Ask(string id) =>
         id == Roster.Friends ? AskFriends()

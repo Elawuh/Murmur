@@ -11,9 +11,10 @@ public sealed class Roster(Plugin plugin)
     public static TimeSpan Settles = TimeSpan.FromSeconds(1),
         GivesUp = TimeSpan.FromSeconds(6),
         Between = TimeSpan.FromSeconds(0.5),
-        Pressed = TimeSpan.FromSeconds(10);
-    private static readonly TimeSpan Fresh = TimeSpan.FromMinutes(1),
-        Looks = TimeSpan.FromSeconds(0.1);
+        Pressed = TimeSpan.FromSeconds(10),
+        Fresh = TimeSpan.FromMinutes(1);
+    private static readonly TimeSpan Looks = TimeSpan.FromSeconds(0.1),
+        Glances = TimeSpan.FromSeconds(1);
 
     public sealed record Member(string Name, string World, Presence Is, string Where);
 
@@ -29,11 +30,16 @@ public sealed class Roster(Plugin plugin)
     private (string Id, int Count, DateTime Since) now = ("", 0, default);
     private (List<string> All, DateTime At) groups = ([], default);
     private DateTime asked,
-        next;
+        next,
+        glance,
+        seen;
     private bool warned,
-        coming;
+        coming,
+        newer;
+    private List<RosterList.Entry> friends = [];
 
     public Func<string, bool> Ready = RosterList.Ready;
+    public Func<bool> FriendsOpen = RosterList.FriendsOpen;
     public Func<string, bool> Ask = RosterList.Ask;
     public Func<string, bool?> Complete = RosterList.Complete;
     public Func<string, List<RosterList.Entry>> Read = RosterList.Read;
@@ -42,6 +48,7 @@ public sealed class Roster(Plugin plugin)
 
     public IReadOnlyList<string> Groups()
     {
+        seen = DateTime.UtcNow;
         if (DateTime.UtcNow - groups.At <= TimeSpan.FromSeconds(2))
             return groups.All;
         List<string> all = [Friends, .. Find()];
@@ -113,11 +120,16 @@ public sealed class Roster(Plugin plugin)
     public void Update()
     {
         var time = DateTime.UtcNow;
-        if ((now.Id.Length == 0 && todo.Count == 0) || time < next)
-            return;
-        next = time + Looks;
         try
         {
+            if (time >= glance && time - seen < Glances * 3)
+            {
+                glance = time + Glances;
+                Glance();
+            }
+            if ((now.Id.Length == 0 && todo.Count == 0) || time < next)
+                return;
+            next = time + Looks;
             if (now.Id.Length > 0)
                 Follow(time);
             else if (time - asked >= Between && Ready(todo[0]))
@@ -144,6 +156,29 @@ public sealed class Roster(Plugin plugin)
                 Svc.Log.Warning(e, "Could not see who is online. Further failures are not logged.");
             warned = true;
         }
+    }
+
+    // The game keeps one list of friends, and its own window asks for it too. That answer is as good as one of ours.
+    private void Glance()
+    {
+        if (now.Id == Friends || !Svc.ClientState.IsLoggedIn || Svc.ClientState.IsPvP)
+            return;
+        if (Complete(Friends) != true)
+        {
+            newer = true;
+            return;
+        }
+        var open = FriendsOpen();
+        if (Of(Friends) is null && !open)
+            return;
+        var all = Read(Friends);
+        if (all.Count == 0)
+            return;
+        if (newer || Of(Friends) is null || !all.SequenceEqual(friends))
+            Keep(Friends, all);
+        newer = false;
+        if (open)
+            todo.Remove(Friends);
     }
 
     // It comes a few at a time.
@@ -195,6 +230,8 @@ public sealed class Roster(Plugin plugin)
     private void Keep(string id, List<RosterList.Entry> all)
     {
         failed.Remove(id);
+        if (id == Friends)
+            friends = all;
         var everyone = all.Where(e => e.Name.Length > 0 && (e.Name, e.World) != (plugin.PlayerName, plugin.HomeWorld))
             .OrderBy(e => !IsOn(e.Is))
             .ThenBy(e => e.Name, StringComparer.CurrentCultureIgnoreCase)
@@ -211,5 +248,6 @@ public sealed class Roster(Plugin plugin)
         failed.Clear();
         todo.Clear();
         (now, groups, asked) = (("", 0, default), ([], default), default);
+        (friends, newer) = ([], false);
     }
 }

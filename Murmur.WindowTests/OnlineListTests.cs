@@ -187,7 +187,7 @@ public sealed unsafe partial class WindowTests
             asked.Add(id);
             return broken ? throw new InvalidOperationException("on purpose") : answers;
         };
-        r.Read = id => answers || id == Roster.Friends ? lists[id] : [];
+        r.Read = id => answers || id == Roster.Friends ? [.. lists[id]] : [];
         void Again()
         {
             r.Clear();
@@ -243,6 +243,59 @@ public sealed unsafe partial class WindowTests
         ready = true;
         Until(() => r.Of("cw1") is not null);
         Ok("online: and asks again if it was opened meanwhile", string.Join(",", asked) == "cw1,cw1", Asked());
+
+        // The game's friend list was opened, and someone has left for another data center since.
+        var (window, fresh) = (r.FriendsOpen, Roster.Fresh);
+        c.OnlineOpen = [Roster.Friends];
+        bool? whole = true;
+        r.Complete = id => id == Roster.Friends ? whole : null;
+        ImGui.GetIO().AddMousePosEvent(-1, -1);
+        Until(() => See().Contains("SelaMarsh"));
+        asked.Clear();
+        (ready, r.FriendsOpen, Roster.Pressed) = (false, () => true, default);
+        r.Want(Roster.Friends, true);
+        whole = false;
+        lists[Roster.Friends][0] = new("Sela Marsh", here, Presence.Offline, "");
+        Pass(1.3);
+        page = See();
+        Ok("online: half an answer for the game's window is not used", page.Contains("SelaMarsh"), page);
+        whole = true;
+        Pass(1.3);
+        page = See();
+        Ok("online: what its window got is used", !page.Contains("SelaMarsh") && page.Contains("Friends1"), page);
+        Ok("online: so nothing is left to ask for", !r.Waits(Roster.Friends) && asked.Count == 0, Asked());
+        (ready, r.FriendsOpen) = (true, () => false);
+        lists[Roster.Friends][0] = new("Sela Marsh", here, Presence.Online, "Old Gridania");
+        Pass(1.3);
+        Ok("online: also when something else asked", See().Contains("SelaMarsh") && asked.Count == 0, Paint.Letters());
+
+        // The pointer comes back to a list that is no longer new.
+        List<string> wanted = [];
+        r.Ask = id =>
+        {
+            wanted.Add(id);
+            return true;
+        };
+        var spot = Paint.Find("Sela")!.Value;
+        ImGui.GetIO().AddMousePosEvent(spot.X, spot.Y + 4);
+        Pass(0.5);
+        Ok("online: pointing at a new list asks for nothing", wanted.Count == 0, string.Join(",", wanted));
+        ImGui.GetIO().AddMousePosEvent(-1, -1);
+        Frames(3);
+        Roster.Fresh = default;
+        Pass(0.5);
+        Ok("online: nor does an old one by itself", wanted.Count == 0, string.Join(",", wanted));
+        ImGui.GetIO().AddMousePosEvent(spot.X, spot.Y + 4);
+        Pass(1);
+        Ok("online: coming back to an old one does, once", string.Join(",", wanted) == "friends", string.Join(",", wanted));
+        ImGui.GetIO().AddMousePosEvent(-1, -1);
+        (r.FriendsOpen, Roster.Fresh, Roster.Pressed, r.Complete) = (window, fresh, pressed, _ => null);
+        r.Ask = id =>
+        {
+            asked.Add(id);
+            return true;
+        };
+        c.OnlineOpen = ["cw1"];
 
         // A big one costs little, as only what can be seen is drawn.
         lists["cw1"] =
