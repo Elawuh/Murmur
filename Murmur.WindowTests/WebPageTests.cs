@@ -307,7 +307,7 @@ public sealed partial class WindowTests
         Shot("95-web-settings");
         copied.Clear();
         var code = LineOf("Passcode");
-        ClickOn(208, code.Y + 9);
+        ClickOn(code.X + 169, code.Y + 9);
         Ok(
             "web: the passcode copied without showing it",
             copied.SequenceEqual([c.WebCode]),

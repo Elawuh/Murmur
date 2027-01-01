@@ -6,9 +6,8 @@ namespace Murmur.UI;
 
 public sealed partial class SettingsWindow
 {
-    private void Alerts(Configuration c)
+    private void Flashing(Configuration c)
     {
-        Section("Flashing");
         Check("Flash on tell", ref c.FlashTells, "Until you look.");
         Label("Also flash for");
         if (ImGui.BeginTable("flash", 3))
@@ -50,11 +49,10 @@ public sealed partial class SettingsWindow
 
         Check("Wait out fights and cutscenes", ref c.CalmFlash, "Numbers still show.");
         Check("Flash taskbar on tell", ref c.FlashTaskbar, "When tabbed out.");
+    }
 
-        Section("Highlighted words");
-        Words(c);
-
-        Section("Previews");
+    private void Previews(Configuration c)
+    {
         Check("Message previews", ref c.Previews, "For tabs that aren't open.");
         Check("Bubbles on minimised popouts", ref c.SpeechBubbles);
         if (c.Previews || c.SpeechBubbles)
@@ -73,21 +71,28 @@ public sealed partial class SettingsWindow
         }
 
         Check("Duty pops and ready checks", ref c.CallPreviews);
+    }
 
-        Section("Missed messages");
+    private void Missed(Configuration c)
+    {
+        Waiting(c);
+        Check("Count Home while minimised", ref c.CountHome, "Tells always count.");
+    }
+
+    // With the tells as well.
+    private void Waiting(Configuration c)
+    {
         Check("Mark unanswered tells", ref c.MarkUnanswered, "Right-click the tab to clear.");
         Check("Show what you missed while AFK", ref c.CatchUp, "Tells, mentions and favourites.", () =>
         {
             if (!c.CatchUp)
                 plugin.CatchUp.Clear();
         });
+    }
 
-        Check("Count Home while minimised", ref c.CountHome, "Tells always count.");
-
-        Section("Party");
+    private void Notices(Configuration c)
+    {
         PartyChanges(c);
-
-        Section("Updates");
         Check("Tell me about updates", ref c.UpdateNotice, "Checks every few hours.");
         Check("Show what's new", ref c.UpdateNotes, "In Alerts, after an update.");
     }

@@ -269,6 +269,14 @@ public sealed unsafe partial class WindowTests
         Frames(3);
     }
 
+    private void TopTab(string name)
+    {
+        Frames(2);
+        var at = Paint.FindAll(name).OrderBy(p => p.Y).FirstOrDefault(new Vector2(5, 5));
+        ClickOn(at.X + 8, at.Y + 8);
+        Frames(4);
+    }
+
     private void TestBar(Func<Action, List<string>> sentBy)
     {
         var (w, config) = (plugin.Window, plugin.Config);
@@ -278,12 +286,19 @@ public sealed unsafe partial class WindowTests
         Ok("bar: the actions aren't on it", ToolAt("Actionsandmacros") == default);
         plugin.Settings.IsOpen = true;
         Frames(4);
-        Choose("Actionsandmacros");
-        Ok("settings: a button opens the actions", plugin.ActionEditor.IsOpen);
+        TopTab("Actions");
+        Shot("bar2j-tab");
+        Ok("settings: a tab has the actions", plugin.ActionEditor.IsOpen);
         plugin.ActionEditor.IsOpen = plugin.Settings.IsOpen = false;
         Frames(3);
         plugin.Run("help");
         Frames(4);
+        TestFeatures();
+        plugin.Settings.IsOpen = false;
+        TestTopTabs();
+        plugin.Run("help");
+        Frames(4);
+        Choose("Commandsandtips");
         Shot("bar2f-help");
         Ok(
             "help: a command opens it",
@@ -295,8 +310,8 @@ public sealed unsafe partial class WindowTests
         plugin.Logs.IsOpen = false;
         Choose("What'snew");
         Shot("bar2g-news");
-        Choose("Help");
-        Ok("help: and back to the settings", Paint.Letters().Contains("Integrations") && !Paint.Letters().Contains("Goodtoknow"));
+        TopTab("Settings");
+        Ok("help: and back to the settings", Paint.Letters().Contains("Appearance") && !Paint.Letters().Contains("Goodtoknow"));
         plugin.Settings.IsOpen = false;
         plugin.ActionEditor.Open();
         Frames(4);
@@ -926,7 +941,8 @@ public sealed unsafe partial class WindowTests
         Frames(2);
         Shot("bar5d-hover");
         Choose("evening");
-        var switchAt = ImGuiP.FindWindowByName("x###MurmurActions") is var win ? win.Pos + new Vector2(win.Size.X - 46, 21) : default;
+        var room = plugin.ActionEditor.Room;
+        var switchAt = room.At + new Vector2(room.Size.X - 11, 21);
         ClickOn(switchAt.X, switchAt.Y);
         Frames(3);
         Ok("steps: can be written as one text instead, and stays so", config.ActionsAsText);

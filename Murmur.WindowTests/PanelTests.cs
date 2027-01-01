@@ -268,7 +268,7 @@ public sealed unsafe partial class WindowTests
         Frames(3);
         plugin.Settings.IsOpen = true;
         Frames(4);
-        SettingsPage("Typing");
+        SettingsPage("Popouts");
         Shot("98-settings");
         Ok("panels: the setting is there", Paint.Letters().Contains("Textboxinpopouts"));
         plugin.Settings.IsOpen = false;

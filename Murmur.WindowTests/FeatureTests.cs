@@ -1026,7 +1026,7 @@ public sealed unsafe partial class WindowTests
         Shot("26-own-theme");
         SettingsPage("Colours");
         Shot("26b-colours");
-        SettingsPage("Typing");
+        SettingsPage("Text box");
         Shot("26c-chat");
         plugin.Settings.IsOpen = false;
         plugin.Config.Theme = theme;

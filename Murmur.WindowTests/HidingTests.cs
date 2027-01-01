@@ -92,7 +92,7 @@ public sealed unsafe partial class WindowTests
         plugin.Settings.IsOpen = true;
         Frames(4);
         Ok("hiding: the settings stay open", Seen());
-        SettingsPage("Look");
+        SettingsPage("Hiding and duties");
         ImGui.GetIO().AddMousePosEvent(380, 400);
         Frames(2);
         for (var i = 0; i < 40 && !Paint.Letters().Contains("Withthegame'sinterface"); i++)

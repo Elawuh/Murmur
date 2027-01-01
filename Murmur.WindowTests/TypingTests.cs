@@ -450,7 +450,7 @@ public sealed unsafe partial class WindowTests
         w.Open(Convs.Home);
         plugin.Settings.IsOpen = true;
         Frames(4);
-        SettingsPage("Alerts");
+        SettingsPage("Previews");
         Shot("66-settings");
         plugin.Settings.IsOpen = false;
         Frames(2);

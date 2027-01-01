@@ -10,8 +10,9 @@ public sealed partial class SettingsWindow
 {
     public void EditTab(string id)
     {
-        (editing, confirmTab, open, find, helping, IsOpen) = (id, false, "Tabs", "", false, true);
-        BringToFront();
+        (editing, confirmTab) = (id, false);
+        OpenPages();
+        Go("Tabs");
     }
 
     public void NewTab()
@@ -68,7 +69,20 @@ public sealed partial class SettingsWindow
         SourceBoxes("home", c.HomeFrom!, plugin.ShowInHome);
         ImGui.TextDisabled("Channels left out don't show previews.");
 
-        Section("Tells");
+        Section("Built-in tabs");
+        BuiltInPart(c);
+
+        Section("Side tabs");
+        Check("Who's online", ref c.OnlineTab, "Friends, free company and linkshells.");
+        Check("Nearby players", ref c.ZoneTab, "Not in PvP.");
+        Check("Who's targeting me", ref c.Watchers, "Not in PvP.");
+        if (People.SyncOn)
+            SyncPairs(c);
+        ImGui.TextDisabled("More under Players.");
+    }
+
+    private void TellPart(Configuration c)
+    {
         TellsOpen(c);
         Label("In popouts");
         foreach (var (style, name) in PanelWindow.Styles)
@@ -87,8 +101,11 @@ public sealed partial class SettingsWindow
             Check("All tells in one folder", ref c.TellFolder, "Except popped out ones.");
         PoppedTells(c);
         StayHome(c);
+        Waiting(c);
+    }
 
-        Section("Built-in tabs");
+    private void BuiltInPart(Configuration c)
+    {
         Label("Battle");
         foreach (
             var (scope, name) in new[]
@@ -114,16 +131,10 @@ public sealed partial class SettingsWindow
         ImGui.NewLine();
         BuiltIn(c);
         Check("Free company's own name", ref c.CompanyOnTab, "When off, Free Company.");
+    }
 
-        Section("Side tabs");
-        Check("Who's online", ref c.OnlineTab, "Friends, free company and linkshells.");
-        Check("Nearby players", ref c.ZoneTab, "Not in PvP.");
-        Check("Who's targeting me", ref c.Watchers, "Not in PvP.");
-        if (People.SyncOn)
-            SyncPairs(c);
-        ImGui.TextDisabled("More under Players.");
-
-        Section("Popouts");
+    private void PopoutPart(Configuration c)
+    {
         Check("Keep popouts in main window", ref c.KeepPopped);
         PopoutInput(c);
         Slider("Fade after", ref c.PopoutFade, 3, 60, "%d seconds");

@@ -161,7 +161,7 @@ public sealed unsafe partial class WindowTests
             tidy
         );
         plugin.Settings.IsOpen = true;
-        SettingsPage("Players", true);
+        SettingsPage("Nicknames", true);
         for (var i = 0; i < 16 && !Paint.Letters().Contains("CorinBly,"); i++)
         {
             ImGui.GetIO().AddMousePosEvent(620, 300);

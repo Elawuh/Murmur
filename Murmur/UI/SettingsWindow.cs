@@ -54,13 +54,11 @@ public sealed partial class SettingsWindow : Window
     ];
 
     public SettingsWindow(Plugin plugin)
-        : base(
-            "Murmur settings###MurmurSettings",
-            ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse
-        )
+        : base("Murmur###MurmurSettings", ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse)
     {
         this.plugin = plugin;
         help = new HelpPage(plugin);
+        Chapters = AllChapters();
     }
 
     private readonly Dictionary<string, float> tall = [];
@@ -76,15 +74,11 @@ public sealed partial class SettingsWindow : Window
                 .Push(ImGuiStyleVar.IndentSpacing, UI.Draw.Px(21))
         );
 
-        // At first as wide as all the tabs, and never bigger than the screen.
+        // Never bigger than the screen.
         var scale = Math.Max(0.1f, ImGuiHelpers.GlobalScale);
         var view = ImGui.GetMainViewport();
         var room = view.Size * new Vector2(0.96f, 0.88f) / scale;
-        var s = ImGui.GetStyle();
-        var tabs = Pages.Sum(p => ImGui.CalcTextSize(p.Name).X + (s.FramePadding.X * 2) + s.ItemInnerSpacing.X + 1);
-        var first = UI.Draw.WindowSize(540, 520);
-        first.X = Math.Max(first.X, (tabs + (s.WindowPadding.X * 2)) / scale);
-        first = Vector2.Min(first, room);
+        var first = Vector2.Min(UI.Draw.WindowSize(740, 560), room);
         (Size, SizeCondition) = (first, ImGuiCond.FirstUseEver);
         ImGui.SetNextWindowPos(view.Pos + ((view.Size - (first * scale)) / 2), ImGuiCond.FirstUseEver);
         SizeConstraints = new WindowSizeConstraints { MinimumSize = Vector2.Min(UI.Draw.WindowSize(380, 240), room), MaximumSize = room };
@@ -96,24 +90,79 @@ public sealed partial class SettingsWindow : Window
         style = null;
     }
 
-    public override void OnClose() => confirmDelete = confirmTab = codeShown = helping = false;
+    public override void OnClose()
+    {
+        confirmDelete = confirmTab = codeShown = false;
+        Turn(Tab.Settings);
+    }
 
     public override void OnOpen() => find = person = "";
 
     private readonly HelpPage help;
-    private bool helping;
+
+    private enum Tab
+    {
+        Settings,
+        Actions,
+        Help,
+    }
+
+    private Tab tab;
+
+    // Until ImGui has changed to it as well. A window that opens can show another one for a frame.
+    private int turning;
+
+    public bool OnActions => tab == Tab.Actions;
+
+    private void Turn(Tab to)
+    {
+        if (tab == Tab.Actions && to != Tab.Actions)
+            plugin.ActionEditor.Leave();
+        (tab, turning) = (to, 3);
+    }
+
+    private void Tabbed()
+    {
+        using var bar = ImRaii.TabBar("top");
+        if (!bar)
+            return;
+        foreach (var t in Enum.GetValues<Tab>())
+        {
+            using var item = ImRaii.TabItem(t.ToString(), turning > 0 && t == tab ? ImGuiTabItemFlags.SetSelected : ImGuiTabItemFlags.None);
+            if (!item)
+                continue;
+            if (turning == 0 && t != tab)
+            {
+                Turn(t);
+                (find, turning) = ("", 0);
+                if (t == Tab.Actions)
+                    plugin.ActionEditor.Open();
+            }
+        }
+
+        turning = Math.Max(0, turning - 1);
+    }
 
     public void OpenPages()
     {
         IsOpen = true;
-        (find, helping) = ("", false);
+        find = "";
+        Turn(Tab.Settings);
+        BringToFront();
+    }
+
+    public void OpenActions()
+    {
+        (IsOpen, find) = (true, "");
+        if (tab != Tab.Actions)
+            Turn(Tab.Actions);
         BringToFront();
     }
 
     public void OpenHelp()
     {
         OpenPages();
-        helping = true;
+        Turn(Tab.Help);
     }
 
     private void Check(string label, ref bool value, string help = "", Action? changed = null)
@@ -135,15 +184,15 @@ public sealed partial class SettingsWindow : Window
         ImGui.AlignTextToFramePadding();
         ImGui.TextUnformatted(s);
         PointAt(s);
-        ImGui.SameLine(UI.Draw.Px(130));
+        ImGui.SameLine(UI.Draw.Px(136));
     }
 
     private void Section(string name)
     {
         section = name;
         Learn(name);
-        // The first one is at the top already.
-        if (ImGui.GetCursorPosY() > UI.Draw.Px(10))
+        // The first one is right below the name of its section.
+        if (ImGui.GetCursorPosY() > headed + 1)
             ImGui.Dummy(new Vector2(0, UI.Draw.Px(8)));
         UI.Draw.Words(name, plugin.Theme.Accent);
         PointAt(name);
@@ -204,33 +253,23 @@ public sealed partial class SettingsWindow : Window
     private void DrawPages()
     {
         var c = plugin.Config;
-        if (Searching(c))
-            return;
-        if (helping)
+        Tabbed();
+        ImGui.Spacing();
+        switch (tab)
         {
-            using var pages = Scrolling("help");
-            if (pages)
+            case Tab.Actions when !ChatWindow.GameReady:
+                ImGui.TextDisabled("Here once you're logged in.");
+                break;
+            case Tab.Actions:
+                plugin.ActionEditor.Draw();
+                break;
+            case Tab.Help:
                 help.Draw();
-            return;
-        }
-
-        using var tabs = ImRaii.TabBar("tabs", ImGuiTabBarFlags.FittingPolicyScroll);
-        if (!tabs)
-            return;
-        var to = open;
-        foreach (var (name, draw) in Pages)
-            Page(name, draw, name == to);
-        open = "";
-
-        void Page(string name, Action<Configuration> draw, bool select)
-        {
-            using var t = ImRaii.TabItem(name, select ? ImGuiTabItemFlags.SetSelected : ImGuiTabItemFlags.None);
-            if (!t)
-                return;
-            drawing = name;
-            using var scroll = Scrolling(name);
-            if (scroll)
-                draw(c);
+                break;
+            default:
+                if (!Searching(c))
+                    DrawGroups(c);
+                break;
         }
     }
 

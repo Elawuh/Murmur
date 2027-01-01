@@ -1409,12 +1409,7 @@ public sealed unsafe partial class WindowTests
         Frames(3);
         plugin.Settings.IsOpen = true;
         Frames(4);
-        SettingsPage("Tabs");
-        var page = LineOf("Customtabs");
-        io.AddMousePosEvent(page.X + 20, page.Y + 5);
-        Frames(2);
-        io.AddMouseWheelEvent(0, -3);
-        Frames(6);
+        SettingsPage("Tells");
         Shot("b6-settings");
         void Pick(string name)
         {
@@ -1467,13 +1462,7 @@ public sealed unsafe partial class WindowTests
         w.Open(own[0]);
         Frames(5);
         Ok("tells: opening one from the tabs gives it a popout", DockOf(own[0]) is { Tells: false } && w.View != own[0], Look());
-        SettingsPage("Tabs");
-        io.AddMousePosEvent(page.X + 20, page.Y + 5);
-        Frames(2);
-        io.AddMouseWheelEvent(0, 50);
-        Frames(6);
-        io.AddMouseWheelEvent(0, -3);
-        Frames(6);
+        SettingsPage("Tells");
         Pick("Owntabs");
         Ok("tells: from each to the tabs", !config.TellWindow && !config.Popouts.Exists(Convs.IsTell), Look());
         Pick("Ownpopouts");

@@ -8,6 +8,7 @@ public sealed unsafe partial class WindowTests
     {
         var (config, before) = (plugin.Config, H);
         H = 900;
+        config.FoldedSettings.Clear();
         plugin.Save();
         var open = Newtonsoft.Json.JsonConvert.SerializeObject(config);
         plugin.Settings.IsOpen = true;
@@ -48,6 +49,8 @@ public sealed unsafe partial class WindowTests
         Ok("search: each option only once", Paint.Letters().Split("Checkspelling").Length == 2);
         Find("lifestream travel");
         Ok("search: looks in the explanations too", Paint.Letters().Contains("Clickableplaces"), Paint.Letters());
+        Find("free company icons");
+        Ok("search: options in columns too", Paint.Letters().Contains("FreeCompanyicons"), Paint.Letters());
         Find("saved chat");
         Ok("search: buttons as well", Paint.Letters().Contains("Deletesavedchat"));
         Find("qqq");

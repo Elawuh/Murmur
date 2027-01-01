@@ -62,7 +62,7 @@ public sealed unsafe partial class WindowTests
         plugin.ActionEditor.Open();
         Frames(6);
         Shot("4b-actions");
-        Fits("the actions fit", "x###MurmurActions");
+        Fits("the actions fit", "x###MurmurSettings");
         plugin.ActionEditor.New(true);
         Frames(4);
         Shot("4c-macros");
@@ -78,9 +78,11 @@ public sealed unsafe partial class WindowTests
         List<(string, float)> over = [];
         Frames(4);
         Fits("settings first open on the screen", "x###MurmurSettings");
-        foreach (var page in new[] { "Look", "Colours", "Messages", "Alerts", "Tabs", "Players", "Integrations", "Browser", "Performance" })
+        foreach (var chapter in plugin.Settings.Chapters)
         {
-            SettingsPage(page);
+            var page = chapter.Name;
+            SettingsPage(chapter.Topics[0].Name);
+            plugin.Config.FoldedSettings.Clear();
             ImGui.SetWindowPos("x###MurmurSettings", new Vector2(10, 10));
             Frames(2);
             Shot("5-" + page);
@@ -98,15 +100,15 @@ public sealed unsafe partial class WindowTests
         Frames(4);
         Fits("settings fit when small", "x###MurmurSettings");
         Shot("5-small");
-        var inside = Inside("Performance");
+        var inside = Inside("More");
         Ok("sizes: small settings scroll", inside.ScrollMax.Y > 0, inside.ScrollMax);
         ImGui.SetWindowSize("x###MurmurSettings", new Vector2(9999));
         Frames(4);
         Fits("settings fit when as big as they go", "x###MurmurSettings");
         Ok(
             "sizes: and the page fills them",
-            Inside("Performance").Size.Y > ImGuiP.FindWindowByName("x###MurmurSettings").Size.Y * 0.6f,
-            Inside("Performance").Size
+            Inside("More").Size.Y > ImGuiP.FindWindowByName("x###MurmurSettings").Size.Y * 0.6f,
+            Inside("More").Size
         );
         Shot("5-big");
         plugin.Settings.IsOpen = false;
@@ -120,7 +122,11 @@ public sealed unsafe partial class WindowTests
         {
             var windows = ImGui.GetCurrentContext().Windows;
             for (var i = 0; i < windows.Size; i++)
-                if (windows[i].WasActive && Marshal.PtrToStringUTF8((nint)windows[i].Name) is { } n && n.Contains("MurmurSettings/" + page))
+                if (
+                    windows[i].WasActive
+                    && Marshal.PtrToStringUTF8((nint)windows[i].Name) is { } n
+                    && n.Contains("MurmurSettings/page" + page)
+                )
                     return windows[i];
             throw new InvalidOperationException("no page");
         }

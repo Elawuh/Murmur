@@ -249,7 +249,7 @@ public sealed unsafe partial class WindowTests
 
     private void SettingsWindowShows(string option)
     {
-        SettingsPage("Look", true);
+        SettingsPage("Colours", true);
         Ok("settings: the option shows in blocks", Paint.Letters().Contains(option));
         plugin.Settings.IsOpen = false;
         Frames(2);

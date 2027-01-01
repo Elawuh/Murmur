@@ -72,7 +72,7 @@ public sealed unsafe partial class WindowTests
         Shot("93b-company-menu");
         ImGuiP.ClosePopupToLevel(0, false);
         plugin.Settings.IsOpen = true;
-        SettingsPage("Messages");
+        SettingsPage("Names");
         Frames(3);
         // The arrow of the list right behind its label.
         var row = LineOf("Namelength");

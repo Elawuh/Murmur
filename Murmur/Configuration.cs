@@ -72,6 +72,9 @@ public sealed class Configuration : IPluginConfiguration
     public List<string>? PinnedTools;
     public List<string>? ToolOrder;
     public List<string> HiddenTools = [];
+
+    // Sections of the settings that are folded away, by name.
+    public HashSet<string> FoldedSettings = [];
     public Layout Layout = Layout.Blocks;
     public bool RowColours = true;
     public bool BlockColours;

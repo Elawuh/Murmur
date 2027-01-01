@@ -149,7 +149,7 @@ public sealed unsafe partial class WindowTests
 
         plugin.Settings.IsOpen = true;
         Frames(4);
-        SettingsPage("Typing");
+        SettingsPage("Spelling");
         Shot("53-spelling-settings");
         plugin.Settings.IsOpen = false;
         Frames(2);

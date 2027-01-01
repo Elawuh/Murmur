@@ -30,6 +30,8 @@ public sealed unsafe partial class WindowTests
         Frames(4);
         Shot("104-start");
         Ok("start: shows", Shows());
+        Press("Featuresandcommands");
+        Frames(3);
         Press("Commandsandtips");
         Frames(3);
         Shot("104-start-help");

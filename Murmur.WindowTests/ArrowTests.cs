@@ -101,7 +101,7 @@ public sealed unsafe partial class WindowTests
         Ok("flash for: opening it stops that", !plugin.Flashes(Convs.Party) && !plugin.Flashes("tab:flash"));
         plugin.Settings.IsOpen = true;
         Frames(3);
-        SettingsPage("Alerts");
+        SettingsPage("Flashing");
         Shot("n1-flash-settings");
         plugin.Settings.IsOpen = false;
         config.FlashFor.Clear();

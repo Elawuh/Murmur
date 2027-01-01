@@ -5,8 +5,8 @@ using Murmur.Game;
 
 namespace Murmur.UI;
 
-// Murmur's commands and what is easy to miss, for the settings and the welcome window.
-public sealed class HelpPage(Plugin plugin)
+// What Murmur can do, its commands and what is easy to miss, for the settings and the welcome window.
+public sealed partial class HelpPage(Plugin plugin)
 {
     private const string Home = "https://github.com/elawuh/Murmur";
 
@@ -34,6 +34,25 @@ public sealed class HelpPage(Plugin plugin)
     }
 
     public void Draw()
+    {
+        using var tabs = ImRaii.TabBar("help");
+        if (!tabs)
+            return;
+        Page("Features", DrawFeatures);
+        Page("Commands and tips", DrawCommands);
+    }
+
+    private static void Page(string name, Action draw)
+    {
+        using var tab = ImRaii.TabItem(name);
+        if (!tab)
+            return;
+        using var scroll = ImRaii.Child(name, Vector2.Zero, false, ImGuiWindowFlags.NoBackground);
+        if (scroll)
+            draw();
+    }
+
+    private void DrawCommands()
     {
         var (wide, first) = (ImGui.GetContentRegionAvail().X, UI.Draw.Px(140));
         Title("Commands");

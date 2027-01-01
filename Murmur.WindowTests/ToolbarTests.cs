@@ -159,7 +159,7 @@ public sealed unsafe partial class WindowTests
         Ok("toolbar: but one to leave a search", Shown("find"));
         w.Search.Close();
         Frames(3);
-        SettingsPage("Look", true);
+        SettingsPage("Window", true);
         ImGui.GetIO().AddMousePosEvent(400, 400);
         for (var i = 0; i < 12 && !Paint.Letters().Contains("Chatlogs"); i++)
         {

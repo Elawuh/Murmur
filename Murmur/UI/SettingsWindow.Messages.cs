@@ -61,12 +61,6 @@ public sealed partial class SettingsWindow
         Check("Combine repeated messages", ref c.CollapseRepeats);
         Check("Combine loot, gil and EXP", ref c.TidyLog, "Click to expand.");
 
-        Section("Names");
-        NamesPart(c);
-
-        Section("Name colours");
-        ColouredNames(c);
-
         Section("Plugin messages");
         Check("Plugin icons", ref c.PluginTags, "Instead of [Plugin].");
         PluginColours(c);
@@ -82,6 +76,13 @@ public sealed partial class SettingsWindow
 
         Section("Highlighted words");
         Words(c);
+    }
+
+    private void NamePart(Configuration c)
+    {
+        NamesPart(c);
+        Section("Name colours");
+        ColouredNames(c);
     }
 
     private void PartyChanges(Configuration c) => Check("Party joins and leaves", ref c.PartyChanges, "In the Party tab.");

@@ -149,7 +149,7 @@ public sealed unsafe partial class WindowTests
         Frames(6);
 
         Leave();
-        SettingsPage("Typing", true);
+        SettingsPage("Opening and sending", true);
         Shot("113-enter-opens");
         var all = Paint.Letters();
         Ok("enter: in the settings", all.Contains("EnteropensRaidnight") && all.Contains("Shift+EnteropensLasttell"), all);
@@ -295,7 +295,7 @@ public sealed unsafe partial class WindowTests
         (plugin.Config.CompanyInBox, plugin.Config.ShellInBox) = (false, false);
         plugin.Settings.IsOpen = true;
         Frames(3);
-        SettingsPage("Typing", true);
+        SettingsPage("Text box", true);
         ImGui.GetIO().AddMousePosEvent(500, 400);
         Frames(2);
         ImGui.GetIO().AddMouseWheelEvent(0, -4);

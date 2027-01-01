@@ -402,7 +402,6 @@ public sealed partial class Plugin : IDalamudPlugin
         windows.AddWindow(Duel);
         windows.AddWindow(Compose);
         windows.AddWindow(NoteWindow);
-        windows.AddWindow(ActionEditor);
         windows.AddWindow(Logs);
         Panels = new Panels(this, windows);
         SyncPopouts();
@@ -752,7 +751,7 @@ public sealed partial class Plugin : IDalamudPlugin
     public const string Help = """
         Show or hide Murmur
         /murmur config → Settings
-        /murmur help → All commands and a few tips
+        /murmur help → Features, commands and tips
         /murmur actions → Actions, macros and buttons
         /murmur logs → Your saved chat
         /murmur note → Write a note and pin it
@@ -893,7 +892,7 @@ public sealed partial class Plugin : IDalamudPlugin
             Side.PutBack();
             Window.PutBack();
             Panels.PutBack();
-            astray.UnionWith([Settings, Duel, Compose, NoteWindow, Logs, ActionEditor]);
+            astray.UnionWith([Settings, Duel, Compose, NoteWindow, Logs]);
             resetPlaces = false;
             SaveQuietly();
         }
@@ -913,7 +912,7 @@ public sealed partial class Plugin : IDalamudPlugin
         get
         {
             static int One(Window w) => w.IsOpen ? 1 : 0;
-            return One(Settings) + One(Start) + One(Duel) + One(Compose) + One(NoteWindow) + One(ActionEditor) + One(Logs);
+            return One(Settings) + One(Start) + One(Duel) + One(Compose) + One(NoteWindow) + One(Logs);
         }
     }
 

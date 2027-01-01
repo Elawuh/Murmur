@@ -179,7 +179,7 @@ public sealed unsafe partial class WindowTests
         Ok("prefer: and the first still knows its own", Sent() == "" && config.PausedTwice.Count == 1);
         var state = OtherPlugins.State;
         OtherPlugins.State = _ => PluginState.On;
-        SettingsPage("Players", true);
+        SettingsPage("Side tabs", true);
         ImGui.GetIO().AddMousePosEvent(300, 350);
         Frames(2);
         for (var i = 0; i < 12; i++)

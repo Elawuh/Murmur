@@ -7,18 +7,16 @@ namespace Murmur.UI;
 
 public sealed partial class SettingsWindow
 {
-    private void Players(Configuration c)
+    private void AboutThem(Configuration c)
     {
-        Section("Names");
-        NamesPart(c);
-
-        Section("About them");
         Check("Focus target on name hover", ref c.HoverFocus, "Not in combat.");
         Check("Friends' online status", ref c.OnlineDots, "On their tells.");
         Check("Show Moodles", ref c.Moodles, "Needs the Moodles plugin.");
         FollowNames(c);
+    }
 
-        Section("Side tabs");
+    private void SideTabs(Configuration c)
+    {
         Check("Who's online", ref c.OnlineTab, "Friends, free company and linkshells.");
         Check("Nearby players", ref c.ZoneTab, "Not in PvP.");
         if (c.ZoneTab)
@@ -46,24 +44,23 @@ public sealed partial class SettingsWindow
             PairParts(c);
             Preferred(c);
         }
+    }
 
-        Section("Nicknames");
+    private void NicknamePart(Configuration c)
+    {
         if (plugin.Nicknames.All.Count == 0)
             ImGui.TextDisabled("Right-click a name to give someone one.");
         LongList("nicknames", NicknameList);
+    }
 
-        Section("Favourites");
+    private void FavouritePart(Configuration c)
+    {
         ImGui.TextDisabled(
             plugin.Favourites.All.Count == 0
                 ? "They flash in any chat. Right-click a name to add someone."
                 : "What they say flashes in any chat."
         );
         LongList("favourites", Favourites);
-
-        if (plugin.Alts.All.Count == 0)
-            return;
-        Section("Linked characters");
-        LongList("alts", Linked);
     }
 
     private void FollowNames(Configuration c)

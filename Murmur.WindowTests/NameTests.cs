@@ -275,7 +275,7 @@ public sealed unsafe partial class WindowTests
         Frames(3);
         plugin.Settings.IsOpen = true;
         Frames(4);
-        SettingsPage("Players");
+        SettingsPage("Names");
         Shot("87-settings");
         plugin.Settings.IsOpen = false;
         Frames(2);

@@ -73,7 +73,7 @@ public sealed class StartWindow : Window
             Choices(plugin.Config);
 
         ImGui.Spacing();
-        if (ImGui.Button(helping ? "Back" : "Commands and tips"))
+        if (ImGui.Button(helping ? "Back" : "Features and commands"))
             (helping, centre) = (!helping, 3);
         ImGui.SameLine();
         if (ImGui.Button("More settings"))

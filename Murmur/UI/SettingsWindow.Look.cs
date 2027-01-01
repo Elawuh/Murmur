@@ -7,10 +7,11 @@ namespace Murmur.UI;
 
 public sealed partial class SettingsWindow
 {
-    private void Look(Configuration c)
+    private void ThemePart(Configuration c)
     {
-        Section("Theme and text");
         Themes(c);
+        if (c.Theme == Theme.OwnName)
+            MyTheme(c);
         Label("Layout");
         if (Choice("Blocks", c.Layout == Layout.Blocks))
         {
@@ -23,7 +24,6 @@ public sealed partial class SettingsWindow
             c.Layout = Layout.Rows;
             plugin.Save();
         }
-        TextByChannel(c);
         if (c.Layout == Layout.Blocks)
             Check("Line up text", ref c.LineUp, "After the name.");
 
@@ -72,8 +72,10 @@ public sealed partial class SettingsWindow
             plugin.RebuildFont();
             plugin.Save();
         }
+    }
 
-        Section("Window");
+    private void WindowPart(Configuration c)
+    {
         Percent("Opacity", ref c.Opacity);
         if (c.Layout == Layout.Blocks)
             Percent("Block opacity", ref c.BlockOpacity);
@@ -89,23 +91,25 @@ public sealed partial class SettingsWindow
         if (ImGui.IsItemHovered())
             UI.Draw.Tip("Or use /murmur reset.");
 
-        Section("Hide");
+        Section("Buttons along the top");
+        ToolPart(c);
+
+        Section("Server info bar");
+        BarPart(c);
+    }
+
+    private void HidePart(Configuration c)
+    {
         Check("Hide game chat", ref c.HideNative);
         NeedsChat2Off();
         if (c is { HideNative: true, TakeKeys: false })
-            ImGui.TextDisabled("Enter opens the hidden chat. Turn on chat keys in Typing.");
+            ImGui.TextDisabled("Enter opens the hidden chat. Turn on chat keys under Writing.");
         ImGui.TextUnformatted("Hide Murmur");
         using (ImRaii.PushIndent())
             Hiding(c);
 
-        Section("Buttons along the top");
-        ToolPart(c);
-
         Section("Duties");
         DutyPart(c);
-
-        Section("Server info bar");
-        BarPart(c);
     }
 
     private void Hiding(Configuration c)
@@ -181,7 +185,7 @@ public sealed partial class SettingsWindow
         if (Choice("Custom", c.Theme == Theme.OwnName))
             StartOwn(c);
         if (ImGui.IsItemHovered())
-            UI.Draw.Tip("Your own colours, under Colours.");
+            UI.Draw.Tip("Your own colours.");
         ImGui.SameLine();
 
         ImGui.NewLine();
@@ -360,12 +364,8 @@ public sealed partial class SettingsWindow
 
     private void PluginColours(Configuration c) => Strength("Plugin colours", ref c.AlertStrength);
 
-    private void ColourPage(Configuration c)
+    private void ColourPart(Configuration c)
     {
-        Themes(c);
-        if (c.Theme == Theme.OwnName)
-            MyTheme(c);
-
         Section("Names and alerts");
         ColouredNames(c);
         if (c is { NameColours: true, JobColours: true } && ImGui.BeginTable("jobs", 3))

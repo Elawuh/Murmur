@@ -76,7 +76,7 @@ public sealed unsafe partial class WindowTests
         Choose("Addabutton");
         Frames(3);
         editor.IsOpen = false;
-        editor.OnClose();
+        editor.Leave();
         Frames(4);
         Ok("arrow: one left unfinished goes", logs.Items.Count == 1, logs.Items.Count);
 
@@ -155,7 +155,7 @@ public sealed unsafe partial class WindowTests
         plugin.Settings.IsOpen = true;
         Frames(4);
         Ok("menu sound: a window opens", menuHeard is [Murmur.Game.MenuSound.Opens], string.Join(" ", menuHeard));
-        SettingsPage("Typing", true);
+        SettingsPage("Opening and sending", true);
         Frames(6);
         menuHeard.Clear();
         var typing = c.KeepFocus;

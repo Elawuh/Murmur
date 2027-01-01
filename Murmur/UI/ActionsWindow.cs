@@ -2,15 +2,14 @@ using System.Numerics;
 using System.Text;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
-using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
-using Dalamud.Interface.Windowing;
 using Murmur.Core;
 using Murmur.Game;
 
 namespace Murmur.UI;
 
-public sealed partial class ActionsWindow : Window
+// The Actions tab of the settings.
+public sealed partial class ActionsWindow
 {
     private enum Page
     {
@@ -23,7 +22,6 @@ public sealed partial class ActionsWindow : Window
     private readonly ImGui.ImGuiInputTextCallbackDelegate lineCallback,
         callback,
         next;
-    private IDisposable? style;
     private Page page;
     private CustomCommand? open;
     private BarButton? button;
@@ -45,7 +43,6 @@ public sealed partial class ActionsWindow : Window
     private IEnumerable<CustomCommand> Listed => All.Where(c => c.Macro == (page == Page.Macros));
 
     public ActionsWindow(Plugin plugin)
-        : base("Actions###MurmurActions")
     {
         this.plugin = plugin;
         // Kept in a field: ImGui calls it from native code, so it must never be collected.
@@ -57,8 +54,6 @@ public sealed partial class ActionsWindow : Window
             goDown = true;
             return 0;
         };
-        DisableWindowSounds = true;
-        ShowCloseButton = false;
     }
 
     public (Vector2 At, Vector2 Size) Room { get; private set; }
@@ -86,11 +81,19 @@ public sealed partial class ActionsWindow : Window
             NewButton();
     }
 
-    private void Show()
+    public bool IsOpen
     {
-        IsOpen = true;
-        BringToFront();
+        get => plugin.Settings is { IsOpen: true, OnActions: true };
+        set
+        {
+            if (value)
+                Show();
+            else if (IsOpen)
+                plugin.Settings.IsOpen = false;
+        }
     }
+
+    private void Show() => plugin.Settings.OpenActions();
 
     public void New(bool macro = false)
     {
@@ -112,7 +115,7 @@ public sealed partial class ActionsWindow : Window
     private void Pick(CustomCommand? c) =>
         (insist, open, caret, sure, said, was) = (false, c, c?.Text.Length ?? 0, false, "", c is { Macro: false } ? c.Name : "");
 
-    public override void OnClose()
+    public void Leave()
     {
         All.RemoveAll(c => c.Name.Length == 0 && c.Text.Length == 0);
         foreach (var b in BarButtons.All(Bar).Where(Unfinished).ToList())
@@ -122,49 +125,25 @@ public sealed partial class ActionsWindow : Window
         plugin.SaveQuietly();
     }
 
-    public override bool DrawConditions() => ChatWindow.GameReady && plugin.Config.Shown;
-
-    public override void PreDraw()
+    public void Draw()
     {
-        BgAlpha = 1;
-        Flags =
-            ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.NoCollapse;
-        var view = ImGui.GetMainViewport();
-        var room = view.Size * 0.95f / Math.Max(0.1f, ImGuiHelpers.GlobalScale);
-        (Size, SizeCondition) = (Vector2.Min(UI.Draw.WindowSize(690, 430), room), ImGuiCond.FirstUseEver);
-        SizeConstraints = new WindowSizeConstraints
-        {
-            MinimumSize = Vector2.Min(UI.Draw.WindowSize(560, 320), room),
-            MaximumSize = new Vector2(3000, 2400),
-        };
-        var size = Size!.Value * ImGuiHelpers.GlobalScale;
-        ImGui.SetNextWindowPos(Vector2.Max(view.Pos, view.Pos + ((view.Size - size) / 2)), ImGuiCond.FirstUseEver);
-        style = new ChatWindow.Stack2(
-            plugin.Theme.Push(UI.Draw.Scale),
-            ImRaii
-                .PushStyle(ImGuiStyleVar.WindowPadding, Vector2.Zero)
-                .Push(ImGuiStyleVar.ItemSpacing, new Vector2(UI.Draw.Px(6), UI.Draw.Px(5)))
+        using var close = ImRaii
+            .PushStyle(ImGuiStyleVar.WindowPadding, Vector2.Zero)
+            .Push(ImGuiStyleVar.ItemSpacing, new Vector2(UI.Draw.Px(6), UI.Draw.Px(5)));
+        // In a small window it can be scrolled, as the editor needs some room.
+        var size = Vector2.Max(ImGui.GetContentRegionAvail(), new Vector2(UI.Draw.Px(540), UI.Draw.Px(280)));
+        using var whole = ImRaii.Child(
+            "actions",
+            Vector2.Zero,
+            false,
+            ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.HorizontalScrollbar
         );
-    }
-
-    public override void PostDraw()
-    {
-        style?.Dispose();
-        style = null;
-    }
-
-    public override void Draw()
-    {
-        var (t, at, size) = (plugin.Theme, ImGui.GetWindowPos(), ImGui.GetWindowSize());
+        if (!whole)
+            return;
+        var at = ImGui.GetCursorScreenPos();
         Room = (at, size);
         var side = UI.Draw.Px(212);
-        UI.Draw.List.AddRectFilled(
-            at,
-            at + new Vector2(side, size.Y),
-            t.Side,
-            ImGui.GetStyle().WindowRounding,
-            ImDrawFlags.RoundCornersLeft
-        );
+        UI.Draw.List.AddRectFilled(at, at + new Vector2(side, size.Y), plugin.Theme.Side, UI.Draw.Px(10));
 
         var pad = UI.Draw.Px(10);
         ImGui.SetCursorPos(new Vector2(pad));
@@ -172,7 +151,7 @@ public sealed partial class ActionsWindow : Window
             if (left)
                 Left();
         ImGui.SetCursorPos(new Vector2(side + (pad * 1.4f), pad));
-        using (var right = ImRaii.Child("right", new Vector2(size.X - side - (pad * 2.4f), size.Y - (pad * 2)), false, Bare))
+        using (var right = ImRaii.Child("right", new Vector2(size.X - side - (pad * 1.4f), size.Y - (pad * 2)), false, Bare))
             if (right)
                 Right();
         files.Draw();
@@ -292,16 +271,9 @@ public sealed partial class ActionsWindow : Window
     {
         var side = UI.Draw.Px(22);
         var corner = new Vector2(ImGui.GetContentRegionAvail().X - side, 0);
-        ImGui.SetCursorPos(corner);
-        if (UI.Draw.IconButton("close", FontAwesomeIcon.Times, "Close", side, UI.Draw.Px(12), plugin.Theme.Dim, plugin.Theme.Raise))
-        {
-            IsOpen = false;
-            return;
-        }
-
         if (page != Page.Buttons && open is not null)
         {
-            ImGui.SetCursorPos(corner - new Vector2(side + UI.Draw.Px(2), 0));
+            ImGui.SetCursorPos(corner);
             var (icon, tip) = AsText ? (FontAwesomeIcon.ListUl, "Show it as steps") : (FontAwesomeIcon.AlignLeft, "Write it as one text");
             if (UI.Draw.IconButton("text", icon, tip, side, UI.Draw.Px(11), plugin.Theme.Dim, plugin.Theme.Raise))
             {
@@ -313,7 +285,7 @@ public sealed partial class ActionsWindow : Window
 
         if (CanShare)
         {
-            ImGui.SetCursorPos(corner - new Vector2((side + UI.Draw.Px(2)) * (page == Page.Buttons ? 1 : 2), 0));
+            ImGui.SetCursorPos(corner - new Vector2(page == Page.Buttons ? 0 : side + UI.Draw.Px(2), 0));
             ShareButton(side);
         }
 

@@ -22,9 +22,8 @@ public sealed partial class SettingsWindow
             UI.Draw.Tip($"When off, {fc}.");
     }
 
-    private void Typing(Configuration c)
+    private void Sending(Configuration c)
     {
-        Section("Opening and sending");
         Check("Open with Enter and chat keys", ref c.TakeKeys, "Uses the game's keybinds.");
         NeedsChat2Off();
         EnterOpens(c, "", "Enter opens");
@@ -56,8 +55,10 @@ public sealed partial class SettingsWindow
         Check("Keep messages sent too fast", ref c.TakeBack, "They follow in order.");
         StayHome(c);
         PopoutInput(c);
+    }
 
-        Section("Text box");
+    private void TextBox(Configuration c)
+    {
         GroupNames("Names on button", ref c.ShellOnButton, ref c.CompanyOnButton, "CW1", "FC");
         GroupNames("Names in text box", ref c.ShellInBox, ref c.CompanyInBox, "\"Message CW1\"", "\"Message Free Company\"");
         Label("Message preview");
@@ -99,21 +100,22 @@ public sealed partial class SettingsWindow
             plugin.Save();
         if (ImGui.IsItemHovered())
             UI.Draw.Tip("While you hold Enter.");
+    }
 
-        Section("Commands and suggestions");
+    private void Suggesting(Configuration c)
+    {
         Check("Autocomplete", ref c.Suggests, "When off, Tab still opens it.");
         Check("Hold Ctrl to pick by number", ref c.CtrlNumbers);
         Check("Switch channel with /p, /fc", ref c.SwitchAsTyped);
         Check("Space before / sends as text", ref c.SpaceIsText, "For lines like /shrug.");
         Check("Show what <t> and <item> are", ref c.ShowMeant, "Above the text box.");
         Check("Raise plugin windows", ref c.RaiseWindows, "When a command's window is behind others.");
+    }
 
-        Section("Sounds");
+    private void Sounds(Configuration c)
+    {
         Check("Typing sounds", ref c.TypingSounds, "When you start and stop.");
         Check("Menu and button sounds", ref c.MenuSounds);
-
-        Section("Spelling");
-        Spelling(c);
     }
 
     private void PopoutInput(Configuration c)

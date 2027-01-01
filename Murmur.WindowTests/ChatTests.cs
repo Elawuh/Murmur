@@ -803,10 +803,12 @@ public sealed unsafe partial class WindowTests
         Frames(2);
         plugin.Settings.IsOpen = true;
         Frames(4);
-        foreach (var page in SettingsPages)
+        foreach (var chapter in plugin.Settings.Chapters)
         {
-            SettingsPage(page);
-            Shot("9-settings-" + page);
+            SettingsPage(chapter.Topics[0].Name);
+            plugin.Config.FoldedSettings.Clear();
+            Frames(3);
+            Shot("9-settings-" + chapter.Name);
         }
         plugin.Settings.IsOpen = false;
         plugin.Window.TogglePop(Convs.Company);

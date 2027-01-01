@@ -204,7 +204,7 @@ public sealed unsafe partial class WindowTests
     {
         var c = plugin.Config;
         var (theme, colours) = (c.Theme, c.Colours.ToDictionary());
-        SettingsPage("Colours", true);
+        SettingsPage("Theme", true);
         c.Theme = "Smoke";
         c.Colours[Convs.Company] = 0xFF00FF00;
         Click("Copy");

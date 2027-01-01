@@ -174,7 +174,7 @@ public sealed unsafe partial class WindowTests
         Ok("favourites: until you look", !plugin.Flashes(Convs.Company));
         plugin.Settings.IsOpen = true;
         Frames(3);
-        SettingsPage("Players");
+        SettingsPage("Favourites");
         Shot("q2-favourites-settings");
         plugin.Settings.IsOpen = false;
         foreach (var key in config.Favourites.ToList())
@@ -308,8 +308,8 @@ public sealed unsafe partial class WindowTests
         Ok("layouts: an unknown name does nothing", !plugin.UseLayout("Nope") && config.Popouts.Count == 1);
         plugin.Settings.IsOpen = true;
         Frames(3);
-        SettingsPage("Tabs");
-        ImGui.GetIO().AddMousePosEvent(200, 300);
+        SettingsPage("Popouts");
+        ImGui.GetIO().AddMousePosEvent(500, 300);
         Frames(2);
         for (var i = 0; i < 6; i++)
         {

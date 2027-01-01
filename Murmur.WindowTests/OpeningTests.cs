@@ -79,7 +79,7 @@ public sealed unsafe partial class WindowTests
 
         (during, hudUp, gameChat) = (null, hud, true);
         plugin.Settings.IsOpen = true;
-        SettingsPage("Look");
+        SettingsPage("Hiding and duties");
         ImGui.GetIO().AddMousePosEvent(380, 400);
         Frames(2);
         for (var i = 0; i < 40 && !Paint.Letters().Contains("Staysopen"); i++)
@@ -98,7 +98,8 @@ public sealed unsafe partial class WindowTests
             shown
         );
         Shot("43d-opening");
-        ClickOn(300, 504);
+        var opens = LineOf("Opensfor");
+        ClickOn(opens.X + 150, opens.Y + 8);
         Frames(4);
         Shot("43e-opens-for");
         Ok("opening: the channels are there to tick", Paint.Letters().Contains("Novice") && Paint.Letters().Contains("Emote"));

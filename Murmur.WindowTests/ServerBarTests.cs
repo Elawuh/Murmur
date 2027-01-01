@@ -86,7 +86,7 @@ public sealed unsafe partial class WindowTests
         Ok("bar: each can be picked for here alone", page.Contains("notonthebar") && !page.Contains("42ms"), page);
         plugin.Settings.IsOpen = true;
         Frames(4);
-        SettingsPage("Look");
+        SettingsPage("Window");
         ImGui.GetIO().AddMousePosEvent(300, 300);
         Frames(2);
         ImGui.GetIO().AddMouseWheelEvent(0, -30);

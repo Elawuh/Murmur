@@ -38,20 +38,6 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
     private readonly Queue<Action> ticks = [];
     private WindowSystem windows = null!;
     private readonly System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
-    private static readonly string[] SettingsPages =
-    [
-        "Look",
-        "Colours",
-        "Messages",
-        "Typing",
-        "Alerts",
-        "Tabs",
-        "Players",
-        "Integrations",
-        "Browser",
-        "Performance",
-        "History",
-    ];
 
     private void At(string what) => Console.WriteLine($"{clock.Elapsed.TotalSeconds, 5:0.0}s  {what}");
 
@@ -159,6 +145,15 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             TestHair();
             TestWebPage();
         }
+        // Only these, which are in the one below as well.
+        if (part == "settings")
+        {
+            TestSettingsSearch();
+            TestSettingsList();
+            TestFeatures();
+            plugin.Settings.IsOpen = false;
+            TestTopTabs();
+        }
         if (part is "" or "tools")
         {
             TestToolbar();
@@ -179,6 +174,7 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             TestChannelColours();
             TestLongLists();
             TestSettingsSearch();
+            TestSettingsList();
             TestChatTwoTabs();
             TestHomeChoice();
             TestOwnColours();
@@ -312,6 +308,7 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
         Frames(3);
     }
 
+    // With the other sections of that page folded away.
     private void SettingsPage(string name, bool open = false)
     {
         if (open)
@@ -321,12 +318,13 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
         }
 
         ImGui.SetWindowPos("x###MurmurSettings", new Vector2(60, 60));
-        var last = LineOf("History");
-        ClickOn(last.X + 8, last.Y + 9);
-        var at = LineOf(string.Concat(SettingsPages.SkipWhile(p => p != name)));
-        ClickOn(at.X + 8, at.Y + 9);
-        Frames(3);
-        Ok("settings: found the page " + name, at != new Vector2(5, 5), Paint.Letters());
+        plugin.Config.FoldedSettings.Clear();
+        foreach (var topic in plugin.Settings.Chapters.Where(c => c.Topics.Any(t => t.Name == name)).SelectMany(c => c.Topics))
+            if (topic.Name != name)
+                plugin.Config.FoldedSettings.Add(topic.Name);
+        plugin.Settings.Go(name);
+        Frames(6);
+        Ok("settings: found " + name, plugin.Config.FoldedSettings.Count > 0 && Paint.Letters().Contains(name.Replace(" ", "")), name);
     }
 
     // Opens a menu inside of the one that is open.
@@ -431,6 +429,8 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
         onChat!.DynamicInvoke(m);
     }
 
+    private bool settingsOpen;
+
     private void Frames(int n)
     {
         for (var i = 0; i < n; i++)
@@ -451,6 +451,10 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             if (plugin.ShouldDraw())
                 foreach (var w in windows.Windows.OfType<Window>().ToList())
                     DrawWindow(w);
+            // As Dalamud does.
+            if (settingsOpen && !plugin.Settings.IsOpen)
+                plugin.Settings.OnClose();
+            settingsOpen = plugin.Settings.IsOpen;
             plugin.CommandWindows.Update();
             cost.Dispose();
             plugin.MenuSound.Update(plugin.Config.MenuSounds, plugin.OpenWindows);

@@ -30,6 +30,25 @@ public static unsafe class Paint
         return null;
     }
 
+    public static List<Vector2> FindAll(string letters)
+    {
+        var dd = ImGui.GetDrawData();
+        List<Vector2> found = [];
+        for (var n = 0; n < dd.CmdListsCount; n++)
+        {
+            var all = Glyphs(dd.CmdLists[n]);
+            var text = string.Concat(all.Select(g => g.Letter));
+            for (
+                var at = text.IndexOf(letters, StringComparison.Ordinal);
+                at >= 0;
+                at = text.IndexOf(letters, at + 1, StringComparison.Ordinal)
+            )
+                found.Add(all[at].At - new Vector2(0, 4));
+        }
+
+        return found;
+    }
+
     // In a menu, where the same word can be in its header.
     public static Vector2? FindLowest(string letters)
     {
