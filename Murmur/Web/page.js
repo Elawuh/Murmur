@@ -403,7 +403,7 @@ function add(m, now) {
   tail = { last: m, block, line: said, times: null, count: 1, time: t };
 }
 
-const MARKS = { translated: "\uf1ab", silent: "\uf070", friend: "\uf500", company: "\uf024", player: "\uf0c1", lightless: "\uf0c1", both: "\uf0c1" };
+const MARKS = { translated: "\uf1ab", silent: "\uf070", friend: "\uf500", company: "\uf024", player: "\uf0c1", lightless: "\uf0c1", both: "\uf0c1", asleep: "zzz", occupied: "\uf056", posing: "\uf030" };
 const picture = (kind, what, className, alt) => {
   const i = make("img", className);
   i.src = `/api/picture?${kind}=${encodeURIComponent(what)}`;

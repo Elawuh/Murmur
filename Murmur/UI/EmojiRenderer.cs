@@ -20,13 +20,15 @@ public sealed class EmojiRenderer : IDisposable
         BothSyncsMark = "\uF8F4",
         CompanyMark = "\uF8F5",
         TranslatedMark = "\uF8F6",
-        SilentMark = "\uF8F7";
+        SilentMark = "\uF8F7",
+        AwayMark = "\uF8F8";
     public const char FirstPlugin = '\uF700',
         LastPlugin = '\uF7FF';
     public const float BigLine = 2.4f;
 
     public uint FriendColour,
         CompanyColour,
+        AwayColour,
         SyncColour,
         LightlessColour;
     public Func<PluginIcon, Vector2, float, float, bool> DrawPlugin = (_, _, _, _) => true;
@@ -152,6 +154,8 @@ public sealed class EmojiRenderer : IDisposable
                 return Inked(state, FontAwesomeIcon.Language);
             if (rest.StartsWith("\uF8F7"u8))
                 return Inked(state, FontAwesomeIcon.EyeSlash);
+            if (rest.StartsWith("\uF8F8"u8))
+                return Mark(state, (centre, px, alpha) => StatusLook.Asleep(centre, px, Theme.Alpha(AwayColour, alpha)), 1.5f);
             if (rest.Length > 2)
             {
                 var c = (char)(((rest[0] & 0xF) << 12) | ((rest[1] & 0x3F) << 6) | (rest[2] & 0x3F));

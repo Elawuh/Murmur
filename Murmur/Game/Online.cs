@@ -15,6 +15,8 @@ public enum Presence
     Offline,
     Online,
     Away,
+    Busy,
+    Posing,
 }
 
 public sealed unsafe class Online : IDisposable
@@ -139,11 +141,29 @@ public sealed unsafe class Online : IDisposable
         return found;
     }
 
-    // One bit for each row of the game's list of online states: 17 is away, 47 is online.
+    // Rows of the game's list of online states.
+    public const int BusyRow = 12,
+        AwayRow = 17,
+        PosingRow = 18,
+        OnlineRow = 47;
+
+    // One bit for each of them. Of several, the game shows them in this order too.
     public static Presence FromState(ulong s) =>
-        (s & (1ul << 17)) != 0 ? Presence.Away
-        : (s & (1ul << 47)) != 0 ? Presence.Online
+        (s & (1ul << BusyRow)) != 0 ? Presence.Busy
+        : (s & (1ul << AwayRow)) != 0 ? Presence.Away
+        : (s & (1ul << PosingRow)) != 0 ? Presence.Posing
+        : (s & (1ul << OnlineRow)) != 0 ? Presence.Online
         : Presence.Offline;
+
+    // Of someone who can be seen, where the game only gives the one it shows.
+    public static Presence FromRow(uint row) =>
+        row switch
+        {
+            BusyRow => Presence.Busy,
+            AwayRow => Presence.Away,
+            PosingRow => Presence.Posing,
+            _ => Presence.Online,
+        };
 
     private static bool AskGame()
     {

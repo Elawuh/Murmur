@@ -53,7 +53,9 @@ main { position: relative; flex: 1; display: flex; flex-direction: column; min-w
 .count { flex: none; min-width: .9rem; padding: 0 .2rem; border-radius: 1rem; background: var(--accent); color: var(--on); font-size: .68rem; font-weight: 500; line-height: 1; align-content: center; height: .9rem; text-align: center; }
 .count { position: absolute; right: -.2rem; top: -.1rem; }
 .dot { position: absolute; left: calc(var(--tab) - .65rem); bottom: .1rem; width: .65rem; height: .65rem; border: .14rem solid var(--side); border-radius: 50%; background: #7bd88f; }
-.dot.away { background: #f2c14e; }
+.dot.away { background: var(--asleep); }
+.dot.busy { background: var(--occupied); }
+.dot.posing { background: var(--posing); }
 .dot.offline { background: var(--side); box-shadow: inset 0 0 0 .1rem var(--dim); }
 .dot.old { opacity: .5; }
 .waits { position: absolute; left: 0; bottom: 0; padding: .15rem; font-size: .6rem; color: color-mix(in srgb, var(--ink) 85%, var(--side)); border-radius: 50%; background: var(--side); }
@@ -107,7 +109,7 @@ header h1 { flex: 1; min-width: 0; font-size: 1rem; font-weight: 500; overflow: 
 .member .who { flex: none; max-width: 72%; }
 .member.away, .member.offline { opacity: .7; }
 .many { flex: none; padding-left: .2rem; color: var(--dim); }
-.busy { flex: none; width: .65rem; height: .65rem; margin-left: .25rem; border: .1rem solid var(--accent); border-top-color: transparent; border-radius: 50%; animation: turn 1s linear infinite; }
+span.busy:not(.dot) { flex: none; width: .65rem; height: .65rem; margin-left: .25rem; border: .1rem solid var(--accent); border-top-color: transparent; border-radius: 50%; animation: turn 1s linear infinite; }
 @keyframes turn { to { transform: rotate(1turn); } }
 .fold .fa { flex: none; width: .9rem; color: var(--dim); font-size: .65rem; text-align: center; }
 .member, .inset { padding-left: 1.5rem !important; }
@@ -164,6 +166,7 @@ span.face { display: inline-block; align-content: center; text-align: center; fo
 .mark { display: inline-block; font-size: .86em; margin-left: .32em; vertical-align: .02em; }
 .mark.player, .mark.lightless, .mark.both { font-size: .9em; }
 .mark.friend { color: var(--friend); } .mark.company { color: var(--company); } .mark.player { color: var(--player); } .mark.lightless { color: var(--lightless); }
+.mark.asleep { font-family: inherit; font-weight: 700; font-style: italic; color: var(--asleep); } .mark.occupied { color: var(--occupied); } .mark.posing { color: var(--posing); }
 .mark.translated, .mark.silent { margin-left: 0; }
 .mark.both { position: relative; color: var(--player); }
 .mark.both::before { content: attr(data-icon); position: absolute; inset: 0; color: var(--lightless); }

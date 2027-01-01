@@ -537,7 +537,8 @@ public sealed partial class StreamView
             if (away && c.ShowWorlds && !mask.On)
                 sb.Append(c.WorldIcon ? m.World : $" ({m.World})");
             var marks =
-                (c.FriendIcon && plugin.People.IsFriend(m.Name, m.World) ? EmojiRenderer.FriendMark : "")
+                (c.AwayIcon && !m.Mine && plugin.People.IsAway(m.Name, m.World) ? EmojiRenderer.AwayMark : "")
+                + (c.FriendIcon && plugin.People.IsFriend(m.Name, m.World) ? EmojiRenderer.FriendMark : "")
                 + (
                     c.CompanyIcon && !m.Mine && m.Conv != Convs.Company && plugin.People.IsCompany(m.Name, m.World)
                         ? EmojiRenderer.CompanyMark

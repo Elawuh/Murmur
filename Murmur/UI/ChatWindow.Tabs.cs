@@ -392,7 +392,7 @@ public sealed partial class ChatWindow
         if (dot.Is == Presence.Offline)
             dl.AddCircle(spot, UI.Draw.Px(3), Theme.Alpha(t.Dim, a), 0, Math.Max(1, UI.Draw.Px(1.5f)));
         else
-            dl.AddCircleFilled(spot, UI.Draw.Px(3.5f), Theme.Alpha(dot.Is == Presence.Away ? AwayDot : OnlineDot, a));
+            dl.AddCircleFilled(spot, UI.Draw.Px(3.5f), Theme.Alpha(StatusLook.Has(dot.Is) ? StatusLook.Colour(dot.Is, t) : OnlineDot, a));
     }
 
     public static void ReplyMark(Plugin plugin, Vector2 at, float side, float alpha)
@@ -423,7 +423,8 @@ public sealed partial class ChatWindow
         plugin.Config.OnlineDots && Convs.IsTell(conv) && Convs.ReplyTarget(conv) is { } t ? plugin.Online.Of(t.Name, t.World) : default;
 
     private string OnlineText((Presence Is, DateTime At, bool Fresh) o) =>
-        $"{o.Is}, " + (o.At == default ? "may be old" : $"as of {o.At.ToString(plugin.Config.Clock24 ? "HH:mm" : "h:mm")}");
+        $"{StatusLook.Called(o.Is)}, "
+        + (o.At == default ? "may be old" : $"as of {o.At.ToString(plugin.Config.Clock24 ? "HH:mm" : "h:mm")}");
 
     private void RailMenu(string conv)
     {

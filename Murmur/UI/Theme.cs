@@ -93,6 +93,12 @@ public sealed class Theme
 
     public uint Link => Plain(Convs.Company);
 
+    public uint Away => Light ? Hex("9a6a0c") : Hex("f0b44f");
+
+    public uint Busy => Light ? Hex("c03a3a") : Hex("f27272");
+
+    public uint Posing => Light ? Hex("a03c8c") : Hex("eb9bd8");
+
     public uint Lightless => Light ? Hex("6b3fb0") : Hex("c8b0ff");
 
     public static void Use(Configuration c)

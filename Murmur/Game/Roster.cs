@@ -239,7 +239,7 @@ public sealed class Roster(Plugin plugin)
             .ToList();
         known[id] = (new Members([.. everyone.Where(m => IsOn(m.Is))], everyone), DateTime.UtcNow);
 
-        static bool IsOn(Presence now) => now is Presence.Online or Presence.Away;
+        static bool IsOn(Presence now) => now >= Presence.Online;
     }
 
     public void Clear()

@@ -7,8 +7,6 @@ namespace Murmur.Game;
 
 public sealed unsafe class Standing
 {
-    private const uint AwayStatus = 17;
-
     public Func<State> Read = ReadInGame;
     public System.Action Join = () =>
     {
@@ -69,7 +67,7 @@ public sealed unsafe class Standing
         var p = PlayerState.Instance();
         var n = InfoProxyNoviceNetwork.Instance();
         return new State(
-            Svc.Objects.LocalPlayer?.OnlineStatus.RowId == AwayStatus,
+            Svc.Objects.LocalPlayer?.OnlineStatus.RowId == Online.AwayRow,
             n != null && n->IsInNoviceNetwork,
             p != null && (p->IsMentor() || p->IsNovice() || p->IsReturner()),
             !Svc.Condition[ConditionFlag.BoundByDuty] && (Svc.Party.Length > 1 || InfoProxyCrossRealm.IsCrossRealmParty()),

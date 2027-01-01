@@ -868,6 +868,7 @@ public sealed partial class Plugin : IDalamudPlugin
         Fonts.Update();
         UI.Draw.SmallFont = Fonts.Small;
         UI.Draw.IconFont = Fonts.Icons;
+        EmojiArt.AwayColour = Theme.Away;
         EmojiArt.FriendColour = Theme.Colour(Convs.Party);
         EmojiArt.CompanyColour = Theme.Colour(Convs.Company);
         EmojiArt.SyncColour = Theme.Link;

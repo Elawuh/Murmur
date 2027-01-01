@@ -17,7 +17,9 @@ public sealed unsafe class People
     private readonly Dictionary<(string Name, string World), string> pairs = [];
     private HashSet<(string Name, string World)> company = [];
     private readonly HashSet<(string Name, string World)> spoke = [];
-    private DateTime nextCompany;
+    private HashSet<(string Name, string World)> away = [];
+    private DateTime nextCompany,
+        nextAway;
     private bool warned;
     private DateTime? shrunk;
     public TimeSpan Settle = TimeSpan.FromSeconds(8);
@@ -25,6 +27,7 @@ public sealed unsafe class People
     public Func<IEnumerable<(string Name, string World)>> ReadFriends = GameFriends;
     public Func<IEnumerable<(nint Address, string Name, string World)>> ReadNearby = GameNearby;
     public Func<IEnumerable<(string Name, string World)>> ReadCompany = GameCompany;
+    public Func<IEnumerable<(string Name, string World)>> ReadAway = GameAway;
     public Func<string, string, string> ReadTag = GameTag;
     public Func<string, string, List<nint>?> AskSync = Ask;
 
@@ -34,6 +37,8 @@ public sealed unsafe class People
 
     // Whether anything shows them.
     public bool ReadsSync { get; set; } = true;
+
+    public bool ReadsAway { get; set; } = true;
 
     public IEnumerable<string> Friends => friends.Select(f => f.Name);
 
@@ -45,6 +50,9 @@ public sealed unsafe class People
     public bool IsCompany(string name, string world) => company.Contains((name, world)) || spoke.Contains((name, world));
 
     public bool IsCompany(string name) => company.Any(c => c.Name == name) || spoke.Any(c => c.Name == name);
+
+    // Near, and away from keyboard.
+    public bool IsAway(string name, string world) => away.Contains((name, world));
 
     // Said something in the chat of the free company just now.
     public void Heard(string name, string world) => spoke.Add((name, world));
@@ -91,6 +99,15 @@ public sealed unsafe class People
                 }
             }
 
+            // Chats are laid out again after a change, so those of a few seconds go together.
+            if (DateTime.UtcNow >= nextAway)
+            {
+                nextAway = DateTime.UtcNow.AddSeconds(3);
+                var asleep = ReadsAway ? ReadAway().ToHashSet() : [];
+                changed |= asleep.Except(away).Concat(away.Except(asleep)).Any(p => matters(p.Name, p.World));
+                away = asleep;
+            }
+
             var lists = SyncPlugins
                 .Where(_ => ReadsSync)
                 .Select(p => (p.Name, List: AskSync(p.Plugin, p.Call)))
@@ -129,7 +146,7 @@ public sealed unsafe class People
 
     public void Clear()
     {
-        (friends, company, nextCompany) = ([], [], default);
+        (friends, company, away, nextCompany, nextAway) = ([], [], [], default, default);
         spoke.Clear();
         pairs.Clear();
     }
@@ -160,6 +177,13 @@ public sealed unsafe class People
 
     private static IEnumerable<(nint, string, string)> GameNearby() =>
         Players.Here.Select(p => (p.Address, p.Name.TextValue, p.HomeWorld.ValueNullable?.Name.ExtractText() ?? "")).ToList();
+
+    private static IEnumerable<(string, string)> GameAway() =>
+        Svc.ClientState.IsPvP
+            ? []
+            : Players
+                .Here.Where(p => p.OnlineStatus.RowId == Online.AwayRow)
+                .Select(p => (p.Name.TextValue, p.HomeWorld.ValueNullable?.Name.ExtractText() ?? ""));
 
     private static List<nint>? Ask(string plugin, string call)
     {

@@ -185,9 +185,10 @@ public sealed partial class Plugin
             using (Cost.Slow("online"))
                 Online.Update();
         People.ReadsSync = Config.PairTab || Config.SyncIcon || PreferredSync.Works;
+        People.ReadsAway = Config.AwayIcon;
         using (Cost.Slow("friends"))
             if (People.Refresh(Store.HasFrom))
-                Relook("friends or pairs");
+                Relook("friends, pairs or who is away");
         if (NameLengths.Refresh())
             Relook("name lengths");
         var allJobs = (Config.JobIcons && Config.JobIconsAll) || (Config.JobColours && Config.NameColours);

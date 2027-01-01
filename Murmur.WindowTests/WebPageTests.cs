@@ -451,7 +451,7 @@ public sealed partial class WindowTests
 
         var (readNear, roster) = (plugin.Neighbours.Read, plugin.Roster);
         var (find, ready, askFor, readOne) = (roster.Find, roster.Ready, roster.Ask, roster.Read);
-        plugin.Neighbours.Read = () => [new("Hale Winter", here, 3), new("Nell Ashby", "Kujata", 21)];
+        plugin.Neighbours.Read = () => [new("Hale Winter", here, 3), new("Nell Ashby", "Kujata", 21, Murmur.Game.Presence.Away)];
         List<string> wanted = [];
         (roster.Find, roster.Ready) = (() => [Convs.Company, "ls1"], _ => true);
         roster.Ask = id =>
@@ -476,6 +476,12 @@ public sealed partial class WindowTests
                 && around[0].GetProperty("far").GetString() == "3 y"
                 && !around[0].TryGetProperty("world", out _)
                 && around[1].GetProperty("world").GetString() == "Kujata",
+            people
+        );
+        Ok(
+            "web: and who of them is away",
+            !around[0].TryGetProperty("marks", out var none)
+                || !none.ToString().Contains("asleep") && around[1].GetProperty("marks").ToString().Contains("asleep"),
             people
         );
         List<JsonElement> Groups(JsonElement from) => from.GetProperty("groups").EnumerateArray().ToList();

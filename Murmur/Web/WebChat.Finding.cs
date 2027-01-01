@@ -179,8 +179,10 @@ public sealed partial class WebChat
 
         var around = plugin
             .Neighbours.Sorted(plugin.Config.AroundSort)
-            .Select(p => Of(p.Name, p.World) with { Far = $"{p.Distance:0} y", Marks = Marks(p.Name, p.World) })
-            .OrderByDescending(p => plugin.Config.FriendsFirst && p.Marks?.Exists(m => m != "company") == true);
+            .Select(p => Of(p.Name, p.World) with { Far = $"{p.Distance:0} y", Marks = Marks(p.Name, p.World, p.Is) })
+            .OrderByDescending(p =>
+                plugin.Config.FriendsFirst && p.Marks?.Exists(m => m is not ("company" or "asleep" or "occupied" or "posing")) == true
+            );
         var groups = r.Groups().Select(g => Group(g, open.Contains(g))).ToList();
         return JsonSerializer.Serialize(new { around, groups }, Style);
 
@@ -202,6 +204,7 @@ public sealed partial class WebChat
                             {
                                 World = null,
                                 Online = m.Is.ToString().ToLowerInvariant(),
+                                Marks = StatusOf(m.Is) is { } status ? [status] : null,
                                 Place = m.Where.Length > 0 ? m.Where : null,
                             }
                         )
@@ -222,7 +225,16 @@ public sealed partial class WebChat
             );
     }
 
-    private List<string>? Marks(string name, string world)
+    private static string? StatusOf(Presence now) =>
+        now switch
+        {
+            Presence.Away => "asleep",
+            Presence.Busy => "occupied",
+            Presence.Posing => "posing",
+            _ => null,
+        };
+
+    private List<string>? Marks(string name, string world, Presence now)
     {
         var (c, marks) = (plugin.Config, new List<string>());
         if (c.FriendIcon && plugin.People.IsFriend(name, world))
@@ -235,6 +247,8 @@ public sealed partial class WebChat
                 : by.Contains(SyncInside.PlayerSync) ? "both"
                 : "lightless"
             );
+        if (StatusOf(now) is { } status)
+            marks.Add(status);
         return marks.Count > 0 ? marks : null;
     }
 }
