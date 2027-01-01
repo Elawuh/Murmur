@@ -260,7 +260,7 @@ public sealed partial class ChatWindow : Window
     {
         if (LetsThrough)
         {
-            ClickThrough.Apply(WindowName, row.Through.At, row.Through.Side);
+            ClickThrough.Apply(WindowName, ClickThrough.Takes(row.Through.At, new Vector2(row.Through.Side)) || stream.TakesMouse);
             if (ClickThrough.Hovers(At, new Vector2(Width, height)))
                 Wake();
         }
@@ -527,7 +527,10 @@ public sealed partial class ChatWindow : Window
         return true;
     }
 
-    private string? OlderTell() => plugin.Actions.ReplyTo() is { } who ? Convs.Tell(who.Name, who.World) : null;
+    private string? OlderTell() =>
+        plugin.Actions.ReplyTo() is { } who && Convs.Tell(who.Name, who.World) is var conv && !plugin.Store.Closed.ContainsKey(conv)
+            ? conv
+            : null;
 
     // The chat itself, when it is there and has somewhere to type.
     private string? Writable(string? conv, string? tell)

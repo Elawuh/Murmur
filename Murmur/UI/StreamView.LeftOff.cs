@@ -13,6 +13,15 @@ public sealed partial class StreamView
         onLeftOff,
         onDismiss;
 
+    private int jumpsAt;
+    private (Vector2 At, Vector2 Size)? jumpUp,
+        jumpDown;
+
+    // The mouse is on one of the buttons to jump with. They work in a window that lets clicks through too.
+    public bool TakesMouse =>
+        jumpsAt == ImGui.GetFrameCount()
+        && ((jumpUp is { } u && ClickThrough.Takes(u.At, u.Size)) || (jumpDown is { } d && ClickThrough.Takes(d.At, d.Size)));
+
     // Offered until the line has been on screen for a moment, with the player there to see it.
     private (Vector2 At, Vector2 Size)? LeftOffButton()
     {

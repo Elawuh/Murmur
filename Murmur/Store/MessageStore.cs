@@ -59,7 +59,12 @@ public sealed class MessageStore
     {
         string? found = null;
         foreach (var (conv, all) in convs)
-            if (Convs.IsTell(conv) && all.FindLast(m => !m.Mine && !Skips(m)) is { } last && last.Time >= since)
+            if (
+                Convs.IsTell(conv)
+                && !Closed.ContainsKey(conv)
+                && all.FindLast(m => !m.Mine && !Skips(m)) is { } last
+                && last.Time >= since
+            )
                 (found, since) = (conv, last.Time);
         return found;
     }
@@ -312,8 +317,13 @@ public sealed class MessageStore
         Claim(m);
         if (m.Conv != Convs.Battle)
             Total++;
-        if (Closed.TryGetValue(m.Conv, out var until) && (!m.Old || m.Time > until))
-            Closed.Remove(m.Conv);
+        if (Closed.TryGetValue(m.Conv, out var until))
+        {
+            if (Wakes(m, until))
+                Closed.Remove(m.Conv);
+            else if (m.Time > until)
+                Closed[m.Conv] = m.Time;
+        }
         if (!convs.TryGetValue(m.Conv, out var list))
             convs[m.Conv] = list = [];
         if (m.Translation is { } translation)
@@ -379,11 +389,22 @@ public sealed class MessageStore
             l.RemoveRange(0, 200);
     }
 
+    // Whether it opens a closed tell again. A late translation doesn't, nor does what you sent just before closing it.
+    private bool Wakes(ChatMessage m, DateTime until) =>
+        m.Translation is null
+        && (m.Old ? m.Time > until : !(m.Mine && hidden.TryGetValue(m.Conv, out var at) && (DateTime.Now - at).Duration() < OnItsWay));
+
+    private static readonly TimeSpan OnItsWay = TimeSpan.FromSeconds(3);
+
+    // By the clock of this computer. The messages go by the server's, which can be ahead.
+    private readonly Dictionary<string, DateTime> hidden = [];
+
     // Out of the list, with its messages kept, until someone writes in it or it is opened again.
     public void HideTell(string conv, DateTime now)
     {
         MarkRead(conv);
-        Closed[conv] = now;
+        hidden[conv] = now;
+        Closed[conv] = Get(conv) is [.., var last] && last.Time > now ? last.Time : now;
         reopened.Remove(conv);
         if (Closed.Count > MostClosed)
             Closed.Remove(Closed.MinBy(c => c.Value).Key);

@@ -341,6 +341,14 @@ public sealed partial class PanelWindow : Window
         );
     }
 
+    private bool Jumps()
+    {
+        foreach (var leaf in Dock.Root.Leaves())
+            if (panels.All.GetValueOrDefault(leaf.Open) is { TakesMouse: true })
+                return true;
+        return false;
+    }
+
     public override void PostDraw()
     {
         if (shrink.Step(WindowName, (Dock.BubbleAt ?? At) + new Vector2(UI.Draw.Px(17), UI.Draw.Px(25))))
@@ -349,7 +357,7 @@ public sealed partial class PanelWindow : Window
             Shrinker.Fade(WindowName, Shown);
         if (LetsThrough)
         {
-            ClickThrough.Apply(WindowName, through.At, through.Side);
+            ClickThrough.Apply(WindowName, ClickThrough.Takes(through.At, new Vector2(through.Side)) || Jumps());
             if (Glued && ClickThrough.Hovers(At, DrawnSize))
                 plugin.Window.Wake();
         }

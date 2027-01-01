@@ -418,7 +418,7 @@ public sealed partial class Plugin : IDalamudPlugin
                 Alts.Changed();
             if (m is { Mine: false, Conv: Convs.Company, World.Length: > 0 })
                 People.Heard(m.Name, m.World);
-            if (!m.Quiet)
+            if (!m.Quiet && !Store.Closed.ContainsKey(m.Conv))
                 Panels.Join(m.Conv);
         };
         Listener.Received += OnTell;
@@ -427,7 +427,7 @@ public sealed partial class Plugin : IDalamudPlugin
         // These only mark what is new. A preview for each would be too much.
         Listener.CaughtUp += m =>
         {
-            if (!m.Quiet)
+            if (!m.Quiet && !Store.Closed.ContainsKey(m.Conv))
                 Panels.Join(m.Conv);
         };
         Listener.CaughtUp += OnTell;

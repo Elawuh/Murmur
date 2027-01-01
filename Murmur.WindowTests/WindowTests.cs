@@ -210,6 +210,7 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             TestStars();
             TestRightToLeft();
             TestReopen();
+            TestClosedTells();
             TestLetters();
             TestWhatsNew();
             TestUpdates();

@@ -137,6 +137,7 @@ public sealed partial class StreamView(Plugin plugin, string id, bool written = 
         // Before everything it lies on, so that a click goes to it and not through it.
         var newest = NewestButton();
         var leftOff = LeftOffButton();
+        (jumpsAt, jumpUp, jumpDown) = (ImGui.GetFrameCount(), leftOff, newest is { } n ? (n.At, n.Size) : null);
         var y = UI.Draw.Px(2);
         var before = glide;
         Glide(gap);

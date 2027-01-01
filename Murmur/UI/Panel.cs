@@ -23,6 +23,7 @@ public sealed class Panel
     public bool Typing => !plugin.Config.NoTextBox.Contains(Conv) && CanType;
 
     public float Beyond => stream.Beyond;
+    public bool TakesMouse => stream.TakesMouse;
 
     public bool Showing => Environment.TickCount64 - drawn < 500;
 

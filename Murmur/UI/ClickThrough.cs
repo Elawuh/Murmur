@@ -3,16 +3,15 @@ using Dalamud.Bindings.ImGui;
 
 namespace Murmur.UI;
 
-// Lets the mouse through a window to the game, apart from the button that switches it off again.
+// Lets the mouse through a window to the game, apart from the button that switches it off again and the ones to jump with.
 public static class ClickThrough
 {
     // After the window has been drawn: this counts until it is drawn the next time.
-    public static unsafe void Apply(string window, Vector2 button, float side)
+    public static unsafe void Apply(string window, bool takes)
     {
-        var g = ImGui.GetCurrentContext();
-        // Turning the camera across the button isn't a click on it.
-        if (Over(button, new Vector2(side)) && (!Held || g.ActiveId != 0))
+        if (takes)
             return;
+        var g = ImGui.GetCurrentContext();
         var root = ImGuiP.FindWindowByName(window);
         if (root.IsNull)
             return;
@@ -20,6 +19,9 @@ public static class ClickThrough
             if (g.Windows[i].RootWindow == root.Handle)
                 g.Windows[i].Flags |= ImGuiWindowFlags.NoMouseInputs;
     }
+
+    // Turning the camera across a button isn't a click on it.
+    public static bool Takes(Vector2 button, Vector2 size) => Over(button, size) && (!Held || ImGui.GetCurrentContext().ActiveId != 0);
 
     // Looked at, rather than passed by while turning the camera.
     public static bool Hovers(Vector2 at, Vector2 size) => !Held && Over(at, size);

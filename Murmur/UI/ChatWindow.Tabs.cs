@@ -485,11 +485,7 @@ public sealed partial class ChatWindow
         }
 
         if (Convs.IsTell(conv) && ImGui.Selectable("Remove from the list"))
-        {
-            plugin.Store.Close(conv);
-            if (View == conv)
-                Open(Convs.Home);
-        }
+            ClosePop(conv);
 
         UI.Draw.MenuLine(ref part);
         if (ImGui.Selectable("New tab…"))
@@ -618,9 +614,17 @@ public sealed partial class ChatWindow
 
         if (Convs.IsTell(conv))
         {
-            plugin.Store.HideTell(conv, DateTime.Now);
+            if (View == conv)
+                Open(Convs.Home);
             if (View == conv)
                 View = Convs.Home;
+            plugin.Store.HideTell(conv, DateTime.Now);
+            // In the main window, or closed a moment ago already.
+            if (!plugin.Config.Popouts.Contains(conv))
+            {
+                plugin.SavePlaces();
+                return;
+            }
         }
 
         TogglePop(conv);
