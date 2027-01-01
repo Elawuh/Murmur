@@ -24,8 +24,13 @@ jobs:
         run: |
           $tag = $env:TAG.Substring(1)
           $project = ([xml](Get-Content Murmur/Murmur.csproj)).Project.PropertyGroup.Version
-          $list = (Get-Content repo.json -Raw | ConvertFrom-Json)[0].AssemblyVersion
+          $entry = (Get-Content repo.json -Raw | ConvertFrom-Json)[0]
+          $list = $entry.AssemblyVersion
           if ($tag -ne $project -or $tag -ne $list) { throw "Versions differ: tag $tag, project $project, repo.json $list" }
+          # Someone whose list is a little old still gets the version it says. Dalamud refuses any other.
+          foreach ($link in $entry.DownloadLinkInstall, $entry.DownloadLinkUpdate, $entry.DownloadLinkTesting) {
+            if ($link -notlike "*/releases/download/$env:TAG/latest.zip") { throw "A download link is not for ${env:TAG}: $link" }
+          }
       - run: dotnet build Murmur -c Release
       # For the changelogs in Dalamud's installer, which reads them from the plugin itself.
       - name: Add what's new
