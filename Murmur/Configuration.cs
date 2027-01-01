@@ -209,7 +209,12 @@ public sealed class Configuration : IPluginConfiguration
     public bool HideNative;
     public bool ShowInGpose;
     public bool HideInCutscenes = true;
+    public bool StayWithGameChat;
     public bool HideInFights;
+
+    // After Enter or a message brought it back while hidden. 0 is for as long as that lasts.
+    public int StaysOpen = 2;
+    public List<string> OpensFor = [];
     public bool HideWithGame = true;
     public bool HighlightMyName = true;
     public List<string> HighlightWords = [];

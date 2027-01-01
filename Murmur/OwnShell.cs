@@ -21,6 +21,7 @@ public sealed class OwnShell
             ("hidden", c.HiddenTabs),
             ("flash", c.FlashFor),
             ("no text box", c.NoTextBox),
+            ("opens", c.OpensFor),
         }
             .Concat(c.Folders.Select(f => (f.Key(), f.Tabs)))
             .Concat(c.Tabs.Select(t => (t.Id, t.From)));

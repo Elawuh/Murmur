@@ -108,6 +108,7 @@ public sealed unsafe partial class WindowTests
         config.HideInFights = false;
         Frames(4);
         Ok("hiding: and all is back after it", Seen());
+        TestOpening(Seen);
 
         var c = new Called();
         for (var i = 0; i < 2; i++)

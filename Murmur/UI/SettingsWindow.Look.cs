@@ -111,10 +111,58 @@ public sealed partial class SettingsWindow
     private void Hiding(Configuration c)
     {
         Check("In cutscenes", ref c.HideInCutscenes, "Enter still opens it where there's chat.");
+        if (c.HideInCutscenes)
+            using (ImRaii.PushIndent())
+                Check("Except where there's chat", ref c.StayWithGameChat, "As in some duties.");
         var pose = !c.ShowInGpose;
         Check("In group pose", ref pose, "Enter still opens it.", () => c.ShowInGpose = !pose);
         Check("In fights", ref c.HideInFights, "Enter still opens it.");
         Check("With the game's interface", ref c.HideWithGame, "", () => Svc.Interface.UiBuilder.DisableUserUiHide = !c.HideWithGame);
+        Opening(c);
+    }
+
+    private static readonly (int Seconds, string Name)[] Stays =
+    [
+        (2, "2 seconds"),
+        (10, "10 seconds"),
+        (30, "30 seconds"),
+        (0, "Until it's over"),
+    ];
+
+    private void Opening(Configuration c)
+    {
+        Label("Opens for");
+        ImGui.SetNextItemWidth(UI.Draw.Px(220));
+        var chosen = c.OpensFor.Count == 0 ? "Only Enter" : string.Join(", ", Sources.All.Where(c.OpensFor.Contains).Select(Names.Source));
+        using (var combo = ImRaii.Combo("##opens", UI.Draw.Fit(chosen, UI.Draw.Px(180)), ImGuiComboFlags.HeightLargest))
+            if (combo)
+                foreach (var s in Sources.All.Where(CanOpen))
+                {
+                    var on = c.OpensFor.Contains(s);
+                    using var ink = ImRaii.PushColor(ImGuiCol.Text, plugin.Theme.Colour(Sources.Conv(s)));
+                    if (!ImGui.Checkbox($"{Names.Source(s)}##{s}", ref on))
+                        continue;
+                    c.OpensFor = Kind.Switch(c.OpensFor, s, on);
+                    plugin.Save();
+                }
+            else if (ImGui.IsItemHovered())
+                UI.Draw.Tip("New messages there bring it back.");
+
+        Label("Stays open");
+        ImGui.SetNextItemWidth(UI.Draw.Px(220));
+        var now = Array.Find(Stays, s => s.Seconds == c.StaysOpen).Name ?? $"{c.StaysOpen} seconds";
+        using (var combo = ImRaii.Combo("##stays", now))
+            if (combo)
+                foreach (var (seconds, name) in Stays)
+                    if (ImGui.Selectable(name, c.StaysOpen == seconds))
+                    {
+                        c.StaysOpen = seconds;
+                        plugin.Save();
+                    }
+
+        bool CanOpen(string s) =>
+            s is not (Convs.Alerts or Convs.Log or Convs.Battle)
+            && (!Convs.IsLinkshell(s) || plugin.Linkshells.Contains(s) || c.OpensFor.Contains(s));
     }
 
     private void Themes(Configuration c)

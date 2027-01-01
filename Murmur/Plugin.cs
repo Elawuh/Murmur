@@ -34,7 +34,7 @@ public sealed partial class Plugin : IDalamudPlugin
     private bool summoned,
         hides;
     private int lastAsked = -10;
-    private DateTime away;
+    private DateTime leavesAt;
     private bool used,
         unsaved;
     private int coloured;
@@ -223,7 +223,7 @@ public sealed partial class Plugin : IDalamudPlugin
     // Away in group pose, in a fight or in a cutscene with chat, but Enter brings it up.
     private bool Hides =>
         (!Config.ShowInGpose && Svc.ClientState.IsGPosing)
-        || (InScene && GameUi.HasChat())
+        || (InScene && !Config.StayWithGameChat && GameUi.HasChat())
         || (Config.HideInFights && Svc.Condition[ConditionFlag.InCombat] && !Settings.IsOpen);
 
     // Enter belongs to the game where it has no chat either.
@@ -434,6 +434,7 @@ public sealed partial class Plugin : IDalamudPlugin
         Listener.CaughtUp += Window.OnReceived;
         Listener.CaughtUp += Panels.OnReceived;
         Listener.Received += Previews.OnReceived;
+        Listener.Received += OpenFor;
         EmoteBack = new EmoteBack(this);
         Listener.Received += EmoteBack.OnReceived;
         Unsent = new Unsent(this);
@@ -569,7 +570,22 @@ public sealed partial class Plugin : IDalamudPlugin
         if (!Hides)
             return;
         summoned = true;
-        away = DateTime.UtcNow;
+        StayFor(Config.StaysOpen);
+    }
+
+    private void StayFor(float seconds)
+    {
+        var until = DateTime.UtcNow.AddSeconds(seconds);
+        leavesAt = leavesAt > until ? leavesAt : until;
+    }
+
+    // A message in one of the channels that open it, with time to read it.
+    private void OpenFor(ChatMessage m)
+    {
+        if (m.Mine || m.Quiet || !Config.OpensFor.Contains(m.Source) || (HidesTells && Convs.IsTell(m.Conv)))
+            return;
+        Summon();
+        StayFor(Math.Max(Config.StaysOpen, Config.PreviewSeconds));
     }
 
     public bool ShouldDraw()
@@ -581,7 +597,7 @@ public sealed partial class Plugin : IDalamudPlugin
         hides = Hides;
         if (!hides)
         {
-            summoned = false;
+            (summoned, leavesAt) = (false, default);
             return true;
         }
         // A fight can start in the middle of a sentence.
@@ -590,8 +606,8 @@ public sealed partial class Plugin : IDalamudPlugin
         if (!summoned)
             return false;
         if (Window.InUse || IsTyping)
-            away = DateTime.UtcNow;
-        else if (DateTime.UtcNow - away > TimeSpan.FromSeconds(2))
+            StayFor(Config.StaysOpen);
+        else if (Config.StaysOpen > 0 && DateTime.UtcNow > leavesAt)
             summoned = false;
         return summoned;
     }
