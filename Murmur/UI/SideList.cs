@@ -102,12 +102,35 @@ public sealed partial class SideList(Plugin plugin)
         var side = UI.Draw.Px(20);
         var looking = finding && id != Convs.Looking;
         if (title && !looking)
-            UI.Draw.Text(line, C(t.Ink), UI.Draw.Fit(Title(id), (id == Convs.Looking ? panel - side : SortAt) - UI.Draw.Px(16)));
+            UI.Draw.Text(
+                line,
+                C(t.Ink),
+                UI.Draw.Fit(
+                    Title(id),
+                    (
+                        id == Convs.Looking ? panel - side
+                        : id == Convs.Online ? OfflineAt
+                        : SortAt
+                    ) - UI.Draw.Px(16)
+                )
+            );
         else if (!title && id != Convs.Pairs && !looking)
             UI.Draw.Text(
                 line,
                 C(t.Dim),
-                UI.Draw.Fit(CountText(plugin, id), panel - (side * (id == Convs.Looking ? 1 : 2)) - UI.Draw.Px(26))
+                UI.Draw.Fit(
+                    CountText(plugin, id),
+                    panel
+                        - (
+                            side
+                            * (
+                                id == Convs.Looking ? 1
+                                : id == Convs.Online ? 3
+                                : 2
+                            )
+                        )
+                        - UI.Draw.Px(26)
+                )
             );
         if (id == Convs.Around)
             Finder(origin, head, "Find someone", AroundMenu);

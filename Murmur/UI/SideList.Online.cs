@@ -16,22 +16,42 @@ public sealed partial class SideList
     private bool IsUnfolded(string id) => plugin.Config.OnlineOpen.Contains(id);
 
     private IReadOnlyList<Roster.Member> Members(string id) =>
-        plugin.Roster.Of(id) is not { } all ? []
+        plugin.Roster.Of(id)?.Of(plugin.Config.ShowOffline) is not { } all ? []
         : Word.Length == 0 ? all
         : [.. all.Where(m => Found(m.Name, Names.Person(m.Name, m.World), m.Where))];
 
     private void OnlineHead(Vector2 origin, float head)
     {
-        var (t, side) = (plugin.Theme, UI.Draw.Px(20));
+        var (t, c, side) = (plugin.Theme, plugin.Config, UI.Draw.Px(20));
+        ImGui.SetCursorPos(origin + new Vector2(OfflineAt, (head - side) / 2));
+        if (
+            UI.Draw.IconButton(
+                "offline",
+                c.ShowOffline ? FontAwesomeIcon.Eye : FontAwesomeIcon.EyeSlash,
+                c.ShowOffline ? "Hide offline" : "Show offline",
+                side,
+                UI.Draw.Px(11),
+                c.ShowOffline ? t.Accent : t.Dim,
+                t.Raise,
+                fade
+            )
+        )
+        {
+            c.ShowOffline = !c.ShowOffline;
+            plugin.SavePlaces();
+        }
+
         ImGui.SetCursorPos(origin + new Vector2(SortAt, (head - side) / 2));
         if (UI.Draw.IconButton("refresh", FontAwesomeIcon.Sync, "Refresh", side, UI.Draw.Px(11), t.Dim, t.Raise, fade))
             plugin.Roster.Want(OpenFirst(), true);
     }
 
+    private float OfflineAt => SortAt - UI.Draw.Px(20);
+
     private IEnumerable<string> OpenFirst() => plugin.Roster.Groups().OrderByDescending(IsUnfolded);
 
     private string OnlineNote(string id, int shown) =>
-        plugin.Roster.Note(id) is { Length: > 0 } note ? note
+        plugin.Roster.Note(id, plugin.Config.ShowOffline) is { Length: > 0 } note ? note
         : shown == 0 ? "Nobody like that"
         : "";
 
@@ -111,31 +131,42 @@ public sealed partial class SideList
         x -= UI.Draw.Px(16);
         var (number, start) = (plugin.Roster.Number(id), UI.Draw.Px(21));
         var wide = number.Length > 0 ? UI.Draw.Size(number).X + UI.Draw.Px(6) : 0;
-        var name = UI.Draw.Fit(Roster.Called(id), x - start - wide);
+        var name = UI.Draw.Fit(Roster.Called(id), x - start - wide - (plugin.Roster.Waits(id) ? UI.Draw.Px(14) : 0));
         var colour = t.Colour(id == Roster.Friends ? Convs.Party : id);
         UI.Draw.Icon(GroupIcon(id), from + new Vector2(UI.Draw.Px(11), h / 2), C(colour), UI.Draw.Px(9));
         UI.Draw.Text(new Vector2(from.X + start, UI.Draw.Top(from.Y + (h / 2))), C(t.Ink), name);
-        UI.Draw.Text(new Vector2(from.X + start + UI.Draw.Size(name).X + UI.Draw.Px(6), UI.Draw.Top(from.Y + (h / 2))), C(t.Dim), number);
+        var end = start + UI.Draw.Size(name).X + UI.Draw.Px(6);
+        UI.Draw.Text(new Vector2(from.X + end, UI.Draw.Top(from.Y + (h / 2))), C(t.Dim), number);
+        if (!plugin.Roster.Waits(id))
+            return;
+        // It is being asked for. What is there is from before.
+        var (dl, turn) = (ImGui.GetWindowDrawList(), (float)(ImGui.GetTime() * 5 % (Math.PI * 2)));
+        dl.PathClear();
+        dl.PathArcTo(
+            from + new Vector2(end + UI.Draw.Px(4) + (number.Length > 0 ? wide : 0), h / 2),
+            UI.Draw.Px(3.5f),
+            turn,
+            turn + (MathF.PI * 1.4f)
+        );
+        dl.PathStroke(C(t.Accent), ImDrawFlags.None, UI.Draw.Px(1.3f));
     }
 
     private void MemberRow(int i, Roster.Member m, float width)
     {
-        var (t, h, away) = (plugin.Theme, LineHeight, m.Is == Presence.Away);
+        var (t, h, away, gone) = (plugin.Theme, LineHeight, m.Is == Presence.Away, m.Is == Presence.Offline);
         var note = string.Join("\n", new[] { away ? "Away" : "", m.Where }.Where(s => s.Length > 0));
         if (!Row(i, m.Name, m.World, width, h, note, out var from))
             return;
-        var (start, faded) = (UI.Draw.Px(21), away ? 0.6f : 1);
+        var (start, faded) = (UI.Draw.Px(21), away || gone ? 0.6f : 1);
         var name = Names.Person(m.Name, m.World);
         // The name comes first, and where they are takes what is left.
         var wide = Math.Min(UI.Draw.Size(name).X, width - start - UI.Draw.Px(6));
         var room = width - start - wide - UI.Draw.Px(16);
-        ImGui
-            .GetWindowDrawList()
-            .AddCircleFilled(
-                UI.Draw.Round(from + new Vector2(UI.Draw.Px(11), h / 2)),
-                UI.Draw.Px(2.5f),
-                Theme.Alpha(away ? ChatWindow.AwayDot : ChatWindow.OnlineDot, fade)
-            );
+        var (dl, dot) = (ImGui.GetWindowDrawList(), UI.Draw.Round(from + new Vector2(UI.Draw.Px(11), h / 2)));
+        if (gone)
+            dl.AddCircle(dot, UI.Draw.Px(2), C(t.Dim), 0, UI.Draw.Px(1));
+        else
+            dl.AddCircleFilled(dot, UI.Draw.Px(2.5f), Theme.Alpha(away ? ChatWindow.AwayDot : ChatWindow.OnlineDot, fade));
         NameArt.Text(
             new Vector2(from.X + start, UI.Draw.Top(from.Y + (h / 2))),
             t.NamePaint(m.Name, t.Ink),

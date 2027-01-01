@@ -487,6 +487,7 @@ public sealed partial class WindowTests
         roster.Clear();
         wanted.Clear();
         people = get("/api/people?open=friends,ls1&ask=1");
+        Ok("web: and that it's being asked for", Groups(people)[0].GetProperty("busy").GetBoolean(), people);
         Ok("web: one that is open says it's looking", Groups(people)[0].GetProperty("note").GetString() == "Looking…", people);
         for (
             var until = DateTime.Now.AddSeconds(7);
@@ -501,6 +502,15 @@ public sealed partial class WindowTests
             friends.GetProperty("people").EnumerateArray().Select(f => f.GetProperty("name").GetString()).ToList() is ["Miri Ashdown"]
                 && friends.GetProperty("people")[0].GetProperty("place").GetString() == "Old Gridania",
             people
+        );
+        Ok("web: and nothing is asked for any more", !friends.TryGetProperty("busy", out _), people);
+        var everyone = Groups(get("/api/people?open=friends&offline=1"))[0];
+        Ok(
+            "web: those who are offline too, when wanted",
+            everyone.GetProperty("people").EnumerateArray().Select(f => f.GetProperty("online").GetString()).ToList()
+                is ["online", "offline", "offline"]
+                && everyone.GetProperty("count").GetString() == "1",
+            everyone.ToString()
         );
         Ok("web: or that it can't be told", Groups(people)[2].GetProperty("note").GetString() == "Unable to retrieve", people);
         Ok(

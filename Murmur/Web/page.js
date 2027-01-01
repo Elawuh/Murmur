@@ -726,7 +726,7 @@ async function crowd(why) {
   clearTimeout(looking);
   const mine = ++asking;
   try {
-    const got = await api("people?open=" + unfolded().join(",") + (why ? "&" + why : ""));
+    const got = await api("people?open=" + unfolded().join(",") + (own.offline ? "&offline=1" : "") + (why ? "&" + why : ""));
     if ($("people").hidden || mine !== asking) return;
     // Not under a finger that is about to press one.
     if ($("menu").hidden) keep($("crowd"), [
@@ -734,7 +734,7 @@ async function crowd(why) {
       make("h3", "", "Online"),
       ...got.groups.flatMap(fold),
     ], ".one");
-    waits = got.groups.some(g => g.count === undefined);
+    waits = got.groups.some(g => g.count === undefined || g.busy);
   } catch { }
   if (!$("people").hidden && mine === asking) looking = setTimeout(() => document.hidden ? again() : crowd(), why || waits ? 1000 : 5000);
 }
@@ -748,6 +748,7 @@ function fold(g) {
   b.setAttribute("aria-expanded", open);
   b.append(make("i", "fa", open ? "\uf078" : "\uf054"), make("span", "who", g.name));
   if (g.count !== undefined) b.append(make("span", "many", g.count));
+  if (g.busy) b.append(make("span", "busy"));
   b.onclick = () => {
     own.open = open ? unfolded().filter(id => id !== g.id) : [...unfolded(), g.id];
     keepOwn();
@@ -834,6 +835,14 @@ $("words").oninput = () => { clearTimeout(huntSoon); huntSoon = setTimeout(() =>
 $("who").onclick = () => sheet($("people").hidden ? "people" : "");
 $("set").onclick = () => sheet($("own").hidden ? "own" : "");
 $("again").onclick = () => crowd("now=1");
+const showsOffline = () => {
+  const b = $("offline");
+  b.textContent = own.offline ? "\uf06e" : "\uf070";
+  b.title = own.offline ? "Hide offline" : "Show offline";
+  b.classList.toggle("on", !!own.offline);
+};
+$("offline").onclick = () => { own.offline = !own.offline; keepOwn(); showsOffline(); crowd(); };
+showsOffline();
 document.querySelectorAll(".shut").forEach(b => b.onclick = () => sheet(""));
 $("to").onchange = () => { chosen.set(chat, $("to").value); if (!here()?.to) chosen.set("", $("to").value); sent = 0; ways(); };
 $("older").onclick = older;

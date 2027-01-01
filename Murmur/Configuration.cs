@@ -122,7 +122,8 @@ public sealed class Configuration : IPluginConfiguration
     public bool EyeIcon = true;
     public bool WatchPopup = true;
     public bool ZoneTab = true;
-    public bool OnlineTab = true;
+    public bool OnlineTab = true,
+        ShowOffline;
     public List<string> OnlineOpen = ["friends"];
     public bool PairTab = true;
 

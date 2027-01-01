@@ -97,6 +97,7 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
         plugin = new Plugin(TakeServices());
         // Not for real: a test can say that a sync plugin is on.
         (plugin.PairStats.ReadPaused, plugin.PairStats.ReadAllShells) = (_ => [], _ => []);
+        plugin.Roster.Complete = _ => null;
         (plugin.Roster.Find, plugin.Roster.Ready, plugin.Roster.Ask, plugin.Roster.Read) = (() => [], _ => false, _ => false, _ => []);
         At("plugin started");
         plugin.EmojiArt.Sheet = () => GameIcons.Sheet;

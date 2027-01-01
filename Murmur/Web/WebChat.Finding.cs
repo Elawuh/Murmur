@@ -27,7 +27,7 @@ public sealed partial class WebChat
     );
 
     // Members of one that is folded are left out.
-    private sealed record Crowd(string Id, string Name, string? Count, string? Note, IEnumerable<Someone>? People);
+    private sealed record Crowd(string Id, string Name, string? Count, string? Note, bool? Busy, IEnumerable<Someone>? People);
 
     private sealed record Wanted(string Words, string Who, string Character, int Epoch);
 
@@ -171,7 +171,7 @@ public sealed partial class WebChat
         if (plugin.Character.Length == 0)
             return """{"around":[],"groups":[]}""";
         var open = wants.GetValueOrDefault("open", "").Split(',');
-        var (ask, now) = (wants.GetValueOrDefault("ask", ""), wants.ContainsKey("now"));
+        var (ask, now, offline) = (wants.GetValueOrDefault("ask", ""), wants.ContainsKey("now"), wants.ContainsKey("offline"));
         if (ask == "1" || now)
             r.Want(r.Groups().OrderByDescending(open.Contains), now);
         else if (r.Groups().Contains(ask))
@@ -192,16 +192,19 @@ public sealed partial class WebChat
                 id,
                 Roster.Called(id),
                 r.Number(id) is { Length: > 0 } number ? number : null,
-                unfolded && r.Note(id) is { Length: > 0 } note ? note : null,
+                unfolded && r.Note(id, offline) is { Length: > 0 } note ? note : null,
+                r.Waits(id) ? true : null,
                 unfolded
-                    ? all?.Select(m =>
-                        Of(m.Name, m.World) with
-                        {
-                            World = null,
-                            Online = m.Is.ToString().ToLowerInvariant(),
-                            Place = m.Where.Length > 0 ? m.Where : null,
-                        }
-                    )
+                    ? all
+                        ?.Of(offline)
+                        .Select(m =>
+                            Of(m.Name, m.World) with
+                            {
+                                World = null,
+                                Online = m.Is.ToString().ToLowerInvariant(),
+                                Place = m.Where.Length > 0 ? m.Where : null,
+                            }
+                        )
                     : null
             );
         }

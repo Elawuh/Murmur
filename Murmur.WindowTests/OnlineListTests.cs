@@ -9,6 +9,7 @@ public sealed unsafe partial class WindowTests
     {
         var (c, r, side, here) = (plugin.Config, plugin.Roster, plugin.Side, plugin.HomeWorld);
         var was = (r.Find, r.Ready, r.Ask, r.Read, Travel.Here, Roster.Settles, Roster.GivesUp, Roster.Between);
+        var (complete, pressed, offline) = (r.Complete, Roster.Pressed, c.ShowOffline);
         var order = c.SideOrder.ToList();
         (Roster.Settles, Roster.GivesUp, Roster.Between) = (TimeSpan.FromSeconds(0.3), TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(0.1));
         Travel.Here = () => here;
@@ -92,7 +93,7 @@ public sealed unsafe partial class WindowTests
         );
         Ok(
             "online: friends who are on, by name",
-            r.Of(Roster.Friends)!.Select(m => m.Name).SequenceEqual(["Juno Farrow", "Sela Marsh"])
+            r.Of(Roster.Friends)!.Online.Select(m => m.Name).SequenceEqual(["Juno Farrow", "Sela Marsh"])
                 && page.Contains("SelaMarsh")
                 && page.Contains("JunoFarrow")
                 && !page.Contains("TamReed"),
@@ -102,12 +103,66 @@ public sealed unsafe partial class WindowTests
         Ok("online: nothing about those on another data center", !page.Contains("datacenter") && !page.Contains("NellAshby"), page);
         Ok("online: the rest is listed", Names.Of("ls1").Length > 0 && page.Contains(Names.Of("ls1").Replace(" ", "")), page);
 
+        // The button left of refresh.
+        void Offline()
+        {
+            var title = Paint.Find("Online")!.Value;
+            ClickOn(title.X + c.SideWidth - 69, title.Y + 7);
+            Frames(3);
+        }
+        Offline();
+        page = See();
+        Shot("99l3-online-offline");
+        Ok(
+            "online: a click shows those who are offline too, after the rest",
+            c.ShowOffline && page.IndexOf("TamReed") > page.IndexOf("SelaMarsh") && page.Contains("Friends2") && page.Contains("NellAshby"),
+            page
+        );
+        Ok("online: without asking again", Asked() == "");
+        Offline();
+        page = See();
+        Ok("online: and another hides them", !c.ShowOffline && !page.Contains("TamReed"), page);
+
+        // What was there stays until the new answer is complete.
+        bool? done = false;
+        (Roster.Pressed, r.Complete) = (default, _ => done);
+        lists[Roster.Friends][2] = new("Tam Reed", here, Presence.Online, "Mist");
+        r.Want(Roster.Friends, true);
+        Pass(0.6);
+        page = See();
+        Shot("99l4-online-fetching");
+        Ok(
+            "online: the last list stays while it's asked for again",
+            r.Waits(Roster.Friends) && page.Contains("SelaMarsh") && page.Contains("Friends2") && !page.Contains("TamReed"),
+            page
+        );
+        done = true;
+        Pass(0.3);
+        page = See();
+        Ok("online: the new one is there as soon as it's complete", !r.Waits(Roster.Friends) && page.Contains("TamReed"), page);
+        done = false;
+        r.Want(Roster.Friends, true);
+        Until(() => !r.Waits(Roster.Friends));
+        page = See();
+        Ok(
+            "online: without an answer it says so, above the last list",
+            page.Contains("Unabletoretrieve") && page.Contains("SelaMarsh"),
+            page
+        );
+        (r.Complete, Roster.Pressed) = (_ => null, pressed);
+        lists[Roster.Friends][2] = new("Tam Reed", here, Presence.Offline, "");
+        r.Clear();
+        Until(() => r.Of(Convs.Company) is not null);
+        Ok("online: members appear while more are still coming", r.Waits(Convs.Company));
+        Until(() => r.Of("cw1") is not null);
+        asked.Clear();
+
         Press("FreeCompany");
         Pass(1.2);
         page = See();
         Shot("99m-online-company");
         Ok("online: opening another shows who it was", Asked() == "" && page.Contains("HazelFrost"), page);
-        Ok("online: without yourself", r.Of(Convs.Company)!.Count == 1 && !page.Contains(plugin.PlayerName.Replace(" ", "")));
+        Ok("online: without yourself", r.Of(Convs.Company)!.Online.Count == 1 && !page.Contains(plugin.PlayerName.Replace(" ", "")));
         Press("Friends");
         page = See();
         Ok("online: folded again", !page.Contains("SelaMarsh") && page.Contains("HazelFrost") && c.OnlineOpen is [Convs.Company], page);
@@ -213,7 +268,7 @@ public sealed unsafe partial class WindowTests
             return all.Order().ElementAt(60);
         }
         Again();
-        Until(() => r.Of("cw1") is { Count: 200 });
+        Until(() => r.Of("cw1") is { Online.Count: 200 });
         Shot("99q-online-many");
         var full = Frame();
         c.OnlineOpen = [];
@@ -237,6 +292,7 @@ public sealed unsafe partial class WindowTests
         c.OnlineTab = true;
         c.OnlineOpen = [Roster.Friends];
         (r.Find, r.Ready, r.Ask, r.Read, Travel.Here, Roster.Settles, Roster.GivesUp, Roster.Between) = was;
+        (r.Complete, Roster.Pressed, c.ShowOffline) = (complete, pressed, offline);
         c.SideOrder = order;
         r.Clear();
     }

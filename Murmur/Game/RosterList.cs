@@ -30,7 +30,8 @@ public static unsafe class RosterList
     // Which one a list is about, where its own window keeps it.
     private const int Which = 0xD0,
         WhichChat = 0xD8,
-        OnlineMembers = 0xE0;
+        OnlineMembers = 0xE0,
+        IsComplete = 0xC8;
 
     // With its window open, the game is looking after the list itself.
     public static bool Ready(string id)
@@ -110,13 +111,19 @@ public static unsafe class RosterList
             && ((delegate* unmanaged<InfoProxyCrossWorldLinkshell*, uint, byte>)at)(shells, i) != 0;
     }
 
+    private static InfoProxyCommonList* ListOf(string id) =>
+        id == Roster.Friends ? (InfoProxyCommonList*)InfoProxyFriendList.Instance()
+        : id == Convs.Company ? (InfoProxyCommonList*)InfoProxyFreeCompanyMember.Instance()
+        : id[0] == 'c' ? (InfoProxyCommonList*)InfoProxyCrossWorldLinkshellMember.Instance()
+        : (InfoProxyCommonList*)InfoProxyLinkshellMember.Instance();
+
+    // The game takes this back when it asks, and sets it with the last of the answer. Not for a free company.
+    public static bool? Complete(string id) =>
+        id != Convs.Company && ListOf(id) is var list && list != null ? *((byte*)list + IsComplete) != 0 : null;
+
     public static List<Entry> Read(string id)
     {
-        var list =
-            id == Roster.Friends ? (InfoProxyCommonList*)InfoProxyFriendList.Instance()
-            : id == Convs.Company ? (InfoProxyCommonList*)InfoProxyFreeCompanyMember.Instance()
-            : id[0] == 'c' ? (InfoProxyCommonList*)InfoProxyCrossWorldLinkshellMember.Instance()
-            : (InfoProxyCommonList*)InfoProxyLinkshellMember.Instance();
+        var list = ListOf(id);
         var all = new List<Entry>();
         if (list == null || list->CharData == null || (id[0] == 'l' && !IsAbout(list, (uint)(id[2] - '1'))))
             return all;

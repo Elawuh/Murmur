@@ -10,24 +10,32 @@ public sealed class Roster(Plugin plugin)
 
     public static TimeSpan Settles = TimeSpan.FromSeconds(1),
         GivesUp = TimeSpan.FromSeconds(6),
-        Between = TimeSpan.FromSeconds(1);
+        Between = TimeSpan.FromSeconds(0.5),
+        Pressed = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan Fresh = TimeSpan.FromMinutes(1),
-        Pressed = TimeSpan.FromSeconds(10),
-        Looks = TimeSpan.FromSeconds(0.25);
+        Looks = TimeSpan.FromSeconds(0.1);
 
     public sealed record Member(string Name, string World, Presence Is, string Where);
 
-    private readonly Dictionary<string, (IReadOnlyList<Member> Who, DateTime At)> known = [];
+    // Everyone has those who are online first.
+    public sealed record Members(IReadOnlyList<Member> Online, IReadOnlyList<Member> Everyone)
+    {
+        public IReadOnlyList<Member> Of(bool offline) => offline ? Everyone : Online;
+    }
+
+    private readonly Dictionary<string, (Members Who, DateTime At)> known = [];
     private readonly HashSet<string> failed = [];
     private readonly List<string> todo = [];
     private (string Id, int Count, DateTime Since) now = ("", 0, default);
     private (List<string> All, DateTime At) groups = ([], default);
     private DateTime asked,
         next;
-    private bool warned;
+    private bool warned,
+        coming;
 
     public Func<string, bool> Ready = RosterList.Ready;
     public Func<string, bool> Ask = RosterList.Ask;
+    public Func<string, bool?> Complete = RosterList.Complete;
     public Func<string, List<RosterList.Entry>> Read = RosterList.Read;
     public Func<IEnumerable<string>> Find = () =>
         GameActions.CompanyName().Length > 0 ? [Convs.Company, .. GameActions.Linkshells()] : GameActions.Linkshells();
@@ -57,13 +65,13 @@ public sealed class Roster(Plugin plugin)
     public static string Called(string id) => id == Friends ? "Friends" : UI.Names.Of(id);
 
     // What to say in place of names, or above those from before.
-    public string Note(string id) =>
+    public string Note(string id, bool offline) =>
         Failed(id) ? "Unable to retrieve"
         : Of(id) is not { } all ? "Looking…"
-        : all.Count == 0 ? "Nobody online"
+        : all.Of(offline).Count == 0 ? "Nobody online"
         : "";
 
-    public IReadOnlyList<Member>? Of(string id) => known.TryGetValue(id, out var k) ? k.Who : null;
+    public Members? Of(string id) => known.TryGetValue(id, out var k) ? k.Who : null;
 
     public bool Waits(string id) => now.Id == id || todo.Contains(id);
 
@@ -98,7 +106,7 @@ public sealed class Roster(Plugin plugin)
     }
 
     public string Number(string id) =>
-        Of(id) is { } all ? all.Count.ToString()
+        Of(id) is { } all ? all.Online.Count.ToString()
         : Failed(id) ? "–"
         : "";
 
@@ -117,9 +125,12 @@ public sealed class Roster(Plugin plugin)
                 var id = todo[0];
                 todo.RemoveAt(0);
                 asked = time;
-                now = (id, 0, time);
+                (now, coming) = ((id, 0, time), false);
                 if (Ask(id))
+                {
+                    coming = Complete(id) == false;
                     return;
+                }
                 failed.Add(id);
                 now = ("", 0, default);
             }
@@ -147,9 +158,27 @@ public sealed class Roster(Plugin plugin)
             return;
         }
 
+        // Most lists say when all of it is there. Without that, it is once nothing more comes.
+        if (coming)
+        {
+            if (Complete(id) != false)
+                Keep(id, Read(id));
+            else if (time - asked >= GivesUp)
+                failed.Add(id);
+            else
+                return;
+            now = ("", 0, default);
+            return;
+        }
+
         var all = Read(id);
         if (all.Count != count)
+        {
             now = (id, all.Count, time);
+            // Nothing is known yet, so the first of them are better than none.
+            if (id == Convs.Company && Of(id) is null)
+                Keep(id, all);
+        }
         // The friends from before stay until the answer is there.
         else if (count > 0 && time - since >= (id == Friends ? Settles * 3 : Settles))
         {
@@ -166,12 +195,14 @@ public sealed class Roster(Plugin plugin)
     private void Keep(string id, List<RosterList.Entry> all)
     {
         failed.Remove(id);
-        var online = all.Where(e => e.Is is Presence.Online or Presence.Away)
-            .Where(e => e.Name.Length > 0 && (e.Name, e.World) != (plugin.PlayerName, plugin.HomeWorld))
-            .OrderBy(e => e.Name, StringComparer.CurrentCultureIgnoreCase)
+        var everyone = all.Where(e => e.Name.Length > 0 && (e.Name, e.World) != (plugin.PlayerName, plugin.HomeWorld))
+            .OrderBy(e => !IsOn(e.Is))
+            .ThenBy(e => e.Name, StringComparer.CurrentCultureIgnoreCase)
             .Select(e => new Member(e.Name, e.World, e.Is, e.Where))
             .ToList();
-        known[id] = (online, DateTime.UtcNow);
+        known[id] = (new Members([.. everyone.Where(m => IsOn(m.Is))], everyone), DateTime.UtcNow);
+
+        static bool IsOn(Presence now) => now is Presence.Online or Presence.Away;
     }
 
     public void Clear()
