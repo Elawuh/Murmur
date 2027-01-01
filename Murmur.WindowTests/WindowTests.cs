@@ -692,7 +692,12 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
                     onLog.Add((Delegate)a[0]!);
                     return null;
                 })));
-        Set(Fake.Of<IFramework>(("add_Update", a => onUpdate = (Delegate)a[0]!), ("RunOnTick", a =>
+        Set(Fake.Of<IFramework>(("add_Update", a =>
+                {
+                    onUpdate = (Delegate)a[0]!;
+                    missing.AddRange(Missing(onUpdate.Target!));
+                    return null;
+                }), ("RunOnTick", a =>
                 {
                     if (a[0] is Action act)
                         ticks.Enqueue(act);
@@ -720,12 +725,12 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
                 lettersBuilt++;
                 return lettersDone;
             }));
-        var ui = Fake.Of<Dalamud.Interface.IUiBuilder>(
-            ("get_IconFontFixedWidthHandle", _ => icons2),
-            ("add_Draw", a => onDraw = (Delegate)a[0]!),
-            ("get_FontAtlas", _ => atlas),
-            ("CreateFontAtlas", _ => atlas)
-        );
+        var ui = Fake.Of<Dalamud.Interface.IUiBuilder>(("get_IconFontFixedWidthHandle", _ => icons2), ("add_Draw", a =>
+            {
+                onDraw = (Delegate)a[0]!;
+                missing.AddRange(Missing(onDraw.Target!));
+                return null;
+            }), ("get_FontAtlas", _ => atlas), ("CreateFontAtlas", _ => atlas));
         var dir = Path.Combine(outDir, "config");
         if (Directory.Exists(dir))
             Directory.Delete(dir, true);

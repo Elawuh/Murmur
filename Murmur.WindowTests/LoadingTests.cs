@@ -5,10 +5,19 @@ using Murmur.Game;
 public sealed unsafe partial class WindowTests
 {
     private bool loading;
+
+    // What the plugin still had to make when the game was first able to draw it.
+    private readonly List<string> missing = [];
+
+    private static IEnumerable<string> Missing(object plugin) =>
+        plugin.GetType().GetFields(Any).Where(f => f.IsInitOnly && f.GetValue(plugin) is null).Select(f => f.Name);
+
     private Dalamud.Game.ClientState.Conditions.ConditionFlag? during;
 
     private void TestLoading()
     {
+        var late = missing.Except(Missing(plugin)).ToList();
+        Ok("loading: nothing is drawn before all of it is there", late.Count == 0, string.Join(",", late));
         var native = (NativeChat)typeof(Murmur.Plugin).GetField("native", Any)!.GetValue(plugin)!;
         List<bool> shown = [];
         native.Set = shown.Add;

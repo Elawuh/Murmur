@@ -434,8 +434,6 @@ public sealed partial class Plugin : IDalamudPlugin
 
         PluginHelp.Layouts = () => Config.Layouts.Select(l => l.Name);
         Svc.Commands.AddHandler(Command, new CommandInfo((_, args) => OnCommand(args)) { HelpMessage = Help });
-        Svc.Framework.Update += OnUpdate;
-        pi.UiBuilder.Draw += Draw;
         pi.UiBuilder.OpenMainUi += ToggleShown;
         pi.UiBuilder.OpenConfigUi += Settings.Toggle;
         // ShouldDraw decides about these, so that Enter can still bring it up in group pose.
@@ -443,6 +441,9 @@ public sealed partial class Plugin : IDalamudPlugin
         pi.UiBuilder.DisableUserUiHide = !Config.HideWithGame;
         History.Prune(Config.HistoryDays, TellDays);
         warmUp = new WarmUp(Actions.Prepare);
+        // Last of all: this runs beside the game, which may draw right away.
+        Svc.Framework.Update += OnUpdate;
+        pi.UiBuilder.Draw += Draw;
     }
 
     private int TellDays => Config.TellsApart ? Config.TellDays : Config.HistoryDays;
@@ -888,10 +889,23 @@ public sealed partial class Plugin : IDalamudPlugin
         }
     }
 
+    // Dalamud stops drawing a plugin that lets an error out, and then the chat is gone.
     private void Draw()
     {
-        if (Starting || !ShouldDraw())
-            return;
+        try
+        {
+            if (!Starting && ShouldDraw())
+                DrawWindows();
+        }
+        catch (Exception e)
+        {
+            if (drawErrors++ < 3)
+                Svc.Log.Error(e, "Could not draw the windows");
+        }
+    }
+
+    private void DrawWindows()
+    {
         using var _ = Cost.Of(Part.Rest);
         try
         {
@@ -900,7 +914,6 @@ public sealed partial class Plugin : IDalamudPlugin
         }
         catch (Exception e)
         {
-            // Dalamud stops drawing a plugin that lets one out, and then the chat is gone.
             if (drawErrors++ < 3)
                 Svc.Log.Error(e, "Could not prepare the windows");
         }
