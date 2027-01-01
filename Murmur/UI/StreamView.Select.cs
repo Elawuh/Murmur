@@ -27,9 +27,20 @@ public sealed partial class StreamView
     private (Line Line, bool Head, Letters Letters, Vector2 At, float Away)? closest;
     private readonly Dictionary<Line, (End? From, End? To)> selected = [];
 
-    // The game has the keyboard unless something is being typed.
+    private static int selectedFrame = -10;
+    private static DateTime heldBack;
+
     public static Func<bool> CopyKeys = () =>
-        (ImGui.GetIO().KeyCtrl && ImGui.IsKeyDown(ImGuiKey.C)) || (Svc.Keys[VirtualKey.CONTROL] && Svc.Keys[VirtualKey.C]);
+        (ImGui.GetIO().KeyCtrl && ImGui.IsKeyDown(ImGuiKey.C)) || DateTime.UtcNow - heldBack < TimeSpan.FromSeconds(0.1);
+
+    // The game has the keyboard unless something is being typed, and would open a window of its own for the C.
+    public static void HoldCopy()
+    {
+        if (ImGui.GetFrameCount() - selectedFrame > 2 || !Svc.Keys[VirtualKey.CONTROL] || !Svc.Keys[VirtualKey.C])
+            return;
+        heldBack = DateTime.UtcNow;
+        Svc.Keys[VirtualKey.C] = false;
+    }
 
     private bool Selecting => selected.Count > 0;
 
@@ -58,7 +69,11 @@ public sealed partial class StreamView
         if (dragging || Selecting)
             Mark();
 
-        var keys = Selecting && CopyKeys();
+        // Away from the chat, Ctrl+C is the game's even with something still highlighted.
+        var ours = Selecting && ImGui.IsWindowFocused(ImGuiFocusedFlags.RootAndChildWindows);
+        if (ours)
+            selectedFrame = ImGui.GetFrameCount();
+        var keys = ours && CopyKeys();
         if (keys && !copyHeld)
             Take(SelectedText());
 

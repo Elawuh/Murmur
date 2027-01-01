@@ -293,6 +293,9 @@ public sealed unsafe partial class WindowTests
         Frames(2);
         Ok("select: gone in another tab", copied.Count == 0);
         StreamView.CopyKeys = real;
+        w.Open(Convs.Home);
+        Frames(6);
+        TestHeldCopy(() => Drag("number27", "27of"));
         c.Layout = layout;
         c.PeopleLooks.Clear();
         plugin.Save();
