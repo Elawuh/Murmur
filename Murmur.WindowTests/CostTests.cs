@@ -192,6 +192,7 @@ public sealed unsafe partial class WindowTests
             return string.Join(", ", read.Keys.Order());
         }
 
+        c.ListSync = false;
         (c.Watchers, c.ZoneTab, c.Moodles, c.OnlineDots, c.JobIcons, c.PairTab, c.SyncIcon, c.BarInChat, c.HideNames) = (
             true,
             true,
@@ -210,6 +211,7 @@ public sealed unsafe partial class WindowTests
             new[] { "watchers", "nearby", "moodles", "online", "jobs", "sync", "pairs", "broadcasts" }.All(read.ContainsKey),
             ran
         );
+        c.ListSync = true;
         (c.Watchers, c.ZoneTab, c.Moodles, c.OnlineDots, c.JobIcons, c.PairTab, c.SyncIcon, c.BarInChat) = (
             false,
             false,

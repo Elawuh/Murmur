@@ -153,16 +153,26 @@ public sealed class PersonCard(Plugin plugin)
             all.Add((SyncLook.Finder, T.Lightless, "Lightfinder"));
         if (who.Away && Names.Mask.On)
             all.Add((FontAwesomeIcon.Globe, T.Dim, "Another world"));
-        if (all.Count == 0)
+        var pills = all.Select(p => (p.Text, Art: (Action<Vector2>)(at => UI.Draw.Icon(p.Icon, at, p.Colour, UI.Draw.Px(10)))))
+            .Concat(
+                who.Doing.Select(s =>
+                    (StatusLook.Called(s), (Action<Vector2>)(at => StatusLook.Draw(plugin.EmojiArt, s, at, UI.Draw.Px(14), 1)))
+                )
+            )
+            .ToList();
+        if (pills.Count == 0)
             return;
         var (tall, pad, above) = (UI.Draw.Px(20), UI.Draw.Px(7), UI.Draw.Px(3));
         var at = Line(tall + above) + new Vector2(0, above);
-        foreach (var (icon, colour, text) in all)
+        var left = at.X;
+        foreach (var (text, art) in pills)
         {
-            var size = UI.Draw.Size(text, true);
-            var end = at + new Vector2(size.X + (pad * 2) + UI.Draw.Px(17), tall);
+            var wide = UI.Draw.Size(text, true).X + (pad * 2) + UI.Draw.Px(17);
+            if (at.X > left && at.X + wide > left + width)
+                at = Line(tall);
+            var end = at + new Vector2(wide, tall);
             ImGui.GetWindowDrawList().AddRectFilled(at, end, T.Raise, tall / 2);
-            UI.Draw.Icon(icon, at + new Vector2(pad + UI.Draw.Px(6), tall / 2), colour, UI.Draw.Px(10));
+            art(at + new Vector2(pad + UI.Draw.Px(6), tall / 2));
             UI.Draw.Text(new Vector2(at.X + pad + UI.Draw.Px(17), UI.Draw.Top(at.Y + (tall / 2), true)), T.Ink, text, true);
             at.X = end.X + UI.Draw.Px(5);
         }

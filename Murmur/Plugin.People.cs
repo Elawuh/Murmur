@@ -85,6 +85,7 @@ public sealed partial class Plugin
             Company = People.IsCompany(name, world),
             Tag = Config.HideNames ? "" : People.TagOf(name, world),
             Finder = PairStats.IsFinder(name, world),
+            Doing = UI.StatusLook.Of(Presence.Online, People.DoingNow(name, world), Config),
             PairedIn = syncs.Count == 0 ? People.SyncedBy(name, world) : "",
             Also = string.Join(", ", Alts.Others(name, world).Select(o => UI.Names.Mask.Name(o.Name))),
             Before = string.Join(

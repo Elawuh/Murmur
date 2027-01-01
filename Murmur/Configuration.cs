@@ -104,6 +104,12 @@ public sealed class Configuration : IPluginConfiguration
     public bool FriendIcon = true;
     public bool CompanyIcon = true;
 
+    // The same in lists.
+    public bool ListFriend = true;
+    public bool ListCompany = true;
+    public bool ListSync = true;
+    public bool ListFinder = true;
+
     // Away, in group pose and what keeps tells from arriving.
     [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
     public List<uint> ListIcons =
@@ -438,7 +444,7 @@ public sealed class Configuration : IPluginConfiguration
     public bool CountHome = true;
     public bool FlashTaskbar;
 
-    public int Version { get; set; } = 1;
+    public int Version { get; set; } = 2;
 
     public bool IsLocked(Dock? popout) => (popout?.Locked ?? Locked) && !(CtrlUnlocks && Dalamud.Bindings.ImGui.ImGui.GetIO().KeyCtrl);
 
@@ -452,6 +458,13 @@ public sealed class Configuration : IPluginConfiguration
     {
         ClickThrough = on;
         Docks.ForEach(d => d.ClickThrough = on);
+    }
+
+    // Icons used to be the same in chat and in lists.
+    public void SplitIcons()
+    {
+        if (Version < 2)
+            (ListFriend, ListCompany, ListSync, Version) = (FriendIcon, CompanyIcon, SyncIcon, 2);
     }
 
     // There used to be one lock for every window.

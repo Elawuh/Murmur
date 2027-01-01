@@ -184,7 +184,8 @@ public sealed unsafe partial class WindowTests
         // The settings have a switch for each.
         SettingsPage("Side tabs", true);
         var (label, said) = (Paint.Find("Iconsinlists")!, Paint.Letters());
-        Ok("status: three to begin with", said.Contains($"3of{Statuses.All.Count}"), said);
+        var own = People.SyncOn ? 4 : 2;
+        Ok("status: three to begin with", said.Contains($"{3 + own}of{Statuses.All.Count + own}"), said);
         ClickOn(label.Value.X + Draw.Px(180), label.Value.Y + 6);
         Frames(8);
         Shot("99s-status-settings");
@@ -198,10 +199,36 @@ public sealed unsafe partial class WindowTests
             c.ListIcons.Count == Statuses.All.Count && c.ListIcons.Distinct().Count() == c.ListIcons.Count,
             c.ListIcons
         );
+        var friendly = Paint.Find("Friend")!.Value;
+        ClickOn(friendly.X + 4, friendly.Y + 6);
+        Frames(4);
+        Shot("99s-status-settings-own");
+        Ok("icons: friends off in lists only", (c.ListFriend, c.FriendIcon) == (false, true), (c.ListFriend, c.FriendIcon));
+        ClickOn(Paint.Find("None")!.Value.X + 4, Paint.Find("None")!.Value.Y + 6);
+        Frames(4);
+        Ok(
+            "icons: none takes them all",
+            c.ListIcons.Count == 0 && !c.ListFriend && !c.ListCompany && c.FriendIcon && c.CompanyIcon,
+            c.ListIcons.Count
+        );
         Press(ImGuiKey.Escape);
         plugin.Settings.IsOpen = false;
+        (c.ListFriend, c.ListCompany, c.ListSync, c.ListFinder) = (true, true, true, true);
         c.ListIcons = [Statuses.Busy, Statuses.Away, Statuses.Posing];
         Frames(4);
+        var older = Newtonsoft.Json.JsonConvert.DeserializeObject<Configuration>("""{"Version":1,"FriendIcon":false,"SyncIcon":false}""")!;
+        older.SplitIcons();
+        Ok(
+            "icons: what was off stays off in both",
+            (older.ListFriend, older.ListSync, older.ListCompany, older.Version) == (false, false, true, 2)
+                && new Configuration { FriendIcon = false } is var fresh
+                && Split(fresh).ListFriend
+        );
+        static Configuration Split(Configuration of)
+        {
+            of.SplitIcons();
+            return of;
+        }
 
         // The listing of someone who is recruiting.
         var recruits = GameActions.Recruits;
@@ -252,12 +279,38 @@ public sealed unsafe partial class WindowTests
         Pick(Statuses.Away, 27, 22);
         Shot("99s-status-names-more");
         Ok("status: also several on a name", (Icons(Statuses.Away).Count, Icons(27).Count, Icons(22).Count) == (1, 1, 1));
+        var (high, level, letters) = (
+            Icons(Statuses.Away)[0],
+            Icons(27)[0],
+            Paint.Find("Farrow")!.Value.Y + (ImGui.GetTextLineHeight() / 2)
+        );
+        Ok(
+            "status: only being away is on the corner",
+            high.Y < letters - Draw.Px(3) && Math.Abs(level.Y - letters) <= Draw.Px(2) && level.X > high.X,
+            (high, level, letters)
+        );
         c.SeveralInChat = false;
         Pick(Statuses.Away, 27, 22);
         Ok("status: or one on each", (Icons(Statuses.Away).Count, Icons(27).Count, Icons(22).Count) == (1, 0, 1));
         Pick();
         Ok("status: none in chat, and the lists keep theirs", Icons(Statuses.Away).Count == 0 && c.ListIcons.Count == 3);
+        // Pointing at a name tells, whatever is on the name.
+        away = [("Juno Farrow", here, 1ul << Statuses.Posing)];
+        Thread.Sleep(1100);
+        var spot = Paint.Find("Farrow")!.Value;
+        ImGui.GetIO().AddMousePosEvent(spot.X + 4, spot.Y + 6);
+        Frames(6);
+        Shot("99s-status-pill");
+        Ok(
+            "status: on a pill when you point at the name",
+            Icons(Statuses.Posing).Count == 1 && Paint.Letters().Contains("Ingrouppose"),
+            (Icons(Statuses.Posing).Count, Paint.Letters())
+        );
+        ImGui.GetIO().AddMousePosEvent(5, 5);
+        Frames(4);
+        away = [("Juno Farrow", here, Gone)];
         Pick(Statuses.Away);
+        Later();
         away = [("Juno Farrow", here, Gone), ("Corin Bly", here, Gone)];
         Ok("status: nor for someone who said nothing", !Later((n, _) => n != "Corin Bly"));
         away = [];

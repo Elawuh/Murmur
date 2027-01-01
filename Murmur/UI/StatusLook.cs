@@ -36,8 +36,6 @@ public static class StatusLook
         return (c.SeveralInLists ? all : all.Take(1)).ToList();
     }
 
-    public static string Called(List<uint> all) => string.Join("\n", all.Select(Called));
-
     public static string Called(uint status) =>
         status switch
         {

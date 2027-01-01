@@ -532,10 +532,13 @@ public sealed partial class StreamView
                 sb.PopColor();
             }
 
-            // On the corner of the name.
+            var doing = "";
             if (!m.Mine && plugin.People.StatesOf(m.Name, m.World) is var states && (states > 0 || m.Standing > 0))
                 foreach (var s in Statuses.InChat(states, m.Standing, m.Conv == Convs.Novice, c).Take(c.SeveralInChat ? int.MaxValue : 1))
-                    sb.Append(((char)(EmojiRenderer.FirstStatus + s)).ToString());
+                    if (s == Statuses.Away)
+                        sb.Append(((char)(EmojiRenderer.FirstStatus + s)).ToString());
+                    else
+                        doing += (char)(EmojiRenderer.FirstStatus + s);
             if (
                 c.AltNames
                 && !mask.On
@@ -555,7 +558,8 @@ public sealed partial class StreamView
                         ? EmojiRenderer.CompanyMark
                         : ""
                 )
-                + (c.SyncIcon ? SyncMarks(plugin.People.SyncedBy(m.Name, m.World)) : "");
+                + (c.SyncIcon ? SyncMarks(plugin.People.SyncedBy(m.Name, m.World)) : "")
+                + doing;
             if (marks.Length > 0)
                 sb.Append(away && (c.WorldIcon || c.ShowWorlds) ? marks : " " + marks);
             sb.PopColor().PopLink();

@@ -37,7 +37,8 @@ public sealed partial class SettingsWindow
                 PairParts(c);
             }
 
-            Check("Sync icons", ref c.SyncIcon, "Checks once a second.");
+            var icons = c.SyncIcon || c.ListSync;
+            Check("Sync icons", ref icons, "Checks once a second.", () => c.SyncIcon = c.ListSync = icons);
         }
 
         Section("Players");

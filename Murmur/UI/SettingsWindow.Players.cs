@@ -1,4 +1,5 @@
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
 using Dalamud.Interface.Utility.Raii;
 using Murmur.Core;
 using Murmur.Game;
@@ -18,11 +19,32 @@ public sealed partial class SettingsWindow
         ChatIcons(c);
     }
 
-    private void ListIcons(Configuration c) => StatusIcons("Icons in lists", ref c.ListIcons, ref c.SeveralInLists);
+    private void ListIcons(Configuration c)
+    {
+        OwnIcon[] kinds =
+        [
+            new("Friend icons", "", c.ListFriend, on => c.ListFriend = on, FontAwesomeIcon.UserFriends, Convs.Party),
+            new("Free Company icons", "", c.ListCompany, on => c.ListCompany = on, FontAwesomeIcon.Flag, Convs.Company),
+            new("Sync icons", "On your pairs.", c.ListSync, on => c.ListSync = on, FontAwesomeIcon.Link, ""),
+            new("Lightfinder icons", "", c.ListFinder, on => c.ListFinder = on, SyncLook.Finder, ""),
+        ];
+        IconMenu("Icons in lists", kinds, ref c.ListIcons, ref c.SeveralInLists);
+    }
+
+    // One of Murmur's own icons.
+    private sealed record OwnIcon(string Name, string Help, bool On, Action<bool> Set, FontAwesomeIcon Icon, string Like);
 
     private void ChatIcons(Configuration c)
     {
-        StatusIcons("Icons in chat", ref c.ChatStatusIcons, ref c.SeveralInChat);
+        OwnIcon[] kinds =
+        [
+            new("Job icons", "In party, alliance and battle.", c.JobIcons, on => c.JobIcons = on, FontAwesomeIcon.Khanda, " "),
+            new("Friend icons", "", c.FriendIcon, on => c.FriendIcon = on, FontAwesomeIcon.UserFriends, Convs.Party),
+            new("Free Company icons", "Outside FC chat.", c.CompanyIcon, on => c.CompanyIcon = on, FontAwesomeIcon.Flag, Convs.Company),
+            new("Sync icons", "On your pairs.", c.SyncIcon, on => c.SyncIcon = on, FontAwesomeIcon.Link, ""),
+            new("World icons", "From other worlds.", c.WorldIcon, on => c.WorldIcon = on, FontAwesomeIcon.Globe, " "),
+        ];
+        IconMenu("Icons in chat", kinds, ref c.ChatStatusIcons, ref c.SeveralInChat);
         Check("Mentors and sprouts only in Novice Network", ref c.NoviceOnly, "Returners too.");
     }
 
@@ -60,34 +82,80 @@ public sealed partial class SettingsWindow
         }
     }
 
-    private void StatusIcons(string label, ref List<uint> now, ref bool many)
+    private void IconMenu(string label, OwnIcon[] kinds, ref List<uint> now, ref bool many)
     {
+        if (!People.SyncOn)
+            kinds = [.. kinds.Where(k => k.Icon is not FontAwesomeIcon.Link && k.Icon != SyncLook.Finder)];
+        foreach (var k in kinds)
+            Learn(k.Name, k.Help);
         Label(label);
         ImGui.SetNextItemWidth(UI.Draw.Px(180));
         using var combo = ImRaii.Combo(
             "##" + label,
-            now.Count == 0 ? "None" : $"{now.Count} of {Statuses.All.Count}",
+            now.Count + kinds.Count(k => k.On) is > 0 and var count ? $"{count} of {Statuses.All.Count + kinds.Length}" : "None",
             ImGuiComboFlags.HeightLarge
         );
         if (!combo)
+        {
+            foreach (var k in kinds)
+                PointAt(k.Name);
             return;
+        }
+
         if (ImGui.SmallButton("All"))
-            Set(ref now, [.. Statuses.All]);
+            Every(ref now, [.. Statuses.All]);
         ImGui.SameLine();
         if (ImGui.SmallButton("None"))
-            Set(ref now, []);
-        if (ImGui.Checkbox("Several per person", ref many))
-            plugin.Save();
-        ImGui.Separator();
+            Every(ref now, []);
         var room = new string(' ', (int)MathF.Ceiling(UI.Draw.Px(20) / ImGui.CalcTextSize(" ").X));
+        var t = plugin.Theme;
+        foreach (var k in kinds)
+        {
+            var on = k.On;
+            if (ImGui.Checkbox(room + k.Name.Replace(" icons", ""), ref on))
+            {
+                k.Set(on);
+                plugin.Save();
+            }
+            if (k.Help.Length > 0 && ImGui.IsItemHovered())
+                UI.Draw.Tip(k.Help);
+            UI.Draw.Icon(
+                k.Icon,
+                Spot(),
+                k.Like switch
+                {
+                    "" => t.Lightless,
+                    " " => t.Dim,
+                    _ => t.Colour(k.Like),
+                },
+                UI.Draw.Px(11)
+            );
+        }
+
+        ImGui.Separator();
+        if (ImGui.Checkbox("Several statuses per person", ref many))
+            plugin.Save();
         foreach (var s in Statuses.All)
         {
             var on = now.Contains(s);
             if (ImGui.Checkbox($"{room}{StatusLook.Called(s)}##{s}", ref on))
                 Set(ref now, on ? [.. now, s] : now.FindAll(o => o != s));
-            var (from, tall) = (ImGui.GetItemRectMin(), ImGui.GetItemRectSize().Y);
+            StatusLook.Draw(plugin.EmojiArt, s, Spot(), UI.Draw.Px(15), 1);
+        }
+
+        // Between the box and the name.
+        static System.Numerics.Vector2 Spot()
+        {
+            var tall = ImGui.GetItemRectSize().Y;
             var x = tall + ImGui.GetStyle().ItemInnerSpacing.X + UI.Draw.Px(8);
-            StatusLook.Draw(plugin.EmojiArt, s, from + new System.Numerics.Vector2(x, tall / 2), UI.Draw.Px(15), 1);
+            return ImGui.GetItemRectMin() + new System.Numerics.Vector2(x, tall / 2);
+        }
+
+        void Every(ref List<uint> all, List<uint> to)
+        {
+            foreach (var k in kinds)
+                k.Set(to.Count > 0);
+            Set(ref all, to);
         }
 
         void Set(ref List<uint> all, List<uint> to)

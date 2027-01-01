@@ -10,6 +10,9 @@ public sealed record Acquaintance
     public bool Company { get; init; }
     public string Tag { get; init; } = "";
     public bool Finder { get; init; }
+
+    // Away, in group pose and so on.
+    public IReadOnlyList<uint> Doing { get; init; } = [];
     public string PairedIn { get; init; } = "";
     public string Before { get; init; } = "";
     public string Also { get; init; } = "";
@@ -20,5 +23,5 @@ public sealed record Acquaintance
         || Friend
         || Company
         || Finder
-        || Nickname.Length + Tag.Length + PairedIn.Length + Before.Length + Also.Length + Syncs.Count > 0;
+        || Nickname.Length + Tag.Length + PairedIn.Length + Before.Length + Also.Length + Syncs.Count + Doing.Count > 0;
 }

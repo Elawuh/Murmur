@@ -11,12 +11,14 @@ public sealed class PersonTip(Plugin plugin)
     private float tall;
     public readonly MoodleList Moodles = new(plugin);
 
-    public void Show(string name, string world, string note = "", (float Edge, bool Left, float Y)? beside = null)
+    public void Show(string name, string world, string note = "", (float Edge, bool Left, float Y)? beside = null, List<uint>? doing = null)
     {
         // It would lie on top of the game's menu.
         if (GameActions.GameMenuOpen())
             return;
         var who = plugin.About(name, world);
+        if (doing is not null)
+            who = who with { Doing = doing };
         var pair = plugin.Side.HasPairs ? plugin.PairStats.Want(name, world) : null;
         var moodles = plugin.MoodlesOf(name, world);
         if (!who.Known && note.Length + moodles.Count == 0 && pair is null)

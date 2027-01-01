@@ -57,6 +57,16 @@ public sealed unsafe class People
     // What someone near is doing, of what is shown on names.
     public ulong StatesOf(string name, string world) => states.GetValueOrDefault((name, world));
 
+    // The same for someone that is pointed at, whatever is shown on names.
+    public ulong DoingNow(string name, string world)
+    {
+        if (DateTime.UtcNow - now.At > TimeSpan.FromSeconds(1))
+            now = (ReadStates().GroupBy(p => (p.Name, p.World)).ToDictionary(g => g.Key, g => g.First().States), DateTime.UtcNow);
+        return now.All.GetValueOrDefault((name, world));
+    }
+
+    private (Dictionary<(string Name, string World), ulong> All, DateTime At) now = ([], default);
+
     public void Show(List<uint> statuses)
     {
         if (ReferenceEquals(shown, statuses))

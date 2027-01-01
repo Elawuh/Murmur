@@ -19,7 +19,7 @@ public sealed partial class Plugin
             (c.PairTab, "sync pairs"),
             (c.PairEffects, "animations"),
             (c.Broadcasts, "broadcasts"),
-            (c.SyncIcon, "sync icons"),
+            (c.SyncIcon || c.ListSync, "sync icons"),
             (c.Watchers, "targeting"),
             (c.ZoneTab, "nearby"),
             (c.Moodles, "moodles"),
@@ -184,7 +184,7 @@ public sealed partial class Plugin
         if (Config.OnlineDots)
             using (Cost.Slow("online"))
                 Online.Update();
-        People.ReadsSync = Config.PairTab || Config.SyncIcon || PreferredSync.Works;
+        People.ReadsSync = Config.PairTab || Config.SyncIcon || Config.ListSync || PreferredSync.Works;
         People.Show(Config.ChatStatusIcons);
         using (Cost.Slow("friends"))
             if (People.Refresh(Store.HasFrom))

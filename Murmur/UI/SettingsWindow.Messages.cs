@@ -93,13 +93,8 @@ public sealed partial class SettingsWindow
     {
         if (ImGui.BeginTable("icons", 2))
         {
-            Cell("Job icons", ref c.JobIcons, "In party, alliance and battle.");
             if (c.JobIcons)
                 Cell("Job icons in every chat", ref c.JobIconsAll, "When the job is known.");
-            Cell("Friend icons", ref c.FriendIcon);
-            Cell("Free Company icons", ref c.CompanyIcon, "On your members, outside FC chat.");
-            Cell("Sync icons", ref c.SyncIcon, "On your pairs.");
-            Cell("World icons", ref c.WorldIcon, "From other worlds.");
             Cell("World names", ref c.ShowWorlds, "From other worlds.");
             Cell("Main's name on alts", ref c.AltNames, "For linked characters.");
             ImGui.EndTable();

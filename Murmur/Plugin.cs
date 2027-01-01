@@ -290,6 +290,7 @@ public sealed partial class Plugin : IDalamudPlugin
         );
         Config = file.Load();
         Config.SplitLock();
+        Config.SplitIcons();
         History = new History(Path.Combine(pi.GetPluginConfigDirectory(), "history"), (e, what) => Svc.Log.Error(e, "{What}", what));
         Stars = new Stars(History, (e, what) => Svc.Log.Error(e, "{What}", what));
         Reminders = new Reminders(this);

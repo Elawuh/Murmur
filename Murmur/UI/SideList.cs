@@ -387,7 +387,7 @@ public sealed partial class SideList(Plugin plugin)
     {
         var (t, c, h) = (plugin.Theme, plugin.Config, LineHeight);
         var status = StatusLook.Of(p.Is, p.States, c);
-        if (!Row(i, p.Name, p.World, width, h, StatusLook.Called(status), out var from))
+        if (!Row(i, p.Name, p.World, width, h, "", out var from, doing: status))
             return;
         var far = $"{p.Distance:0} y";
         var size = UI.Draw.Size(far, true);
@@ -405,16 +405,16 @@ public sealed partial class SideList(Plugin plugin)
             x -= UI.Draw.Px(18);
             StatusLook.Draw(plugin.EmojiArt, status[n], from + new Vector2(x + UI.Draw.Px(6), h / 2), UI.Draw.Px(15), fade);
         }
-        if (c.SyncIcon && plugin.People.SyncedBy(p.Name, p.World) is { Length: > 0 } by)
+        if (c.ListSync && plugin.People.SyncedBy(p.Name, p.World) is { Length: > 0 } by)
         {
             x -= UI.Draw.Px(18);
             SyncLook.Draw(by, from + new Vector2(x + UI.Draw.Px(6), h / 2), UI.Draw.Px(10), C(t.Lightless), C(t.Link));
         }
-        if (plugin.PairStats.IsFinder(p.Name, p.World))
+        if (c.ListFinder && plugin.PairStats.IsFinder(p.Name, p.World))
             Mark(SyncLook.Finder, t.Lightless);
-        if (c.FriendIcon && plugin.People.IsFriend(p.Name, p.World))
+        if (c.ListFriend && plugin.People.IsFriend(p.Name, p.World))
             Mark(FontAwesomeIcon.UserFriends, t.Colour(Convs.Party));
-        if (c.CompanyIcon && plugin.People.IsCompany(p.Name, p.World))
+        if (c.ListCompany && plugin.People.IsCompany(p.Name, p.World))
             Mark(FontAwesomeIcon.Flag, t.Colour(Convs.Company));
         Moods(p.Name, p.World, from, h, ref x);
         NameArt.Text(
@@ -457,7 +457,17 @@ public sealed partial class SideList(Plugin plugin)
         ImGui.Dummy(new Vector2(1, LineHeight));
     }
 
-    private bool Row(int i, string name, string world, float width, float h, string note, out Vector2 from, bool quiet = false)
+    private bool Row(
+        int i,
+        string name,
+        string world,
+        float width,
+        float h,
+        string note,
+        out Vector2 from,
+        bool quiet = false,
+        List<uint>? doing = null
+    )
     {
         ImGui.PushID(i);
         from = ImGui.GetCursorScreenPos();
@@ -473,7 +483,7 @@ public sealed partial class SideList(Plugin plugin)
             ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
             plugin.HoverFocus.Over(name, world);
             if (!quiet)
-                plugin.PersonTip.Show(name, world, note, (edge.X, edge.Left, from.Y));
+                plugin.PersonTip.Show(name, world, note, (edge.X, edge.Left, from.Y), doing);
         }
 
         if (click && ImGui.GetIO().MouseReleased[1])
