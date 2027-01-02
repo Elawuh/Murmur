@@ -24,6 +24,7 @@ public sealed partial record ThemeText(string Name, OwnTheme? Own, Dictionary<st
         Convs.Alerts,
         "yell",
         "shout",
+        "alliance",
         "emote",
         "rp:speech",
         "rp:action",

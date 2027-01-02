@@ -178,8 +178,12 @@ public sealed partial class SettingsWindow : Window
             UI.Draw.Tip(help);
     }
 
+    // Buttons with the same name in two rows of a page would otherwise be one and the same, and only the first would work.
+    private string row = "";
+
     private void Label(string s)
     {
+        row = s;
         Learn(s);
         ImGui.AlignTextToFramePadding();
         ImGui.TextUnformatted(s);
@@ -241,7 +245,7 @@ public sealed partial class SettingsWindow : Window
             .PushColor(ImGuiCol.Button, plugin.Theme.Accent, on)
             .Push(ImGuiCol.ButtonHovered, plugin.Theme.Accent, on)
             .Push(ImGuiCol.Text, plugin.Theme.On, on);
-        return ImGui.Button(label);
+        return ImGui.Button($"{label}##{row}");
     }
 
     public override void Draw()

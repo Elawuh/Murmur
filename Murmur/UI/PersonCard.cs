@@ -31,8 +31,8 @@ public sealed class PersonCard(Plugin plugin)
     {
         if (who.Nickname.Length > 0)
             UI.Draw.Wrapped("Nickname: " + who.Nickname, T.Dim, width);
-        if (who.Also.Length > 0)
-            UI.Draw.Wrapped("Also " + who.Also, T.Dim, width);
+        foreach (var other in who.Also)
+            UI.Draw.Wrapped("Also " + other, T.Dim, width);
         if (who.Before.Length > 0)
             UI.Draw.Wrapped("Before: " + who.Before, T.Dim, width);
     }

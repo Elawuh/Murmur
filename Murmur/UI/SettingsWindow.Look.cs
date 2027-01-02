@@ -441,7 +441,7 @@ public sealed partial class SettingsWindow
         foreach (var t in Theme.All)
         {
             ImGui.SameLine();
-            if (ImGui.Button(t.Name))
+            if (ImGui.Button(t.Name + "##reset"))
             {
                 c.MyTheme = t.Copy();
                 plugin.Restyle();
@@ -468,6 +468,7 @@ public sealed partial class SettingsWindow
                     Convs.Alerts,
                 }
             )
+            {
                 Picked(
                     conv switch
                     {
@@ -480,6 +481,10 @@ public sealed partial class SettingsWindow
                     Theme.Key(conv),
                     plugin.Theme.Colour(conv)
                 );
+                if (conv == Convs.Party)
+                    Picked("Alliance", "alliance", plugin.Theme.Colour("", Dalamud.Game.Text.XivChatType.Alliance));
+            }
+
             Picked("Yell", "yell", plugin.Theme.Colour("", Dalamud.Game.Text.XivChatType.Yell));
             Picked("Shout", "shout", plugin.Theme.Colour("", Dalamud.Game.Text.XivChatType.Shout));
             Picked("Emotes", "emote", plugin.Theme.Colour("", Dalamud.Game.Text.XivChatType.StandardEmote));

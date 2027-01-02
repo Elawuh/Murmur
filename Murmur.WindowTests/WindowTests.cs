@@ -255,6 +255,8 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             TestOwnColours();
         if (part is "manytells")
             TestManyTells();
+        if (part is "theme")
+            TestShareTheme();
         if (part is "names")
             TestNames();
         if (part is "twosides")

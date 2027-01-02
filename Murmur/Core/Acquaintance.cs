@@ -15,7 +15,9 @@ public sealed record Acquaintance
     public IReadOnlyList<uint> Doing { get; init; } = [];
     public string PairedIn { get; init; } = "";
     public string Before { get; init; } = "";
-    public string Also { get; init; } = "";
+
+    // Their other characters.
+    public IReadOnlyList<string> Also { get; init; } = [];
     public IReadOnlyList<SyncPair> Syncs { get; init; } = [];
 
     public bool Known =>
@@ -23,5 +25,5 @@ public sealed record Acquaintance
         || Friend
         || Company
         || Finder
-        || Nickname.Length + Tag.Length + PairedIn.Length + Before.Length + Also.Length + Syncs.Count + Doing.Count > 0;
+        || Nickname.Length + Tag.Length + PairedIn.Length + Before.Length + Also.Count + Syncs.Count + Doing.Count > 0;
 }

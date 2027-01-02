@@ -87,7 +87,13 @@ public sealed partial class Plugin
             Finder = PairStats.IsFinder(name, world),
             Doing = UI.StatusLook.Of(Presence.Online, People.DoingNow(name, world), Config),
             PairedIn = syncs.Count == 0 ? People.SyncedBy(name, world) : "",
-            Also = string.Join(", ", Alts.Others(name, world).Select(o => UI.Names.Mask.Name(o.Name))),
+            Also = Alts.Others(name, world)
+                .Select(o =>
+                    UI.Names.Mask.On ? UI.Names.Mask.Name(o.Name)
+                    : o.Name == name ? "on " + o.World
+                    : $"{o.Name}, {o.World}"
+                )
+                .ToList(),
             Before = string.Join(
                 ", ",
                 was.Select(w =>

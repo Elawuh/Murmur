@@ -388,7 +388,11 @@ public sealed unsafe partial class WindowTests
                 && !Paint.Letters().Contains("HaleWinter("),
             Paint.Letters()
         );
-        Ok("alts: pointing says so too", plugin.About(Hale, here).Also == $"{Juno}, {Corin}", plugin.About(Hale, here).Also);
+        Ok(
+            "alts: pointing says so too",
+            plugin.About(Hale, here).Also.SequenceEqual([$"{Juno}, {here}", $"{Corin}, {here}"]),
+            string.Join("|", plugin.About(Hale, here).Also)
+        );
         w.ShowOnly(Corin, here);
         Frames(3);
         Ok(
@@ -407,8 +411,28 @@ public sealed unsafe partial class WindowTests
         Ok("alts: and back", plugin.Mutes.All.Count == 0);
         plugin.HideNames(true);
         Frames(3);
-        Ok("alts: hidden names give nothing away", !Paint.Letters().Contains("(Hale)") && !plugin.About(Hale, here).Also.Contains("Juno"));
+        Ok(
+            "alts: hidden names give nothing away",
+            !Paint.Letters().Contains("(Hale)") && !string.Join("|", plugin.About(Hale, here).Also).Contains("Juno")
+        );
         plugin.HideNames(false);
+        config.Alts.Clear();
+        plugin.Alts.Unlink("");
+        plugin.Alts.Link((Hale, here), (Hale, "Omega"));
+        Ok(
+            "alts: only the world for the same name",
+            plugin.About(Hale, here).Also is ["on Omega"] && plugin.About(Hale, "Omega").Also.Single() == "on " + here,
+            string.Join("|", plugin.About(Hale, here).Also)
+        );
+        plugin.Restyle();
+        Frames(3);
+        var named = Paint.Find("Winter") ?? new System.Numerics.Vector2(5, 5);
+        ImGui.GetIO().AddMousePosEvent(named.X + 4, named.Y + 6);
+        Frames(6);
+        Shot("90b-alts-same-name");
+        Ok("alts: on the card as well", Paint.Letters().Contains("AlsoonOmega"), Paint.Letters());
+        ImGui.GetIO().AddMousePosEvent(800, 20);
+        Frames(3);
         config.Alts.Clear();
         plugin.Alts.Unlink("");
         plugin.Restyle();

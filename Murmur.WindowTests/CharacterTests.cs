@@ -1,4 +1,5 @@
 using System.Numerics;
+using Dalamud.Bindings.ImGui;
 using Dalamud.Game.Text;
 using Murmur;
 using Murmur.Core;
@@ -217,6 +218,50 @@ public sealed unsafe partial class WindowTests
         Ok("share theme: pasted", c.Theme == Theme.OwnName && c.MyTheme.Bg == 0xFF302010 && c.Colours.ContainsKey("yell"), c.Theme);
         Click("Undo");
         Ok("share theme: undone", c.Theme == "Smoke" && !c.Colours.ContainsKey("yell"), c.Theme);
+        // Further up there is a button with the same name for each.
+        c.Theme = Theme.OwnName;
+        foreach (var t in Theme.All)
+        {
+            c.MyTheme.Bg = 0xFF123456;
+            Frames(3);
+            var at = Paint.FindAll(t.Name).MaxBy(p => p.Y);
+            ClickOn(at.X + 4, at.Y + 6);
+            Frames(3);
+            Ok($"share theme: reset to {t.Name}", c.MyTheme.Bg == t.Bg && c.Theme == Theme.OwnName, $"{at} {c.MyTheme.Bg:X} {c.Theme}");
+        }
+
+        Shot("reset-theme");
+        SettingsPage("Colours");
+        ImGui.GetIO().AddMousePosEvent(520, 400);
+        Frames(2);
+        for (var i = 0; i < 4; i++)
+        {
+            ImGui.GetIO().AddMouseWheelEvent(0, -1);
+            Frames(2);
+        }
+
+        Shot("channel-colours");
+        Ok("settings: alliance has a colour of its own", Paint.Letters().Contains("Alliance"), Paint.Letters());
+        c.Colours["alliance"] = 0xFF123456;
+        plugin.Restyle();
+        Ok(
+            "settings: which alliance messages have",
+            plugin.Theme.Colour(Convs.Party, Dalamud.Game.Text.XivChatType.Alliance) == 0xFF123456
+                && plugin.Theme.Colour(Convs.Party) != 0xFF123456
+        );
+        c.Colours.Remove("alliance");
+        plugin.Restyle();
+        // Two rows of this page have an Off.
+        var room = c.RoomLeft;
+        SettingsPage("Text box");
+        var off = Paint.FindAll("Off").MaxBy(p => p.Y);
+        ClickOn(off.X + 4, off.Y + 6);
+        Frames(3);
+        Ok("settings: each Off is its own", c.RoomLeft == Murmur.RoomLeft.Off, $"{off} {c.RoomLeft}");
+        c.RoomLeft = room;
+        SettingsPage("Theme");
+        c.Theme = "Smoke";
+        Frames(3);
         copied.Add("just some text");
         Click("Paste");
         Ok("share theme: anything else does nothing", c.Theme == "Smoke" && Paint.Letters().Contains("Nothemetopaste"));
