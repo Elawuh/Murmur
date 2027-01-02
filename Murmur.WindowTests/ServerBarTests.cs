@@ -33,7 +33,9 @@ public sealed unsafe partial class WindowTests
         Shot("99-bar");
         var page = Paint.Letters();
         Ok("bar: other plugins' entries are below the box", page.Contains("42ms") && page.Contains("NightintheBrume"), page);
-        Ok("bar: with the time", bare > 0 && page.Contains(WorldClock.Read(ClockKind.Local, DateTime.UtcNow, true)), page);
+        // The minute can change in between.
+        var times = new[] { 0, -1 }.Select(m => WorldClock.Read(ClockKind.Local, DateTime.UtcNow.AddMinutes(m), true));
+        Ok("bar: with the time", bare > 0 && times.Any(page.Contains), page);
         Ok("bar: not what is hidden there", !page.Contains("nothingtosay") && !page.Contains("notonthebar"), page);
 
         var ping = LineOf("42ms");
