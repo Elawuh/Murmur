@@ -210,7 +210,11 @@ public sealed partial class PairStats(Plugin plugin) : IDisposable
         if (!open && All.Count > 0)
             Forget();
         if ((!open && !shown && !plugin.PreferredSync.Works) || (now < next && (busy || !open)))
+        {
+            if (open)
+                ReadPiece();
             return;
+        }
         (next, busy) = (now + (open ? Between : Quiet), open);
         var from = Stopwatch.GetTimestamp();
         try

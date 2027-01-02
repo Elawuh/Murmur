@@ -459,8 +459,24 @@ public sealed unsafe partial class WindowTests
         );
         for (var i = 0; i < 9; i++)
             away.Add(Gone("MANY" + i, PairKind.Direct));
+        var (shellsFor, pausedIn, reads) = (stats.ReadAllShells, stats.ReadPaused, new List<int>());
+        stats.ReadAllShells = who => Counted(shellsFor(who));
+        stats.ReadPaused = who => Counted(pausedIn(who));
+        T Counted<T>(T read)
+        {
+            reads.Add(ImGui.GetFrameCount());
+            return read;
+        }
+
         stats.Clear();
         wait();
+        Frames(4);
+        Ok(
+            "paused before: one thing is read in a frame",
+            reads.Count >= 4 && reads.Distinct().Count() == reads.Count,
+            string.Join(",", reads)
+        );
+        (stats.ReadAllShells, stats.ReadPaused) = (shellsFor, pausedIn);
         Shot("paused-before-many");
         Ok(
             "paused before: only a few of many",

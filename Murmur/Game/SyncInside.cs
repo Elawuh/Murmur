@@ -13,13 +13,15 @@ public sealed unsafe partial class SyncInside
         PlayerSync = "PlayerSync";
     private const string LightFinder = "LightlessSync.Services.LightFinder.";
     private static readonly TimeSpan ListsLast = TimeSpan.FromSeconds(30);
-    private const int ListsAtOnce = 3;
+    private static readonly TimeSpan ForLists = TimeSpan.FromMilliseconds(0.5);
+    private const int AtLeast = 8;
 
     private readonly HashSet<string> warned = [];
     private readonly SoundLog sounds = new();
     private readonly Dictionary<string, (DateTime At, string[] Paths)> animations = [];
     private bool told;
-    private int lists;
+    private TimeSpan spent;
+    private string turn = "";
 
     public bool Effects = true;
 
@@ -32,7 +34,12 @@ public sealed unsafe partial class SyncInside
     public List<SyncPair> Read(Func<string, string, bool> remembered)
     {
         var all = new List<SyncPair>();
-        (Took, lists) = ("", 0);
+        (Took, spent) = ("", TimeSpan.Zero);
+        var now = DateTime.UtcNow;
+        foreach (var (key, list) in animations)
+            if (now - list.At > ListsLast * 5)
+                animations.Remove(key);
+        turn = animations.Count > 0 ? animations.MinBy(a => a.Value.At).Key : "";
         foreach (var (id, name, _) in People.SyncPlugins)
         {
             var from = Stopwatch.GetTimestamp();
@@ -174,10 +181,10 @@ public sealed unsafe partial class SyncInside
         return all;
     }
 
-    // Everyone you paused, wherever they are. Only their ID and your note are known.
-    public List<SyncPair> ReadPaused(string plugin)
+    // Everyone you paused, wherever they are. Only their ID and your note are known. False when there was no time for all.
+    public bool ReadPaused(string plugin, List<SyncPair> all, HashSet<string> seen, TimeSpan time)
     {
-        var all = new List<SyncPair>();
+        var (done, from, n) = (true, Stopwatch.GetTimestamp(), 0);
         Try(plugin, "read who is paused", () =>
         {
             if (Running(plugin) is not { } f)
@@ -186,9 +193,18 @@ public sealed unsafe partial class SyncInside
             var shellsOf = plugin == Lightless ? null : Get(manager, "PairsWithGroups") as IDictionary;
             foreach (var pair in Items(plugin == Lightless ? Call(manager, "EnumeratePairs") : shellsOf?.Keys))
             {
+                var uid = Uid(pair);
+                if (seen.Contains(uid))
+                    continue;
+                if (n++ >= AtLeast && Stopwatch.GetElapsedTime(from) > time)
+                {
+                    done = false;
+                    return;
+                }
+                seen.Add(uid);
                 if (Get(pair, "UserPair.OwnPermissions") is not { } own || (Convert.ToInt32(own) & ValueOf(own.GetType(), "Paused")) == 0)
                     continue;
-                var (uid, direct) = (Uid(pair), Get(pair, "IsDirectlyPaired") is true);
+                var direct = Get(pair, "IsDirectlyPaired") is true;
                 var shells = shellsOf is null
                     ? Items(Get(pair, "UserPair.Groups")).Select(g => (Id: g.ToString()!, Zone: false)).ToList()
                     : Items(shellsOf[pair]).Select(s => (Id: Get(s, "Group.GID") as string ?? "", Zone: IsZone(s))).ToList();
@@ -203,7 +219,7 @@ public sealed unsafe partial class SyncInside
                 );
             }
         });
-        return all;
+        return done;
     }
 
     private static ModCost? Cost(long memory, long triangles, long files) =>
@@ -268,17 +284,19 @@ public sealed unsafe partial class SyncInside
     private static IEnumerable<object> FinderPlayers(Found f) =>
         Items(Call(f.Service(LightFinder + "LightFinderPlayerService"), "GetNearbyPlayers"));
 
-    // The lists are long, so they are not gone through every time, and only a few at once.
+    // The lists are long, so they are not gone through every time, and only for a moment. The oldest one always gets its turn.
     private string[] Animations(string key, object pair, Func<IEnumerable<object>> paths)
     {
         if (!Effects || Get(pair, "IsPaused") is true || Off(pair).HasFlag(PairParts.Animations))
             return [];
         var now = DateTime.UtcNow;
         var had = animations.TryGetValue(key, out var known);
-        if ((had && now - known.At < ListsLast) || lists++ >= ListsAtOnce)
+        if ((had && now - known.At < ListsLast) || (spent > ForLists && key != turn))
             return known.Paths ?? [];
+        var from = Stopwatch.GetTimestamp();
         var found = paths().OfType<string>().Where(p => p.EndsWith(".pap", StringComparison.OrdinalIgnoreCase)).ToArray();
         animations[key] = (now, found);
+        spent += Stopwatch.GetElapsedTime(from);
         return found;
     }
 
