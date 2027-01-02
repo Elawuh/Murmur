@@ -388,6 +388,9 @@ public sealed class Configuration : IPluginConfiguration
     public List<string> TabOrder = [];
     public List<Core.TabFolder> Folders = [];
 
+    // How many tells have a tab, or 0 for all of them.
+    public int MostTells;
+
     // Whether all tells are in a folder, and how it looks.
     public bool TellFolder;
     public Core.TabFolder Tells = new()

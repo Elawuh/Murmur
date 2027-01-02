@@ -216,6 +216,7 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             TestUpdates();
             TestTabStyles();
             TestFolders();
+            TestManyTells();
             TestTellsAtHome();
             TestPins();
             TestNotes();
@@ -252,6 +253,8 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             TestNotes();
         if (part is "colours")
             TestOwnColours();
+        if (part is "manytells")
+            TestManyTells();
         if (part is "names")
             TestNames();
         if (part is "twosides")

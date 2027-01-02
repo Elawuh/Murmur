@@ -96,6 +96,25 @@ public sealed partial class SettingsWindow
 
         ImGui.NewLine();
         using (ImRaii.Disabled(plugin.TellsAtHome))
+        {
+            Label("Tabs for");
+            foreach (var (most, name) in new[] { (0, "All tells"), (15, "15 newest"), (8, "8 newest") })
+            {
+                if (Choice(name, c.MostTells == most))
+                {
+                    c.MostTells = most;
+                    plugin.Save();
+                }
+
+                if (most > 0 && ImGui.IsItemHovered())
+                    UI.Draw.Tip("Also unread ones and those in your folders.");
+                ImGui.SameLine();
+            }
+
+            ImGui.NewLine();
+        }
+
+        using (ImRaii.Disabled(plugin.TellsAtHome))
             Check("All tells in one folder", ref c.TellFolder, "Except popped out ones.");
         PoppedTells(c);
         StayHome(c);

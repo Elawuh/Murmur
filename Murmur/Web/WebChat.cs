@@ -18,8 +18,7 @@ public sealed partial class WebChat(Plugin plugin) : IDisposable
     public const int LeastPort = 1024,
         MostPort = 65535;
     private const int AtOnce = 80,
-        MostText = 4000,
-        MostTells = 20;
+        MostText = 4000;
     private static readonly TimeSpan Answers = TimeSpan.FromSeconds(5),
         BetweenSends = TimeSpan.FromSeconds(1);
     private static readonly JsonSerializerOptions Style = new()
@@ -362,7 +361,7 @@ public sealed partial class WebChat(Plugin plugin) : IDisposable
             yield return c;
         yield return Convs.Novice;
         yield return Convs.Pvp;
-        foreach (var c in plugin.Store.Tells.Where(c => !plugin.IsMuted(c)).Take(MostTells))
+        foreach (var c in plugin.ShownTells())
             yield return c;
         yield return Convs.Mentions;
         if (plugin.Store.Get(Convs.Pinned).Count > 0)

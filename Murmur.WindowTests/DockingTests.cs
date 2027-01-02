@@ -1526,7 +1526,7 @@ public sealed unsafe partial class WindowTests
         }
         Frames(3);
         Shot("b5-many");
-        Ok("tells: only so many at once", config.Docks[0].Tabs().Count() == 12, config.Docks[0].Tabs().Count());
+        Ok("tells: all of them have a tab", config.Docks[0].Tabs().Count() == 25, config.Docks[0].Tabs().Count());
         var theme = plugin.Theme;
         Ok(
             "your own messages take the colour of their channel",
@@ -1549,7 +1549,7 @@ public sealed unsafe partial class WindowTests
         );
         Ok(
             "tells: names stay readable",
-            Paint.Letters().Contains("Sela") && new[] { "Guest1", "Corin1" }.Any(Paint.Letters().Contains),
+            Paint.Letters().Contains("Sela") && new[] { "Miri", "Hale" }.All(Paint.Letters().Contains),
             Paint.Letters()
         );
         ClickOn(500, 100);

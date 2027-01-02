@@ -184,6 +184,21 @@ public sealed partial class Plugin
         Save();
     }
 
+    // The ones with a tab. With a limit that is still each one in a folder of yours, with something unread, or open.
+    public IEnumerable<string> ShownTells()
+    {
+        var others = 0;
+        foreach (var t in Store.Tells.Where(t => !IsMuted(t)))
+            if (
+                Config.MostTells <= 0
+                || t == Window.View
+                || Core.TabFolders.Of(Config.Folders, t) is not null
+                || Unseen(t) > 0
+                || ++others <= Config.MostTells
+            )
+                yield return t;
+    }
+
     private void UseHome() => Store.SetHome(TellsAtHome ? Config.HomeFrom!.Append(Sources.Tells) : Config.HomeFrom!);
 
     public void TellTabs(bool on)

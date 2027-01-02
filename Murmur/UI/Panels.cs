@@ -8,7 +8,6 @@ namespace Murmur.UI;
 
 public sealed class Panels(Plugin plugin, WindowSystem system)
 {
-    private const int MostTells = 12;
     private const int MostWindows = 6;
 
     private readonly Dictionary<string, Panel> all = [];
@@ -417,15 +416,19 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
         }
 
         Docks.Join(c.Docks, conv);
-        if (c.Docks.Find(d => d.Tells) is { } shared)
+        if (c.MostTells > 0 && c.Docks.Find(d => d.Tells) is { } shared)
             foreach (
                 var old in shared
                     .Tabs()
                     .Where(t =>
-                        Convs.IsTell(t) && t != conv && shared.Find(t)!.Open != t && !(all.GetValueOrDefault(t)?.Input.HasText ?? false)
+                        Convs.IsTell(t)
+                        && t != conv
+                        && plugin.Unseen(t) == 0
+                        && shared.Find(t)!.Open != t
+                        && !(all.GetValueOrDefault(t)?.Input.HasText ?? false)
                     )
                     .OrderByDescending(t => plugin.Store.Tells.ToList().IndexOf(t) is var i and >= 0 ? i : 999)
-                    .Take(Math.Max(0, shared.Tabs().Count(Convs.IsTell) - MostTells))
+                    .Take(Math.Max(0, shared.Tabs().Count(Convs.IsTell) - c.MostTells))
                     .ToList()
             )
                 c.Popouts.Remove(old);
@@ -460,7 +463,7 @@ public sealed class Panels(Plugin plugin, WindowSystem system)
             return;
         }
 
-        foreach (var t in plugin.Store.Tells.Where(t => !plugin.IsMuted(t)).Take(8).Reverse())
+        foreach (var t in plugin.ShownTells().Reverse())
             if (!c.Popouts.Contains(t))
                 c.Popouts.Add(t);
         foreach (var t in c.Popouts.Where(Convs.IsTell).ToList())

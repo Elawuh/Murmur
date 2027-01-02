@@ -245,7 +245,7 @@ public sealed partial class ChatWindow
         )
             yield return Convs.Novice;
         if (!plugin.HidesTells && !plugin.TellsAtHome)
-            foreach (var c in plugin.Store.Tells.Where(c => !plugin.IsMuted(c)).Take(8))
+            foreach (var c in plugin.ShownTells())
                 yield return c;
         if (Convs.IsTell(View) && (plugin.HidesTells || plugin.IsMuted(View) || plugin.Store.Get(View).Count == 0))
             yield return View;
@@ -311,6 +311,18 @@ public sealed partial class ChatWindow
         var at = ImGui.GetCursorScreenPos();
         var here = conv == View && !Search.Finding;
         middles[conv] = at.Y + (side / 2);
+        // Scrolled away, and nothing is being dragged or has its menu open.
+        if (
+            reveal != conv
+            && !ImGui.IsRectVisible(new Vector2(side))
+            && !ImGui.IsAnyItemActive()
+            && !ImGui.IsPopupOpen("", ImGuiPopupFlags.AnyPopupId | ImGuiPopupFlags.AnyPopupLevel)
+        )
+        {
+            ImGui.Dummy(new Vector2(side));
+            return;
+        }
+
         if (ImGui.InvisibleButton(conv, new Vector2(side)) && !plugin.Panels.Sliding)
             Open(conv);
         if (reveal == conv)
