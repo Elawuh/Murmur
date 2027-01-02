@@ -302,6 +302,10 @@ public sealed class Configuration : IPluginConfiguration
     // Once a cat has walked along the text box. Before that, nothing says that there are cat modes.
     public bool CatsFound;
     public bool CatStays;
+
+    // It comes by once a login until someone clicks it, but not forever.
+    public bool CatCaught;
+    public int CatWalks;
     public Text.CatMode CatMode;
     public bool RaiseWindows = true;
     public bool SpaceIsText = true;

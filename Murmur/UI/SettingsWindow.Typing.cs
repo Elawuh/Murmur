@@ -107,7 +107,7 @@ public sealed partial class SettingsWindow
         {
             if (Choice(mode.ToString(), c.CatMode == mode))
             {
-                c.CatMode = mode;
+                (c.CatMode, c.CatCaught) = (mode, true);
                 plugin.Save();
             }
             if (mode != Text.CatMode.Off && ImGui.IsItemHovered())
@@ -118,7 +118,7 @@ public sealed partial class SettingsWindow
         }
 
         ImGui.NewLine();
-        Check("Keep the cat", ref c.CatStays, "It walks along the text box.");
+        Check("Keep the cat", ref c.CatStays, "It walks along the text box.", () => c.CatCaught = true);
     }
 
     private void Suggesting(Configuration c)

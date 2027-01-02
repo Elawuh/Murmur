@@ -118,6 +118,12 @@ public sealed class PetCat(Random? luck = null)
         (speaks, signFor) = (2.2f, 0);
     }
 
+    public void Appear(float x)
+    {
+        (X, speaks, signFor) = (x, 0, 0);
+        Start(Act.Sit, 2);
+    }
+
     // A hand on it. It stays where it is, and purrs after a while.
     public void Pet(float seconds)
     {

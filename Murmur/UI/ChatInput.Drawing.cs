@@ -218,7 +218,7 @@ public sealed partial class ChatInput
         ImGui.SetCursorPosX(left);
         if (CatIsOut)
         {
-            if (plugin.Config.CatsFound)
+            if (PetIsOut)
                 DrawPet(width, alpha);
             else
                 DrawCat(width, alpha);
@@ -226,7 +226,7 @@ public sealed partial class ChatInput
         }
 
         DrawBar(width, alpha);
-        WaitForCat();
+        WaitForCat(alpha);
     }
 
     private void DrawMeant(List<Standin> signs, float width)
@@ -307,7 +307,7 @@ public sealed partial class ChatInput
         {
             if (Button("cat", FontAwesomeIcon.Cat, $"{cat} is on. Click to stop", UI.Draw.Px(14)))
             {
-                plugin.Config.CatMode = CatMode.Off;
+                (plugin.Config.CatMode, plugin.Config.CatCaught) = (CatMode.Off, true);
                 plugin.Save();
             }
         }
@@ -544,6 +544,7 @@ public sealed partial class ChatInput
         {
             historyAt = -1;
             pet.SeesTyping();
+            typedIn = true;
             if (text.Length == 0)
                 partsSent = 0;
             if (SwitchChannel())

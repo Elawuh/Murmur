@@ -41,10 +41,37 @@ public sealed unsafe partial class WindowTests
         ChatInput.Strolls = true;
         bool Out() => Paint.Letters().Contains("^.^");
         var waited = 0;
+        Frames(300);
+        Ok("cats: none while nobody types", !Out());
+        void Type()
+        {
+            w.Input.Focus();
+            Frames(3);
+            ImGui.GetIO().AddInputCharacter('a');
+            Frames(3);
+        }
+
+        Type();
         while (!Out() && waited++ < 900)
             Frames(1);
-        Ok("cats: one comes out", Out() && waited > 200, waited);
-        Frames(200);
+        Ok("cats: one comes out", Out() && waited is > 60 and < 200, waited);
+        w.Input.SetText("", 0);
+        var highs = new List<float>();
+        for (var i = 0; i < 150; i++)
+        {
+            Frames(1);
+            if ((Paint.Find("^.^") ?? Paint.Find("^o^")) is { } peek)
+                highs.Add(peek.Y);
+            if (i is 50 or 100 or 120)
+                Shot($"cat-peeks-{i}");
+        }
+
+        Ok(
+            "cats: peeks, ducks and hops out",
+            highs.Count > 100 && highs.Max() - highs.Min() > 10,
+            $"{highs.Count} {highs.Min()} {highs.Max()}"
+        );
+        Frames(100);
         Shot("cat-walks");
         var at = Paint.Find("^.^");
         Frames(40);
@@ -74,19 +101,42 @@ public sealed unsafe partial class WindowTests
         plugin.Settings.IsOpen = false;
         Frames(3);
 
-        // Nobody caught it.
-        c.CatsFound = false;
-        var left = 0;
-        while (!c.CatsFound && left++ < 4000)
-            Frames(1);
-        Ok("cats: goes home by itself, once", c.CatsFound && left > 300, left);
-        Frames(60);
-        Ok("cats: and stays there", !Out());
+        Ok("cats: doesn't come back then", c.CatCaught && c.CatWalks == 0, c.CatWalks);
+
+        // Nobody caught it. Someone who has been here since the time it only came once has just this set.
+        (c.CatsFound, c.CatCaught) = (true, false);
+        foreach (var time in new[] { 1, 2, 3 })
+        {
+            w.Input.Reset();
+            Type();
+            var left = 0;
+            while (c.CatWalks < time && left++ < 4000)
+                Frames(1);
+            Ok($"cats: goes home by itself, {time}", c.CatWalks == time && left > 300, left);
+            Type();
+            Frames(150);
+            Ok($"cats: and stays there until the next login, {time}", !Out());
+        }
+
+        w.Input.Reset();
+        Type();
+        Frames(300);
+        Ok("cats: not forever", !Out() && c.CatWalks == 3, c.CatWalks);
+        w.Input.Reset();
+        Frames(3);
 
         c.CatStays = true;
         string[] faces = ["^.^", "^-^", "-.-", "^q^", "^o^", "o.o", "^w^"];
         System.Numerics.Vector2? Cat() => faces.Select(face => Paint.Find(face)).FirstOrDefault(p => p is not null);
-        Frames(3);
+        var came = new List<float>();
+        for (var i = 0; i < 200; i++)
+        {
+            Frames(1);
+            if (Cat() is { } one)
+                came.Add(one.Y);
+        }
+
+        Ok("cats: also hops out when it stays", came.Count > 120 && came.Max() - came.Min() > 10, came.Count);
         Ok("cats: one that stays", Cat() is not null, Paint.Letters());
         var (lost, seen, shown) = (0, new HashSet<int>(), new HashSet<string>());
         frameTime = 0.1f;
@@ -221,7 +271,7 @@ public sealed unsafe partial class WindowTests
         Frames(3);
         Shot("cat-on");
         w.Input.SetText("", 0);
-        (c.CatMode, c.CatsFound, c.KeepFocus, plugin.Outbox.Submit) = (CatMode.Off, false, key, submit);
+        (c.CatMode, c.CatsFound, c.CatCaught, c.CatWalks, c.KeepFocus, plugin.Outbox.Submit) = (CatMode.Off, false, false, 0, key, submit);
         Frames(3);
     }
 }

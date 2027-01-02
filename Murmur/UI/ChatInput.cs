@@ -191,6 +191,7 @@ public sealed partial class ChatInput
         tabTargets.Clear();
         sentLines.Clear();
         home = null;
+        CatGoesHome();
         Target = Target.Say;
         spoke = null;
         SetText("", 0);
