@@ -46,6 +46,15 @@ public sealed unsafe partial class WindowTests
         }
 
         Try("NotoSans", null);
+        if (comic is { } both)
+        {
+            Font.Instead = both;
+            ImGui.GetIO().FontDefault = both.Main;
+            plugin.Restyle();
+            Try("ComicSans", null);
+            Ok("fonts: Comic Sans has other letters too", Paint.Letters().Length > 0 && both.Main.FindGlyphNoFallback('ね') is not null);
+        }
+
         foreach (var size in Fonts)
         {
             Ink.Family = new GameFontStyle(size).Family;

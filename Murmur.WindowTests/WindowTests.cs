@@ -22,6 +22,7 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
         H = 560;
     private int textPx = 17;
     private bool wantsGameFonts;
+    private (ImFontPtr Main, ImFontPtr Small)? comic;
     private int fails,
         passes,
         fontTextures;
@@ -81,6 +82,7 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
         Murmur.Core.WarmUp.Patience = TimeSpan.Zero;
         Plugin.MakeSpeller = () => new PretendSpeller();
         plugin = new Plugin(TakeServices());
+        Murmur.UI.ChatInput.Strolls = false;
         // Not for real: a test can say that a sync plugin is on.
         (plugin.PairStats.ReadPaused, plugin.PairStats.ReadAllShells) = (_ => [], _ => []);
         plugin.Roster.Complete = _ => null;
@@ -255,6 +257,8 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             TestOwnColours();
         if (part is "manytells")
             TestManyTells();
+        if (part is "cats")
+            TestCats();
         if (part is "theme")
             TestShareTheme();
         if (part is "names")
@@ -630,6 +634,29 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             null,
             (ushort*)hi.AddrOfPinnedObject()
         );
+        if (wantsGameFonts && Murmur.UI.Fonts.ComicSans is { } file)
+        {
+            var some = System.Runtime.InteropServices.GCHandle.Alloc(
+                Murmur.UI.Fonts.ComicLetters,
+                System.Runtime.InteropServices.GCHandleType.Pinned
+            );
+            var merged = ImGui.ImFontConfig();
+            merged.MergeMode = true;
+            ImFontPtr Comic(float px)
+            {
+                var one = io.Fonts.AddFontFromFileTTF(file, px, null, (ushort*)some.AddrOfPinnedObject());
+                io.Fonts.AddFontFromFileTTF(
+                    Path.Combine(assets, @"UIRes\NotoSansCJKjp-Medium.otf"),
+                    px,
+                    merged,
+                    (ushort*)hb.AddrOfPinnedObject()
+                );
+                return one;
+            }
+
+            comic = (Comic(textPx), Comic(MathF.Round(textPx * 0.85f)));
+        }
+
         if (wantsGameFonts)
             foreach (var size in Fonts)
                 GameFonts.Add(game, size, Path.Combine(assets, @"UIRes\NotoSansCJKjp-Medium.otf"), hb.AddrOfPinnedObject());

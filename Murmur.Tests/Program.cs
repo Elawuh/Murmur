@@ -781,6 +781,8 @@ using (var h = new History(tmp, (e, _) => bad = e))
         Ok("stars: not without a character", stars.Count == 0);
     }
     RightToLeftTests.Run(Ok);
+    CatTests.Run(Ok);
+    PetCatTests.Run(Ok);
     CommonLettersTests.Run((name, good, got) => Ok(name, good, got));
     WebTests.Run(Ok);
     var due = new Reminder { At = new(2026, 3, 1, 12, 0, 0) };

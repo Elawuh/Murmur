@@ -82,6 +82,9 @@ public sealed class Configuration : IPluginConfiguration
     public string Theme = "Plum";
     public float FontSizePt = 12;
     public bool SmoothFont;
+
+    // On top of the smooth one, which has the letters it lacks.
+    public bool ComicSans;
     public float Opacity = 0.82f;
     public float BlockOpacity = 0.8f;
     public bool Locked;
@@ -295,6 +298,11 @@ public sealed class Configuration : IPluginConfiguration
     public RoomLeft RoomLeft = RoomLeft.Number;
     public bool ShowMeant = true;
     public PreviewWhen WritingPreview;
+
+    // Once a cat has walked along the text box. Before that, nothing says that there are cat modes.
+    public bool CatsFound;
+    public bool CatStays;
+    public Text.CatMode CatMode;
     public bool RaiseWindows = true;
     public bool SpaceIsText = true;
     public bool TypingSounds = true;

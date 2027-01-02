@@ -79,6 +79,8 @@ public sealed partial class ChatInput
             h += PreviewHeight(sketched, width - UI.Draw.Px(12)) + UI.Draw.Px(6);
         if (Notice.Length > 0)
             h += RowHeight;
+        if (CatIsOut)
+            h += RowHeight;
         return h + (Standing().Count > 0 ? RowHeight : 0);
     }
 
@@ -86,16 +88,17 @@ public sealed partial class ChatInput
     public ChatMessage? Preview()
     {
         var when = plugin.Config.WritingPreview;
-        if (when is PreviewWhen.Off || text.Length == 0)
+        var turned = Said != text;
+        if ((when is PreviewWhen.Off && !turned) || text.Length == 0)
             return null;
-        if (previewFor != (text, Target, plugin.PlayerName))
+        if (previewFor != (Said, Target, plugin.PlayerName))
         {
-            previewFor = (text, Target, plugin.PlayerName);
-            fancy = Bidi.Any(text) || plugin.Phrases.Parse(text).Any(p => p.Item2 is not null || Emoji.Any(p.Item1));
-            preview = Outbox() || string.IsNullOrWhiteSpace(text) ? null : Unsent(text);
+            previewFor = (Said, Target, plugin.PlayerName);
+            fancy = Bidi.Any(Said) || plugin.Phrases.Parse(Said).Any(p => p.Item2 is not null || Emoji.Any(p.Item1));
+            preview = (Outbox() && !turned) || string.IsNullOrWhiteSpace(Said) ? null : Unsent(Said);
         }
 
-        return fancy || when is PreviewWhen.Always ? preview : null;
+        return fancy || turned || when is PreviewWhen.Always ? preview : null;
     }
 
     private bool fancy;
@@ -189,6 +192,8 @@ public sealed partial class ChatInput
                 else if (ImGui.IsItemHovered())
                     ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
             }
+            else if (DateTime.UtcNow < thanks && DateTime.UtcNow >= errorUntil && !Asking)
+                CatSettings(left + UI.Draw.Px(14) + UI.Draw.Size(notice).X);
 
             ImGui.SetCursorPos(new Vector2(left, below));
         }
@@ -211,7 +216,17 @@ public sealed partial class ChatInput
         }
 
         ImGui.SetCursorPosX(left);
+        if (CatIsOut)
+        {
+            if (plugin.Config.CatsFound)
+                DrawPet(width, alpha);
+            else
+                DrawCat(width, alpha);
+            ImGui.SetCursorPos(new Vector2(left, ImGui.GetCursorPosY() + RowHeight));
+        }
+
         DrawBar(width, alpha);
+        WaitForCat();
     }
 
     private void DrawMeant(List<Standin> signs, float width)
@@ -286,6 +301,15 @@ public sealed partial class ChatInput
         {
             if (Button("clear", FontAwesomeIcon.Times, "Clear the text", UI.Draw.Px(12)))
                 ClearText();
+        }
+
+        if (plugin.Config is { CatsFound: true, CatMode: not CatMode.Off and var cat })
+        {
+            if (Button("cat", FontAwesomeIcon.Cat, $"{cat} is on. Click to stop", UI.Draw.Px(14)))
+            {
+                plugin.Config.CatMode = CatMode.Off;
+                plugin.Save();
+            }
         }
 
         var left = Room(parts);
@@ -519,6 +543,7 @@ public sealed partial class ChatInput
         if (text != before)
         {
             historyAt = -1;
+            pet.SeesTyping();
             if (text.Length == 0)
                 partsSent = 0;
             if (SwitchChannel())

@@ -68,6 +68,7 @@ public sealed class Fonts : IDisposable
         // Whole pixels, except for the game's font, whose sizes are what they are.
         var px = Fixed(c) ? pt * 4 / 3 : MathF.Round(pt * 4 / 3);
         var smooth = c.SmoothFont;
+        var comic = smooth && c.ComicSans ? ComicSans : null;
         return atlas.NewDelegateFontHandle(e =>
             e.OnPreBuild(tk =>
             {
@@ -77,17 +78,27 @@ public sealed class Fonts : IDisposable
                     return;
                 }
 
-                var font = new SingleFontSpec
+                var noto = new SingleFontSpec { FontId = new DalamudAssetFontAndFamilyId(DalamudAsset.NotoSansCjkMedium), SizePx = px };
+                ImFontPtr font;
+                if (comic is null)
+                    font = noto.AddToBuildToolkit(tk);
+                else
                 {
-                    FontId = new DalamudAssetFontAndFamilyId(DalamudAsset.NotoSansCjkMedium),
-                    SizePx = px,
-                }.AddToBuildToolkit(tk);
+                    font = tk.AddFontFromFile(comic, new SafeFontConfig { SizePx = px, GlyphRanges = ComicLetters });
+                    noto.AddToBuildToolkit(tk, font);
+                }
+
                 // Dalamud's default font already has the game's symbols.
                 tk.AddGameSymbol(new SafeFontConfig { SizePx = px, MergeFont = font });
                 AddLetters(tk, font, px, main);
             })
         );
     }
+
+    public static readonly ushort[] ComicLetters = [0x0020, 0x017F, 0x0370, 0x052F, 0x2010, 0x2026, 0x20AC, 0x20AC, 0];
+
+    // Null where it isn't installed.
+    public static string? ComicSans { get; } = FileOf(["comic.ttf"]);
 
     // Letters that neither font has, from the ones that come with Windows. The first of the files that is there is used.
     public static readonly (string[] Files, ushort[] Range, (string Name, char Letter)[] Samples)[] Extra =

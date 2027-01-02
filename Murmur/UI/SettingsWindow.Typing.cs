@@ -100,6 +100,25 @@ public sealed partial class SettingsWindow
             plugin.Save();
         if (ImGui.IsItemHovered())
             UI.Draw.Tip("While you hold Enter.");
+        if (!c.CatsFound)
+            return;
+        Label("Cat mode");
+        foreach (var mode in Enum.GetValues<Text.CatMode>())
+        {
+            if (Choice(mode.ToString(), c.CatMode == mode))
+            {
+                c.CatMode = mode;
+                plugin.Save();
+            }
+            if (mode != Text.CatMode.Off && ImGui.IsItemHovered())
+                UI.Draw.Tip(
+                    mode == Text.CatMode.Nyan ? "Cat puns. Or /nyan for one message." : "Only cat noises. Or /meow for one message."
+                );
+            ImGui.SameLine();
+        }
+
+        ImGui.NewLine();
+        Check("Keep the cat", ref c.CatStays, "It walks along the text box.");
     }
 
     private void Suggesting(Configuration c)

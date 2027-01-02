@@ -160,7 +160,11 @@ public sealed partial class Plugin
             Reminders.Forget(m.Conv);
         }
         else if (!m.Quiet && (favourite || m.Mention || Convs.IsTell(m.Conv)))
+        {
             CatchUp.Add(m, DateTime.Now);
+            Window.Input.CatSees("!");
+        }
+
         if (!Convs.IsTell(m.Conv))
             return;
         if (Config.FlashTaskbar && !m.Mine && !m.Quiet)

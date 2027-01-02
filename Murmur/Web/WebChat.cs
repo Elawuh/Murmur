@@ -8,6 +8,7 @@ using Lumina.Excel.Sheets;
 using Murmur.Core;
 using Murmur.Game;
 using Murmur.Store;
+using Murmur.Text;
 using Murmur.UI;
 
 namespace Murmur.Web;
@@ -664,6 +665,8 @@ public sealed partial class WebChat(Plugin plugin) : IDisposable
         // As it will be sent, so that nothing turns into a command later.
         var line = string.Concat(Emoji.ToShortcodes(text.TrimStart('\r', '\n').ReplaceLineEndings(" ")).Where(c => !char.IsControl(c)))
             .TrimEnd();
+        if (plugin.Config.CatsFound && plugin.Cats.Asks(line, out _, out _))
+            line = plugin.Cats.Turn(line, sent, CatMode.Off);
         if (plugin.Outbox.MeansCommand(line, sent) || !Game.Outbox.IsCommand(line.TrimStart()))
             line = line.TrimStart();
         if (line.Length == 0)

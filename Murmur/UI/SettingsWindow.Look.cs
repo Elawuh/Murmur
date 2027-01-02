@@ -31,8 +31,14 @@ public sealed partial class SettingsWindow
         if (Choice("Dalamud", !c.SmoothFont))
             Font(false);
         ImGui.SameLine();
-        if (Choice("Noto Sans", c.SmoothFont))
+        if (Choice("Noto Sans", c.SmoothFont && !c.ComicSans))
             Font(true);
+        if (Fonts.ComicSans is not null)
+        {
+            ImGui.SameLine();
+            if (Choice("Comic Sans", c.SmoothFont && c.ComicSans))
+                Font(true, true);
+        }
 
         Label("Text size");
         if (Fonts.Fixed(c))
@@ -66,9 +72,9 @@ public sealed partial class SettingsWindow
             }
         }
 
-        void Font(bool smooth)
+        void Font(bool smooth, bool comic = false)
         {
-            c.SmoothFont = smooth;
+            (c.SmoothFont, c.ComicSans) = (smooth, comic);
             plugin.RebuildFont();
             plugin.Save();
         }

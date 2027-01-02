@@ -120,6 +120,7 @@ public sealed partial class ChatInput
         DateTime.UtcNow < errorUntil ? error
         : Asking ? $"This goes to {Names.Of(Target)}. Enter again to send it"
         : plugin.Unsent.WaitingIn(this) is > 0 and var n ? $"{n} waiting. Click to take back"
+        : DateTime.UtcNow < thanks ? "=^o^=  Nya!"
         : "";
 
     private bool ShowsWaiting => DateTime.UtcNow >= errorUntil && !Asking && plugin.Unsent.WaitingIn(this) > 0;
@@ -155,7 +156,27 @@ public sealed partial class ChatInput
         callback = Callback;
     }
 
-    public List<string> Parts() => text.Trim().Length > 0 ? plugin.Outbox.Parts(text, Target, partsSent) : [];
+    public List<string> Parts() => text.Trim().Length > 0 ? plugin.Outbox.Parts(Said, Target, partsSent) : [];
+
+    private (string Text, int Sent, CatMode Mode) saidFor = ("", 0, CatMode.Off);
+    private string said = "";
+
+    // What is sent, which is what was typed unless a cat says it.
+    private string Said
+    {
+        get
+        {
+            if (!plugin.Config.CatsFound)
+                return text;
+            if (saidFor != (text, partsSent, plugin.Config.CatMode))
+            {
+                saidFor = (text, partsSent, plugin.Config.CatMode);
+                said = plugin.Cats.Turn(text, partsSent, plugin.Config.CatMode);
+            }
+
+            return said;
+        }
+    }
 
     public IReadOnlyList<(string, string)> People() =>
         plugin
@@ -295,7 +316,7 @@ public sealed partial class ChatInput
 
     public void Fail(string message) => (error, errorUntil) = (message, DateTime.UtcNow.AddSeconds(5));
 
-    private bool Outbox() => plugin.Outbox.MeansCommand(text, partsSent);
+    private bool Outbox() => plugin.Outbox.MeansCommand(Said, partsSent);
 
     public (string Text, int Caret)? Correct(string before, string now, int at) =>
         plugin.Config is { Spelling: true, AutoCorrect: true } ? fixer.Step(before, now, at, DateTime.UtcNow) : null;
@@ -425,7 +446,7 @@ public sealed partial class ChatInput
         if (SwitchChannel(true))
             return;
 
-        if (Outbox() && !text.Contains(SoftWrap.Break) && plugin.Commands.Find(text, out var after) is { } custom)
+        if (Outbox() && !text.Contains(SoftWrap.Break) && plugin.Commands.Find(Said, out var after) is { } custom)
         {
             RunCustom(custom, after);
             return;
@@ -441,6 +462,8 @@ public sealed partial class ChatInput
             return;
         }
 
+        // A cat's message comes back as it was typed.
+        var typed = Said != text && parts.Count == 1 ? text.Trim() : parts[0];
         var line =
             plugin.Config.NumberParts && !Outbox() && !Several
                 ? Splitter.Number(parts[0], partsSent + 1, partsSent + parts.Count)
@@ -465,16 +488,20 @@ public sealed partial class ChatInput
         }
 
         if (to is not null && to.Chan != Chan.Echo)
+        {
             spoke = (to, DateTime.UtcNow);
+            plugin.Window.Input.CatSees(PetCat.Heart);
+        }
+
         if (to is not null)
         {
             plugin.Online.Wrote(to);
             if (!held)
-                plugin.Unsent.Sent(to, line, Target, parts[0], part, this);
+                plugin.Unsent.Sent(to, line, Target, typed, part, this);
         }
         (question, meant) = (("", default), false);
-        sentLines.Remove(parts[0]);
-        sentLines.Add(parts[0]);
+        sentLines.Remove(typed);
+        sentLines.Add(typed);
         if (sentLines.Count > 50)
             sentLines.RemoveAt(0);
         historyAt = -1;

@@ -142,6 +142,7 @@ public sealed partial class Plugin : IDalamudPlugin
     public ActionsWindow ActionEditor { get; }
 
     public CustomCommands Commands { get; }
+    public Cats Cats { get; }
 
     public GameMacros Macros { get; }
 
@@ -371,7 +372,7 @@ public sealed partial class Plugin : IDalamudPlugin
         UseHome();
 
         ServerBar = new ServerBar(this);
-        (Commands, Macros, Buttons) = (new CustomCommands(this), new GameMacros(this), new OwnButtons(this));
+        (Commands, Macros, Buttons, Cats) = (new CustomCommands(this), new GameMacros(this), new OwnButtons(this), new Cats(this));
         Window = new ChatWindow(this);
         Previews = new PreviewWindow(this);
         CommandWindows = new CommandWindows(this);
