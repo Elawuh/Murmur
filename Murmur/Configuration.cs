@@ -223,6 +223,7 @@ public sealed class Configuration : IPluginConfiguration
     public bool CalmPreviews;
     public bool CalmTells;
     public bool KeepFocus = true;
+    public bool TypingOutline;
     public SendKey OtherSend;
 
     // Enter goes on where you typed last, also in a popout.

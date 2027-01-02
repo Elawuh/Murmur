@@ -129,6 +129,7 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             TestTyping();
             TestEmoji();
             TestClearButton();
+            TestOutline();
             TestSpaceBefore();
             TestTypingSound();
             TestMenuSound();
@@ -251,6 +252,8 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
         }
         if (part is "lag" or "" or "typing")
             TestLag();
+        if (part is "outline")
+            TestOutline();
         if (part is "notes")
             TestNotes();
         if (part is "colours")

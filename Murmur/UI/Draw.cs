@@ -381,5 +381,13 @@ public static class Draw
     }
 
     // Always up from the middle. The usual way goes to the even number, so things would shift when a window moves by one.
+    // Inside the edge, where a small window doesn't cut it off.
+    public static void Outline(Vector2 from, Vector2 to, uint colour, float round)
+    {
+        var thick = Math.Max(1, Px(1.5f));
+        var half = new Vector2(thick / 2);
+        List.AddRect(from + half, to - half, colour, round - half.X, ImDrawFlags.None, thick);
+    }
+
     public static Vector2 Round(Vector2 v) => new(MathF.Floor(v.X + 0.5f), MathF.Floor(v.Y + 0.5f));
 }

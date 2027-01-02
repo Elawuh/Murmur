@@ -198,6 +198,8 @@ public sealed class ComposeWindow : Window
         );
         var was = active;
         active = ImGui.IsItemActive();
+        if ((active || focus) && plugin.Config.TypingOutline)
+            UI.Draw.Outline(ImGui.GetItemRectMin(), ImGui.GetItemRectMax(), plugin.Theme.Accent, ImGui.GetStyle().FrameRounding);
         // The box lets go of the keyboard on Ctrl+Enter, so ask before that is forgotten.
         var holding = ImGui.GetIO().KeyCtrl && (ImGui.IsKeyDown(ImGuiKey.Enter) || ImGui.IsKeyDown(ImGuiKey.KeypadEnter));
         if (was && !active && holding)

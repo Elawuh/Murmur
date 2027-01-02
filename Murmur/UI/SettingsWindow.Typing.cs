@@ -61,6 +61,7 @@ public sealed partial class SettingsWindow
     {
         GroupNames("Names on button", ref c.ShellOnButton, ref c.CompanyOnButton, "CW1", "FC");
         GroupNames("Names in text box", ref c.ShellInBox, ref c.CompanyInBox, "\"Message CW1\"", "\"Message Free Company\"");
+        Check("Outline while typing", ref c.TypingOutline, "In your accent colour.");
         Label("Message preview");
         foreach (
             var (when, name) in new[]

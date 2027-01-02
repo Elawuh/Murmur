@@ -331,6 +331,9 @@ public sealed partial class ChatInput
         else
             TextBox(new Vector2(tall ? width - UI.Draw.Px(16) : shortWidth, TextHeight));
 
+        // Also for the moment in which sending lets go of the box, or it would blink.
+        if ((active || focusNext) && plugin.Config.TypingOutline)
+            UI.Draw.Outline(top, top + new Vector2(width, h + over), Theme.Alpha(t.Accent, alpha), UI.Draw.Px(9));
         if (show == RoomLeft.Bar)
             RoomBar(at + new Vector2(x, h - UI.Draw.Px(tall ? 17 : 5)), shortWidth, left, alpha);
         ImGui.SetCursorPos(origin + new Vector2(0, h));
