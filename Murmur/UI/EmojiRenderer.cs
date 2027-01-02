@@ -266,7 +266,7 @@ public sealed class EmojiRenderer : IDisposable
     private SeStringReplacementEntity Status(scoped in SeStringDrawState state, uint status)
     {
         var corner = status == Game.Statuses.Away;
-        var size = MathF.Round(state.FontSize * (corner ? 0.7f : 0.86f));
+        var size = MathF.Round(state.FontSize * 0.86f);
         var room = corner ? 0 : 3;
         return new SeStringReplacementEntity(
             3,
@@ -278,7 +278,7 @@ public sealed class EmojiRenderer : IDisposable
                     Misses++;
                     return;
                 }
-                var top = MathF.Round(LetterMiddle(s) - (corner ? (s.FontSize * 0.34f) + (size * 0.3f) : size / 2));
+                var top = MathF.Round(LetterMiddle(s) - (size / 2) - (corner ? s.FontSize * 0.22f : 0));
                 var alpha = (uint)(Math.Clamp(s.Opacity, 0, 1) * 255) << 24;
                 s.Draw(tex.Handle, offset + new Vector2(room / 2, top), new Vector2(size), Vector2.Zero, Vector2.One, alpha | 0xFFFFFF);
             }
