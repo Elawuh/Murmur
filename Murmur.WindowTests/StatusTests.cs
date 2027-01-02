@@ -269,8 +269,11 @@ public sealed unsafe partial class WindowTests
         Ok("status: a chair on who is away", chairs.Count == 1 && plugin.People.StatesOf("Juno Farrow", here) == Gone, chairs.Count);
         var (named, end) = (Paint.Find("Farrow")!.Value, Paint.Find("back")!.Value);
         Ok(
-            "status: on the top corner of the name",
-            chairs is [var chair] && chair.X > named.X + Draw.Px(30) && chair.X < end.X && chair.Y < named.Y + Draw.Px(6),
+            "status: after the name and in line with it",
+            chairs is [var chair]
+                && chair.X > named.X + Draw.Px(30)
+                && chair.X < end.X
+                && Math.Abs(chair.Y - named.Y - (ImGui.GetTextLineHeight() / 2)) <= Draw.Px(2),
             (named, end, chairs.FirstOrDefault())
         );
         Ok("status: nothing changes while that stays", !Later());
@@ -279,15 +282,15 @@ public sealed unsafe partial class WindowTests
         Pick(Statuses.Away, 27, 22);
         Shot("99s-status-names-more");
         Ok("status: also several on a name", (Icons(Statuses.Away).Count, Icons(27).Count, Icons(22).Count) == (1, 1, 1));
-        var (high, level, letters) = (
+        var (first, next, letters) = (
             Icons(Statuses.Away)[0],
             Icons(27)[0],
             Paint.Find("Farrow")!.Value.Y + (ImGui.GetTextLineHeight() / 2)
         );
         Ok(
-            "status: only being away is on the corner",
-            high.Y < letters - Draw.Px(3) && Math.Abs(level.Y - letters) <= Draw.Px(2) && level.X > high.X,
-            (high, level, letters)
+            "status: all of them level",
+            first.Y == next.Y && Math.Abs(next.Y - letters) <= Draw.Px(2) && next.X > first.X,
+            (first, next, letters)
         );
         c.SeveralInChat = false;
         Pick(Statuses.Away, 27, 22);

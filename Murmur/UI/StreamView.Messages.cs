@@ -535,10 +535,7 @@ public sealed partial class StreamView
             var doing = "";
             if (!m.Mine && plugin.People.StatesOf(m.Name, m.World) is var states && (states > 0 || m.Standing > 0))
                 foreach (var s in Statuses.InChat(states, m.Standing, m.Conv == Convs.Novice, c).Take(c.SeveralInChat ? int.MaxValue : 1))
-                    if (s == Statuses.Away)
-                        sb.Append(((char)(EmojiRenderer.FirstStatus + s)).ToString());
-                    else
-                        doing += (char)(EmojiRenderer.FirstStatus + s);
+                    doing += (char)(EmojiRenderer.FirstStatus + s);
             if (
                 c.AltNames
                 && !mask.On

@@ -261,16 +261,14 @@ public sealed class EmojiRenderer : IDisposable
         return cache[("game" + icon, px)] = t;
     }
 
-    // Small, on the corner of the name.
-    // Being away is on the corner of the name, and the others are in line with the icons after it.
+    // In line with the other icons after the name.
     private SeStringReplacementEntity Status(scoped in SeStringDrawState state, uint status)
     {
-        var corner = status == Game.Statuses.Away;
         var size = MathF.Round(state.FontSize * 0.86f);
-        var room = corner ? 0 : 3;
+        const int Room = 3;
         return new SeStringReplacementEntity(
             3,
-            new Vector2(size + room, state.LineHeight),
+            new Vector2(size + Room, state.LineHeight),
             (scoped in SeStringDrawState s, int _, Vector2 offset) =>
             {
                 if (GameIcon(Game.Statuses.Icon(status), size) is not { } tex)
@@ -278,9 +276,9 @@ public sealed class EmojiRenderer : IDisposable
                     Misses++;
                     return;
                 }
-                var top = MathF.Round(LetterMiddle(s) - (size / 2) - (corner ? s.FontSize * 0.22f : 0));
+                var top = MathF.Round(LetterMiddle(s) - (size / 2));
                 var alpha = (uint)(Math.Clamp(s.Opacity, 0, 1) * 255) << 24;
-                s.Draw(tex.Handle, offset + new Vector2(room / 2, top), new Vector2(size), Vector2.Zero, Vector2.One, alpha | 0xFFFFFF);
+                s.Draw(tex.Handle, offset + new Vector2(Room / 2, top), new Vector2(size), Vector2.Zero, Vector2.One, alpha | 0xFFFFFF);
             }
         );
     }

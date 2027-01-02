@@ -419,7 +419,7 @@ function runs(to, list, art, who) {
     if (r.emoji) to.append(picture("emoji", r.emoji, "emoji", letters(r.emoji)));
     else if (r.icon) { const p = picture("icon", r.icon, "icon", ""); p.onerror = () => p.remove(); to.append(p); }
     else if (r.mark === "world") { const p = picture("icon", 88, "icon", ""); p.onerror = () => p.remove(); to.append(p); }
-    else if (r.mark?.startsWith("status")) to.append(picture("status", r.mark.slice(6), "doing corner", ""));
+    else if (r.mark?.startsWith("status")) to.append(picture("status", r.mark.slice(6), "doing after", ""));
     else if (r.mark) { const k = make("i", "fa mark " + r.mark, MARKS[r.mark]); k.dataset.icon = MARKS[r.mark]; if (r.mark === "translated") k.title = "Translated by Babel"; if (r.mark === "silent") k.title = "Hidden emote"; to.append(k); }
     else if (r.plugin !== undefined) {
       const p = picture("plugin", r.plugin, "face", ""), name = list.slice(i + 1).find(n => n.text?.trim());
