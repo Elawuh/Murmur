@@ -224,6 +224,8 @@ public sealed partial class Plugin
         var now = name.Length > 0 && world.Length > 0 ? $"{name}@{world}" : "";
         if (now == Character)
             return;
+        if (KeepTells())
+            unsaved = true;
         Shells.LoggedOut();
         Character = now;
         if (now.Length == 0)
@@ -233,6 +235,20 @@ public sealed partial class Plugin
             return;
         }
 
+        // Anything saved until the tells are back would be without them.
+        loading = true;
+        try
+        {
+            LoggedIn(now, name, world);
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private void LoggedIn(string now, string name, string world)
+    {
         LoggedInAt ??= DateTime.Now;
         (PlayerName, HomeWorld) = (name, world);
         // Before there were lists for each character, whoever logs in first keeps what is there.
@@ -285,11 +301,19 @@ public sealed partial class Plugin
 
         if (Config.SaveHistory)
         {
-            foreach (var m in History.Load(now, Config.LoadLines))
+            var open = new Dictionary<string, DateTime>();
+            foreach (var (tell, at) in Config.TellPopouts.GetValueOrDefault(now)?.Open ?? [])
+                open[Renames.Conv(tell)] = at;
+            var tabs = open.Keys.Concat(Config.Popouts).Where(t => !Store.Closed.ContainsKey(t)).ToHashSet();
+            foreach (var m in History.Load(now, Config.LoadLines, t => tabs.Contains(Renames.Conv(t))))
             {
                 m.Conv = Renames.Conv(m.Conv);
                 Store.Add(m);
             }
+
+            var oldest = History.From(TellDays);
+            foreach (var (tell, at) in open.Where(t => t.Value >= oldest))
+                Store.KeepOpen(tell, at);
 
             Panels.Forget();
         }

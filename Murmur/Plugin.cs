@@ -36,6 +36,7 @@ public sealed partial class Plugin : IDalamudPlugin
     private int lastAsked = -10;
     private DateTime leavesAt;
     private bool used,
+        loading,
         unsaved;
     private int coloured;
     private readonly SettingsFile file;
@@ -559,7 +560,7 @@ public sealed partial class Plugin : IDalamudPlugin
     private void SaveEverything()
     {
         SaveDrafts(true);
-        if (used)
+        if (KeepTells() || used)
             SaveQuietly();
         WriteFile();
         if (!file.Finish(TimeSpan.FromSeconds(10)))
@@ -652,10 +653,28 @@ public sealed partial class Plugin : IDalamudPlugin
         {
             Shells.Keep();
             var shells = Shells.Now is { Count: > 0 } now ? now.ToDictionary() : Config.TellPopouts.GetValueOrDefault(Character)?.Shells;
+            var open = Config.TellPopouts.GetValueOrDefault(Character)?.Open;
             Config.TellPopouts[Character] = OwnTells.Of(Config.Popouts, Config.Docks, shells);
+            Config.TellPopouts[Character].Open = open;
+            KeepTells();
         }
 
+        if (!Config.SaveHistory)
+            foreach (var o in Config.TellPopouts.Values)
+                o.Open = null;
         unsaved = true;
+    }
+
+    // Returns whether that changed anything.
+    private bool KeepTells()
+    {
+        if (!Config.SaveHistory || loading || !Config.TellPopouts.TryGetValue(Character, out var own))
+            return false;
+        var now = Store.OpenTells();
+        if (own.Open is { } was && was.Count == now.Count && now.All(t => was.TryGetValue(t.Key, out var at) && at == t.Value))
+            return false;
+        own.Open = now;
+        return true;
     }
 
     // Writing the file holds up the game for a moment, so several changes in the same second go together.

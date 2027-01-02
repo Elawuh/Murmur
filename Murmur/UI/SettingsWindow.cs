@@ -391,6 +391,8 @@ public sealed partial class SettingsWindow : Window
             plugin.Store.Clear();
             plugin.CloseSearches();
             c.Drafts.Clear();
+            foreach (var o in c.TellPopouts.Values)
+                o.Open = null;
             plugin.Save();
             plugin.Logs.Reload();
             confirmDelete = false;

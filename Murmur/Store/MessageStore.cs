@@ -76,11 +76,22 @@ public sealed class MessageStore
             .Concat(reopened.Keys)
             .Distinct()
             .Where(c => !Closed.ContainsKey(c))
-            .OrderByDescending(c =>
-            {
-                var said = Get(c) is [.., var last] ? last.Time : default;
-                return reopened.TryGetValue(c, out var at) && at > said ? at : said;
-            });
+            .OrderByDescending(Newest);
+
+    private DateTime Newest(string tell)
+    {
+        var said = Get(tell) is [.., var last] ? last.Time : default;
+        return reopened.TryGetValue(tell, out var at) && at > said ? at : said;
+    }
+
+    public Dictionary<string, DateTime> OpenTells() => Tells.Take(MostClosed).ToDictionary(c => c, Newest);
+
+    // Still has its tab, from before anything that was loaded.
+    public void KeepOpen(string tell, DateTime at)
+    {
+        if (!Closed.ContainsKey(tell) && Get(tell).Count == 0)
+            reopened[tell] = at;
+    }
 
     public IEnumerable<string> Linkshells =>
         convs.Where(c => Convs.IsLinkshell(c.Key) && c.Value.Count > 0).Select(c => c.Key).Order(StringComparer.Ordinal);

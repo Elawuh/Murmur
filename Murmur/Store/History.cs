@@ -245,7 +245,8 @@ public sealed class History : IDisposable
 
     public bool LoadedAll { get; private set; }
 
-    public List<ChatMessage> Load(string character, int max)
+    // Tells from before those only come along when they still have a tab.
+    public List<ChatMessage> Load(string character, int max, Func<string, bool>? open = null)
     {
         (LoadedFrom, LoadedAll) = (DateTime.Now, Days(character).Count == 0);
         if (max <= 0)
@@ -282,7 +283,15 @@ public sealed class History : IDisposable
         {
             var conv = all[i].Conv;
             var n = had[conv] = had.GetValueOrDefault(conv) + 1;
-            if (i >= from || (n <= Quiet && conv != Convs.Near && !Convs.IsEvents(conv) && (!Convs.IsTell(conv) || known.Contains(conv))))
+            if (
+                i >= from
+                || (
+                    n <= Quiet
+                    && conv != Convs.Near
+                    && !Convs.IsEvents(conv)
+                    && (!Convs.IsTell(conv) || known.Contains(conv) || open?.Invoke(conv) == true)
+                )
+            )
                 kept.Add(all[i]);
         }
 

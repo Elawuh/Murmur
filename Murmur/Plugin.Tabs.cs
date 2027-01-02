@@ -167,6 +167,7 @@ public sealed partial class Plugin
 
         if (!Convs.IsTell(m.Conv))
             return;
+        used |= Config.SaveHistory;
         if (Config.FlashTaskbar && !m.Mine && !m.Quiet)
             FlashGame();
     }

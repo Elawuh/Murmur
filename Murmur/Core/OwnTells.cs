@@ -10,6 +10,9 @@ public sealed class OwnTells
     // Which linkshell each number was. Without this it is from when only tells were kept apart.
     public Dictionary<string, string>? Shells;
 
+    // Every tell with a tab, and when it was last written in. They come back at login, however much was said since.
+    public Dictionary<string, DateTime>? Open;
+
     public static OwnTells Of(IEnumerable<string> popouts, IEnumerable<Dock> docks, Dictionary<string, string>? shells)
     {
         var own = new OwnTells { Shells = shells };

@@ -168,6 +168,7 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             TestReplyButton();
             TestUnsent();
             TestOlder();
+            TestKeptTells();
             TestTwoGames();
             TestCharacters();
             TestShellsPerCharacter();
@@ -254,6 +255,8 @@ public sealed unsafe partial class WindowTests(string outDir, string hooks)
             TestLag();
         if (part is "outline")
             TestOutline();
+        if (part is "kept")
+            TestKeptTells();
         if (part is "notes")
             TestNotes();
         if (part is "colours")
