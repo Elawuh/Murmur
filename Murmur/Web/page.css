@@ -165,7 +165,7 @@ span.busy:not(.dot) { flex: none; width: .65rem; height: .65rem; margin-left: .2
 span.face { display: inline-block; align-content: center; text-align: center; font-size: 1em; line-height: 1; background: color-mix(in srgb, currentColor 22%, transparent); }
 .mark { display: inline-block; font-size: .86em; margin-left: .32em; vertical-align: .02em; }
 .mark.player, .mark.lightless, .mark.both { font-size: .9em; }
-.mark.friend { color: var(--friend); } .mark.company { color: var(--company); } .mark.player { color: var(--player); } .mark.lightless { color: var(--lightless); }
+.mark.friend { color: var(--friend); } .mark.company { color: var(--company); } .mark.player { color: var(--player); } .mark.lightless, .mark.finder { color: var(--lightless); }
 .doing { flex: none; width: 1.15em; height: 1.15em; } .doing.after { width: 1em; height: 1em; margin-left: .32em; vertical-align: -.15em; }
 .mark.translated, .mark.silent { margin-left: 0; }
 .mark.both { position: relative; color: var(--player); }

@@ -485,6 +485,20 @@ public sealed partial class WindowTests
                 && around[1].GetProperty("doing")[0].GetProperty("id").GetInt32() == 17,
             people
         );
+        var readFriends = plugin.People.ReadFriends;
+        plugin.People.ReadFriends = () => [("Nell Ashby", "Kujata")];
+        string Listed(bool chat, bool lists)
+        {
+            (c.FriendIcon, c.ListFriend) = (chat, lists);
+            plugin.People.Clear();
+            plugin.People.Refresh();
+            var top = get("/api/people").GetProperty("around")[0];
+            return top.GetProperty("who").GetString()!.Split('@')[0] + (top.TryGetProperty("marks", out var marks) ? " " + marks : "");
+        }
+        Ok("web: icons in lists go by what is ticked for lists", Listed(false, true) == "Nell Ashby [\"friend\"]", Listed(false, true));
+        Ok("web: friends are also first without the icon", Listed(true, false) == "Nell Ashby", Listed(true, false));
+        (plugin.People.ReadFriends, c.FriendIcon, c.ListFriend) = (readFriends, true, true);
+        plugin.People.Clear();
         List<JsonElement> Groups(JsonElement from) => from.GetProperty("groups").EnumerateArray().ToList();
         Ok(
             "web: nobody is listed while it's folded",

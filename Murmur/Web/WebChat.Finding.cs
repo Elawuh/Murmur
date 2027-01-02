@@ -182,6 +182,10 @@ public sealed partial class WebChat
 
         var around = plugin
             .Neighbours.Sorted(plugin.Config.AroundSort)
+            .OrderByDescending(p =>
+                plugin.Config.FriendsFirst
+                && (plugin.People.IsFriend(p.Name, p.World) || plugin.People.SyncedBy(p.Name, p.World).Length > 0)
+            )
             .Select(p =>
                 Of(p.Name, p.World) with
                 {
@@ -189,8 +193,7 @@ public sealed partial class WebChat
                     Marks = Marks(p.Name, p.World),
                     Doing = DoingOf(p.Is, p.States),
                 }
-            )
-            .OrderByDescending(p => plugin.Config.FriendsFirst && p.Marks?.Exists(m => m != "company") == true);
+            );
         var groups = r.Groups().Select(g => Group(g, open.Contains(g))).ToList();
         return JsonSerializer.Serialize(new { around, groups }, Style);
 
@@ -242,11 +245,13 @@ public sealed partial class WebChat
     private List<string>? Marks(string name, string world)
     {
         var (c, marks) = (plugin.Config, new List<string>());
-        if (c.FriendIcon && plugin.People.IsFriend(name, world))
+        if (c.ListFriend && plugin.People.IsFriend(name, world))
             marks.Add("friend");
-        if (c.CompanyIcon && plugin.People.IsCompany(name, world))
+        if (c.ListCompany && plugin.People.IsCompany(name, world))
             marks.Add("company");
-        if (c.SyncIcon && plugin.People.SyncedBy(name, world) is { Length: > 0 } by)
+        if (c.ListFinder && plugin.PairStats.IsFinder(name, world))
+            marks.Add("finder");
+        if (c.ListSync && plugin.People.SyncedBy(name, world) is { Length: > 0 } by)
             marks.Add(
                 !by.Contains(SyncInside.Lightless) ? "player"
                 : by.Contains(SyncInside.PlayerSync) ? "both"
